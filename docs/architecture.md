@@ -82,7 +82,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 - Garments do not push each other. The outer one is drawn in front.
 - Only dresses, tops and skirts without sleeves, drawn from the front, have a pattern. The rest is two flat panels along the pencil edge. No gathers, pleats or thickness anywhere.
 - A garment from a pattern costs the solver about twice as much.
-- All of a drawing's colours kept on the cloth are laid on flat from the front, and streak at the sides. A chosen colour or print follows the grain.
+- All of a drawing's colours kept on the cloth are laid on flat from the front, so they stretch a little towards the sides. A chosen colour or print follows the grain.
 - Sleeves drawn touching the body fuse with it and ride up when the arms move. Leave a gap, or cut them.
 - Hands pass through sleeveless garments.
 - Steps shorten for narrow hems. `strideFor` was fitted to four drawings.

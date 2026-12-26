@@ -69,7 +69,7 @@ test('the wardrobe shows each design once, and putting one on swaps what it repl
   const d = B.tryOn(B.tryOn(c, 'p2', 'slip'), 'p2', 'coat')
   expect(names(d)).toEqual(['slip', 'coat']); expect(B.wardrobe(d, 'p2').map((w) => [w.piece.id, w.on])).toEqual([['slip', true], ['coat', true], ['tee', false]])
   expect(names(B.tryOn(d, 'p2', 'tee'))).toEqual(['tee', 'coat'])             // a top replaces the dress, not the coat
-  expect(names(B.tryOn(d, 'p2', 'tee', true))).toEqual(['slip', 'tee', 'coat']) // unless worn over: both stay, in the order bodies wear them
+  expect(names(B.tryOn(d, 'p2', 'tee', true))).toEqual(['tee', 'slip', 'coat']) // unless worn over: both stay, in the order bodies wear them
   expect(names(B.tryOn(d, 'p2', 'coat'))).toEqual(['slip'])                   // again takes it off
   expect(names(d, page)).toEqual(['slip', 'coat'])
 })

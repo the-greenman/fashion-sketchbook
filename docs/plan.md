@@ -45,7 +45,7 @@ What has to change: today putting a garment on makes a copy (`tryOn`, `clonePiec
 
 ### The order of garments
 
-The outfit holds the order, from the skin out, and the usual place comes from the kind of garment (`src/core/kind.ts`). Putting a garment on takes off what it stands in for: a dress takes off a top and a skirt. That is right for a first guess and wrong for a shirt under a pinafore, so the outfit level needs both: the guess, and a list to change it in. Some guesses to settle there: a jacket never takes off a top; a second top goes over the first rather than instead of it?
+The outfit holds the order, from the skin out, and the usual place comes from the kind of garment (`src/core/kind.ts`). Putting a garment on takes off what it stands in for: a dress takes off a top and a skirt. That is right for a first guess and wrong for a shirt under a pinafore, so the outfit level needs both: the guess, and a list to change it in. Whether a top goes over a dress or under it depends on the top, so the guess matters less than being able to change it. To settle there: a jacket is a coat or a top today, and as a top it takes the other top off, which is wrong.
 
 ### Filling a drawing
 
@@ -65,7 +65,7 @@ One garment can have areas with their own colour or print.
 - An area is not a seam. The garment is still sewn as one, so areas cost the simulation nothing. If two parts must move differently they are two garments, as Separate makes now.
 - A print is its own page in the notebook: one repeat, its size on the cloth, how it repeats. It belongs to no garment, so several parts can use it.
 - The level is what is looked at. Page, Turn and Walk are how. Either can change without the other.
-- A chosen print already follows the grain of a pattern's pieces. A drawing's own colours are still laid on flat from the front, so they streak where the cloth turns away at the sides.
+- A chosen print already follows the grain of a pattern's pieces. A drawing's own colours are still laid on flat from the front, so they stretch where the cloth turns away at the sides.
 
 ### A garment's own history
 
