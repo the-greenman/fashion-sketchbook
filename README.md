@@ -4,7 +4,7 @@ A sketchbook for clothes that comes to life. Draw a garment on a figure, or phot
 
 It runs in a browser, on a tablet with a pen or on a computer. Nothing is sent anywhere: drawings stay in the browser.
 
-**State:** a working interface sketch, made to find out what is possible. The limits are listed in [docs/architecture.md](docs/architecture.md#known-limits).
+**State:** a prototype on code meant to last. The limits are in [docs/architecture.md](docs/architecture.md#known-limits), and what stands between this and a first release is in [docs/plan.md](docs/plan.md).
 
 ## Run it
 
@@ -20,8 +20,8 @@ npm run build    # static files in dist/, ready for any static host
 
 - **Page**: draw. Any closed line becomes a garment. With nothing chosen you draw something new; choose a piece with the hand to draw on it.
 - **Eyedropper**: tap a garment to pick up its colour and its cloth. Draw on from its edge and the new part joins it.
-- **Turn**: the drawing is sewn round the body, and the figure turns while the page keeps still. The pen draws on the cloth; empty space turns the figure.
-- **Walk**: the model leaves the page. **Wind** sets how much of the walk the cloth feels.
+- **Turn**: the drawing is sewn round the body, and the figure turns while the page keeps still. The pen draws on the cloth; empty space turns the figure. Go back to **Page** and the page keeps that angle, so you can draw a new garment from the side or the back.
+- **Walk**: the model leaves the page. **Wind**, off to begin with, sets how much of the walk the cloth feels.
 - **Wardrobe** (the shirt): every garment you have drawn, by kind. Tap to put one on, tap again to take it off. A new skirt replaces the old one, unless you press **Wear over what is on**. Dye it or change its cloth below. Old pages are on the last shelf.
 - **Separate**, on a chosen piece: say what each part is (top, skirt, shoes, not clothes) and scribble on it. The colour spreads to where the part ends, then each part becomes its own piece. **Scissors** do the same along one line.
 - **Camera button**: choose a photo of a notebook page, tap the garments, line up the figure, lift them off.

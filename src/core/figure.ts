@@ -13,6 +13,14 @@ export interface Figure {
   bones: Bone[]
 }
 
+/** The figure as someone sees it who has walked `angle` radians round it, and the way back for whatever they made there. */
+export function turned(fig: Figure, angle: number): Figure {
+  const to = (p: V3) => spin(p, -angle), positions = new Float32Array(fig.positions.length)
+  for (let i = 0; i < positions.length; i += 3) positions.set(to([fig.positions[i], fig.positions[i + 1], fig.positions[i + 2]]), i)
+  return { ...fig, positions, bones: fig.bones.map((b) => ({ ...b, a: to(b.a), b: to(b.b) })) }
+}
+export const spin = ([x, y, z]: V3, a: number): V3 => [x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a)]
+
 export const CELL = 0.008
 /** Page rectangle in metres. Everything drawn lives in these coordinates. */
 export const PAGE = { x0: -0.75, y0: -0.12, w: 1.5, h: 2.25 }

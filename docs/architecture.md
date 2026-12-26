@@ -36,8 +36,8 @@ Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
 | Thing | Is | Does not know |
 |---|---|---|
 | `Material` | colour, weave, and how it moves (weight, stretch, stiffness, life) | any shape |
-| `Piece` | what kind of garment it is, its outlines (boots have two), seam corrections, ink for front and back, the piece it came `from` | any material |
-| `Page` | what is worn, from the skin outwards: piece + material + finish + tint | pixels |
+| `Piece` | what kind of garment it is, its outlines (boots have two), the `angle` it was drawn from, seam corrections, ink for front and back, the piece it came `from` | any material |
+| `Page` | what is worn, from the skin outwards: piece + material + finish + tint; the `angle` the figure is turned to | pixels |
 
 - **The drawing is the source; the cloth is worked out from it.** `finish` says how much pencil the cloth keeps: `drawn`, `smooth` (the drawing's few colours as clean areas under the weave) or `plain`. It is a setting, not a second picture: change the drawing and the cloth follows. Nothing writes from cloth back to pencil.
 - Copying a piece copies the outline and shares the ink. Ink is never rewritten, only replaced, so a copy and its original part ways at the first new stroke. The same rule makes undo a list of earlier books.
@@ -46,9 +46,15 @@ Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
 - `kind` orders layers, fills the wardrobe's shelves and says how a piece stays on: skirts and trousers hang from their top edge, shoes and socks follow the skin and are not simulated.
 - `parseBook` upgrades version 1 books, which had one outline and no kind.
 
+## Drawing from any side
+
+A page can be turned. Each piece remembers the angle it was drawn from, and `sewGarment` hands the usual sewing code a figure turned to face that way, then turns the result back. So the code that finds seams only ever sees a drawing from the front. On a page, pieces drawn from that angle lie flat; the others show as they hang.
+
+A shoulder that points at the reader cannot be in a sleeve anyone could see, so there the arm comes out through a cut hole (`armholes`). Real sleeves have to be drawn from the front or the back.
+
 ## Wind
 
-The solver works in a frame that makes only part of the figure's journey (`Walker.air`); the result is carried to where the figure is. So wind is a dial and not a force: at 0 the cloth never notices it is travelling, at 1 it feels all of it. The default, 0.2, was measured on four drawn garments: more than that is mostly what pushed legs through skirts.
+The solver works in a frame that makes only part of the figure's journey (`Walker.air`); the result is carried to where the figure is. So wind is a dial and not a force: at 0 the cloth never notices it is travelling, at 1 it feels all of it. It is off by default. On four drawn garments, legs start to come through skirts from about 0.2.
 
 ## Choices
 
@@ -63,14 +69,15 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 ## Known limits
 
 - One figure, one page pose. Shoes follow the foot, but a shoe drawn beside the foot stays beside it.
-- New garments can only be drawn from the front. Drawing one from another angle was tried by handing `sewGarment` a figure turned to face the reader and turning the result back: skirts come out right, but from the side or three-quarters a bodice also wraps the arms, because `hasSleeves` sees them in front of it.
+- Drawn from the side, garments have no sleeves. On a turned page, flat drawings lie over the hanging ones, whatever the layers say.
+- A garment drawn with a boot joined to its hem tears about on the walk. Separate it first.
 - Garments do not push each other. The outer one is drawn in front.
 - Two flat panels, sewn at the sides. No darts, gathers, pleats or thickness. Wide skirts fall close.
 - Sleeves drawn touching the body fuse with it and ride up when the arms move. Leave a gap, or cut them.
 - Hands pass through sleeveless garments.
 - Steps shorten for narrow hems. `strideFor` was fitted to four drawings.
 - Sewing blocks the page for up to half a second a piece; move it to a worker when that hurts.
-- The figure must be lined up by hand on a photo, though the first guess is often close.
+- The figure must be lined up by hand on a photo, though the first guess is often close. It stands differently from the figures printed in notebooks, so a drawing is bent to fit; see [the plan](plan.md).
 
 `grep -rn "shortcut:" src` lists the deliberate ones, each with when to replace it.
 

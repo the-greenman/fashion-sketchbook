@@ -17,6 +17,10 @@ test('cutting puts the parts where the whole was, in the same material, the skir
   expect(worn.map((w) => [B.pieceOf(c, w.piece).name, w.material])).toEqual([['Skirt', 'cotton'], ['Top', 'cotton'], ['coat', 'wool']])
   expect(B.pieceOf(c, 'slip')).toBeTruthy() // the original drawing is never lost
 })
+test('a page turned nearly to a side is turned to that side, or to where something was drawn', () => {
+  expect([B.settle(1.5), B.settle(0.05), B.settle(-3.1), B.settle(0.8), B.settle(0.8, [0.75])]).toEqual([Math.PI / 2, 0, Math.PI, 0.8, 0.75])
+  expect([B.isFlat({}, 0), B.isFlat({ angle: Math.PI }, -Math.PI), B.isFlat({ angle: 1 }, 0)]).toEqual([true, true, false])
+})
 test('changing cloth touches neither the piece nor its ink', () => {
   const { b, page } = start(), c = B.dress(b, page, 'coat', { material: 'satin', finish: 'smooth' })
   expect(c.pieces).toBe(b.pieces)

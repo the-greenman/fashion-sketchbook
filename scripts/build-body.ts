@@ -99,6 +99,9 @@ const map: Record<string, string> = { pelvis: 'DEF-hips', spine_01: 'DEF-spine.0
 for (const [s, S2] of [['l', 'L'], ['r', 'R']]) Object.assign(map, {
   [`clavicle_${s}`]: `DEF-shoulder.${S2}`, [`upperarm_${s}`]: `DEF-upper_arm.${S2}`, [`lowerarm_${s}`]: `DEF-forearm.${S2}`, [`hand_${s}`]: `DEF-hand.${S2}`,
   [`thigh_${s}`]: `DEF-thigh.${S2}`, [`calf_${s}`]: `DEF-shin.${S2}`, [`foot_${s}`]: `DEF-foot.${S2}`, [`ball_${s}`]: `DEF-toe.${S2}` })
+const FINGERS = { thumb: 'thumb', index: 'f_index', middle: 'f_middle', ring: 'f_ring', pinky: 'f_pinky' }
+for (const [s, S2] of [['l', 'L'], ['r', 'R']]) for (const [t, f] of Object.entries(FINGERS)) for (const k of ['01', '02', '03']) map[`${t}_${k}_${s}`] = `DEF-${f}.${k}.${S2}`
+for (const [t, s] of Object.entries(map)) if (!root.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(s))) throw new Error(`no ${s} for ${t}`)
 root.updateMatrixWorld(true)
 const wq = (o: THREE.Object3D) => o.getWorldQuaternion(new THREE.Quaternion()), wp = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3())
 const mixer = new THREE.AnimationMixer(root)
@@ -106,6 +109,12 @@ const clipOf = (n: string) => src.animations.find((a: any) => a.name === n)
 // The bind pose of the source is its rest; limbs are aligned by direction so A-pose vs T-pose does not matter.
 const child: Record<string, string> = { upperarm: 'lowerarm', lowerarm: 'hand', thigh: 'calf', calf: 'foot', clavicle: 'upperarm', foot: 'ball' }
 const rest: Record<string, THREE.Quaternion> = {}
+/** Which way a hand bone points and which way the palm is wide. Direction alone would leave it free to roll. */
+const frame = (at: (n: string) => THREE.Vector3, bone: string, s: string) => {
+  const m = bone.match(/^(\w+)_0([123])$/), [a, b] = !m ? ['hand', 'middle_01'] : m[2] === '3' ? [`${m[1]}_02`, `${m[1]}_03`] : [bone, `${m[1]}_0${+m[2] + 1}`]
+  const x = at(`${b}_${s}`).clone().sub(at(`${a}_${s}`)).normalize(), z = x.clone().cross(at(`pinky_01_${s}`).clone().sub(at(`index_01_${s}`))).normalize()
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z))
+}
 for (const [t, s] of Object.entries(map)) {
   const q0inv = wq(sb(s)).invert()
   const m = t.match(/^(\w+)_([lr])$/), c = m && child[m[1]]
@@ -114,6 +123,7 @@ for (const [t, s] of Object.entries(map)) {
     const cn = `${c}_${m[2]}`
     A.setFromUnitVectors(head[cn].clone().sub(head[t]).normalize(), wp(sb(map[cn])).sub(wp(sb(s))).normalize())
   }
+  if (m && (m[1] === 'hand' || /_0[123]$/.test(m[1]))) A.copy(frame((n) => wp(sb(map[n])), m[1], m[2])).multiply(frame((n) => head[n], m[1], m[2]).invert())
   rest[t] = q0inv.multiply(A)
 }
 const srcHip0 = wp(sb('DEF-hips')).y, scale = head.pelvis.y / srcHip0
@@ -132,6 +142,7 @@ const retarget = (name: string, as: string) => {
       D[b] = map[b] ? wq(sb(map[b])).multiply(rest[b]) : p ? D[p].clone() : new THREE.Quaternion()
       if (!map[b]) continue
       const q = (p ? D[p].clone().invert() : new THREE.Quaternion()).multiply(D[b]).normalize()
+      if (/_0[123]_/.test(b) && !b.startsWith('spine')) q.slerp(new THREE.Quaternion(), 0.55) // the source walks with its fists closed
       if (prev[b] && prev[b].dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w)
       prev[b] = q; (rot[b] ??= []).push(...q.toArray())
     }

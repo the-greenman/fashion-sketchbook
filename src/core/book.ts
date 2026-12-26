@@ -11,7 +11,7 @@ import type { Fabric } from './sim.ts'
  * Pixels live outside the document, in a blob store, under the ids in `Piece.ink`.
  */
 export interface Book { version: 2; materials: Material[]; pieces: Piece[]; pages: Page[]; /** how much of the walk the cloth feels as wind, 0..1 */ air?: number }
-export const AIR = 0.2 // more than this and legs start to come through skirts
+export const AIR = 0 // still, until the reader asks for wind; from about 0.2 legs start to come through skirts
 
 export type Weave = 'plain' | 'stripe' | 'check' | 'dot' | 'knit'
 export interface Material { id: string; name: string; color: string; weave: Weave; fabric: Fabric }
@@ -22,6 +22,8 @@ export interface Piece {
   kind: Kind
   /** Page metres, y up; closed lines. Usually one; a pair of boots has two. */
   outlines: Pt[][]
+  /** Where it was drawn from, in radians round the figure. Left out, from the front. Its outlines and ink are as seen from there. */
+  angle?: number
   /** Hand corrections to the guessed seams, as the nearest outline point. */
   edges?: { at: Pt; is: Edge }[]
   /** Blob ids. No `back` means the back looks like the front. */
@@ -42,8 +44,14 @@ export interface Piece {
 export type Finish = 'drawn' | 'smooth' | 'plain'
 /** `tint` replaces the material's own colour, for this wearing only. */
 export interface Worn { piece: string; material: string; finish?: Finish; tint?: string }
-/** `worn` runs from skin outwards. `loose` is ink not yet part of any piece. */
-export interface Page { id: string; name: string; worn: Worn[]; loose?: string }
+/** `worn` runs from skin outwards. `loose` is ink not yet part of any piece. `angle` is how far round the figure is turned on it, which `loose` was drawn at. */
+export interface Page { id: string; name: string; worn: Worn[]; loose?: string; angle?: number }
+/** The shortest way from one angle to another. */
+export const between = (a = 0, b = 0) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+/** Was it drawn from here? Then it lies flat on the page. */
+export const isFlat = (p: Pick<Piece, 'angle'>, angle = 0) => between(p.angle, angle) < 0.005
+/** Nearly the front, the back, a side, or the angle something was drawn at, is meant to be exactly that. */
+export const settle = (angle: number, drawn: number[] = []) => [...drawn, 0, Math.PI, Math.PI / 2, -Math.PI / 2].find((x) => between(x, angle) < 0.12) ?? +angle.toFixed(3)
 
 export const newId = () => crypto.randomUUID().slice(0, 8)
 const byId = <T extends { id: string }>(list: T[], id: string): T => {

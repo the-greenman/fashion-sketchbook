@@ -3,8 +3,8 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { parseBody, snapshot, type Body } from '../src/adapters/figure-gltf.ts'
 import { createJoltSim } from '../src/adapters/sim-jolt.ts'
 import { Walker } from '../src/adapters/walker.ts'
-import type { Figure } from '../src/core/figure.ts'
-import { buildGarment, pierced } from '../src/core/garment.ts'
+import { turned, type Figure } from '../src/core/figure.ts'
+import { buildGarment, pierced, sewGarment } from '../src/core/garment.ts'
 import type { Pt } from '../src/core/geom.ts'
 
 ;(globalThis as { self?: unknown }).self ??= globalThis
@@ -22,6 +22,21 @@ test('seams are sewn and the body has somewhere to pass', () => {
   expect([at(0, 1.5), at(0, 0.5)]).toEqual(['open', 'open'])               // neck, hem
   expect([at(0.28, 0.76), at(-0.28, 0.76), at(0.125, 1.69)]).toEqual(['seam', 'seam', 'seam']) // sides, shoulder
   expect([g.sleeves, buildGarment(TOP, fig).sleeves]).toEqual([false, true])
+})
+test('drawn from the side, the arm comes out through a hole and the cloth still goes round the body', () => {
+  fresh(); const A = Math.PI / 2, side: Pt[] = [[-0.14, 1.66], [0.12, 1.7], [0.12, 1.2], [0.2, 0.9], [0.22, 0.6], [-0.2, 0.6], [-0.18, 0.9], [-0.12, 1.2], [-0.17, 1.45]], g = sewGarment([side], fig, { angle: A }), P = g.positions
+  expect(g.sleeves).toBe(false)
+  for (const s of ['l', 'r']) { const { a, b } = fig.bones.find((x) => x.name === 'upperarm_' + s)!, q = a.map((v, k) => v + (b[k] - v) * 0.15); let near = 9; for (let i = 0; i < P.length; i += 3) near = Math.min(near, Math.hypot(P[i] - q[0], P[i + 1] - q[1], P[i + 2] - q[2])); expect(near).toBeGreaterThan(0.05) }
+  const waist = [...P.keys()].filter((i) => i % 3 === 0 && Math.abs(P[i + 1] - 1.1) < 0.05), xs = waist.map((i) => P[i]), zs = waist.map((i) => P[i + 2])
+  expect(Math.min(...xs)).toBeLessThan(-0.08); expect(Math.max(...xs)).toBeGreaterThan(0.08); expect(Math.min(...zs)).toBeLessThan(-0.05); expect(Math.max(...zs)).toBeGreaterThan(0.05)
+  expect(Math.max(...g.front, ...g.back)).toBeLessThan(P.length / 3) // no triangle points at cloth that was cut away
+  const back = turned(turned(fig, A), -A).positions; expect(Math.max(...back.map((v, i) => Math.abs(v - fig.positions[i])))).toBeLessThan(1e-5)
+})
+test('wrists stay straight and fingers relaxed on the walk', () => {
+  fresh(); walker.play('stroll'); walker.blend = 1
+  for (let f = 0; f < 60; f++) { walker.update(1 / 60); if (f % 10) continue; const s = snapshot(body)
+    for (const k of ['l', 'r']) { const dir = (a: string, b: string) => { const [p, q] = [a, b].map((n) => s.bones.find((x) => x.name === `${n}_${k}`)!.a), d = q.map((v, i) => v - p[i]), l = Math.hypot(...d); return d.map((v) => v / l) }, bend = (a: number[], b: number[]) => (Math.acos(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) * 180) / Math.PI
+      expect(bend(dir('lowerarm', 'hand'), dir('hand', 'middle_01'))).toBeLessThan(35); const curl = bend(dir('hand', 'middle_01'), dir('middle_02', 'middle_03')); expect(curl).toBeGreaterThan(15); expect(curl).toBeLessThan(110) } }
 })
 test('a hand-set seam wins over the guess', () => {
   fresh(); const g = buildGarment(DRESS, fig, { edges: [{ at: [0, 0.501], is: 'seam' }] }), k = g.lines[0].outline.findIndex((p) => Math.hypot(p[0], p[1] - 0.501) < 0.015)

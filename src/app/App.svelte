@@ -117,6 +117,7 @@
     </Bar></div>
 
     <div class="modes">
+      {#if s.mode === 'page' && s.angle && !s.parting}<div class="walk"><Button onclick={() => s.goTo(0)}>Back to the front</Button></div>{/if}
       {#if s.mode === 'walk'}<div class="walk"><Segments label="How it moves" options={STEPS} value={s.gait} onpick={(g) => s.setGait(g)} />
         {#if s.gait === 'stroll' || s.gait === 'walk'}<div class="air"><Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(v) => s.setAir(v / 100)} /></div>{/if}</div>{/if}
       <Segments big label="Page, turn or walk" options={MODES} value={s.mode} onpick={(m) => s.setMode(m)} />
@@ -127,7 +128,7 @@
         <Card title="Colour" onclose={() => (open = '')}>
           <div class="crayons">{#each CRAYONS as [name, c] (c)}<Swatch bare {name} color={c} on={s.color === c} onclick={() => { s.color = c; if (s.tool !== 'pen' && s.tool !== 'crayon') s.tool = 'crayon' }} />{/each}</div>
           {#if s.tool !== 'hand' && s.tool !== 'scissors' && s.tool !== 'dropper'}{const t = $derived(s.tool)}<Slider label="Size" min={2} max={90} value={s.sizes[t]} onchange={(v) => (s.sizes[t] = v)} />{/if}
-          <Button pressed={s.mirror} onclick={() => (s.mirror = !s.mirror)}>Draw both sides at once</Button>
+          <Button pressed={s.mirror} disabled={!s.even} onclick={() => (s.mirror = !s.mirror)}>Draw both sides at once</Button>
           {#if s.source}<Button pressed={s.joining} onclick={() => (s.joining = !s.joining)}>Join new cloth to {s.source.piece.name}</Button>{/if}
         </Card>
       {:else if open === 'export'}
@@ -146,7 +147,8 @@
             <summary>More</summary>
             <Pick label="This is" options={KINDS} value={c.piece.kind} onpick={(k) => s.setKind(k)} />
             <div class="row"><Button disabled={s.worn[0] === c} onclick={() => s.relayer(-1)}>Wear under</Button><Button disabled={s.worn.at(-1) === c} onclick={() => s.relayer(1)}>Wear over</Button></div>
-            {#if s.mode === 'page'}<Button pressed={s.seams} onclick={() => { s.seams = !s.seams; if (s.seams) s.tool = 'hand' }}>Change seams</Button>
+            {#if s.mode === 'page' && !s.flat.includes(c)}<Button onclick={() => s.toDrawing()}>Go to its drawing</Button>
+            {:else if s.mode === 'page'}<Button pressed={s.seams} onclick={() => { s.seams = !s.seams; if (s.seams) s.tool = 'hand' }}>Change seams</Button>
               {#if s.seams}<p>Stitches are sewn. Solid red is open, for the body to pass through. Tap a line to switch it.</p>{/if}{/if}
           </details>
         </Card>

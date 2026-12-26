@@ -1,7 +1,7 @@
 import Delaunator from 'delaunator'
 import Constrainautor from '@kninnug/constrainautor'
 import { area, dist, inside, normals, resample, smooth, untangle, type Pt } from './geom.ts'
-import { bodyField, nearestBone, toUV, type Figure, type Part } from './figure.ts'
+import { bodyField, nearestBone, spin, toUV, turned, type Bone, type Figure, type Part, type V3 } from './figure.ts'
 
 export type Edge = 'seam' | 'open'
 
@@ -27,9 +27,18 @@ export interface GarmentMesh {
 const SKIN = 0.014 // metres of air between skin and cloth
 const LAYER = 0.007 // and between one garment and the next
 
+/**
+ * Arms that point towards or away from the reader, as they do when the figure is seen from the side.
+ * Such an arm is in front of the cloth, not in a sleeve: it comes out through a hole.
+ */
+const armsThrough = (fig: Figure): { shoulder: Bone; arm: Bone }[] => ['l', 'r'].flatMap((s) => {
+  const [shoulder, arm] = ['clavicle_', 'upperarm_'].map((n) => fig.bones.find((b) => b.name === n + s)!), { a, b } = shoulder
+  return Math.abs(b[2] - a[2]) > 0.45 * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) ? [{ shoulder, arm }] : []
+})
+
 /** Does the outline run down the arm, or only pass over a hanging hand? */
 export function hasSleeves(outline: Pt[], fig: Figure) {
-  const arms = fig.bones.filter((b) => b.name.startsWith('upperarm'))
+  const through = armsThrough(fig).map((x) => x.arm), arms = fig.bones.filter((b) => b.name.startsWith('upperarm') && !through.includes(b))
   return arms.some(({ a, b }) => [0.4, 0.55, 0.7].every((t) => inside(outline, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)))
 }
 
@@ -42,9 +51,9 @@ export function hasSleeves(outline: Pt[], fig: Figure) {
 export function classifyEdges(outline: Pt[], fig: Figure, sleeves = hasSleeves(outline, fig)): Edge[] {
   const step = dist(outline[0], outline[1])
   const nrm = normals(smooth(outline, Math.round((0.035 / step) ** 2 * 2)))
-  const whole = bodyField(fig, ['torso', 'leg', 'arm', 'head'])
+  const through = armsThrough(fig).length > 0, whole = bodyField(fig, through ? ['torso', 'leg', 'head'] : ['torso', 'leg', 'arm', 'head'])
   const bones = fig.bones.filter((b) => sleeves || b.part !== 'arm')
-  const shoulder = overShoulder(outline, fig)
+  const shoulder = through ? [] : overShoulder(outline, fig)
   const raw = outline.map(([x, y], i): Edge => {
     const [nx, ny] = nrm[i]
     if (whole.depthIn(x + nx * 0.02, y + ny * 0.02) > 0.035) return 'open'
@@ -100,7 +109,7 @@ export function buildGarment(drawn: Pt[], fig: Figure, opts: { spacing?: number;
   const n = pts.length, lap = laplacian(pts, tri)
   const parts: Part[] = sleeves ? ['torso', 'leg', 'arm'] : ['torso', 'leg']
   const hips = fig.bones.find((b) => b.name === 'thigh_l')!.a[1], skirt = inside(outline, 0, hips - 0.12)
-  const body = bodyField(fig, parts, { skirt }), shoulder = overShoulder(outline, fig)
+  const body = bodyField(fig, parts, { skirt }), through = armsThrough(fig), shoulder = through.length ? [] : overShoulder(outline, fig)
 
   // --- a line drawn just inside the silhouette still has to go round the body: push seams out, spread the push inwards
   const push = [new Float64Array(n), new Float64Array(n)], nrm = normals(smooth(outline, 6)), fixed = new Uint8Array(n)
@@ -140,16 +149,44 @@ export function buildGarment(drawn: Pt[], fig: Figure, opts: { spacing?: number;
   const back = new Uint32Array(tri.length)
   for (let t = 0; t < tri.length; t += 3) { back[t] = backOf[tri[t]]; back[t + 1] = backOf[tri[t + 2]]; back[t + 2] = backOf[tri[t + 1]] }
 
-  const N = src.length, positions = new Float32Array(pos)
-  const rim = new Uint8Array(N)
-  for (let i = 0; i < nb; i++) if (!seam[i]) rim[i] = rim[backOf[i]] = 1
+  const all = new Uint8Array(src.length)
+  for (let i = 0; i < nb; i++) if (!seam[i]) all[i] = all[backOf[i]] = 1
+  const cut = opts.fitted || !through.length ? { pos, uv, rim: all, front: new Uint32Array(tri), back } : armholes(through, pos, uv, all, tri, back)
+  const positions = new Float32Array(cut.pos), rim = cut.rim
   const { skinIndex, skinWeight, hold } = rest(positions, rim, fig, parts)
   if (opts.band) waistband(positions, fig, { skinIndex, skinWeight, hold })
-  return { positions, uvs: new Float32Array(uv), front: new Uint32Array(tri), back, hold, skinIndex, skinWeight, lines: [{ outline, edges }], sleeves, fitted: !!opts.fitted, stride: opts.fitted ? 1 : strideFor(outline, fig) }
+  return { positions, uvs: new Float32Array(cut.uv), front: cut.front, back: cut.back, hold, skinIndex, skinWeight, lines: [{ outline, edges }], sleeves, fitted: !!opts.fitted, stride: opts.fitted ? 1 : strideFor(outline, fig) }
 }
 
-/** A piece may be more than one closed line: a pair of boots is one thing to put on. */
-export function sewGarment(outlines: Pt[][], fig: Figure, opts: Parameters<typeof buildGarment>[2] = {}): GarmentMesh {
+const ARMHOLE = 0.085 // metres from the middle of the arm to the edge of the cloth
+/** Take away the cloth an arm would run through, and round off what is left. */
+function armholes(arms: { shoulder: Bone; arm: Bone }[], pos: number[], uv: number[], rim: Uint8Array, front: ArrayLike<number>, back: ArrayLike<number>) {
+  const mix = (a: V3, b: V3, t: number) => a.map((v, k) => v + (b[k] - v) * t) as V3
+  const axes = arms.map(({ shoulder, arm }): V3[] => [mix(shoulder.a, shoulder.b, 0.6), arm.a, mix(arm.a, arm.b, 0.3)])
+  /** the nearest point in the middle of an arm */
+  const core = (p: V3) => { let best: V3 = p, d = Infinity
+    for (const line of axes) for (let k = 0; k + 1 < line.length; k++) { const [a, b] = [line[k], line[k + 1]], e = b.map((v, i) => v - a[i]), q = mix(a, b, Math.max(0, Math.min(1, p.reduce((s, v, i) => s + (v - a[i]) * e[i], 0) / e.reduce((s, v) => s + v * v, 0)))), far = Math.hypot(...p.map((v, i) => v - q[i])); if (far < d) { d = far; best = q } }
+    return { at: best, d } }
+  const P = (i: number): V3 => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], inHole = pos.length ? Array.from({ length: pos.length / 3 }, (_, i) => core(P(i)).d < ARMHOLE) : []
+  const kept = [front, back].map((l) => { const out: number[] = []; for (let t = 0; t < l.length; t += 3) { const f = [l[t], l[t + 1], l[t + 2]]; if (f.filter((i) => inHole[i]).length < 2) out.push(...f) } return out })
+  const to = new Map<number, number>(), used = { pos: [] as number[], uv: [] as number[], rim: [] as number[] }
+  const index = kept.map((l) => new Uint32Array(l.map((i) => { let j = to.get(i); if (j === undefined) { j = to.size; to.set(i, j)
+    const p = P(i), c = inHole[i] && !rim[i] ? core(p) : undefined; used.pos.push(...(c ? mix(c.at, p, ARMHOLE / c.d) : p)); used.uv.push(uv[i * 2], uv[i * 2 + 1]); used.rim.push(rim[i]) } return j })))
+  // the cut follows the triangles, so its edge is ragged: draw each point of it towards its neighbours along the edge
+  const seen = new Map<string, [number, number]>(); for (const l of index) for (let t = 0; t < l.length; t++) { const a = l[t], b = l[t % 3 === 2 ? t - 2 : t + 1], k = `${Math.min(a, b)},${Math.max(a, b)}`; if (!seen.delete(k)) seen.set(k, [a, b]) }
+  const old = [...to.keys()], drawn = (j: number) => rim[old[j]] === 1, beside = new Map<number, number[]>()
+  for (const [a, b] of seen.values()) if (!drawn(a) || !drawn(b)) for (const [i, j] of [[a, b], [b, a]]) beside.set(i, [...(beside.get(i) ?? []), j])
+  for (let k = 0; k < 12; k++) for (const [i, near] of beside) if (!drawn(i) && near.length === 2) for (const [list, n] of [[used.pos, 3], [used.uv, 2]] as const) for (let c = 0; c < n; c++) list[i * n + c] = list[i * n + c] / 2 + (list[near[0] * n + c] + list[near[1] * n + c]) / 4
+  for (const i of beside.keys()) used.rim[i] = 1
+  return { pos: used.pos, uv: used.uv, rim: new Uint8Array(used.rim), front: index[0], back: index[1] }
+}
+
+/**
+ * A piece may be more than one closed line: a pair of boots is one thing to put on.
+ * `angle` is where it was drawn from: it is sewn as seen from there, then turned back with the figure.
+ */
+export function sewGarment(outlines: Pt[][], fig: Figure, { angle = 0, ...opts }: Parameters<typeof buildGarment>[2] & { angle?: number } = {}): GarmentMesh {
+  if (angle) { const g = sewGarment(outlines, turned(fig, angle), opts), P = g.positions; for (let i = 0; i < P.length; i += 3) P.set(spin([P[i], P[i + 1], P[i + 2]], angle), i); return g }
   const all = outlines.map((o) => buildGarment(o, fig, opts)); if (all.length === 1) return all[0]
   const from: number[] = []; let n = 0; for (const g of all) { from.push(n); n += g.positions.length / 3 }
   const floats = (k: 'positions' | 'uvs' | 'hold' | 'skinWeight') => new Float32Array(all.flatMap((g) => [...g[k]]))
