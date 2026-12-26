@@ -51,7 +51,7 @@
   $effect(() => { void docked; if (studio?.croquis) untrack(layout) })
   function layout() {
     const W = host.clientWidth, H = host.clientHeight; narrow = W < 700; low = W < 1000 && H > W
-    const pad = narrow ? { t: 62, b: 128, s: 10 } : { t: 16, b: 80, s: 80 }, side = docked && !low ? DOCK : 0, foot = docked && low ? FOOT : 0
+    const pad = narrow ? { t: 74, b: 126, s: 10 } : { t: 16, b: 62, s: 86 }, side = docked && !low ? DOCK : 0, foot = docked && low ? FOOT : 0
     const h = Math.min(H - foot - pad.t - pad.b, ((W - side - 2 * pad.s) * PAGE.h) / PAGE.w), w = (h * PAGE.w) / PAGE.h
     rect = { x: (W - side - w) / 2, y: pad.t + (H - foot - pad.t - pad.b - h) / 2, w, h }; studio?.layout(W, H, rect)
   }
@@ -95,6 +95,7 @@
 <main bind:this={host} class={{ narrow, low, docked }} style:--dock="{DOCK}px" style:--foot="{FOOT}px">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="table" onpointerdowncapture={down} onpointermove={move} onpointerup={() => studio?.up()} onpointercancel={() => studio?.up()} style:cursor={studio?.tool === 'hand' ? 'grab' : 'crosshair'}>
+    <div class="leaf page" hidden={studio?.mode === 'walk'} style:left="{rect.x}px" style:top="{rect.y}px" style:width="{rect.w}px" style:height="{rect.h}px"></div>
     <canvas class="stage" bind:this={stageEl} aria-label="The figure"></canvas>
     <canvas class="ink" bind:this={inkEl} aria-label="Your drawing" hidden={studio?.mode !== 'page'} style:left="{rect.x}px" style:top="{rect.y}px" style:width="{rect.w}px" style:height="{rect.h}px"></canvas>
   </div>
@@ -140,7 +141,7 @@
         </Card>
       {:else if s.current && !docked}
         {const c = $derived(s.current)}
-        <Card title={c.piece.name} onclose={() => (s.selected = undefined)}>
+        <Card yours title={c.piece.name} onclose={() => (s.selected = undefined)}>
           <ClothPicker studio={s} />
           {#if s.whole}<div class="whole"><img src={s.thumb({ piece: s.whole.id })} alt="" /><span>Cut from {s.whole.name}</span><Button onclick={() => s.putBack()}>Put back together</Button></div>{/if}
           <Button icon={Split} onclick={() => { open = ''; void s.part() }}>Separate</Button>
@@ -164,28 +165,28 @@
 </main>
 
 <style>
-  main { position: relative; height: 100%; overflow: hidden; background: linear-gradient(var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px, var(--mat); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+  main { position: relative; height: 100%; overflow: hidden; background: var(--top); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
   .table { position: absolute; inset: 0; touch-action: none }
   .stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none }
-  .ink { position: absolute; pointer-events: none }
+  .ink, .page { position: absolute; pointer-events: none }
   .tools { position: absolute; left: 12px; top: 50%; transform: translateY(-50%) }
   .left { position: absolute; left: 12px; top: 12px } .right { position: absolute; right: 12px; top: 12px }
   .dock { position: absolute; right: 12px; top: 12px; bottom: 12px; width: calc(var(--dock) - 12px); display: grid; align-items: start; z-index: 2 } .low .dock { left: 12px; top: auto; width: auto; max-height: calc(var(--foot) - 12px); height: calc(var(--foot) - 12px) }
   .docked:not(.low) .right { right: calc(var(--dock) + 12px) } .docked:not(.low) .modes, .docked:not(.low) .says { left: calc((100% - var(--dock)) / 2) }
-  .low.docked .modes { bottom: calc(var(--foot) + 12px) } .low.docked .tools { top: calc((100% - var(--foot)) / 2) } .low.docked.narrow .tools { top: auto; bottom: calc(var(--foot) + 72px) }
+  .low.docked .modes { bottom: calc(var(--foot) + 18px) } .low.docked .tools { top: calc((100% - var(--foot)) / 2) } .low.docked.narrow .modes { bottom: calc(var(--foot) + 82px) } .low.docked.narrow .tools { top: auto; bottom: calc(var(--foot) + 8px) }
   .low.docked .walk { display: none }
-  .walk { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px } .air { width: 190px; padding: 3px 14px; border-radius: calc(var(--round) + 3px); background: var(--card); box-shadow: var(--lift) }
-  .whole { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px 10px; color: var(--soft) } .whole img { width: 52px; height: 52px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper) } .whole :global(button) { grid-column: 1 / -1; color: var(--ink) }
-  .open { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 14px; border-radius: calc(var(--round) + 3px); background: var(--card); box-shadow: var(--lift) }
-  .modes { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px }
-  .slip { position: absolute; right: 12px; top: 78px; width: 264px; max-height: calc(100% - 170px); display: grid }
-  .narrow .tools { top: auto; bottom: 72px; left: 50%; transform: translateX(-50%) }
-  .narrow .open { bottom: 168px } .narrow .modes { bottom: 10px } .narrow .walk { position: absolute; bottom: 124px; width: 100vw }
+  .walk { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px } .air { width: 200px; padding: 3px 14px; border-radius: var(--corner); background: var(--grain), var(--card); color: var(--ink); box-shadow: var(--lift) }
+  .whole { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px 10px; color: var(--soft) } .whole img { width: 52px; height: 52px; border-radius: 2px; box-shadow: var(--rest); background: var(--paper) } .whole :global(button) { grid-column: 1 / -1; color: var(--ink) }
+  .open { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: var(--corner); background: var(--grain), var(--card); color: var(--ink); box-shadow: var(--lift) }
+  .modes { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px }
+  .slip { position: absolute; right: 12px; top: 78px; width: 264px; max-height: calc(100% - 170px); display: grid; grid-template-rows: minmax(0, 1fr); align-items: start }
+  .narrow .tools { top: auto; bottom: 10px; left: 50%; transform: translateX(-50%) }
+  .narrow .modes { bottom: 82px } .narrow .walk { position: absolute; bottom: calc(100% + 8px); width: 100vw }
   @media (min-width: 1000px) { main:not(.docked) .walk > :global(*) { position: absolute; left: calc(100% + 10px); bottom: 3px } main:not(.docked) .walk > .air { left: auto; right: calc(100% + 10px) } } /* beside, so it never covers the feet */
   .narrow .slip { right: 10px; left: 10px; width: auto; top: auto; bottom: 134px; max-height: 45% }
-  .colour { width: var(--touch); height: var(--touch); padding: 9px; border: 0; border-radius: var(--round); background: none; cursor: pointer } .colour:hover { background: var(--hover) }
-  .colour span { display: block; height: 100%; border-radius: 50%; border: 2px solid var(--line) }
-  .file { width: var(--touch); height: var(--touch); display: grid; place-items: center; border-radius: var(--round); cursor: pointer; position: relative } .file:hover { background: var(--hover) }
+  .colour { width: var(--touch); height: var(--touch); padding: 9px; border: 0; border-radius: var(--round); background: none; cursor: pointer } .colour:hover { background: color-mix(in srgb, currentColor, transparent 88%) }
+  .colour span { display: block; height: 100%; border-radius: 50%; border: 2px solid var(--card); box-shadow: var(--rest) }
+  .file { width: var(--touch); height: var(--touch); display: grid; place-items: center; border-radius: var(--round); cursor: pointer; position: relative } .file:hover { background: color-mix(in srgb, currentColor, transparent 88%) }
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0 } .file:focus-within { outline: 3px solid var(--pin) }
   .crayons { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center }
   .quiet { margin: 0; font-size: var(--text-small); color: var(--soft) }
@@ -193,7 +194,7 @@
   details :global(> * + *) { margin-top: 8px } details :global(> button) { width: 100% }
   summary { min-height: var(--touch); display: flex; align-items: center; cursor: pointer; color: var(--soft) } summary::after { content: '▾'; margin-left: 6px } details[open] summary::after { content: '▴' }
   details p { margin-bottom: 0; font-size: var(--text-small); color: var(--soft) }
-  .says { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); margin: 0; max-width: min(440px, calc(100% - 250px)); padding: 10px 16px; border-radius: var(--round); background: var(--ink); color: var(--card); text-align: center; pointer-events: none } .says:empty { display: none }
+  .says { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); margin: 0; max-width: min(440px, calc(100% - 250px)); padding: 10px 16px; border-radius: var(--corner); background: var(--grain), var(--card); color: var(--ink); box-shadow: var(--lift); text-align: center; pointer-events: none } .says:empty { display: none }
   .narrow .says { top: 74px; max-width: calc(100% - 24px); width: max-content }
   .dock { grid-template-rows: minmax(0, 1fr) } .dock :global(> section) { align-self: start } .low .dock :global(> section) { height: 100% }
 </style>

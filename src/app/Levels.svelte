@@ -1,0 +1,66 @@
+<script lang="ts">
+  import Eraser from '@lucide/svelte/icons/eraser'
+  import Paintbrush from '@lucide/svelte/icons/paintbrush'
+  import Pencil from '@lucide/svelte/icons/pencil'
+  import Scissors from '@lucide/svelte/icons/scissors'
+  import { swaps, type Kind } from '../core/kind.ts'
+  import Bar from '../ui/Bar.svelte'
+  import Button from '../ui/Button.svelte'
+  import Card from '../ui/Card.svelte'
+  import Segments from '../ui/Segments.svelte'
+  import Slider from '../ui/Slider.svelte'
+  import Swatch from '../ui/Swatch.svelte'
+  import Tile from '../ui/Tile.svelte'
+  import Tool from '../ui/Tool.svelte'
+  import { CRAYONS } from './crayons.ts'
+  import garments from './guide-garments.json'
+  import { LEVELS } from './guide.ts'
+  /** A picture of the four levels that can be walked through, with three sample garments. Nothing here draws. */
+  let { cloths }: { cloths: { id: string; name: string; src: string }[] } = $props()
+  const TOOLS = [['Pen', Pencil], ['Crayon', Paintbrush], ['Eraser', Eraser], ['Scissors', Scissors]] as const, HALVES = ['Upper part', 'Lower part'] as const, src = (id: string) => `${import.meta.env.BASE_URL}guide/${id}.webp`
+  let level = $state<(typeof LEVELS)[number]['id']>('outfit'), tool = $state('Pen'), size = $state(35), worn = $state(['dress']), chosen = $state('dress'), half = $state(1), made = $state<Record<string, string>>({}), as = $state<'drawing' | 'pattern'>('drawing')
+  const here = $derived(LEVELS.find((l) => l.id === level)!), draws = $derived(level === 'garment' || level === 'print'), g = $derived(garments.find((x) => x.id === chosen)!), key = $derived(chosen + half), mid = (b: number[]) => (b[1] * 1.3 + b[3]) / 2.3
+  const zoom = $derived.by(() => { if (level === 'outfit') return ''; const [x0, y0, x1, y1] = g.box, k = Math.min(2, 660 / (x1 - x0), 960 / (y1 - y0)); return `scale(${k}) translate(${360 / k - (x0 + x1) / 2}px, ${540 / k - (y0 + y1) / 2}px)` })
+  /** the garment laid out as pattern paper */
+  const flat = $derived.by(() => { const [x0, y0, x1, y1] = g.box; return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, h: y1 - y0, k: Math.min(268 / (x1 - x0), 800 / (y1 - y0)) } })
+  function wear(id: string) { worn = worn.includes(id) ? worn.filter((x) => x !== id) : [...worn.filter((x) => !swaps(id as Kind).includes(x as Kind)), id]; if (worn.length && !worn.includes(chosen)) chosen = worn.at(-1)! }
+  function into(id: string) { chosen = id; level = 'garment' }
+  function pick(l: typeof level) { if (l !== 'outfit' && !worn.length) worn = [chosen]; level = l }
+</script>
+
+<div class="levels">
+  <Segments label="Level" options={LEVELS} value={level} onpick={pick} />
+  <p><b>{here.name}.</b> {here.text}</p>
+  <div class={{ bench: true, draws }}>
+    {#if draws}<Bar label="Example tools for drawing">{#each TOOLS as [id, icon] (id)}{#if level !== 'print' || id !== 'Scissors'}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/if}{/each}</Bar>{/if}
+    <svg class="leaf {level}" viewBox={level === 'print' ? '0 0 300 300' : '0 0 720 1080'} role="img" aria-label="The page at this level">
+      {#if level === 'print'}{const n = $derived(40 + size * 1.6)}<defs><pattern id="rep" width={n} height={n} patternUnits="userSpaceOnUse"><g transform="scale({n / 100})"><path d="M22 58 Q20 18 34 38 Q46 8 54 38 Q68 18 66 58 Q44 78 22 58Z" fill={CRAYONS[3][1]} /><path d="M44 68 V94 M44 86 Q60 84 66 72" fill="none" stroke={CRAYONS[7][1]} stroke-width="6" stroke-linecap="round" /></g></pattern></defs><rect width="300" height="300" fill="url(#rep)" /><rect class="one" width={n} height={n} />
+      {:else if level === 'garment' && as === 'pattern'}{#each ['Front', 'Back'] as n, i (n)}<g transform="translate({190 + i * 340} 500) scale({flat.k}) translate({-flat.x} {-flat.y})"><path class="allow" d={g.d} /><path class="piece" d={g.d} /><path class="grain" d="M360 {flat.y - flat.h * 0.14} v{flat.h * 0.36} m-9 -14 l9 14 l9 -14" /></g><text x={190 + i * 340} y={500 + (flat.h * flat.k) / 2 + 74}>{n}</text>{/each}
+      {:else}<g class="view" style:transform={zoom}><image href={src('figure')} width="720" height="1080" />
+        {#each worn as id (id)}{const w = $derived(garments.find((x) => x.id === id)!)}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <g class={{ far: level !== 'outfit' && id !== chosen }} onclick={() => into(id)}><image href={src(id)} width="720" height="1080" />
+            {#each HALVES as h, i (h)}{#if made[id + i]}<clipPath id="c{id}{i}"><rect x="0" width="720" y={i ? mid(w.box) : 0} height={i ? 1080 : mid(w.box)} /></clipPath><pattern id="p{id}{i}" width="96" height="60" patternUnits="userSpaceOnUse"><image href={made[id + i]} width="96" height="60" /></pattern><path class="dye" d={w.d} fill="url(#p{id}{i})" clip-path="url(#c{id}{i})" />{/if}{/each}</g>{/each}
+        {#if level === 'garment'}<path class="around" d={g.d} />{/if}
+        {#if level === 'part'}<clipPath id="half"><rect x="0" width="720" y={half ? mid(g.box) : 0} height={half ? 1080 : mid(g.box)} /></clipPath><clipPath id="rest"><rect x="0" width="720" y={half ? 0 : mid(g.box)} height={half ? mid(g.box) : 1080} /></clipPath><path class="veil" d={g.d} clip-path="url(#rest)" /><path class="around" d={g.d} clip-path="url(#half)" />{/if}</g>{/if}
+    </svg>
+    <div class="side">
+      {#if level === 'outfit'}<Card title="Wardrobe" onclose={() => {}}><div class="two">{#each garments as x (x.id)}<Tile name={x.name} image={src(x.id + '-small')} on={worn.includes(x.id)} onclick={() => wear(x.id)} />{/each}</div>{#each worn as id (id)}<Button onclick={() => into(id)}>Go into {garments.find((x) => x.id === id)!.name}</Button>{/each}</Card>
+      {:else if level === 'garment'}<Card yours title={g.name} onclose={() => (level = 'outfit')}><Segments flat label="See it as" options={[{ id: 'drawing', name: 'Drawing' }, { id: 'pattern', name: 'Pattern' }]} value={as} onpick={(x) => (as = x)} /><p>Go into a part</p>{#each HALVES as h, i (h)}<Button onclick={() => { half = i; level = 'part' }}>{h}</Button>{/each}<Button main onclick={() => (level = 'outfit')}>Back to the outfit</Button></Card>
+      {:else if level === 'part'}<Card title="{HALVES[half]} of {g.name}" onclose={() => (level = 'garment')}><div class="three">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={(made[key] ?? cloths[0].src) === m.src} onclick={() => (made[key] = m.src)} />{/each}</div><Button onclick={() => (level = 'print')}>Draw a print for it</Button></Card>
+      {:else}<Card yours title="Tulips" onclose={() => (level = 'part')}><Slider label="Size" min={0} max={100} value={size} onchange={(v) => (size = v)} /><Button main onclick={() => (level = 'part')}>Back to the part</Button></Card>{/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  .levels { display: grid; gap: 14px; justify-items: start; margin: 18px 0 6px } p { margin: 0; max-width: 66ch; font-size: 16px; line-height: 1.5; min-height: 3em }
+  .bench { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 26px; align-items: center; justify-items: center; padding: 26px; border-radius: var(--round); background: var(--top) } .draws { grid-template-columns: auto minmax(0, 1fr) 264px }
+  .leaf { width: 100%; max-width: 320px; overflow: hidden } .print { max-width: 400px }
+  .view { transition: transform .25s } .view g { cursor: pointer } .far { opacity: .22 }
+  .around, .one { fill: none; stroke: var(--pin); stroke-width: 4; stroke-dasharray: 13 10; pointer-events: none } .one { stroke-width: 1.5; stroke-dasharray: 5 4 }
+  .allow { fill: var(--leaf); stroke: var(--leaf); stroke-width: 34; stroke-linejoin: round; filter: drop-shadow(1px 2px 2px var(--shade)) } .piece { fill: none; stroke: var(--guide); stroke-width: 4 } .grain { fill: none; stroke: var(--guide); stroke-width: 3 } text { font: 500 34px var(--hand); text-anchor: middle; fill: #1c2547 }
+  .veil { fill: var(--paper); opacity: .72; pointer-events: none } .dye { mix-blend-mode: multiply }
+  .side { width: 100%; min-height: 330px; display: grid; align-content: center } .side p { min-height: 0 } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px } .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  @media (max-width: 760px) { .bench { grid-template-columns: minmax(0, 1fr); padding: 18px } .draws { grid-template-columns: auto minmax(0, 1fr) } .side { grid-column: 1 / -1 } }
+</style>

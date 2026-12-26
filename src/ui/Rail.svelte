@@ -8,8 +8,8 @@
 </div>
 
 <style>
-  div { display: flex; flex-direction: column; gap: 3px; overflow: auto; scrollbar-width: none } .flat { flex-direction: row }
-  button { flex: none; min-height: var(--touch); padding: 0 12px; border: 0; border-radius: var(--round); background: none; text-align: left; white-space: nowrap; cursor: pointer }
+  div { display: flex; flex-direction: column; gap: 4px; overflow: auto; scrollbar-width: none } .flat { flex-direction: row }
+  button { flex: none; min-height: var(--touch); padding: 0 12px; border: 0; border-left: 4px solid transparent; border-radius: var(--corner); background: var(--tab); color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer }
   button:hover:not([aria-pressed='true']) { background: var(--hover) }
-  button[aria-pressed='true'] { background: var(--ink); color: var(--card) }
+  button[aria-pressed='true'] { background: var(--held); border-left-color: var(--pin); box-shadow: var(--rest); font-weight: 600 }
 </style>

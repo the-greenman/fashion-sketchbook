@@ -25,7 +25,7 @@ photo ─ flatten ───┘        │                ▲
 | `src/ui` | Components and tokens. No knowledge of clothes. | itself |
 | `src/app` | `studio.svelte.ts` and `photo-import.svelte.ts` hold behaviour with no markup; `.svelte` files hold markup with no behaviour | all |
 
-`tests/layers.test.ts` enforces the table, and that components take every colour from `src/ui/tokens.css`. Look changes start on `/styleguide.html`, which shows the real components.
+`tests/layers.test.ts` enforces the table, and that components take every colour from `src/ui/tokens.css`. The style and interaction guide is `/styleguide.html`: the real components, and numbered rules from `src/app/guide.ts`. A change of look or behaviour starts there. `src/core/touch.ts` decides what pen and fingers mean; so far only the guide's practice sheet uses it.
 
 Two interfaces are meant to be swapped: `ClothSim` (`src/core/sim.ts`) and `BookStore` (`src/core/store.ts`).
 

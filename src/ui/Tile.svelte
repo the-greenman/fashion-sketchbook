@@ -1,18 +1,17 @@
 <script lang="ts">
-  import Check from '@lucide/svelte/icons/check'
-  /** A drawing on a shelf. Always on paper, so its colours are true. */
+  /** A drawing on a shelf: a small sheet, pinned when it is worn. Always on paper, so its colours are true. */
   let { name, image, on = false, tall = false, onclick }: { name: string; image: string; on?: boolean; tall?: boolean; onclick: () => void } = $props()
 </script>
 
 <button type="button" aria-pressed={on} aria-label={name} class={{ tall }} {onclick}>
-  <span><img src={image} alt="" />{#if on}<i><Check size={16} strokeWidth={3} /></i>{/if}</span>{name}
+  <span><img src={image} alt="" />{#if on}<i class="pin"></i>{/if}</span>{name}
 </button>
 
 <style>
-  button { display: grid; grid-template-rows: auto auto; gap: 4px; padding: 0; border: 0; background: none; font-size: var(--text-small); line-height: 1.2; cursor: pointer }
-  span { position: relative; aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--round); background: var(--paper); overflow: hidden } .tall span { aspect-ratio: 2 / 3 }
+  button { display: grid; grid-template-rows: auto auto; gap: 6px; padding: 0; border: 0; background: none; font: 500 14px/1.2 var(--hand); cursor: pointer }
+  span { position: relative; aspect-ratio: 1; border-radius: 2px; background: var(--paper); box-shadow: var(--rest); transition: box-shadow .18s, translate .18s } .tall span { aspect-ratio: 2 / 3 }
   img { width: 100%; height: 100%; object-fit: contain; display: block }
-  i { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--pin); color: var(--on-pin) }
-  button:hover span { border-color: var(--pin) }
-  button[aria-pressed='true'] span { outline: 3px solid var(--pin); outline-offset: -1px }
+  .pin { top: 5px; left: calc(50% - 8px); width: 17px; height: 17px }
+  button:hover span, button[aria-pressed='true'] span { translate: 0 -2px; box-shadow: var(--lift) }
+  button[aria-pressed='true'] span { outline: 2px solid var(--pin) }
 </style>

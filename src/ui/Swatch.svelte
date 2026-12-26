@@ -1,16 +1,19 @@
 <script lang="ts">
-  /** A cut of cloth, or a crayon. Picture and name together, so colour is never the only sign. */
+  const SCRIBBLE = 'M6 11 L28 5 L8 19 L32 11 L10 28 L32 21 L23 29'
+  /** A cut of cloth, or a scribble of crayon. Picture and name together, so colour is never the only sign. */
   let { name, color, image, on = false, bare = false, onclick }: { name: string; color?: string; image?: string; on?: boolean; bare?: boolean; onclick: () => void } = $props()
 </script>
 
-<button type="button" aria-pressed={on} aria-label={name} title={name} class={{ bare }} {onclick}>
-  <span style:background-color={color} style:background-image={image && `url(${image})`}></span>{#if !bare}{name}{/if}
+<button type="button" aria-pressed={on} aria-label={name} title={name} {onclick}>
+  {#if bare}<svg viewBox="0 0 38 34" aria-hidden="true"><path class="under" d={SCRIBBLE} /><path d={SCRIBBLE} stroke={color} stroke-width="7" /></svg>
+  {:else}<b><span style:display="block" style:background-color={color} style:background-image={image && `url(${image})`}></span></b>{name}{/if}{#if on}<i class="pin"></i>{/if}
 </button>
 
 <style>
-  button { display: grid; gap: 4px; justify-items: center; padding: 4px; border: 0; border-radius: var(--round); background: none; font-size: var(--text-small); line-height: 1.15; cursor: pointer }
-  span { width: 100%; height: 44px; min-width: 40px; border-radius: 10px; border: 1px solid var(--line); background-size: cover }
-  .bare { padding: 5px } .bare span { width: 34px; height: 34px; min-width: 0; border-radius: 50% }
-  button:hover { background: var(--hover) }
-  button[aria-pressed='true'] span { outline: 3px solid var(--pin); outline-offset: 1px }
+  button { position: relative; display: grid; gap: 4px; justify-items: center; padding: 5px; border: 0; border-radius: var(--corner); background: none; font-size: var(--text-small); line-height: 1.15; cursor: pointer }
+  span { width: 100%; height: 46px; min-width: 40px; background-size: cover; mask: var(--pinked) } /* cut with pinking shears */
+  b { width: 100%; font-weight: 400; filter: drop-shadow(0 1px 1px var(--shade)) }
+  svg { width: 38px; height: 34px; display: block; fill: none; stroke-linecap: round; stroke-linejoin: round } .under { stroke: var(--line); stroke-width: 9 }
+  button:hover { background: var(--hover) } .pin { top: 0; right: 2px }
+  button[aria-pressed='true'] { background: var(--hover) }
 </style>

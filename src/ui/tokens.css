@@ -1,21 +1,52 @@
 @import '@fontsource-variable/outfit';
-/* The workroom: a blue cutting mat, white paper, pencil lines, one red pin. Every colour and size in the app is one of these. */
+@import '@fontsource-variable/shantell-sans';
+/*
+ * The worktop. Every colour, size and texture in the app is one of these, and each material means one thing:
+ * paper is drawn on and read, cloth holds tools, thread says things belong together, the red pin marks what is chosen.
+ * Light comes from the top left.
+ */
 :root {
-  --mat: #23407f; --mat-line: #3a5798; --on-mat: #ffffff;
-  --paper: #ffffff; --card: #ffffff; --ink: #1c2547; --soft: #59638a; --line: #ced5ea; --hover: #edf1fc;
+  --mat: #2a4a86; --mat-line: #46659f; --mat-far: #1f3a6e; --on-mat: #ffffff;
+  --paper: #ffffff; --leaf: #f4f3ee; --card: #fdfdfb; --edge: #b9bed0; --ink: #1c2547; --soft: #535c80; --line: #c3c9dc; --hover: #e9edf8;
+  --cloth: #ddd8cb; --cloth-ink: #262c47; --thread: #837c69; --tab: #e6dfcd; --held: #fdfdfb;
   --guide: #8ba2e2; --pin: #d6335c; --on-pin: #ffffff;
-  --round: 14px; --touch: 44px; --gap: 8px;
-  --lift: 0 1px 2px rgb(10 20 60 / .25), 0 8px 24px rgb(10 20 60 / .22);
+  --round: 9px; --corner: 4px; --touch: 44px; --gap: 8px;
+  --rest: 0 1px 1px rgb(10 20 60 / .28), 0 2px 4px rgb(10 20 60 / .16);
+  --lift: 1px 2px 2px rgb(10 20 60 / .24), 4px 10px 22px rgb(10 20 60 / .26);
+  --shade: rgb(10 20 60 / .3); --press: inset 0 2px 4px rgb(10 20 60 / .22);
   --text: 15px; --text-small: 13px;
-  font: 400 var(--text)/1.4 'Outfit Variable', system-ui, sans-serif; color: var(--ink); color-scheme: light;
+  --print: 'Outfit Variable', system-ui, sans-serif; --hand: 'Shantell Sans Variable', 'Outfit Variable', system-ui, sans-serif;
+  /* textures: still pictures, drawn once, faint enough that nobody has to look past them */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .12 0 0 0 0 .3 0 0 0 .17 -.05'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  --weave: repeating-linear-gradient(0deg, rgb(40 40 70 / .1) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(255 255 255 / .28) 0 1px, transparent 1px 3px);
+  --weave-fine: repeating-linear-gradient(0deg, rgb(0 0 0 / .16) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(255 255 255 / .07) 0 1px, transparent 1px 3px);
+  --pinked: conic-gradient(from 135deg at top, transparent, black 1deg 89deg, transparent 90deg) top / 9px 51% repeat-x, conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) bottom / 9px 51% repeat-x;
+  --pin-head: radial-gradient(circle at 34% 30%, rgb(255 255 255 / .85) 0 8%, transparent 26%), radial-gradient(circle at 40% 36%, var(--pin) 45%, color-mix(in srgb, var(--pin), black 35%));
+  --top: linear-gradient(var(--mat-line) 1px, transparent 1px) 0 0 / 120px 120px, linear-gradient(90deg, var(--mat-line) 1px, transparent 1px) 0 0 / 120px 120px, linear-gradient(color-mix(in srgb, var(--mat-line), transparent 62%) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, color-mix(in srgb, var(--mat-line), transparent 62%) 1px, transparent 1px) 0 0 / 24px 24px, var(--grain), var(--mat);
+  font: 400 var(--text)/1.4 var(--print); color: var(--ink); color-scheme: light;
 }
-/* At night the room goes dark; the paper stays paper, or colours would lie. */
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --mat: #111b38; --mat-line: #1f2d57; --card: #202b50; --ink: #eef1fc; --soft: #aab5dc; --line: #3b4877; --hover: #2d3a68; --pin: #f0577c; --on-pin: #1a0a10; color-scheme: dark } }
-:root[data-theme='dark'] { --mat: #111b38; --mat-line: #1f2d57; --card: #202b50; --ink: #eef1fc; --soft: #aab5dc; --line: #3b4877; --hover: #2d3a68; --pin: #f0577c; --on-pin: #1a0a10; color-scheme: dark }
+:root[data-top='felt'] {
+  --mat: #6c7688; --mat-line: #8b94a5; --mat-far: #596274;
+  --top: var(--fibre), var(--grain), var(--mat);
+  --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09 .12' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root[data-top='wood'] {
+  --mat: #a5714a; --mat-line: #7f5231; --mat-far: #8a5b39;
+  --top: var(--fibre), var(--mat);
+  --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='420'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .11' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .1 0 0 0 0 .04 0 0 0 1.5 -.5'/%3E%3C/filter%3E%3Crect width='900' height='420' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* At night the lamp goes down: worktop, slips and cloth darken. The paper drawn on stays white, or colours would lie. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --mat: #14213f; --mat-line: #263864; --mat-far: #0e1830; --leaf: #c9ccda; --card: #232c4c; --edge: #0f1630; --ink: #eef1fc; --soft: #b0badd; --line: #46527f; --hover: #303b63; --weave: var(--weave-fine); --cloth: #3a4060; --cloth-ink: #eef1fc; --thread: #8d95b8; --tab: #2b345a; --held: #4b578a; --pin: #f0577c; --on-pin: #1a0a10; color-scheme: dark } :root:not([data-theme='light'])[data-top='felt'] { --mat: #2b303a; --mat-line: #414855 } :root:not([data-theme='light'])[data-top='wood'] { --mat: #3f2a1c; --mat-line: #5b3e2a } }
+:root[data-theme='dark'] { --mat: #14213f; --mat-line: #263864; --mat-far: #0e1830; --leaf: #c9ccda; --card: #232c4c; --edge: #0f1630; --ink: #eef1fc; --soft: #b0badd; --line: #46527f; --hover: #303b63; --weave: var(--weave-fine); --cloth: #3a4060; --cloth-ink: #eef1fc; --thread: #8d95b8; --tab: #2b345a; --held: #4b578a; --pin: #f0577c; --on-pin: #1a0a10; color-scheme: dark }
+:root[data-theme='dark'][data-top='felt'] { --mat: #2b303a; --mat-line: #414855 } :root[data-theme='dark'][data-top='wood'] { --mat: #3f2a1c; --mat-line: #5b3e2a }
 *, ::before, ::after { box-sizing: border-box; min-width: 0 }
 [hidden] { display: none !important }
 html, body { height: 100%; margin: 0 }
 body { background: var(--mat); overscroll-behavior: none }
 button, input { font: inherit; color: inherit }
 :focus-visible { outline: 3px solid var(--pin); outline-offset: 2px }
+/* A page of the notebook: the sheets beneath it show at the edges. */
+.leaf { background: var(--paper); box-shadow: 0 0 0 .5px var(--edge), 3px 2px 0 -.5px var(--leaf), 3px 2px 0 0 var(--edge), 6px 4px 0 -.5px var(--leaf), 6px 4px 0 0 var(--edge), 9px 14px 26px rgb(10 20 60 / .38) }
+/* The head of the pin. One mark for "chosen", wherever something is chosen. */
+.pin { position: absolute; width: 15px; height: 15px; border-radius: 50%; background: var(--pin-head); box-shadow: 2px 3px 3px rgb(10 20 60 / .4); pointer-events: none }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important } }

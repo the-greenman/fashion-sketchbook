@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^6.0.0",
+    "@fontsource-variable/shantell-sans": "^6.0.0",
     "@kninnug/constrainautor": "^4.1.0",
     "@lucide/svelte": "^1.96.0",
     "d3-contour": "^4.0.3",

@@ -7,5 +7,5 @@
 
 <style>
   label { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center }
-  select { min-height: var(--touch); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--round); background: var(--card); color: inherit; font: inherit; font-size: 16px }
+  select { min-height: var(--touch); padding: 0 10px; border: 1px solid var(--line); border-bottom: 3px solid var(--edge); border-radius: var(--corner); background: var(--card); color: inherit; font: inherit; font-size: 16px }
 </style>
