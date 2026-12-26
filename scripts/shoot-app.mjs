@@ -23,7 +23,7 @@ await Promise.all((process.argv.slice(3).length ? process.argv.slice(3) : Object
     await p.getByRole('button', { name: 'Turn', exact: true }).click(); await p.waitForFunction("window.studio.mode==='turn'"); log('sewn', await p.evaluate('window.studio.worn.map(w=>w.piece.name).join()')); await p.waitForTimeout(1500); await shot('3turn')
     await p.getByRole('button', { name: 'Walk', exact: true }).click(); await p.evaluate('window.studio.advance(150)'); await shot('4walk'); log('step ms', await p.evaluate('window.studio.stepMs.toFixed(1)'))
     await p.getByRole('button', { name: 'Page', exact: true }).click(); await p.keyboard.press('h'); await p.mouse.click(...at(0, 0.9)); await p.waitForTimeout(200); await shot('5card')
-    await p.getByRole('button', { name: 'Your drawings' }).click(); await p.waitForTimeout(300); await shot('6drawer')
+    await p.getByRole('button', { name: 'Wardrobe' }).click(); await p.waitForTimeout(300); await shot('6wardrobe')
     log('sideways scroll', await p.evaluate('document.documentElement.scrollWidth>innerWidth'))
   } catch (e) { log('STOP', e.message.split('\n')[0]); await shot('stop') }
   await p.close()

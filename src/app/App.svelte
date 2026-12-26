@@ -1,5 +1,4 @@
 <script lang="ts">
-  import BookOpen from '@lucide/svelte/icons/book-open'
   import Camera from '@lucide/svelte/icons/camera'
   import Copy from '@lucide/svelte/icons/copy'
   import Download from '@lucide/svelte/icons/download'
@@ -9,43 +8,51 @@
   import Pencil from '@lucide/svelte/icons/pencil'
   import Plus from '@lucide/svelte/icons/plus'
   import Scissors from '@lucide/svelte/icons/scissors'
+  import Shirt from '@lucide/svelte/icons/shirt'
+  import Split from '@lucide/svelte/icons/ungroup'
   import Undo from '@lucide/svelte/icons/undo-2'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { fetchBody } from '../adapters/figure-gltf.ts'
   import { saveFile } from '../adapters/save-file.ts'
   import { idbStore } from '../adapters/store-idb.ts'
   import { memoryStore } from '../core/store.ts'
-  import type { Book, Finish } from '../core/book.ts'
+  import { parseBook } from '../core/book.ts'
   import { PAGE } from '../core/figure.ts'
-  import { sheet, weave } from '../stage/ink.ts'
+  import { KINDS } from '../core/kind.ts'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
   import Card from '../ui/Card.svelte'
+  import Pick from '../ui/Pick.svelte'
   import Segments from '../ui/Segments.svelte'
   import Slider from '../ui/Slider.svelte'
   import Swatch from '../ui/Swatch.svelte'
   import Tool from '../ui/Tool.svelte'
-  import Drawings from './Drawings.svelte'
+  import ClothPicker from './ClothPicker.svelte'
+  import { CRAYONS } from './crayons.ts'
+  import Parting from './Parting.svelte'
   import PhotoFit from './PhotoFit.svelte'
   import { PhotoImport } from './photo-import.svelte.ts'
+  import Wardrobe from './Wardrobe.svelte'
   import { GAITS, Studio, type Gait, type Mode, type Tool as ToolId } from './studio.svelte.ts'
 
   let host: HTMLElement, stageEl: HTMLCanvasElement, inkEl: HTMLCanvasElement
   let studio = $state.raw<Studio>(), error = $state('')
-  let open = $state<'' | 'colours' | 'drawings' | 'export'>(''), photo = $state.raw<PhotoImport>()
-  let rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false)
+  let open = $state<'' | 'colours' | 'wardrobe' | 'export'>(''), photo = $state.raw<PhotoImport>()
+  let rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false), low = $state(false)
+  // the wardrobe and the parting card dock beside the page, or under it when the screen is tall, so the figure is never covered
+  const docked = $derived(open === 'wardrobe' || !!studio?.parting)
 
-  const CRAYONS: [string, string][] = [['Navy', '#24305e'], ['Black', '#1b1b1f'], ['White', '#ffffff'], ['Red', '#d8352f'], ['Orange', '#ee8420'], ['Yellow', '#f8da2c'], ['Leaf', '#5cc02f'], ['Pine', '#1f7a43'], ['Sky', '#4fb4dc'], ['Blue', '#2f55c4'], ['Violet', '#7a46b8'], ['Pink', '#ef79a8'], ['Brown', '#85512f']]
   const TOOLS: { id: ToolId; name: string; icon: typeof Pencil }[] = [{ id: 'pen', name: 'Pen', icon: Pencil }, { id: 'crayon', name: 'Crayon', icon: Paintbrush }, { id: 'eraser', name: 'Eraser', icon: Eraser }, { id: 'scissors', name: 'Scissors', icon: Scissors }, { id: 'hand', name: 'Hand: choose and move', icon: Hand }]
   const MODES: { id: Mode; name: string }[] = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }]
-  const FINISHES: { id: Finish; name: string }[] = [{ id: 'drawn', name: 'Pencil' }, { id: 'smooth', name: 'Smooth' }, { id: 'plain', name: 'Plain' }]
   const STEPS = (Object.keys(GAITS) as Gait[]).map((id) => ({ id, name: GAITS[id] }))
 
+  const DOCK = 392, FOOT = $derived(studio?.parting && !narrow ? 262 : 440)
+  $effect(() => { void docked; if (studio?.croquis) untrack(layout) })
   function layout() {
-    const W = host.clientWidth, H = host.clientHeight; narrow = W < 700
-    const pad = narrow ? { t: 62, b: 128, s: 10 } : { t: 16, b: 80, s: 80 }
-    const h = Math.min(H - pad.t - pad.b, ((W - 2 * pad.s) * PAGE.h) / PAGE.w), w = (h * PAGE.w) / PAGE.h
-    rect = { x: (W - w) / 2, y: pad.t + (H - pad.t - pad.b - h) / 2, w, h }; studio?.layout(W, H, rect)
+    const W = host.clientWidth, H = host.clientHeight; narrow = W < 700; low = W < 1000 && H > W
+    const pad = narrow ? { t: 62, b: 128, s: 10 } : { t: 16, b: 80, s: 80 }, side = docked && !low ? DOCK : 0, foot = docked && low ? FOOT : 0
+    const h = Math.min(H - foot - pad.t - pad.b, ((W - side - 2 * pad.s) * PAGE.h) / PAGE.w), w = (h * PAGE.w) / PAGE.h
+    rect = { x: (W - side - w) / 2, y: pad.t + (H - foot - pad.t - pad.b - h) / 2, w, h }; studio?.layout(W, H, rect)
   }
   onMount(() => {
     const watch = new ResizeObserver(layout)
@@ -53,9 +60,9 @@
       const body = await fetchBody(import.meta.env.BASE_URL + 'body.glb')
       const store = await idbStore().catch(memoryStore), first = await store.load().catch(() => undefined)
       const s = new Studio(stageEl, inkEl, body, store); studio = s; layout()
-      const sample = first || location.search === '?empty' ? undefined : await fetch(import.meta.env.BASE_URL + 'sample-book.json').then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined) as { book: Book; ink: Record<string, string> } | undefined
+      const sample = first || location.search === '?empty' ? undefined : await fetch(import.meta.env.BASE_URL + 'sample-book.json').then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined) as { book: unknown; ink: Record<string, string> } | undefined
       if (sample) for (const [id, url] of Object.entries(sample.ink)) await store.putInk(id, await (await fetch(import.meta.env.BASE_URL + url)).blob())
-      await s.open(first ?? sample?.book); watch.observe(host); Object.assign(window, { studio: s })
+      await s.open(first ?? (sample && parseBook(sample.book))); watch.observe(host); Object.assign(window, { studio: s })
     })().catch((e) => (error = `The sketchbook could not open: ${e.message}`))
     return () => watch.disconnect()
   })
@@ -76,8 +83,6 @@
       if (kind === 'glb') await saveFile(`${name}.glb`, await studio.model())
     } catch (e) { studio.say(e instanceof Error ? e.message : 'The file was not saved.') }
   }
-  const look = new Map<string, string>()
-  function swatch(m: { id: string; color: string; weave: Parameters<typeof weave>[1]['weave'] }) { let u = look.get(m.id); if (!u) { const c = sheet(undefined, 96, 60); weave(c.getContext('2d')!, m, 96, 60, 20); look.set(m.id, (u = c.toDataURL())) } return u }
   function keys(e: KeyboardEvent) {
     if (!studio || photo || (e.target as HTMLElement).matches?.('input')) return
     if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); studio.undo(); return }
@@ -86,7 +91,7 @@
 </script>
 
 <svelte:window onkeydown={keys} />
-<main bind:this={host} class={{ narrow }}>
+<main bind:this={host} class={{ narrow, low, docked }} style:--dock="{DOCK}px" style:--foot="{FOOT}px">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="table" onpointerdowncapture={down} onpointermove={move} onpointerup={() => studio?.up()} onpointercancel={() => studio?.up()} style:cursor={studio?.tool === 'hand' ? 'grab' : 'crosshair'}>
     <canvas class="stage" bind:this={stageEl} aria-label="The figure"></canvas>
@@ -102,7 +107,7 @@
     </Bar></div>
 
     <div class="left"><Bar label="Sketchbook" flat>
-      <Tool icon={BookOpen} label="Your drawings" on={open === 'drawings'} onclick={() => (open = open === 'drawings' ? '' : 'drawings')} />
+      <Tool icon={Shirt} label="Wardrobe" on={open === 'wardrobe'} onclick={() => { s.stopParting(); open = open === 'wardrobe' ? '' : 'wardrobe' }} />
       <Tool icon={Plus} label="New page" onclick={() => s.newPage()} />
     </Bar></div>
     <div class="right"><Bar label="In and out" flat>
@@ -111,7 +116,8 @@
     </Bar></div>
 
     <div class="modes">
-      {#if s.mode === 'walk'}<Segments label="How it moves" options={STEPS} value={s.gait} onpick={(g) => s.setGait(g)} />{/if}
+      {#if s.mode === 'walk'}<div class="walk"><Segments label="How it moves" options={STEPS} value={s.gait} onpick={(g) => s.setGait(g)} />
+        {#if s.gait === 'stroll' || s.gait === 'walk'}<div class="air"><Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(v) => s.setAir(v / 100)} /></div>{/if}</div>{/if}
       <Segments big label="Page, turn or walk" options={MODES} value={s.mode} onpick={(m) => s.setMode(m)} />
     </div>
 
@@ -126,15 +132,17 @@
         <Card title="Save" onclose={() => (open = '')}>
           <Button onclick={() => take('png')}>Picture (PNG)</Button>
           <Button onclick={() => take('glb')}>3D model (GLB)</Button>
+          {#if s.mode !== 'page'}<p class="quiet">This device: {s.speed}</p>{/if}
         </Card>
-      {:else if s.current && open !== 'drawings'}
+      {:else if s.current && !docked}
         {const c = $derived(s.current)}
         <Card title={c.piece.name} onclose={() => (s.selected = undefined)}>
-          <div class="cloths">{#each s.book.materials as m (m.id)}<Swatch name={m.name} image={swatch(m)} on={c.material.id === m.id} onclick={() => s.dress({ material: m.id })} />{/each}</div>
-          <Segments flat label="How the drawing shows on the cloth" options={FINISHES} value={c.finish} onpick={(finish) => s.dress({ finish })} />
+          <ClothPicker studio={s} />
+          <Button icon={Split} onclick={() => { open = ''; void s.part() }}>Separate</Button>
           <div class="row"><Button icon={Copy} onclick={() => s.pull(c.piece.id)}>Copy</Button><Button onclick={() => s.takeOff()}>Take off</Button></div>
           <details>
             <summary>More</summary>
+            <Pick label="This is" options={KINDS} value={c.piece.kind} onpick={(k) => s.setKind(k)} />
             <div class="row"><Button disabled={s.worn[0] === c} onclick={() => s.relayer(-1)}>Wear under</Button><Button disabled={s.worn.at(-1) === c} onclick={() => s.relayer(1)}>Wear over</Button></div>
             {#if s.mode === 'page'}<Button pressed={s.seams} onclick={() => { s.seams = !s.seams; if (s.seams) s.tool = 'hand' }}>Change seams</Button>
               {#if s.seams}<p>Stitches are sewn. Solid red is open, for the body to pass through. Tap a line to switch it.</p>{/if}{/if}
@@ -143,35 +151,41 @@
       {/if}
     </div>
 
-    {#if open === 'drawings'}<Drawings studio={s} onclose={() => (open = '')} />{/if}
+    {#if docked}<div class="dock">{#if s.parting}<Parting studio={s} />{:else}<Wardrobe studio={s} flat={low} onclose={() => (open = '')} />{/if}</div>{/if}
     <p class="says" role="status">{s.busy || s.says}</p>
     {#if photo}<PhotoFit {photo} onclose={() => (photo = undefined)} ondone={() => { const parts = photo!.lift(); photo = undefined; s.addPhoto(parts) }} />{/if}
   {:else}<p class="says" role="status">{error || 'Opening the sketchbook'}</p>{/if}
 </main>
 
 <style>
-  main { position: relative; height: 100%; overflow: hidden; background: linear-gradient(var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px, var(--mat); user-select: none; -webkit-user-select: none }
+  main { position: relative; height: 100%; overflow: hidden; background: linear-gradient(var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px, var(--mat); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
   .table { position: absolute; inset: 0; touch-action: none }
   .stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none }
   .ink { position: absolute; pointer-events: none }
   .tools { position: absolute; left: 12px; top: 50%; transform: translateY(-50%) }
   .left { position: absolute; left: 12px; top: 12px } .right { position: absolute; right: 12px; top: 12px }
+  .dock { position: absolute; right: 12px; top: 12px; bottom: 12px; width: calc(var(--dock) - 12px); display: grid; align-items: start; z-index: 2 } .low .dock { left: 12px; top: auto; width: auto; max-height: calc(var(--foot) - 12px); height: calc(var(--foot) - 12px) }
+  .docked:not(.low) .right { right: calc(var(--dock) + 12px) } .docked:not(.low) .modes, .docked:not(.low) .says { left: calc((100% - var(--dock)) / 2) }
+  .low.docked .modes { bottom: calc(var(--foot) + 12px) } .low.docked .tools { top: calc((100% - var(--foot)) / 2) } .low.docked.narrow .tools { top: auto; bottom: calc(var(--foot) + 72px) }
+  .low.docked .walk { display: none }
+  .walk { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px } .air { width: 190px; padding: 3px 14px; border-radius: calc(var(--round) + 3px); background: var(--card); box-shadow: var(--lift) }
   .modes { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px }
   .slip { position: absolute; right: 12px; top: 78px; width: 264px; max-height: calc(100% - 170px); display: grid }
   .narrow .tools { top: auto; bottom: 72px; left: 50%; transform: translateX(-50%) }
-  .narrow .modes { bottom: 10px } .narrow .modes :global(> :first-child:not(:last-child)) { position: absolute; bottom: 124px }
-  @media (min-width: 1000px) { .modes :global(> :first-child:not(:last-child)) { position: absolute; left: calc(100% + 10px); bottom: 3px } } /* beside, so it never covers the feet */
+  .narrow .modes { bottom: 10px } .narrow .walk { position: absolute; bottom: 124px; width: 100vw }
+  @media (min-width: 1000px) { main:not(.docked) .walk > :global(*) { position: absolute; left: calc(100% + 10px); bottom: 3px } main:not(.docked) .walk > .air { left: auto; right: calc(100% + 10px) } } /* beside, so it never covers the feet */
   .narrow .slip { right: 10px; left: 10px; width: auto; top: auto; bottom: 134px; max-height: 45% }
   .colour { width: var(--touch); height: var(--touch); padding: 9px; border: 0; border-radius: var(--round); background: none; cursor: pointer } .colour:hover { background: var(--hover) }
   .colour span { display: block; height: 100%; border-radius: 50%; border: 2px solid var(--line) }
   .file { width: var(--touch); height: var(--touch); display: grid; place-items: center; border-radius: var(--round); cursor: pointer; position: relative } .file:hover { background: var(--hover) }
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0 } .file:focus-within { outline: 3px solid var(--pin) }
   .crayons { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center }
-  .cloths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px }
+  .quiet { margin: 0; font-size: var(--text-small); color: var(--soft) }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
   details :global(> * + *) { margin-top: 8px } details :global(> button) { width: 100% }
   summary { min-height: var(--touch); display: flex; align-items: center; cursor: pointer; color: var(--soft) } summary::after { content: '▾'; margin-left: 6px } details[open] summary::after { content: '▴' }
   details p { margin-bottom: 0; font-size: var(--text-small); color: var(--soft) }
   .says { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); margin: 0; max-width: min(440px, calc(100% - 250px)); padding: 10px 16px; border-radius: var(--round); background: var(--ink); color: var(--card); text-align: center; pointer-events: none } .says:empty { display: none }
   .narrow .says { top: 74px; max-width: calc(100% - 24px); width: max-content }
+  .dock { grid-template-rows: minmax(0, 1fr) } .dock :global(> section) { align-self: start } .low .dock :global(> section) { height: 100% }
 </style>

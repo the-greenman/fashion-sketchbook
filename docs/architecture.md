@@ -34,12 +34,19 @@ Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
 | Thing | Is | Does not know |
 |---|---|---|
 | `Material` | colour, weave, and how it moves (weight, stretch, stiffness, life) | any shape |
-| `Piece` | outline, seam corrections, ink for front and back, the piece it came `from` | any material |
-| `Page` | what is worn, from the skin outwards: piece + material + finish | pixels |
+| `Piece` | what kind of garment it is, its outlines (boots have two), seam corrections, ink for front and back, the piece it came `from` | any material |
+| `Page` | what is worn, from the skin outwards: piece + material + finish + tint | pixels |
 
 - **The drawing is the source; the cloth is worked out from it.** `finish` says how much pencil the cloth keeps: `drawn`, `smooth` (the drawing's few colours as clean areas under the weave) or `plain`. It is a setting, not a second picture: change the drawing and the cloth follows. Nothing writes from cloth back to pencil.
 - Copying a piece copies the outline and shares the ink. Ink is never rewritten, only replaced, so a copy and its original part ways at the first new stroke. The same rule makes undo a list of earlier books.
-- Cutting makes new pieces with new outlines over the same ink. The original stays.
+- Cutting makes new pieces with new outlines over the same ink. The original stays, marked `apart`.
+- **Separating** (`src/core/separate.ts`) shares a drawing out between scribbles: each spot joins the scribble it is easiest to reach, and crossing a colour edge is dear. Each part gets its own ink, which carries on in its own colours a little way under whatever is worn over it.
+- `kind` orders layers, fills the wardrobe's shelves and says how a piece stays on: skirts and trousers hang from their top edge, shoes and socks follow the skin and are not simulated.
+- `parseBook` upgrades version 1 books, which had one outline and no kind.
+
+## Wind
+
+The solver works in a frame that makes only part of the figure's journey (`Walker.air`); the result is carried to where the figure is. So wind is a dial and not a force: at 0 the cloth never notices it is travelling, at 1 it feels all of it. The default, 0.2, was measured on four drawn garments: more than that is mostly what pushed legs through skirts.
 
 ## Choices
 
@@ -53,7 +60,7 @@ Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
 
 ## Known limits
 
-- One figure, one page pose. Hats and shoes are pieces, but nothing holds a shoe to a foot yet.
+- One figure, one page pose. Shoes follow the foot, but a shoe drawn beside the foot stays beside it.
 - Garments do not push each other. The outer one is drawn in front.
 - Two flat panels, sewn at the sides. No darts, gathers, pleats or thickness. Wide skirts fall close.
 - Sleeves drawn touching the body fuse with it and ride up when the arms move. Leave a gap, or cut them.

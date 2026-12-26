@@ -51,12 +51,16 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
   const ground = new Jolt.BodyCreationSettings(new Jolt.BoxShape(vec), rvec, quat, Jolt.EMotionType_Static, BODY); ground.mFriction = 0.2
   bodies.CreateAndAddBody(ground, Jolt.EActivation_DontActivate); Jolt.destroy(ground)
 
-  const garments = new Map<number, { body: JoltNS.Body; mp: JoltNS.SoftBodyMotionProperties; out: Float32Array; base: number; stride: number }>()
+  const garments = new Map<number, { body: JoltNS.Body; mp: JoltNS.SoftBodyMotionProperties; out: Float32Array; base: number; stride: number; life: number }>()
   const pose = new Jolt.ArrayMat44(); pose.resize(nb)
-  let next = 1
+  /** what sits on the skin needs no solver, only the pose */
+  const fitted = new Map<number, { g: GarmentMesh; out: Float32Array }>(), skin = new Float32Array(nb * 16)
+  let next = 1, air = 1
+  const damp = (life: number) => 0.6 - 0.5 * life + 2 * (1 - air)
 
   return {
     addGarment(g, fabric) {
+      if (g.fitted) { fitted.set(next, { g, out: g.positions.slice() }); return next++ }
       const s = new Jolt.SoftBodySharedSettings(), N = g.positions.length / 3
       const vert = new Jolt.SoftBodySharedSettingsVertex(), face = new Jolt.SoftBodySharedSettingsFace(0, 0, 0, 0)
       const mass = lumped(g, fabric.weight)
@@ -87,18 +91,19 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
       s.Optimize()
       rvec.Set(0, 0, 0); quat.Set(0, 0, 0, 1)
       const cs = new Jolt.SoftBodyCreationSettings(s, rvec, quat, CLOTH)
-      cs.mNumIterations = 6; cs.mLinearDamping = 0.6 - 0.5 * fabric.life; cs.mFriction = 0.3; cs.mVertexRadius = 0.006
+      cs.mNumIterations = 6; cs.mLinearDamping = damp(fabric.life); cs.mFriction = 0.3; cs.mVertexRadius = 0.006
       cs.mUpdatePosition = false; cs.mAllowSleeping = false; cs.mMaxLinearVelocity = 12; cs.mFacesDoubleSided = true
       const body = bodies.CreateSoftBody(cs); bodies.AddBody(body.GetID(), Jolt.EActivation_Activate)
       const mp = Jolt.castObject(body.GetMotionProperties(), Jolt.SoftBodyMotionProperties), vs = mp.GetVertices()
       const base = Jolt.getPointer(vs.at(0).mPosition), stride = N > 1 ? Jolt.getPointer(vs.at(1).mPosition) - base : 0
-      garments.set(next, { body, mp, out: g.positions.slice(), base, stride })
+      garments.set(next, { body, mp, out: g.positions.slice(), base, stride, life: fabric.life })
       Jolt.destroy(cs)
       // shortcut: hands pass through sleeveless garments, because on the page they hang inside wide skirts; revisit with a pose that lifts the arms clear first
       if (!g.sleeves) for (const c of colliders) if (c.arm && !fig.bones[c.bone].name.startsWith('clavicle')) bodies.SetIsSensor(c.id, true)
       return next++
     },
-    removeGarment(id) { const g = garments.get(id); if (g) { bodies.RemoveBody(g.body.GetID()); bodies.DestroyBody(g.body.GetID()); garments.delete(id) } },
+    setAir(share) { air = share; for (const g of garments.values()) g.mp.SetLinearDamping(damp(g.life)) },
+    removeGarment(id) { fitted.delete(id); const g = garments.get(id); if (g) { bodies.RemoveBody(g.body.GetID()); bodies.DestroyBody(g.body.GetID()); garments.delete(id) } },
     step(dt, bones) {
       for (const c of colliders) {
         const o = c.bone * 16, q = quatOf(bones, o)
@@ -107,8 +112,13 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
       for (let b = 0; b < nb; b++) setMat(pose.at(b), bones, b * 16)
       for (const g of garments.values()) g.mp.SkinVertices(g.body.GetCenterOfMassTransform(), pose.data(), nb, false, jolt.GetTempAllocator())
       jolt.Step(dt, substeps)
+      if (fitted.size) for (let b = 0; b < nb; b++) times(bones, inv, b * 16, skin)
+      for (const { g, out } of fitted.values()) for (let i = 0; i < out.length / 3; i++) for (let c = 0; c < 3; c++) { let s = 0
+        for (let k = 0; k < 4; k++) { const w = g.skinWeight[i * 4 + k], o = g.skinIndex[i * 4 + k] * 16; if (w) s += w * (skin[o + c] * g.positions[i * 3] + skin[o + 4 + c] * g.positions[i * 3 + 1] + skin[o + 8 + c] * g.positions[i * 3 + 2] + skin[o + 12 + c]) }
+        out[i * 3 + c] = s }
     },
     positions(id) {
+      const f = fitted.get(id); if (f) return f.out
       const g = garments.get(id)!, F = Jolt.HEAPF32, N = g.out.length / 3
       for (let i = 0; i < N; i++) { const o = (g.base + i * g.stride) >> 2; g.out[i * 3] = F[o]; g.out[i * 3 + 1] = F[o + 1]; g.out[i * 3 + 2] = F[o + 2] }
       return g.out
@@ -137,6 +147,8 @@ function invertAll(m: Float32Array) {
   }
   return r
 }
+/** out = a * b, for the one 4x4 at `o`. */
+function times(a: Float32Array, b: Float32Array, o: number, out: Float32Array) { for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) out[o + c * 4 + r] = a[o + r] * b[o + c * 4] + a[o + 4 + r] * b[o + c * 4 + 1] + a[o + 8 + r] * b[o + c * 4 + 2] + a[o + 12 + r] * b[o + c * 4 + 3] }
 const apply = (m: Float32Array, o: number, p: Float32Array, i: number) =>
   [0, 1, 2].map((k) => m[o + k] * p[i] + m[o + 4 + k] * p[i + 1] + m[o + 8 + k] * p[i + 2] + m[o + 12 + k])
 

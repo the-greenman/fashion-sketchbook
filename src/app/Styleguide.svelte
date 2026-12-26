@@ -7,13 +7,16 @@
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
   import Card from '../ui/Card.svelte'
+  import Pick from '../ui/Pick.svelte'
+  import Rail from '../ui/Rail.svelte'
   import Segments from '../ui/Segments.svelte'
   import Slider from '../ui/Slider.svelte'
   import Swatch from '../ui/Swatch.svelte'
+  import Tile from '../ui/Tile.svelte'
   import Tool from '../ui/Tool.svelte'
   /** The real components with the real tokens. A change of look starts here. */
   const TOKENS = [['--mat', 'The table'], ['--paper', 'Paper, day and night'], ['--card', 'Slips and bars'], ['--ink', 'Words and the tool in hand'], ['--soft', 'Quieter words'], ['--line', 'Hairlines'], ['--guide', 'The figure’s pencil line'], ['--pin', 'The one accent: chosen, main, live']]
-  let tool = $state('pen'), mode = $state('page'), size = $state(24), cut = $state('cotton'), on = $state(false)
+  let tool = $state('pen'), mode = $state('page'), size = $state(24), cut = $state('cotton'), on = $state(false), shelf = $state('all'), worn = $state('Satin skirt'), kind = $state('skirt')
   const cloths = starterMaterials().map((m) => { const c = sheet(undefined, 96, 60); weave(c.getContext('2d')!, m, 96, 60, 20); return { ...m, src: c.toDataURL() } })
 </script>
 
@@ -28,6 +31,7 @@
     <figure><Segments big label="Example modes" options={[{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }]} value={mode} onpick={(m) => (mode = m)} /><figcaption>Segments. Exactly one of a few; big for the main choice.</figcaption></figure>
     <figure><span class="row"><Button main onclick={() => {}}>Lift onto a page</Button><Button onclick={() => {}}>Cancel</Button><Button pressed={on} onclick={() => (on = !on)}>Both sides</Button></span><figcaption>Button. One main button on a screen at most.</figcaption></figure>
     <figure class="card"><Card title="Card" onclose={() => {}}><div class="cloths">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.id} onclick={() => (cut = m.id)} />{/each}</div><Slider label="Size" min={2} max={90} value={size} onchange={(v) => (size = v)} /></Card><figcaption>Card, Swatch and Slider. Depth unfolds here, never in the bars.</figcaption></figure>
+    <figure class="card"><Card title="Shelves" onclose={() => {}}><div class="shelf"><Rail label="Example shelves" options={[{ id: 'all', name: 'All' }, { id: 'tops', name: 'Tops' }, { id: 'skirts', name: 'Skirts' }]} value={shelf} onpick={(x) => (shelf = x)} /><Tile name="Satin skirt" image={cloths[5].src} on={worn === 'Satin skirt'} onclick={() => (worn = worn ? '' : 'Satin skirt')} /></div><Pick label="This is" options={[{ id: 'top', name: 'Top' }, { id: 'skirt', name: 'Skirt' }]} value={kind} onpick={(k) => (kind = k)} /></Card><figcaption>Rail, Tile and Pick. Choose a shelf, tap a drawing to wear it; Pick is for lists too long for buttons.</figcaption></figure>
   </div>
   <h2>Rules</h2>
   <p>Anything you press is 44 pixels or larger. Labels are plain words for what happens. Colour is never the only sign. The paper stays white at night, so colours are true. Motion stops when the device asks for less of it.</p>
@@ -39,5 +43,6 @@
   ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none } li { font-size: 14px } li b { display: block }
   li span { display: block; height: 56px; margin-bottom: 6px; border-radius: var(--round); border: 1px solid var(--mat-line) }
   .grid { display: flex; flex-wrap: wrap; gap: 28px; align-items: start } figure { margin: 0; display: grid; gap: 10px; justify-items: start; color: var(--ink) } figcaption { color: var(--on-mat); font-size: 14px } .card { width: 264px } .card :global(section) { width: 100% }
+  .shelf { display: grid; grid-template-columns: auto 1fr; gap: 10px }
   .row { display: flex; flex-wrap: wrap; gap: 8px } .cloths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
 </style>

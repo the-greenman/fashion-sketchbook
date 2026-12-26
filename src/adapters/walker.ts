@@ -14,6 +14,11 @@ export class Walker {
   /** 1 = the clip's full step; a narrow hem needs less */
   stride = 1
   heading = 0
+  /** Share of the walk the cloth feels as wind: 0 = still air, 1 = all of it. */
+  air = 1
+  /** Where the figure would be had it only travelled that share. Cloth is worked out here, then carried to where the figure is. */
+  private felt = new THREE.Object3D()
+  private was = 0
   private body: Body
   private legs: Set<THREE.Bone>
   private feet: { b: THREE.Bone; y: number }[]
@@ -44,9 +49,16 @@ export class Walker {
     this.root.position.y = 0; this.root.updateMatrixWorld(true)
     this.root.position.y = -Math.min(...this.feet.map(({ b, y }) => b.matrixWorld.elements[13] - y))
     this.root.rotation.y = this.heading
-    this.root.position.x += Math.sin(this.heading) * this.speed * k * dt; this.root.position.z += Math.cos(this.heading) * this.speed * k * dt
-    this.root.updateMatrixWorld(true)
+    this.felt.rotation.y += (this.heading - this.was) * this.air; this.was = this.heading; this.felt.position.y = this.root.position.y
+    for (const [o, go] of [[this.root, 1], [this.felt, this.air]] as const) { const d = this.speed * k * dt * go; o.position.x += Math.sin(o.rotation.y) * d; o.position.z += Math.cos(o.rotation.y) * d }
+    this.root.updateMatrixWorld(true); this.felt.updateMatrixWorld()
   }
-  matrices(out = new Float32Array(this.body.bones.length * 16)) { this.body.bones.forEach((b, i) => b.matrixWorld.toArray(out, i * 16)); return out }
-  reset() { this.blend = 0; this.heading = 0; this.root.position.set(0, 0, 0); this.update(0) }
+  /** Bone matrices for the cloth, in the frame where only the felt share of the walk happens. */
+  matrices(out = new Float32Array(this.body.bones.length * 16)) {
+    const toFelt = this.root.matrixWorld.clone().invert().premultiply(this.felt.matrixWorld), m = new THREE.Matrix4()
+    this.body.bones.forEach((b, i) => m.multiplyMatrices(toFelt, b.matrixWorld).toArray(out, i * 16)); return out
+  }
+  /** Carries cloth from that frame to where the figure really is. */
+  get carry() { return this.felt.matrixWorld.clone().invert().premultiply(this.root.matrixWorld) }
+  reset() { this.blend = this.heading = this.was = 0; this.root.position.set(0, 0, 0); this.felt.position.set(0, 0, 0); this.felt.rotation.y = 0; this.update(0) }
 }

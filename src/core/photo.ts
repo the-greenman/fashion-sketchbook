@@ -71,7 +71,7 @@ function enclosed(m: Float32Array, w: number, h: number) {
 }
 
 /** Separable sliding max/min over a (2r+1) square. */
-function slide(s: Float32Array, w: number, h: number, r: number, op: (a: number, b: number) => number) {
+export function slide(s: Float32Array, w: number, h: number, r: number, op: (a: number, b: number) => number) {
   if (r < 1) return s
   const pass = (src: Float32Array, n: number, m: number, step: number, jump: number) => {
     const out = new Float32Array(src.length), q = new Int32Array(n)
@@ -129,7 +129,7 @@ export function liftInk(photo: Raster, region: Region, toPhoto: (p: Pt) => Pt, w
 }
 
 /** White paper becomes clear, so the material shows between the crayon strokes. */
-function clearPaper(d: Uint8ClampedArray) {
+export function clearPaper(d: Uint8ClampedArray) {
   for (let i = 0; i < d.length; i += 4) if (d[i + 3]) {
     const a = Math.min(1, (250 - Math.min(d[i], d[i + 1], d[i + 2])) / 235)
     for (let c = 0; c < 3; c++) d[i + c] = a > 0.02 ? 250 - (250 - d[i + c]) / a : 250

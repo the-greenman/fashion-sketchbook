@@ -15,9 +15,11 @@ export interface GarmentMesh {
   hold: Float32Array
   skinIndex: Uint16Array
   skinWeight: Float32Array
-  outline: Pt[]
-  edges: Edge[]
+  /** each closed line it was cut from, with what became of every edge */
+  lines: { outline: Pt[]; edges: Edge[] }[]
   sleeves: boolean
+  /** sits on the skin and goes where it goes: boots, socks */
+  fitted: boolean
   /** share of a full step the hem leaves room for, 0.25..1 */
   stride: number
 }
@@ -71,13 +73,13 @@ function overShoulder(outline: Pt[], fig: Figure) {
   })
 }
 
-export function buildGarment(drawn: Pt[], fig: Figure, opts: { spacing?: number; edges?: { at: Pt; is: Edge }[]; layer?: number } = {}): GarmentMesh {
+export function buildGarment(drawn: Pt[], fig: Figure, opts: { spacing?: number; edges?: { at: Pt; is: Edge }[]; layer?: number; fitted?: boolean; /** hangs from its own top edge, as a skirt or trousers do */ band?: boolean } = {}): GarmentMesh {
   const h = opts.spacing ?? 0.03
   // the edge is sampled twice as finely as the inside, or thin straps would vanish
   const edge = h / 2, outline = untangle(resample(untangle(smooth(resample(drawn, edge / 2), 2)), edge))
   if (area(outline) < 0) outline.reverse()
   const nb = outline.length, sleeves = hasSleeves(outline, fig)
-  const edges = correct(classifyEdges(outline, fig, sleeves), outline, opts.edges), EASE = SKIN + (opts.layer ?? 0) * LAYER
+  const edges = correct(classifyEdges(outline, fig, sleeves), outline, opts.edges), EASE = opts.fitted ? 0.005 : SKIN + (opts.layer ?? 0) * LAYER
   const seam = edges.map((e) => e === 'seam')
 
   // --- flat mesh: the outline plus a triangular lattice inside it
@@ -142,7 +144,18 @@ export function buildGarment(drawn: Pt[], fig: Figure, opts: { spacing?: number;
   const rim = new Uint8Array(N)
   for (let i = 0; i < nb; i++) if (!seam[i]) rim[i] = rim[backOf[i]] = 1
   const { skinIndex, skinWeight, hold } = rest(positions, rim, fig, parts)
-  return { positions, uvs: new Float32Array(uv), front: new Uint32Array(tri), back, hold, skinIndex, skinWeight, outline, edges, sleeves, stride: strideFor(outline, fig) }
+  if (opts.band) waistband(positions, fig, { skinIndex, skinWeight, hold })
+  return { positions, uvs: new Float32Array(uv), front: new Uint32Array(tri), back, hold, skinIndex, skinWeight, lines: [{ outline, edges }], sleeves, fitted: !!opts.fitted, stride: opts.fitted ? 1 : strideFor(outline, fig) }
+}
+
+/** A piece may be more than one closed line: a pair of boots is one thing to put on. */
+export function sewGarment(outlines: Pt[][], fig: Figure, opts: Parameters<typeof buildGarment>[2] = {}): GarmentMesh {
+  const all = outlines.map((o) => buildGarment(o, fig, opts)); if (all.length === 1) return all[0]
+  const from: number[] = []; let n = 0; for (const g of all) { from.push(n); n += g.positions.length / 3 }
+  const floats = (k: 'positions' | 'uvs' | 'hold' | 'skinWeight') => new Float32Array(all.flatMap((g) => [...g[k]]))
+  const faces = (k: 'front' | 'back') => new Uint32Array(all.flatMap((g, i) => [...g[k]].map((v) => v + from[i])))
+  return { positions: floats('positions'), uvs: floats('uvs'), hold: floats('hold'), skinWeight: floats('skinWeight'), skinIndex: new Uint16Array(all.flatMap((g) => [...g.skinIndex])), front: faces('front'), back: faces('back'),
+    lines: all.flatMap((g) => g.lines), sleeves: all.some((g) => g.sleeves), fitted: all[0].fitted, stride: Math.min(...all.map((g) => g.stride)) }
 }
 
 /** A narrow skirt shortens the step, as it does in life. Fitted to four drawn garments: see test/walk.test.ts. */
@@ -171,6 +184,15 @@ export function pierced(g: Pick<GarmentMesh, 'front' | 'back'>, positions: Float
     }
   }
   return n
+}
+
+/** A skirt cut or drawn below the hips has nothing to rest on, so its top edge is tied to them. */
+function waistband(pos: Float32Array, fig: Figure, { skinIndex, skinWeight, hold }: Pick<GarmentMesh, 'skinIndex' | 'skinWeight' | 'hold'>) {
+  const pelvis = fig.bones.findIndex((b) => b.name === 'pelvis'); let top = -Infinity; for (let i = 1; i < pos.length; i += 3) top = Math.max(top, pos[i])
+  for (let i = 0; i < hold.length; i++) if (pos[i * 3 + 1] > top - 0.05) {
+    if (hold[i] === Infinity) for (let k = 0; k < 4; k++) { skinIndex[i * 4 + k] = pelvis; skinWeight[i * 4 + k] = k ? 0 : 1 }
+    hold[i] = Math.min(hold[i], 0.012)
+  }
 }
 
 /** Attach each vertex to the nearest skin, and decide how tightly it is held there. */

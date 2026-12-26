@@ -1,4 +1,4 @@
-// The harder half: old drawings, photo, cutting, seams, smooth cloth, export. usage: shoot-tour.mjs <outdir> <sample dir> <photo.jpg>
+// The harder half: wardrobe, photo, cutting, seams, smooth cloth, export. usage: shoot-tour.mjs <outdir> <sample dir> <photo.jpg>
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright')
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 const [out, sample, photo] = process.argv.slice(2); mkdirSync(out, { recursive: true })
@@ -14,18 +14,20 @@ const run = async (n, [width, height], steps) => {
   } catch (e) { log('STOP', e.message.split('\n').slice(0, 2).join(' ')); await shot('stop') }
   await p.close()
 }
-const D = [1280, 800], T = [820, 1180], only = process.env.ONLY?.split(',')
+const D = [1280, 800], L = [1180, 820], T = [820, 1180], only = process.env.ONLY?.split(',')
+const scribble = async (p, at, part, pts) => { await p.getByRole('button', { name: part, exact: true }).click(); await p.mouse.move(...(await at(...pts[0]))); await p.mouse.down(); for (const q of pts) await p.mouse.move(...(await at(...q)), { steps: 5 }); await p.mouse.up() }
+const dressUp = async ({ p, shot, press, log }) => { // a new outfit from the wardrobe
+  await press('New page'); await press('Wardrobe'); await shot('empty'); const on = () => p.evaluate("studio.worn.map(w=>w.piece.name).join()+' | '+studio.says"), tiles = p.locator('.tiles button')
+  await tiles.first().click(); log(await on()); await shot('one'); await tiles.last().click(); log(await on()); await press('Pink'); await press('Plain'); await shot('dyed'); await press('Pages'); await shot('pages')
+  await press('All'); await press('Turn'); await p.waitForFunction("studio.mode==='turn'&&!studio.busy"); await p.waitForTimeout(1000); await shot('turn'); await press('Walk'); await p.evaluate('studio.advance(150)'); await shot('walk')
+  await press('Close'); await p.getByLabel('Wind').fill('90'); log('air', await p.evaluate('studio.air')); await p.evaluate('studio.advance(60)'); await shot('wind'); await press('Save a picture or 3D model'); await shot('save')
+}
 const tours = {
-  mix: [D, async ({ p, shot, press, log, at, drag }) => { // a new outfit out of old drawings, cut and layered
-    await press('Your drawings'); await shot('drawer'); await press('Close'); await press('New page'); await press('Your drawings'); await press('Copy Dress 1 onto this page'); await press('Close')
-    await p.keyboard.press('x'); await drag([[-0.4, 0.98], [0, 0.96], [0.4, 0.98]]); log('after cut', await p.evaluate('studio.worn.map(w=>w.piece.name).join()+" | "+studio.says')); await shot('cut')
-    await p.mouse.click(...(await at(0, 0.5))); await press('Take off'); await press('Your drawings'); await press('Copy Dress 2 onto this page'); await press('Close'); await shot('mixed')
-    await p.getByText('More').click(); await press('Wear under'); await press('Turn'); await p.waitForFunction("studio.mode==='turn'&&!studio.busy"); await p.waitForTimeout(1500); await shot('turn')
-    await press('Walk'); await p.evaluate('studio.advance(160)'); await shot('walk'); log('ms', await p.evaluate('studio.stepMs.toFixed(1)'))
-  }],
+  dress: [L, dressUp], dresstall: [T, dressUp], dressphone: [[390, 844], dressUp],
+  cut: [D, async ({ p, shot, press, log, drag }) => { await p.keyboard.press('x'); await drag([[-0.4, 0.98], [0, 0.96], [0.4, 0.98]]); log('after cut', await p.evaluate('studio.worn.map(w=>w.piece.name).join()+" | "+studio.says')); await shot('cut'); await press('Wardrobe'); await shot('shelf') }],
   cloth: [D, async ({ p, shot, press, log, at }) => { // from pencil to cloth
     await p.keyboard.press('h'); await p.mouse.click(...(await at(0, 0.9))); await shot('pencil'); await press('Smooth'); await shot('smooth'); await press('Denim'); await shot('smoothdenim'); await press('Plain'); await shot('plain'); await press('Smooth'); await press('Cotton')
-    await p.getByText('More').click(); await press('Change seams'); await shot('seams'); const n = await p.evaluate('studio.current.piece.edges?.length??0'); const q = await p.evaluate('(()=>{const o=studio.current.piece.outline;return o.reduce((a,b)=>b[1]<a[1]?b:a)})()'); await p.mouse.click(...(await at(...q))); log('edges', n, '->', await p.evaluate('studio.current.piece.edges?.length??0')); await press('Undo'); const [x, y] = await at(0.02, 0.9)
+    await p.getByText('More').click(); await press('Change seams'); await shot('seams'); const n = await p.evaluate('studio.current.piece.edges?.length??0'); const q = await p.evaluate('(()=>{const o=studio.current.piece.outlines[0];return o.reduce((a,b)=>b[1]<a[1]?b:a)})()'); await p.mouse.click(...(await at(...q))); log('edges', n, '->', await p.evaluate('studio.current.piece.edges?.length??0')); await press('Undo'); const [x, y] = await at(0.02, 0.9)
     await press('Turn'); await p.waitForFunction("studio.mode==='turn'&&!studio.busy"); await p.waitForTimeout(1200); await shot('turn')
     // draw on the cloth from here, then look at the back
     await p.keyboard.press('p'); const s = await p.evaluate('studio.undoable'); await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 30, y + 60, { steps: 8 }); await p.mouse.move(x - 20, y + 110, { steps: 8 }); await p.mouse.up(); log('drew on cloth', await p.evaluate('studio.undoable') - s); await shot('drawn')

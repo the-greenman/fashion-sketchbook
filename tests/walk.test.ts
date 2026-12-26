@@ -18,14 +18,33 @@ beforeAll(async () => { const b = readFileSync('public/body.glb'); body = await 
 const fresh = () => { walker = new Walker(body); walker.update(0); fig = snapshot(body) }
 
 test('seams are sewn and the body has somewhere to pass', () => {
-  fresh(); const g = buildGarment(DRESS, fig), at = (x: number, y: number) => { let k = 0; g.outline.forEach((p, i) => { if (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(g.outline[k][0] - x, g.outline[k][1] - y)) k = i }); return g.edges[k] }
+  fresh(); const g = buildGarment(DRESS, fig), at = (x: number, y: number) => { let k = 0; g.lines[0].outline.forEach((p, i) => { if (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(g.lines[0].outline[k][0] - x, g.lines[0].outline[k][1] - y)) k = i }); return g.lines[0].edges[k] }
   expect([at(0, 1.5), at(0, 0.5)]).toEqual(['open', 'open'])               // neck, hem
   expect([at(0.28, 0.76), at(-0.28, 0.76), at(0.125, 1.69)]).toEqual(['seam', 'seam', 'seam']) // sides, shoulder
   expect([g.sleeves, buildGarment(TOP, fig).sleeves]).toEqual([false, true])
 })
 test('a hand-set seam wins over the guess', () => {
-  fresh(); const g = buildGarment(DRESS, fig, { edges: [{ at: [0, 0.501], is: 'seam' }] }), k = g.outline.findIndex((p) => Math.hypot(p[0], p[1] - 0.501) < 0.015)
-  expect(g.edges[k]).toBe('seam')
+  fresh(); const g = buildGarment(DRESS, fig, { edges: [{ at: [0, 0.501], is: 'seam' }] }), k = g.lines[0].outline.findIndex((p) => Math.hypot(p[0], p[1] - 0.501) < 0.015)
+  expect(g.lines[0].edges[k]).toBe('seam')
+})
+/** How far below the hips its top edge is, after a while. */
+const drop = async (opts: Parameters<typeof buildGarment>[2]) => {
+  fresh(); const LOW = both([[0, 0.95], [0.2, 0.95], [0.3, 0.5], [0, 0.48]]), g = buildGarment(LOW, fig, opts), sim = await createJoltSim(fig, walker.matrices()), id = sim.addGarment(g, { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 })
+  for (let f = 0; f < 90; f++) { walker.update(1 / 60); sim.step(1 / 60, walker.matrices()) }
+  const top = Math.max(...sim.positions(id).filter((_, i) => i % 3 === 1)); sim.dispose(); return 0.95 - top
+}
+test('a skirt cut below the hips stays up', async () => { expect(await drop({ band: true })).toBeLessThan(0.03); expect(await drop({})).toBeGreaterThan(0.1) })
+test('boots go exactly where the foot goes', async () => {
+  fresh(); const g = buildGarment([[0.05, 0.05], [0.25, 0.05], [0.22, 0.4], [0.08, 0.4]], fig, { fitted: true }), sim = await createJoltSim(fig, walker.matrices()), id = sim.addGarment(g, { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 })
+  const near = () => { const p = sim.positions(id), f = walker.matrices(), o = fig.bones.findIndex((b) => b.name === 'foot_l') * 16 + 12; let d = 9; for (let i = 0; i < p.length; i += 3) d = Math.min(d, Math.hypot(p[i] - f[o], p[i + 1] - f[o + 1], p[i + 2] - f[o + 2])); return d }
+  const before = near(); walker.play('walk'); walker.speed = 1.2; for (let f = 0; f < 120; f++) { walker.blend = Math.min(1, walker.blend + 1 / 30); walker.update(1 / 60); sim.step(1 / 60, walker.matrices()) }
+  expect(Math.abs(near() - before)).toBeLessThan(0.03); sim.dispose()
+})
+test('still air carries the cloth along; wind makes it lag', () => {
+  const lag = (air: number) => { fresh(); walker.air = air; walker.play('stroll'); walker.blend = 1; walker.speed = 1; for (let f = 0; f < 120; f++) { walker.heading = f / 100; walker.update(1 / 60) }
+    const m = walker.matrices(), at = body.bones[0].matrixWorld.elements.slice(12, 15), back = walker.carry.elements; return [Math.hypot(m[12], m[14]), Math.hypot(back[0] * m[12] + back[8] * m[14] + back[12] - at[0], back[2] * m[12] + back[10] * m[14] + back[14] - at[2])] }
+  const [still, a] = lag(0), [some, b] = lag(0.5), [full, c] = lag(1)
+  expect(still).toBeCloseTo(0); expect(some).toBeGreaterThan(0.5); expect(full).toBeGreaterThan(some); expect(Math.max(a, b, c)).toBeLessThan(1e-4) // and carried back, it is always on the figure
 })
 describe('five seconds of walking', () => {
   test.each([['dress', DRESS], ['pencil skirt', PENCIL], ['top with sleeves', TOP]])('%s stays whole and on', async (_, outline) => {

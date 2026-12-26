@@ -54,15 +54,18 @@ export class Stage {
 
   /** Fit the view so that, seen square on, PAGE covers `page` (css pixels) exactly. */
   layout(w: number, h: number, page: { x: number; y: number; h: number }) {
+    const was = this.distance
     this.size = { w, h, page: page.h }
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h
     this.camera.setViewOffset(w, h, w / 2 - page.x - (page.h * PAGE.w) / PAGE.h / 2, h / 2 - page.y - page.h / 2, w, h)
     const k = (this.distance - BEHIND) / this.distance; this.page.scale.set(k, k, 1)
+    if (this.size.w > 1) this.camera.position.sub(this.orbit.target).multiplyScalar(this.distance / was).add(this.orbit.target) // keep the figure the size of its page
+    this.orbit.minDistance = this.distance * 0.35; this.orbit.maxDistance = this.distance * 1.6
   }
   private get distance() { return ((PAGE.h / 2) * (this.size.h / this.size.page)) / Math.tan((this.camera.fov * Math.PI) / 360) }
   /** Face the page square on. */
   home() {
-    this.easing = undefined; this.orbit.minDistance = this.distance * 0.35; this.orbit.maxDistance = this.distance * 1.6
+    this.easing = undefined
     this.orbit.target.set(PAGE.x0 + PAGE.w / 2, PAGE.y0 + PAGE.h / 2, 0)
     this.camera.position.set(this.orbit.target.x, this.orbit.target.y, this.distance); this.orbit.update()
   }
@@ -93,8 +96,10 @@ export class Stage {
     mesh.frustumCulled = line.frustumCulled = false; mesh.userData.piece = id
     this.scene.add(mesh, line); this.worn.set(id, { mesh, line, geo, textures })
   }
-  move(id: string, positions: Float32Array) {
+  /** `carry` takes the cloth from where it was worked out to where the figure is. */
+  move(id: string, positions: Float32Array, carry: THREE.Matrix4) {
     const w = this.worn.get(id); if (!w) return
+    for (const m of [w.mesh, w.line]) carry.decompose(m.position, m.quaternion, m.scale)
     ;(w.geo.attributes.position as THREE.BufferAttribute).copyArray(positions); w.geo.attributes.position.needsUpdate = true; w.geo.computeVertexNormals()
   }
   repaint(id: string, side: 'front' | 'back', c: HTMLCanvasElement) { const t = this.worn.get(id)?.textures[side === 'front' ? 0 : 1]; if (t) { t.image = c; t.needsUpdate = true } }

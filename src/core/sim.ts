@@ -18,6 +18,8 @@ export type BoneMatrices = Float32Array
 export interface ClothSim {
   addGarment(mesh: GarmentMesh, fabric: Fabric): number
   removeGarment(id: number): void
+  /** 0 = still air, which also calms the cloth; 1 = none of that calming. How much of the walk the cloth feels is decided by the poses it is given. */
+  setAir(share: number): void
   /** Advance to the given body pose. */
   step(dt: number, bones: BoneMatrices): void
   /** Live vertex positions, valid until the next step. */

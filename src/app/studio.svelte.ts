@@ -5,11 +5,14 @@ import { Walker } from '../adapters/walker.ts'
 import * as B from '../core/book.ts'
 import type { Brush, BrushKind } from '../core/brush.ts'
 import type { Figure } from '../core/figure.ts'
-import { buildGarment, type Edge, type GarmentMesh } from '../core/garment.ts'
+import { sewGarment, type Edge, type GarmentMesh } from '../core/garment.ts'
 import { dist, inside, resample, type Pt } from '../core/geom.ts'
+import { FITTED, guessKind, HUNG, KINDS, kindName, rank, type Kind } from '../core/kind.ts'
 import { findRegions, touched } from '../core/photo.ts'
 import { jointsOf } from '../core/register.ts'
+import { partInk, partOutlines, separate, type Mark } from '../core/separate.ts'
 import type { ClothSim } from '../core/sim.ts'
+import { smoothInk } from '../core/smooth.ts'
 import type { BookStore } from '../core/store.ts'
 import { cloth, fromHalf, fromInk, halfSize, INK_H, INK_W, path, sheet, Stroke, toInk } from '../stage/ink.ts'
 import { Stage } from '../stage/stage.ts'
@@ -20,6 +23,14 @@ export type Side = 'front' | 'back'
 export const GAITS = { stroll: 'Stroll', walk: 'Catwalk', idle: 'Stand', dance: 'Dance' } as const
 export type Gait = keyof typeof GAITS
 const SPEED: Record<Gait, number> = { stroll: 1.1, walk: 1.25, idle: 0, dance: 0 }
+
+/** What a scribble can say a part is. `skip` leaves it off: hair, skin, shoes you do not want. */
+export type PartName = Kind | 'skip'
+export const PARTS: { id: PartName; name: string; color: string }[] = [
+  ...KINDS.map((k, i) => ({ id: k.id, name: k.name, color: ['#c9a227', '#2f55c4', '#1f9e6e', '#d6335c', '#7a46b8', '#e07b1f', '#2a8fb8', '#9a5a2c'][i] })), { id: 'skip', name: 'Not clothes', color: '#7d8494' }]
+const SKIP = KINDS.length
+const shape = (outlines: Pt[][]) => { const p = new Path2D(); for (const o of outlines) p.addPath(path(o.map(toInk))); return p }
+const holds = (p: B.Piece, at: Pt) => p.outlines.some((o) => inside(o, ...at))
 
 interface Moment { book: B.Book; page: string }
 interface Rect { x: number; y: number; w: number; h: number }
@@ -42,12 +53,19 @@ export class Studio {
   undoable = $state(0)
   /** bumped whenever thumbnails should look again */
   drawn = $state(0)
+  /** taking the chosen piece apart: scribbles so far, and which part the next one names */
+  parting = $state.raw<{ pick: PartName; marks: (Mark & { name: PartName })[] }>()
+  /** wardrobe: put on over what is there, instead of swapping */
+  over = $state(false)
   croquis = $state('')
   /** rolling cost of one cloth step, for the bench */
   stepMs = 0
+  private fps = 60
 
   page = $derived(this.book.pages.find((p) => p.id === this.pageId))
-  worn = $derived((this.page?.worn ?? []).map((w) => ({ piece: B.pieceOf(this.book, w.piece), material: B.materialOf(this.book, w.material), finish: w.finish ?? 'drawn' })))
+  worn = $derived((this.page?.worn ?? []).map((w) => ({ piece: B.pieceOf(this.book, w.piece), material: this.stuff(w), finish: w.finish ?? 'drawn', tint: w.tint })))
+  wardrobe = $derived(this.pageId ? B.wardrobe(this.book, this.pageId) : [])
+  air = $derived(this.book.air ?? B.AIR)
   current = $derived(this.worn.find((w) => w.piece.id === this.selected))
 
   private stage: Stage
@@ -58,7 +76,7 @@ export class Studio {
   private cloths = new Map<string, number>()
   private inks = new Map<string, HTMLCanvasElement>()
   private dressed = new Map<string, HTMLCanvasElement>()
-  private sewn = new WeakMap<Pt[], { key: string; g: GarmentMesh }>()
+  private sewn = new WeakMap<Pt[][], { key: string; g: GarmentMesh }>()
   private past: Moment[] = []
   private overlay: HTMLCanvasElement
   private store: BookStore
@@ -73,6 +91,9 @@ export class Studio {
   private marked = ''
   private penned = false
   private saving = 0
+  private marking?: { pointer: number; line: Pt[] }
+  private split?: { piece: B.Piece; look: ReturnType<typeof smoothInk>; shape: Float32Array; own?: Int8Array; tinted?: HTMLCanvasElement }
+  private thumbs = new Map<string, string>()
 
   constructor(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement, body: Body, store: BookStore) {
     this.overlay = overlay; this.body = body; this.store = store
@@ -94,6 +115,7 @@ export class Studio {
     this.undoable = this.past.length; this.book = book; this.pageId = page; this.touch(); this.save()
   }
   undo() {
+    if (this.parting?.marks.length) { this.parting = { ...this.parting, marks: this.parting.marks.slice(0, -1) }; this.shareOut(); return }
     const m = this.past.pop(); if (!m) return
     this.undoable = this.past.length; this.book = m.book; this.pageId = m.page
     if (!this.current) this.selected = undefined
@@ -114,8 +136,8 @@ export class Studio {
   }
   say(text: string, ms = 5000) { this.says = text; clearTimeout(this.hush); this.hush = window.setTimeout(() => (this.says = ''), ms) }
 
-  newPage() { this.selected = undefined; const p = { id: B.newId(), name: `Page ${this.book.pages.length + 1}`, worn: [] }; void this.setMode('page'); this.commit(B.addPage(this.book, p), p.id) }
-  async turnTo(id: string) { this.selected = undefined; this.pageId = id; this.touch(); if (this.mode !== 'page') await this.sew() }
+  newPage() { this.parting = this.selected = undefined; const p = { id: B.newId(), name: `Page ${this.book.pages.length + 1}`, worn: [] }; void this.setMode('page'); this.commit(B.addPage(this.book, p), p.id) }
+  async turnTo(id: string) { this.parting = this.selected = undefined; this.pageId = id; this.touch(); if (this.mode !== 'page') await this.sew() }
   rename(name: string) { if (name.trim()) this.commit(B.editPage(this.book, this.pageId, { name: name.trim() })) }
 
   /** Copy a part of any drawing onto this page. */
@@ -125,7 +147,18 @@ export class Studio {
     this.say(`Copied ${B.pieceOf(this.book, piece).name.toLowerCase()} onto this page.`)
     if (this.mode !== 'page') await this.sew()
   }
-  async dress(change: { material?: string; finish?: B.Finish }) { if (!this.selected) return; this.commit(B.dress(this.book, this.pageId, this.selected, change)); if (this.mode !== 'page') await this.sew() }
+  /** Tap in the wardrobe: on, or off again. */
+  async tryOn(piece: string) {
+    this.parting = undefined; const id = B.newId(); this.commit(B.tryOn(this.book, this.pageId, piece, this.over, id)); this.selected = this.worn.some((w) => w.piece.id === id) ? id : undefined
+    if (this.mode !== 'page') await (this.worn.length ? this.sew() : this.setMode('page'))
+  }
+  async setKind(kind: Kind) {
+    const p = this.current?.piece; if (!p || p.kind === kind) return
+    this.commit(B.editPiece(this.book, p.id, { kind, name: p.name.startsWith(kindName(p.kind)) ? B.nameOf(this.book, kind) : p.name })); if (this.mode !== 'page') await this.sew()
+  }
+  setAir(air: number) { this.book = { ...this.book, air }; this.sim?.setAir(air); this.save() }
+  private stuff(w: B.Worn) { const m = B.materialOf(this.book, w.material); return w.tint ? { ...m, color: w.tint } : m }
+  async dress(change: { material?: string; finish?: B.Finish; tint?: string }) { if (!this.selected) return; this.commit(B.dress(this.book, this.pageId, this.selected, change)); if (this.mode !== 'page') await this.sew() }
   async relayer(by: 1 | -1) { if (!this.selected) return; this.commit(B.relayer(this.book, this.pageId, this.selected, by)); if (this.mode !== 'page') await this.sew() }
   async takeOff() { if (!this.selected) return; const id = this.selected; this.selected = undefined; this.commit(B.takeOff(this.book, this.pageId, id)); if (this.mode !== 'page') await this.sew() }
   renamePiece(name: string) { if (this.selected && name.trim()) this.commit(B.editPiece(this.book, this.selected, { name: name.trim() })) }
@@ -135,16 +168,13 @@ export class Studio {
   addPhoto(parts: { outline: Pt[]; ink: HTMLCanvasElement }[]) {
     const p: B.Page = { id: B.newId(), name: `Page ${this.book.pages.length + 1}`, worn: [] }
     let b = B.addPage(this.book, p)
-    for (const x of parts) b = B.addPiece(b, p.id, this.newPiece(b, x.outline, this.addInk(x.ink)), B.BARE)
-    this.selected = undefined; this.commit(b, p.id); void this.setMode('page')
+    const shoes = parts.filter((x) => guessKind(x.outline, this.fig) === 'shoes'), ink = sheet(); for (const x of shoes) ink.getContext('2d')!.drawImage(x.ink, 0, 0)
+    for (const x of parts) if (!shoes.includes(x)) b = B.addPiece(b, p.id, this.newPiece(b, [x.outline], this.addInk(x.ink)), B.BARE)
+    if (shoes.length) b = B.addPiece(b, p.id, this.newPiece(b, shoes.map((x) => x.outline), this.addInk(ink)), B.BARE)
+    this.commit(b, p.id); void this.setMode('page'); this.selected = this.worn.length === 1 ? this.worn[0].piece.id : undefined
+    this.say('Is there more than one garment in this shape? Choose it, then Separate.', 8000)
   }
-  /** Name a new piece by where it sits, so the drawer reads like a wardrobe. */
-  private nameFor(b: B.Book, outline: Pt[]) {
-    const y = outline.map((p) => p[1]), top = Math.max(...y), low = Math.min(...y), at = (n: string) => this.fig.bones.find((x) => x.name === n)!.a[1]
-    const kind = top > at('neck_01') + 0.1 && low > at('spine_03') ? 'Hat' : top < at('calf_l') ? 'Shoes' : low > at('thigh_l') - 0.12 ? 'Top' : top > at('spine_03') ? 'Dress' : 'Skirt'
-    return `${kind} ${b.pieces.filter((p) => p.name.startsWith(kind)).length + 1}`
-  }
-  private newPiece(b: B.Book, outline: Pt[], ink: string): B.Piece { return { id: B.newId(), name: this.nameFor(b, outline), outline, ink: { front: ink } } }
+  private newPiece(b: B.Book, outlines: Pt[][], ink: string): B.Piece { const kind = guessKind(outlines[0], this.fig); return { id: B.newId(), name: B.nameOf(b, kind), kind, outlines, ink: { front: ink } } }
 
   // --- from ink to pieces
   /** Closed shapes in loose ink become pieces. Small marks on top of a piece become part of it. */
@@ -154,35 +184,76 @@ export class Studio {
     const find = (close: number) => findRegions(touched(half), half.width, half.height, { close, threshold: 0.35, fill: true })
     // a hand-drawn line often stops just short of closing: bridge wider gaps if that encloses far more
     const all = (r: { area: number }[]) => r.reduce((s, x) => s + x.area, 0), tight = find(0.007), wide = find(0.02)
-    const found = (all(wide) > all(tight) * 1.6 ? wide : tight).map((r) => resample(r.outline.map(fromHalf), 0.012))
+    const each = (all(wide) > all(tight) * 1.6 ? wide : tight).map((r) => resample(r.outline.map(fromHalf), 0.012)), isShoe = (o: Pt[]) => guessKind(o, this.fig) === 'shoes'
     const size = (o: Pt[]) => { const x = o.map((p) => p[0]), y = o.map((p) => p[1]); return (Math.max(...x) - Math.min(...x)) * (Math.max(...y) - Math.min(...y)) }
     let b = this.book, used = false
-    const host = (o: Pt[]) => this.worn.findLast((w) => o.every((p) => inside(w.piece.outline, ...p)) && size(o) < size(w.piece.outline) * 0.3)
-    for (const o of found) if (!host(o)) { b = B.addPiece(b, this.pageId, this.newPiece(b, o, this.page!.loose!), B.BARE); used = true }
+    const host = (o: Pt[]) => this.worn.findLast((w) => w.piece.outlines.some((q) => o.every((p) => inside(q, ...p)) && size(o) < size(q) * 0.3))
+    const fresh = each.filter((o) => !host(o)), shoes = fresh.filter(isShoe)
+    for (const o of [...fresh.filter((o) => !isShoe(o)).map((o) => [o]), ...(shoes.length ? [shoes] : [])]) { b = B.addPiece(b, this.pageId, this.newPiece(b, o, this.page!.loose!), B.BARE); used = true }
     if (!used) for (const w of this.worn) { // nothing new: it was detail
-      const c = sheet(this.inks.get(w.piece.ink.front)), g = c.getContext('2d')!; g.clip(path(w.piece.outline.map(toInk))); g.drawImage(loose, 0, 0)
+      const c = sheet(this.inks.get(w.piece.ink.front)), g = c.getContext('2d')!; g.clip(shape(w.piece.outlines)); g.drawImage(loose, 0, 0)
       b = B.editPiece(b, w.piece.id, { ink: { ...w.piece.ink, front: this.addInk(c) } }); used = true
     }
     if (!used) { this.say('That line is not closed yet. Join its ends and it becomes cloth.'); return }
     this.commit(B.editPage(b, this.pageId, { loose: undefined }))
   }
   private cut(line: Pt[]) {
-    const target = this.current ?? this.worn.findLast((w) => line.some((p) => inside(w.piece.outline, ...fromInk(p)))); if (!target) { this.say('Draw the cut across a piece.'); return }
+    const target = this.current ?? this.worn.findLast((w) => line.some((p) => holds(w.piece, fromInk(p)))); if (!target) { this.say('Draw the cut across a piece.'); return }
     const c = sheet(undefined, INK_W / 2, INK_H / 2), g = c.getContext('2d')!; g.scale(0.5, 0.5)
-    g.fill(path(target.piece.outline.map(toInk))); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 5; g.stroke(path(line, false))
+    g.fill(shape(target.piece.outlines)); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 5; g.stroke(path(line, false))
     const parts = findRegions(touched(halfSize(c)), INK_W / 2, INK_H / 2, { close: 0, threshold: 0.5, minArea: 0.001 }).map((r) => resample(r.outline.map(fromHalf), 0.012))
-    if (parts.length < 2) { this.say('The cut has to go right across, from edge to edge.'); return }
-    this.commit(B.splitPiece(this.book, this.pageId, target.piece.id, parts.map((outline) => ({ outline, name: this.nameFor(this.book, outline) })))); this.selected = undefined; this.tool = 'hand'
+    if (parts.length <= target.piece.outlines.length) { this.say('The cut has to go right across, from edge to edge.'); return }
+    const names: string[] = []; this.commit(B.splitPiece(this.book, this.pageId, target.piece.id, parts.map((o) => { const kind = guessKind(o, this.fig), name = B.nameOf(this.book, kind, names); names.push(name); return { outlines: [o], kind, name } }))); this.selected = undefined; this.tool = 'hand'
     this.say(`Cut into ${parts.length}. Each part is now its own piece.`)
   }
+  // --- taking a piece apart: scribble on each part, see it coloured in, then make them pieces
+  async part() {
+    const id = this.selected; if (!id) return
+    await this.setMode('page'); this.selected = id; const piece = this.current!.piece
+    const half = halfSize(this.inks.get(piece.ink.front) ?? sheet()), look = smoothInk(half), c = sheet(undefined, half.width, half.height), g = c.getContext('2d')!
+    g.scale(0.5, 0.5); g.fill(shape(piece.outlines)); for (let i = 0; i < look.data.length; i += 4) if (!look.data[i + 3]) look.data.fill(255, i, i + 4)
+    this.split = { piece, look, shape: touched(halfSize(c)).map((v) => (v > 0.5 ? 1 : 0)) }
+    this.says = ''; this.seams = false; this.parting = { pick: piece.kind === 'dress' || piece.kind === 'coat' ? 'top' : piece.kind, marks: [] }; this.stale = true
+  }
+  stopParting() { this.parting = this.split = undefined; this.stale = true }
+  private shareOut() {
+    const s = this.split!, { width: w, height: h } = s.look; this.stale = true
+    if (!this.parting!.marks.length) { s.own = s.tinted = undefined; return }
+    s.own = separate(s.look, s.shape, this.parting!.marks)
+    const px = new ImageData(w, h), rgb = PARTS.map((p) => [1, 3, 5].map((k) => parseInt(p.color.slice(k, k + 2), 16)))
+    s.own.forEach((k, i) => { if (k >= 0) { px.data.set(rgb[k], i * 4); px.data[i * 4 + 3] = 165 } })
+    s.tinted = sheet(undefined, w, h); s.tinted.getContext('2d')!.putImageData(px, 0, 0)
+  }
+  /** Each marked part becomes a piece of its own, with its own ink. The whole drawing stays in the book. */
+  finishParting() {
+    const s = this.split, own = s?.own, names = new Set(this.parting?.marks.map((m) => m.name)), kinds = KINDS.map((k) => k.id).filter((k) => names.has(k))
+    if (!s || !own || !kinds.length) { this.say('Scribble on a garment first.'); return }
+    if (kinds.length === 1 && !names.has('skip')) { this.stopParting(); void this.setKind(kinds[0]); return }
+    const { width: w, height: h } = s.look, taken: string[] = []
+    const share = (id: string, k: number) => { const c = sheet(this.inks.get(id)), g = c.getContext('2d')!, r = partInk(g.getImageData(0, 0, INK_W, INK_H), own, w, k, 60); g.putImageData(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, INK_W, INK_H), 0, 0); return this.addInk(c) }
+    const cuts = kinds.map((kind) => {
+      const k = rank(kind), over = FITTED.includes(kind) ? [] : kinds.map(rank).filter((x) => x > k), name = B.nameOf(this.book, kind, taken); taken.push(name)
+      return { name, kind, outlines: partOutlines(own, w, h, k, over, 24).map((o) => resample(o.map(fromHalf), 0.012)), ink: { front: share(s.piece.ink.front, k), back: s.piece.ink.back && share(s.piece.ink.back, k) } }
+    }).filter((c) => c.outlines.length)
+    this.stopParting(); this.commit(B.splitPiece(this.book, this.pageId, s.piece.id, cuts)); this.selected = undefined; this.tool = 'hand'
+    this.say(cuts.length > 1 ? `Now ${cuts.length} pieces: ${cuts.map((c) => kindName(c.kind).toLowerCase()).join(', ')}.` : 'The rest has been left off.')
+  }
+  private paintParts(g: CanvasRenderingContext2D) {
+    const { marks, pick } = this.parting!; if (this.split?.tinted) g.drawImage(this.split.tinted, 0, 0, INK_W, INK_H)
+    const line = (l: Pt[], name: PartName) => { const p = path(l, false); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#fff'; g.stroke(p); g.lineWidth = 10; g.strokeStyle = PARTS.find((x) => x.id === name)!.color; g.stroke(p) }
+    for (const m of marks) line(m.line.map(([x, y]): Pt => [x * 2, y * 2]), m.name)
+    if (this.marking) line(this.marking.line, pick)
+    g.font = '600 30px "Outfit Variable", sans-serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#fff'; g.fillStyle = '#1c2547'
+    for (const m of new Map(marks.map((m) => [m.name, m])).values()) { const [x, y] = m.line[m.line.length >> 1], t = PARTS.find((p) => p.id === m.name)!.name; g.strokeText(t, x * 2, y * 2 - 18); g.fillText(t, x * 2, y * 2 - 18) }
+  }
   garment(piece: B.Piece, layer: number): GarmentMesh {
-    const key = `${layer}|${JSON.stringify(piece.edges ?? [])}`, had = this.sewn.get(piece.outline); if (had?.key === key) return had.g
-    const g = buildGarment(piece.outline, this.fig, { edges: piece.edges, layer }); this.sewn.set(piece.outline, { key, g }); return g
+    const fitted = FITTED.includes(piece.kind), band = HUNG.includes(piece.kind), key = `${layer}|${piece.kind}|${JSON.stringify(piece.edges ?? [])}`, had = this.sewn.get(piece.outlines); if (had?.key === key) return had.g
+    const g = sewGarment(piece.outlines, this.fig, { edges: piece.edges, layer, fitted, band }); this.sewn.set(piece.outlines, { key, g }); return g
   }
   /** Flip the seam under the pen between sewn and open. */
   private flipSeam(at: Pt) {
     const w = this.current; if (!w) return
-    const g = this.garment(w.piece, this.worn.indexOf(w)), n = g.outline.length
+    const far = (o: Pt[]) => Math.min(...o.map((p) => dist(p, at))), g = this.garment(w.piece, this.worn.indexOf(w)).lines.reduce((a, b) => (far(b.outline) < far(a.outline) ? b : a)), n = g.outline.length
     let i = 0; g.outline.forEach((p, k) => { if (dist(p, at) < dist(g.outline[i], at)) i = k })
     if (dist(g.outline[i], at) > 0.06) return
     const was = g.edges[i], is: Edge = was === 'seam' ? 'open' : 'seam', run = [i]
@@ -194,6 +265,7 @@ export class Studio {
   // --- off the page
   async setMode(mode: Mode) {
     if (mode === this.mode) return
+    this.parting = undefined
     if (this.mode === 'page') {
       this.busy = 'Sewing'; await new Promise((r) => setTimeout(r, 30)) // let the word appear first; shortcut: sewing blocks the page for up to half a second a piece, move to a worker when outfits pass five pieces
       this.gather(); this.seams = false
@@ -206,7 +278,7 @@ export class Studio {
   }
   private async sew() {
     this.walker.reset(); this.walked = 0
-    const worn = this.worn, sim = await createJoltSim(this.fig, this.walker.matrices())
+    const worn = this.worn, sim = await createJoltSim(this.fig, this.walker.matrices()); sim.setAir(this.air)
     this.sim?.dispose(); this.sim = sim; this.stage.clear(); this.cloths.clear()
     worn.forEach(({ piece, material, finish }, i) => {
       const g = this.garment(piece, i)
@@ -216,7 +288,7 @@ export class Studio {
   }
   /** Material plus ink, kept until either changes. */
   private cloth(p: B.Piece, m: B.Material, side: Side, finish: B.Finish = 'drawn') {
-    const ink = (side === 'back' && p.ink.back) || p.ink.front, key = `${ink}|${m.id}|${finish}`
+    const ink = (side === 'back' && p.ink.back) || p.ink.front, key = `${ink}|${m.id}|${m.color}|${finish}`
     let c = this.dressed.get(key); if (!c) { c = cloth(this.inks.get(ink), m, finish); this.dressed.set(key, c); if (this.dressed.size > 24) this.dressed.delete(this.dressed.keys().next().value!) }
     return c
   }
@@ -225,6 +297,7 @@ export class Studio {
   // --- time
   private frame = (now: number) => {
     requestAnimationFrame(this.frame)
+    if (now > this.then) this.fps += (1000 / (now - this.then) - this.fps) * 0.03
     this.owed = Math.min(this.owed + (now - this.then) / 1000, 1 / 30); this.then = now // a slow machine shows slow motion, not a jump
     const marks = `${this.selected}${this.seams}`; if (marks !== this.marked) { this.marked = marks; this.stale = true }
     if (this.mode === 'page') { if (this.stale) { this.stale = false; this.paint(); this.stage.show(false, false); this.stage.render() } return }
@@ -235,7 +308,7 @@ export class Studio {
   }
   /** One sixtieth of a second. */
   private tick() {
-    const w = this.walker, on = this.mode === 'walk'
+    const w = this.walker, on = this.mode === 'walk'; w.air = this.air
     if (on) w.play(this.gait)
     w.blend = Math.max(0, Math.min(1, w.blend + (on ? 1 : -1) / 60))
     w.stride = SPEED[this.gait] ? Math.min(...[...this.worn.entries()].map(([i, x]) => this.garment(x.piece, i).stride)) : 1
@@ -246,7 +319,7 @@ export class Studio {
     const t = performance.now(); this.sim?.step(1 / 60, w.matrices()); this.stepMs += (performance.now() - t - this.stepMs) * 0.05
   }
   private pose() {
-    for (const [id, c] of this.cloths) if (this.sim) this.stage.move(id, this.sim.positions(c))
+    const carry = this.walker.carry; for (const [id, c] of this.cloths) if (this.sim) this.stage.move(id, this.sim.positions(c), carry)
     this.stage.follow(this.walker.root.position); this.stage.show(true, true)
   }
   /** Run ahead without drawing. For tests and thumbnails. */
@@ -259,32 +332,38 @@ export class Studio {
   private paint() {
     const g = this.overlay.getContext('2d')!; g.clearRect(0, 0, INK_W, INK_H)
     for (const { piece, material, finish } of this.worn) {
-      const o = path(piece.outline.map(toInk)), live = this.stroke?.on?.piece === piece.id && this.stroke.s.result
+      const o = shape(piece.outlines), live = this.stroke?.on?.piece === piece.id && this.stroke.s.result
       g.save(); if (this.drag && piece.id === this.selected) g.translate(...this.drag.by)
       g.save(); g.clip(o); g.drawImage(live ? cloth(live, material) : this.cloth(piece, material, 'front', finish), 0, 0); g.restore()
       g.strokeStyle = 'rgba(36,48,94,.45)'; g.lineWidth = 2; g.stroke(o)
-      if (piece.id === this.selected) this.paintSeams(g, piece)
+      if (piece.id === this.selected && !this.parting) this.paintSeams(g, piece)
       g.restore()
     }
     const loose = this.stroke && !this.stroke.on ? this.stroke.s.result : this.page?.loose && this.inks.get(this.page.loose)
     if (loose) g.drawImage(loose, 0, 0)
+    if (this.parting) this.paintParts(g)
   }
   private paintSeams(g: CanvasRenderingContext2D, piece: B.Piece) {
     const pin = getComputedStyle(this.overlay).getPropertyValue('--pin').trim() || '#d6335c'
     g.strokeStyle = pin; g.lineCap = 'round'
-    if (!this.seams) { g.setLineDash([10, 9]); g.lineWidth = 4; g.stroke(path(piece.outline.map(toInk))); g.setLineDash([]); return }
-    const m = this.garment(piece, this.worn.findIndex((w) => w.piece === piece)), q = m.outline.map(toInk)
-    q.forEach((p, i) => { const n = q[(i + 1) % q.length]; if (m.edges[i] === 'open') { g.lineWidth = 9; g.stroke(path([p, n], false)) } else if (i % 2) { g.lineWidth = 4; g.stroke(path([p, n], false)) } })
+    if (!this.seams) { g.setLineDash([10, 9]); g.lineWidth = 4; g.stroke(shape(piece.outlines)); g.setLineDash([]); return }
+    for (const m of this.garment(piece, this.worn.findIndex((w) => w.piece === piece)).lines) { const q = m.outline.map(toInk)
+    q.forEach((p, i) => { const n = q[(i + 1) % q.length]; if (m.edges[i] === 'open') { g.lineWidth = 9; g.stroke(path([p, n], false)) } else if (i % 2) { g.lineWidth = 4; g.stroke(path([p, n], false)) } }) }
   }
-  /** A small picture of one piece, or of a page. */
+  /** A small picture of a page, or of one piece filling the frame. */
   thumb(what: { piece: string } | { page: string }): string {
-    const c = sheet(undefined, 200, 300), g = c.getContext('2d')!; g.scale(200 / INK_W, 300 / INK_H)
-    const list = 'piece' in what ? [{ piece: what.piece, material: this.book.pages.flatMap((p) => p.worn).findLast((w) => w.piece === what.piece)?.material ?? B.BARE, finish: undefined }] : B.pageOf(this.book, what.page).worn
-    for (const w of list) { const p = B.pieceOf(this.book, w.piece); g.save(); g.clip(path(p.outline.map(toInk))); g.drawImage(this.cloth(p, B.materialOf(this.book, w.material), 'front', w.finish), 0, 0); g.restore() }
-    const loose = 'page' in what && B.pageOf(this.book, what.page).loose
-    if (loose && this.inks.has(loose)) g.drawImage(this.inks.get(loose)!, 0, 0)
-    return c.toDataURL()
+    const one = 'piece' in what, page = one ? undefined : B.pageOf(this.book, what.page)
+    const list = one ? [this.book.pages.flatMap((p) => p.worn).findLast((w) => w.piece === what.piece) ?? { piece: what.piece, material: B.BARE }] : page!.worn
+    const key = `${one}|${page?.loose ?? ''}|` + list.map((w) => { const p = B.pieceOf(this.book, w.piece); return `${p.ink.front}${p.outlines.map((o) => o[0])}${w.material}${w.finish}${w.tint}` }).join('|'), had = this.thumbs.get(key); if (had) return had
+    const c = sheet(undefined, 200, one ? 200 : 300), g = c.getContext('2d')!
+    if (one) { const q = B.pieceOf(this.book, what.piece).outlines.flat().map(toInk), x = q.map((p) => p[0]), y = q.map((p) => p[1]), x0 = Math.min(...x), y0 = Math.min(...y), w = Math.max(...x) - x0, h = Math.max(...y) - y0, k = 184 / Math.max(w, h); g.translate(100 - (x0 + w / 2) * k, 100 - (y0 + h / 2) * k); g.scale(k, k) } else g.scale(200 / INK_W, 300 / INK_H)
+    for (const w of list) { const p = B.pieceOf(this.book, w.piece), o = shape(p.outlines); g.save(); g.clip(o); g.drawImage(this.cloth(p, this.stuff(w), 'front', w.finish), 0, 0); g.restore(); g.strokeStyle = 'rgba(36,48,94,.45)'; g.lineWidth = 3; g.stroke(o) }
+    if (page?.loose && this.inks.has(page.loose)) g.drawImage(this.inks.get(page.loose)!, 0, 0)
+    if (this.thumbs.size > 300) this.thumbs.clear()
+    const url = c.toDataURL(); this.thumbs.set(key, url); return url
   }
+  /** What to read out when someone asks whether their device keeps up. */
+  get speed() { return `${this.stepMs.toFixed(0)} ms of cloth a step, ${Math.min(120, this.fps).toFixed(0)} pictures a second` }
 
   // --- the pen. Returns whether the studio took the touch; if not, it is a turn of the figure.
   private at(x: number, y: number): Pt { return [((x - this.rect.x) / this.rect.w) * INK_W, ((y - this.rect.y) / this.rect.h) * INK_H] }
@@ -294,6 +373,7 @@ export class Studio {
     this.penned ||= e.stylus
     if (e.finger && this.penned && this.tool !== 'hand') { this.stage.stopSwing(); this.stage.orbit.enabled = true; return this.mode === 'page' } // once there is a pen, fingers turn and palms do nothing
     this.stage.stopSwing()
+    if (this.parting) { this.marking = { pointer: e.id, line: [this.at(e.x, e.y)] }; this.stale = true; return true }
     if (this.mode !== 'page') {
       const h = this.pick(e.x, e.y)
       if (this.tool === 'hand' || !h) { if (h) this.selected = h.piece; this.stage.orbit.enabled = true; return false }
@@ -303,7 +383,7 @@ export class Studio {
     const at = this.at(e.x, e.y), m = fromInk(at)
     if (this.tool === 'hand') {
       if (this.seams && this.selected) { this.flipSeam(m); return true }
-      const hit = this.worn.findLast((w) => inside(w.piece.outline, ...m)); this.selected = hit?.piece.id
+      const hit = this.worn.findLast((w) => holds(w.piece, m)); this.selected = hit?.piece.id
       if (hit) this.drag = { from: at, by: [0, 0] }
       this.stale = true; return true
     }
@@ -320,6 +400,7 @@ export class Studio {
     if (this.mode !== 'page' && k.on) this.stage.repaint(k.on.piece, k.on.side, cloth(k.s.result, this.worn.find((w) => w.piece.id === k.on!.piece)!.material))
   }
   move(e: { x: number; y: number; pressure: number; id: number }) {
+    if (this.marking) { if (this.marking.pointer === e.id) { this.marking.line.push(this.at(e.x, e.y)); this.stale = true } return }
     if (this.drag) { const at = this.at(e.x, e.y); this.drag.by = [at[0] - this.drag.from[0], at[1] - this.drag.from[1]]; this.stale = true; return }
     const k = this.stroke; if (!k || k.pointer !== e.id) return
     if (this.mode === 'page') return this.extend(this.at(e.x, e.y), e.pressure)
@@ -327,11 +408,12 @@ export class Studio {
     this.extend([h.uv[0] * INK_W, (1 - h.uv[1]) * INK_H], e.pressure)
   }
   up() {
+    if (this.marking) { const { pick, marks } = this.parting!; this.parting = { pick, marks: [...marks, { name: pick, part: pick === 'skip' ? SKIP : rank(pick), line: this.marking.line.map(([x, y]): Pt => [x / 2, y / 2]) }] }; this.marking = undefined; this.shareOut(); return }
     if (this.drag) {
       const [dx, dy] = this.drag.by, w = this.current; this.drag = undefined
       if (w && Math.hypot(dx, dy) > 12) {
         const c = sheet(); c.getContext('2d')!.drawImage(this.inks.get(w.piece.ink.front)!, dx, dy)
-        this.commit(B.editPiece(this.book, w.piece.id, { outline: w.piece.outline.map((p) => { const q = toInk(p); return fromInk([q[0] + dx, q[1] + dy]) }), ink: { front: this.addInk(c) } }))
+        this.commit(B.editPiece(this.book, w.piece.id, { outlines: w.piece.outlines.map((o) => o.map((p) => { const q = toInk(p); return fromInk([q[0] + dx, q[1] + dy]) })), ink: { front: this.addInk(c) } }))
       }
       this.stale = true; return
     }
