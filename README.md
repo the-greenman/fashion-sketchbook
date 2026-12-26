@@ -19,6 +19,7 @@ npm run build    # static files in dist/, ready for any static host
 ## Use it
 
 - **Page**: draw. Any closed line becomes a garment. With nothing chosen you draw something new; choose a piece with the hand to draw on it.
+- **Eyedropper**: tap a garment to pick up its colour and its cloth. Draw on from its edge and the new part joins it.
 - **Turn**: the drawing is sewn round the body, and the figure turns while the page keeps still. The pen draws on the cloth; empty space turns the figure.
 - **Walk**: the model leaves the page. **Wind** sets how much of the walk the cloth feels.
 - **Wardrobe** (the shirt): every garment you have drawn, by kind. Tap to put one on, tap again to take it off. A new skirt replaces the old one, unless you press **Wear over what is on**. Dye it or change its cloth below. Old pages are on the last shelf.

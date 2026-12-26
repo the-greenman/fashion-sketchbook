@@ -18,7 +18,7 @@ import { cloth, fromHalf, fromInk, halfSize, INK_H, INK_W, path, sheet, Stroke, 
 import { Stage } from '../stage/stage.ts'
 
 export type Mode = 'page' | 'turn' | 'walk'
-export type Tool = BrushKind | 'hand'
+export type Tool = BrushKind | 'hand' | 'dropper'
 export type Side = 'front' | 'back'
 export const GAITS = { stroll: 'Stroll', walk: 'Catwalk', idle: 'Stand', dance: 'Dance' } as const
 export type Gait = keyof typeof GAITS
@@ -41,7 +41,12 @@ export class Studio {
   book = $state.raw<B.Book>(B.emptyBook())
   pageId = $state('')
   mode = $state<Mode>('page')
-  tool = $state<Tool>('pen')
+  private held = $state<Tool>('pen')
+  get tool() { return this.held }
+  set tool(t) { if (t === 'pen' || t === 'crayon') this.brush = t; this.held = t }
+  /** the garment the eyedropper was last on: what new cloth is made of, and what it joins */
+  picked = $state.raw<{ piece: string; material: string; tint?: string; wash?: string }>()
+  joining = $state(true)
   color = $state('#24305e')
   sizes = $state({ pen: 7, crayon: 26, eraser: 44, scissors: 4 })
   mirror = $state(false)
@@ -68,6 +73,7 @@ export class Studio {
   wardrobe = $derived(this.pageId ? B.wardrobe(this.book, this.pageId) : [])
   air = $derived(this.book.air ?? B.AIR)
   current = $derived(this.worn.find((w) => w.piece.id === this.selected))
+  source = $derived(this.picked && this.worn.find((w) => w.piece.id === this.picked!.piece))
 
   private stage: Stage
   private walker: Walker
@@ -84,6 +90,9 @@ export class Studio {
   private rect: Rect = { x: 0, y: 0, w: 1, h: 1 }
   private stroke?: { s: Stroke; pointer: number; on?: { piece: string; side: Side }; last: Pt }
   private drag?: { from: Pt; by: Pt }
+  private brush: 'pen' | 'crayon' = 'crayon' // what to go back to after the eyedropper
+  private tap?: { id: number; x: number; y: number }
+  private probe?: { color: string; wash?: string; from?: Studio['worn'][number] }
   private walked = 0
   private owed = 0
   private then = 0
@@ -105,7 +114,7 @@ export class Studio {
   async open(book?: B.Book) {
     this.book = book ?? (await this.store.load()) ?? B.emptyBook()
     await Promise.all([...B.inkIds(this.book)].map(async (id) => { const b = this.inks.has(id) ? undefined : await this.store.getInk(id); if (b) this.inks.set(id, sheet(await createImageBitmap(b))) }))
-    this.pageId = this.book.pages.at(-1)!.id; this.past = []; this.undoable = 0
+    this.pageId = this.book.pages.at(-1)!.id; this.past = []; this.undoable = 0; this.tool = this.blank ? 'pen' : 'dropper'
     this.croquis = this.portrait(); this.touch()
     requestAnimationFrame(this.frame)
   }
@@ -137,7 +146,7 @@ export class Studio {
   }
   say(text: string, ms = 5000) { this.says = text; clearTimeout(this.hush); this.hush = window.setTimeout(() => (this.says = ''), ms) }
 
-  newPage() { this.parting = this.selected = undefined; const p = { id: B.newId(), name: `Page ${this.book.pages.length + 1}`, worn: [] }; void this.setMode('page'); this.commit(B.addPage(this.book, p), p.id) }
+  newPage() { this.parting = this.selected = undefined; const p = { id: B.newId(), name: `Page ${this.book.pages.length + 1}`, worn: [] }; void this.setMode('page'); this.commit(B.addPage(this.book, p), p.id); if (this.tool === 'dropper') this.tool = this.brush }
   async turnTo(id: string) { this.parting = this.selected = undefined; this.pageId = id; this.touch(); if (this.mode !== 'page') await this.sew() }
   rename(name: string) { if (name.trim()) this.commit(B.editPage(this.book, this.pageId, { name: name.trim() })) }
 
@@ -177,6 +186,66 @@ export class Studio {
   }
   private newPiece(b: B.Book, outlines: Pt[][], ink: string): B.Piece { const kind = guessKind(outlines[0], this.fig); return { id: B.newId(), name: B.nameOf(b, kind), kind, outlines, ink: { front: ink } } }
 
+  // --- the eyedropper: pick up a garment's colour and cloth, then draw more of it
+  private get blank() { return !this.worn.length && !this.page?.loose }
+  /** Colour under a point: `color` is the darkest third close by, the line itself; `wash` is what lies around it. */
+  private sample(w: Studio['worn'][number] | undefined, [x, y]: Pt, side: Side = 'front') {
+    const r = 24, n = 2 * r + 1, g = sheet(undefined, n, n).getContext('2d', { willReadFrequently: true })!; g.translate(r - x, r - y)
+    if (w) {
+      g.clip(shape(w.piece.outlines)); g.fillStyle = w.material.color; g.fillRect(x - r - 1, y - r - 1, n + 2, n + 2)
+      const ink = this.inks.get((side === 'back' && w.piece.ink.back) || w.piece.ink.front); if (ink && w.finish !== 'plain') g.drawImage(ink, 0, 0)
+    } else g.drawImage(this.inks.get(this.page!.loose!)!, 0, 0)
+    const d = g.getImageData(0, 0, n, n).data, near: number[][] = [], around: number[][] = []
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const o = (j * n + i) * 4, far = Math.hypot(i - r, j - r); if (d[o + 3] < (w ? 200 : 90)) continue
+      const c = [d[o], d[o + 1], d[o + 2]]; if (far <= 7) near.push(c); if (far <= 14) around.push(c)
+    }
+    if (!near.length) return
+    near.sort((a, b) => Math.min(...a) - Math.min(...b))
+    const mean = (l: number[][]) => '#' + [0, 1, 2].map((k) => Math.round(l.reduce((s, c) => s + c[k], 0) / l.length).toString(16).padStart(2, '0')).join('')
+    return { color: mean(near.slice(0, Math.ceil(near.length * 0.35))), wash: mean(around) }
+  }
+  /** Loose ink lies on top, so it is looked at first. */
+  private probeAt(at: Pt) {
+    const m = fromInk(at), w = this.worn.findLast((x) => holds(x.piece, m)), line = this.page?.loose ? this.sample(undefined, at) : undefined, cloth = !line && w ? this.sample(w, at) : undefined
+    if (line) this.probe = { color: line.color }; else if (cloth) this.probe = { ...cloth, from: w }
+    const got = line ?? cloth; if (got) this.color = got.color
+  }
+  private adopt() {
+    const p = this.probe; this.probe = undefined; if (!p) { this.say('Tap a drawing to pick up its colour and cloth.'); return }
+    this.color = p.color; this.selected = undefined; this.tool = this.brush
+    const w = p.from; if (!w) { this.say('Picked up the colour of your line.'); return }
+    if (this.mode === 'page' && this.page?.loose && this.source && this.picked!.piece !== w.piece.id) this.gather() // finish what was meant for the last garment
+    const on = this.page!.worn.find((x) => x.piece === w.piece.id), stuff = `Picked up this colour and ${w.material.name.toLowerCase()}.`
+    this.picked = { piece: w.piece.id, material: on?.material ?? B.BARE, tint: on?.tint, wash: p.wash }; this.joining = true
+    this.say(this.mode === 'page' ? `${stuff} Draw on from the edge and it joins ${w.piece.name}.` : `${stuff} Draw on the cloth, or go to Page to add more of it.`, 7000)
+  }
+  /** A new piece in the picked cloth. */
+  private clothe(b: B.Book, piece: B.Piece) { const p = this.picked, c = B.addPiece(b, this.pageId, piece, p?.material ?? B.BARE); return p?.tint ? B.dress(c, this.pageId, piece.id, { tint: p.tint }) : c }
+  /** Which new shapes meet the picked garment, give or take the width of a line? */
+  private touching(shapes: Pt[][]) {
+    const s = this.joining && this.source; if (!s) return []
+    const garment = shape(s.piece.outlines), quarter = () => { const c = sheet(undefined, INK_W / 4, INK_H / 4), g = c.getContext('2d')!; g.scale(0.25, 0.25); return [c, g] as const }
+    return shapes.filter((o) => {
+      const [c, g] = quarter(), [both, q] = quarter(), p = shape([o]); g.fill(p); g.lineWidth = 28; g.lineJoin = 'round'; g.stroke(p)
+      q.fill(garment); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-in'; q.drawImage(c, 0, 0)
+      const d = q.getImageData(0, 0, both.width, both.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) return true
+      return false
+    })
+  }
+  /** The picked garment gets bigger: its outline takes the new shapes in, and its ink runs on under them. */
+  private grow(b: B.Book, by: Pt[][], loose: HTMLCanvasElement) {
+    const p = this.source!.piece, was = shape(p.outlines), more = shape(by), c = sheet(undefined, INK_W / 2, INK_H / 2), g = c.getContext('2d')!
+    g.scale(0.5, 0.5); g.fill(was); g.fill(more); g.lineWidth = 8; g.lineJoin = 'round'; g.stroke(more)
+    const mask = touched(halfSize(c)), trace = (close: number) => findRegions(mask, INK_W / 2, INK_H / 2, { close, threshold: 0.5, minArea: 0.001 }).map((r) => resample(r.outline.map(fromHalf), 0.012))
+    let outlines = trace(0); if (outlines.length > p.outlines.length) outlines = trace(0.014) // a hair's gap should not make two pieces
+    const ink = (id: string) => {
+      const n = sheet(this.inks.get(id)), q = n.getContext('2d')!; q.fillStyle = q.strokeStyle = this.picked!.wash ?? this.color; q.lineWidth = 36; q.lineJoin = 'round'; q.fill(more); q.stroke(more)
+      q.save(); q.clip(was); q.clearRect(0, 0, INK_W, INK_H); q.drawImage(this.inks.get(id)!, 0, 0); q.restore(); q.drawImage(loose, 0, 0); return this.addInk(n)
+    }
+    return B.editPiece(b, p.id, { outlines, ink: { front: ink(p.ink.front), back: p.ink.back && ink(p.ink.back) } })
+  }
+
   // --- from ink to pieces
   /** Closed shapes in loose ink become pieces. Small marks on top of a piece become part of it. */
   gather() {
@@ -189,8 +258,9 @@ export class Studio {
     const size = (o: Pt[]) => { const x = o.map((p) => p[0]), y = o.map((p) => p[1]); return (Math.max(...x) - Math.min(...x)) * (Math.max(...y) - Math.min(...y)) }
     let b = this.book, used = false
     const host = (o: Pt[]) => this.worn.findLast((w) => w.piece.outlines.some((q) => o.every((p) => inside(q, ...p)) && size(o) < size(q) * 0.3))
-    const fresh = each.filter((o) => !host(o)), shoes = fresh.filter(isShoe)
-    for (const o of [...fresh.filter((o) => !isShoe(o)).map((o) => [o]), ...(shoes.length ? [shoes] : [])]) { b = B.addPiece(b, this.pageId, this.newPiece(b, o, this.page!.loose!), B.BARE); used = true }
+    const join = this.touching(each), fresh = each.filter((o) => !join.includes(o) && !host(o)), shoes = fresh.filter(isShoe)
+    if (join.length) { b = this.grow(b, join, loose); used = true }
+    for (const o of [...fresh.filter((o) => !isShoe(o)).map((o) => [o]), ...(shoes.length ? [shoes] : [])]) { b = this.clothe(b, this.newPiece(b, o, this.page!.loose!)); used = true }
     if (!used) for (const w of this.worn) { // nothing new: it was detail
       const c = sheet(this.inks.get(w.piece.ink.front)), g = c.getContext('2d')!; g.clip(shape(w.piece.outlines)); g.drawImage(loose, 0, 0)
       b = B.editPiece(b, w.piece.id, { ink: { ...w.piece.ink, front: this.addInk(c) } }); used = true
@@ -374,9 +444,14 @@ export class Studio {
   down(e: { x: number; y: number; pressure: number; id: number; stylus: boolean; finger?: boolean }): boolean {
     if (this.stroke) return true
     this.penned ||= e.stylus
-    if (e.finger && this.penned && this.tool !== 'hand') { this.stage.stopSwing(); this.stage.orbit.enabled = true; return this.mode === 'page' } // once there is a pen, fingers turn and palms do nothing
+    if (e.finger && this.penned && this.tool !== 'hand' && this.tool !== 'dropper') { this.stage.stopSwing(); this.stage.orbit.enabled = true; return this.mode === 'page' } // once there is a pen, fingers turn and palms do nothing
     this.stage.stopSwing()
     if (this.parting) { this.marking = { pointer: e.id, line: [this.at(e.x, e.y)] }; this.stale = true; return true }
+    if (this.tool === 'dropper') {
+      if (this.mode !== 'page') { this.tap = e; this.stage.orbit.enabled = true; return false } // a tap picks, a drag still turns
+      if (!this.blank) { this.probe = undefined; this.tap = e; this.probeAt(this.at(e.x, e.y)); return true }
+      this.tool = this.brush
+    }
     if (this.mode !== 'page') {
       const h = this.pick(e.x, e.y)
       if (this.tool === 'hand' || !h) { if (h) this.selected = h.piece; this.stage.orbit.enabled = true; return false }
@@ -403,6 +478,11 @@ export class Studio {
     if (this.mode !== 'page' && k.on) this.stage.repaint(k.on.piece, k.on.side, cloth(k.s.result, this.worn.find((w) => w.piece.id === k.on!.piece)!.material))
   }
   move(e: { x: number; y: number; pressure: number; id: number }) {
+    if (this.tap) {
+      if (this.tap.id !== e.id) return
+      if (this.mode === 'page') this.probeAt(this.at(e.x, e.y)); else if (Math.hypot(e.x - this.tap.x, e.y - this.tap.y) > 6) this.tap = undefined
+      return
+    }
     if (this.marking) { if (this.marking.pointer === e.id) { this.marking.line.push(this.at(e.x, e.y)); this.stale = true } return }
     if (this.drag) { const at = this.at(e.x, e.y); this.drag.by = [at[0] - this.drag.from[0], at[1] - this.drag.from[1]]; this.stale = true; return }
     const k = this.stroke; if (!k || k.pointer !== e.id) return
@@ -411,6 +491,14 @@ export class Studio {
     this.extend([h.uv[0] * INK_W, (1 - h.uv[1]) * INK_H], e.pressure)
   }
   up() {
+    if (this.tap) {
+      const t = this.tap; this.tap = undefined
+      if (this.mode !== 'page') {
+        const h = this.pick(t.x, t.y), w = h && this.worn.find((x) => x.piece.id === h.piece); if (!w) return
+        const got = this.sample(w, [h.uv[0] * INK_W, (1 - h.uv[1]) * INK_H], h.side); this.probe = got && { ...got, from: w }
+      }
+      this.adopt(); return
+    }
     if (this.marking) { const { pick, marks } = this.parting!; this.parting = { pick, marks: [...marks, { name: pick, part: pick === 'skip' ? SKIP : rank(pick), line: this.marking.line.map(([x, y]): Pt => [x / 2, y / 2]) }] }; this.marking = undefined; this.shareOut(); return }
     if (this.drag) {
       const [dx, dy] = this.drag.by, w = this.current; this.drag = undefined

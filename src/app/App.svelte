@@ -6,6 +6,7 @@
   import Hand from '@lucide/svelte/icons/hand'
   import Paintbrush from '@lucide/svelte/icons/paintbrush'
   import Pencil from '@lucide/svelte/icons/pencil'
+  import Pipette from '@lucide/svelte/icons/pipette'
   import Plus from '@lucide/svelte/icons/plus'
   import Scissors from '@lucide/svelte/icons/scissors'
   import Shirt from '@lucide/svelte/icons/shirt'
@@ -42,7 +43,7 @@
   // the wardrobe and the parting card dock beside the page, or under it when the screen is tall, so the figure is never covered
   const docked = $derived(open === 'wardrobe' || !!studio?.parting)
 
-  const TOOLS: { id: ToolId; name: string; icon: typeof Pencil }[] = [{ id: 'pen', name: 'Pen', icon: Pencil }, { id: 'crayon', name: 'Crayon', icon: Paintbrush }, { id: 'eraser', name: 'Eraser', icon: Eraser }, { id: 'scissors', name: 'Scissors', icon: Scissors }, { id: 'hand', name: 'Hand: choose and move', icon: Hand }]
+  const TOOLS: { id: ToolId; name: string; icon: typeof Pencil }[] = [{ id: 'dropper', name: 'Eyedropper: pick up colour and cloth', icon: Pipette }, { id: 'pen', name: 'Pen', icon: Pencil }, { id: 'crayon', name: 'Crayon', icon: Paintbrush }, { id: 'eraser', name: 'Eraser', icon: Eraser }, { id: 'scissors', name: 'Scissors', icon: Scissors }, { id: 'hand', name: 'Hand: choose and move', icon: Hand }]
   const MODES: { id: Mode; name: string }[] = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }]
   const STEPS = (Object.keys(GAITS) as Gait[]).map((id) => ({ id, name: GAITS[id] }))
 
@@ -86,7 +87,7 @@
   function keys(e: KeyboardEvent) {
     if (!studio || photo || (e.target as HTMLElement).matches?.('input')) return
     if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); studio.undo(); return }
-    const t = { p: 'pen', c: 'crayon', e: 'eraser', x: 'scissors', h: 'hand' }[e.key] as ToolId | undefined; if (t && !e.metaKey && !e.ctrlKey) studio.tool = t
+    const t = { i: 'dropper', p: 'pen', c: 'crayon', e: 'eraser', x: 'scissors', h: 'hand' }[e.key] as ToolId | undefined; if (t && !e.metaKey && !e.ctrlKey) studio.tool = t
   }
 </script>
 
@@ -125,8 +126,9 @@
       {#if open === 'colours'}
         <Card title="Colour" onclose={() => (open = '')}>
           <div class="crayons">{#each CRAYONS as [name, c] (c)}<Swatch bare {name} color={c} on={s.color === c} onclick={() => { s.color = c; if (s.tool !== 'pen' && s.tool !== 'crayon') s.tool = 'crayon' }} />{/each}</div>
-          {#if s.tool !== 'hand' && s.tool !== 'scissors'}{const t = $derived(s.tool)}<Slider label="Size" min={2} max={90} value={s.sizes[t]} onchange={(v) => (s.sizes[t] = v)} />{/if}
+          {#if s.tool !== 'hand' && s.tool !== 'scissors' && s.tool !== 'dropper'}{const t = $derived(s.tool)}<Slider label="Size" min={2} max={90} value={s.sizes[t]} onchange={(v) => (s.sizes[t] = v)} />{/if}
           <Button pressed={s.mirror} onclick={() => (s.mirror = !s.mirror)}>Draw both sides at once</Button>
+          {#if s.source}<Button pressed={s.joining} onclick={() => (s.joining = !s.joining)}>Join new cloth to {s.source.piece.name}</Button>{/if}
         </Card>
       {:else if open === 'export'}
         <Card title="Save" onclose={() => (open = '')}>
