@@ -41,7 +41,7 @@ Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
 
 - **The drawing is the source; the cloth is worked out from it.** `finish` says how much pencil the cloth keeps: `drawn`, `smooth` (the drawing's few colours as clean areas under the weave) or `plain`. It is a setting, not a second picture: change the drawing and the cloth follows. Nothing writes from cloth back to pencil.
 - Copying a piece copies the outline and shares the ink. Ink is never rewritten, only replaced, so a copy and its original part ways at the first new stroke. The same rule makes undo a list of earlier books.
-- Cutting makes new pieces with new outlines over the same ink. The original stays, marked `apart`.
+- Cutting makes new pieces with new outlines over the same ink. The original stays, marked `apart`. So a cut can be taken back at any time (`putBack`), not only while Undo still remembers it. A small part that is no garment by itself is an offcut and keeps its garment's kind.
 - **Separating** (`src/core/separate.ts`) shares a drawing out between scribbles: each spot joins the scribble it is easiest to reach, and crossing a colour edge is dear. Each part gets its own ink, which carries on in its own colours a little way under whatever is worn over it.
 - `kind` orders layers, fills the wardrobe's shelves and says how a piece stays on: skirts and trousers hang from their top edge, shoes and socks follow the skin and are not simulated.
 - `parseBook` upgrades version 1 books, which had one outline and no kind.

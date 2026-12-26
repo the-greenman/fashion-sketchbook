@@ -21,6 +21,20 @@ test('a page turned nearly to a side is turned to that side, or to where somethi
   expect([B.settle(1.5), B.settle(0.05), B.settle(-3.1), B.settle(0.8), B.settle(0.8, [0.75])]).toEqual([Math.PI / 2, 0, Math.PI, 0.8, 0.75])
   expect([B.isFlat({}, 0), B.isFlat({ angle: Math.PI }, -Math.PI), B.isFlat({ angle: 1 }, 0)]).toEqual([true, true, false])
 })
+test('an open line stays on its side, and is there when the page is turned back', () => {
+  const { b, page } = start(), at = (x: B.Book) => { const { loose, angle, aside } = B.pageOf(x, page); return [loose, angle, aside?.length] }
+  const side = B.turnPage(B.editPage(b, page, { loose: 'line' }), page, 1), back = B.turnPage(B.editPage(side, page, { loose: 'other' }), page, 0)
+  expect([at(side), at(back), at(B.turnPage(back, page, 1))]).toEqual([[undefined, 1, 1], ['line', undefined, 1], ['other', 1, 1]])
+  expect([...B.inkIds(back)]).toEqual(expect.arrayContaining(['line', 'other']))
+})
+test('a cut can be taken back later, even one inside another, and through a copy', () => {
+  const { b, page } = start(), o = (n: number) => [[[n, 0], [n + 1, 0], [n, 1]] as [number, number][]], cut = (x: B.Book, id: string, n: number) => B.splitPiece(x, page, id, [{ name: 'a' + n, kind: 'dress', outlines: o(n) }, { name: 'b' + n, kind: 'dress', outlines: o(n + 5) }])
+  const id = (x: B.Book, name: string) => x.pieces.find((p) => p.name === name)!.id, once = cut(b, 'slip', 1), twice = cut(once, id(once, 'a1'), 20), worn = (x: B.Book) => B.pageOf(x, page).worn.map((w) => B.pieceOf(x, w.piece).name)
+  expect([worn(twice), B.cutFrom(twice, id(twice, 'a20'))?.name, B.cutFrom(twice, 'slip')]).toEqual([['a20', 'b20', 'b1', 'coat'], 'a1', undefined])
+  expect(worn(B.putBack(twice, page, id(twice, 'a20')))).toEqual(['a1', 'b1', 'coat'])
+  expect(worn(B.putBack(twice, page, id(twice, 'b1')))).toEqual(['slip', 'coat'])
+  expect(B.cutFrom(B.clonePiece(once, page, id(once, 'b1'), 'cotton', 'copy'), 'copy')?.name).toBe('slip')
+})
 test('changing cloth touches neither the piece nor its ink', () => {
   const { b, page } = start(), c = B.dress(b, page, 'coat', { material: 'satin', finish: 'smooth' })
   expect(c.pieces).toBe(b.pieces)

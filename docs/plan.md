@@ -31,6 +31,10 @@ One garment can have areas with their own colour or print. A design is looked at
 - Focus is what is looked at. Page, Turn and Walk are how. Either can change without the other.
 - Known weakness: a print is laid on flat from the front, so it stretches where the cloth turns away at the sides.
 
+### A garment's own history
+
+Cuts and separations can be taken back at any time. Other changes to a garment (drawing on it, its cloth, its seams) can only be undone in order, with everything else, for the last 20 steps, and not after closing the page. Ink is never rewritten, so earlier versions of one garment could be kept and shown as a strip to go back to. Open question: how many to keep, since each is a full picture.
+
 ### The notebook's figure
 
 A drawing made over a printed figure follows that figure: weight on one leg, a hand on the hip. Ours stands straight, so a photo's drawing is bent to fit, and a boot can land between the legs. Better to bend the figure: a page would have a stance, as it has an angle, and the drawing would stay as drawn. A notebook repeats a few figures, so each is traced once. The hand on the hip is the risk.

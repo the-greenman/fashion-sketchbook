@@ -41,6 +41,18 @@ const tours = {
     await press('Page'); await st('page again'); await shot('flat'); await press('Back to the front'); await st('front'); await shot('front'); await p.evaluate("studio.selected=studio.worn.find(w=>w.piece.angle).piece.id"); await p.getByText('More').click(); await shot('card'); await press('Go to its drawing'); await st('its drawing'); await press('Separate'); await st('separate'); await shot('separate'); await press('Close')
     await press('Walk'); await still(); await p.evaluate('studio.advance(160)'); await shot('walk'); await press('Page'); await st('back'); await p.reload(); await p.waitForFunction('window.studio?.croquis'); await st('reloaded'); await shot('reloaded')
   }],
+  offcut: [L, async ({ p, shot, press, log, drag }) => { // trim a corner, then take the cut back
+    const st = async (l) => log(l, await p.evaluate("studio.worn.map(w=>w.piece.name+':'+w.piece.kind).join()+' | '+studio.says")); await st('start')
+    await p.keyboard.press('x'); await drag([[0.12, 0.45], [0.24, 0.65], [0.42, 0.8]]); await st('corner cut'); await shot('cut'); await p.waitForTimeout(700); await p.reload(); await p.waitForFunction('window.studio?.croquis'); await p.evaluate("studio.selected=studio.worn.at(-1).piece.id"); await press('Put back together'); await st('put back after a reload'); await shot('back')
+    await p.keyboard.press('x'); await drag([[-0.4, 1.17], [0, 1.16], [0.4, 1.17]]); await st('waist cut'); await shot('waist')
+  }],
+  open: [L, async ({ p, shot, press, log, drag }) => { // stray marks never stop the page from turning
+    const st = async (l) => log(l, await p.evaluate("[studio.angle,'loose '+!!studio.page.loose,'open '+studio.stray,'aside '+(studio.page.aside?.length??0),studio.says].join(' | ')"))
+    await p.keyboard.press('e'); await drag([[-0.6, 1.8], [-0.5, 1.7]]); await st('eraser on nothing'); await p.evaluate('studio.goTo(1.2)'); await st('turned')
+    await p.keyboard.press('p'); await drag([[-0.5, 1.6], [-0.4, 1.2], [-0.5, 0.9]]); await p.evaluate('studio.goTo(0)'); await st('line left behind'); await shot('front'); await p.evaluate('studio.goTo(1.2)'); await st('back at the line'); await shot('ringed')
+    await press('Rub it out'); await st('rubbed out'); await shot('gone'); await p.evaluate('studio.goTo(0)'); await st('front')
+    await p.keyboard.press('p'); await drag([[0.5, 1.6], [0.45, 1.2]]); await press('Turn'); await p.waitForFunction("studio.mode==='turn'&&!studio.busy"); await p.waitForTimeout(1200); await press('Page'); await st('through Turn'); await shot('again'); await press('Turn'); await p.waitForFunction("studio.mode==='turn'&&!studio.busy"); await press('Page'); await st('Page pressed at once')
+  }],
   photo: [T, async ({ p, shot, press, log }) => {
     const t = Date.now(); await p.locator('input[type=file]').setInputFiles(photo); await p.waitForSelector('svg .region'); log('read ms', Date.now() - t, 'found', await p.locator('.region').count()); await shot('found')
     await press('Lift onto a page'); await p.waitForFunction("studio.worn.length&&!document.querySelector('.region')"); await shot('lifted'); await press('Turn'); await p.waitForFunction("studio.mode==='turn'&&!studio.busy"); await p.waitForTimeout(1200); await shot('turn')

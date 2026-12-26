@@ -44,12 +44,17 @@ export interface Piece {
 export type Finish = 'drawn' | 'smooth' | 'plain'
 /** `tint` replaces the material's own colour, for this wearing only. */
 export interface Worn { piece: string; material: string; finish?: Finish; tint?: string }
-/** `worn` runs from skin outwards. `loose` is ink not yet part of any piece. `angle` is how far round the figure is turned on it, which `loose` was drawn at. */
-export interface Page { id: string; name: string; worn: Worn[]; loose?: string; angle?: number }
+/** `worn` runs from skin outwards. `loose` is ink not yet part of any piece. `angle` is how far round the figure is turned on it, which `loose` was drawn at. `aside` is loose ink waiting on other sides. */
+export interface Page { id: string; name: string; worn: Worn[]; loose?: string; angle?: number; aside?: { angle: number; ink: string }[] }
 /** The shortest way from one angle to another. */
 export const between = (a = 0, b = 0) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 /** Was it drawn from here? Then it lies flat on the page. */
 export const isFlat = (p: Pick<Piece, 'angle'>, angle = 0) => between(p.angle, angle) < 0.005
+/** Turn a page. Loose ink stays on the side it was drawn, and is there again when the page is turned back. */
+export function turnPage(b: Book, page: string, angle: number): Book {
+  const { loose, angle: was = 0, aside = [] } = pageOf(b, page), all = loose ? [...aside, { angle: was, ink: loose }] : aside, here = all.find((a) => between(a.angle, angle) < 0.005), rest = all.filter((a) => a !== here)
+  return editPage(b, page, { angle: angle || undefined, loose: here?.ink, aside: rest.length ? rest : undefined })
+}
 /** Nearly the front, the back, a side, or the angle something was drawn at, is meant to be exactly that. */
 export const settle = (angle: number, drawn: number[] = []) => [...drawn, 0, Math.PI, Math.PI / 2, -Math.PI / 2].find((x) => between(x, angle) < 0.12) ?? +angle.toFixed(3)
 
@@ -88,6 +93,17 @@ export function splitPiece(b: Book, page: string, id: string, cuts: Pick<Piece, 
   const src = pieceOf(b, id), marked = editPiece(b, id, { apart: true }), parts = cuts.toSorted((a, c) => rank(a.kind) - rank(c.kind)).map((c): Piece => ({ ...src, ...c, id: newId(), from: id }))
   return onPage({ ...marked, pieces: [...marked.pieces, ...parts] }, page, (w) => w.flatMap((x) => (x.piece === id ? parts.map((p) => ({ ...x, piece: p.id })) : [x])))
 }
+/** The garment a piece was cut from, if it was: copies in between are passed over. */
+export function cutFrom(b: Book, id: string): Piece | undefined {
+  let p = b.pieces.find((x) => x.id === id)
+  while (p?.from) { p = b.pieces.find((x) => x.id === p!.from); if (p?.apart) return p }
+}
+/** Take a cut back: the garment as it was before, where its parts were on this page. The parts stay in the wardrobe. */
+export function putBack(b: Book, page: string, part: string): Book {
+  const whole = cutFrom(b, part); if (!whole) return b
+  const within = (id: string): boolean => { const w = cutFrom(b, id); return !!w && (w.id === whole.id || within(w.id)) }
+  return onPage(editPiece(b, whole.id, { apart: undefined }), page, (w) => { const i = w.findIndex((x) => within(x.piece)); return w.flatMap((x, k) => (k === i ? [{ ...w.find((y) => y.piece === part)!, piece: whole.id }] : within(x.piece) || x.piece === whole.id ? [] : [x])) })
+}
 /** Move one step out (+1) or in (-1). */
 export const relayer = (b: Book, page: string, piece: string, by: 1 | -1): Book => onPage(b, page, (w) => {
   const i = w.findIndex((x) => x.piece === piece), j = i + by
@@ -112,7 +128,7 @@ export function tryOn(b: Book, page: string, id: string, over = false, as = newI
   return last ? dress(c, page, as, { finish: last.finish, tint: last.tint }) : c
 }
 /** Every blob the book still needs. */
-export const inkIds = (b: Book) => new Set([...b.pieces.flatMap((p) => [p.ink.front, p.ink.back]), ...b.pages.map((p) => p.loose)].filter((x) => x !== undefined))
+export const inkIds = (b: Book) => new Set([...b.pieces.flatMap((p) => [p.ink.front, p.ink.back]), ...b.pages.flatMap((p) => [p.loose, ...(p.aside ?? []).map((a) => a.ink)])].filter((x) => x !== undefined))
 
 const mat = (id: string, name: string, color: string, weave: Weave, weight: number, stretch: number, stiffness: number, life: number): Material =>
   ({ id, name, color, weave, fabric: { weight, stretch, stiffness, life } })

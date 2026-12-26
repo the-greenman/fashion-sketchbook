@@ -7,7 +7,7 @@ import type { Brush, BrushKind } from '../core/brush.ts'
 import { turned, type Figure } from '../core/figure.ts'
 import { sewGarment, type Edge, type GarmentMesh } from '../core/garment.ts'
 import { dist, inside, resample, type Pt } from '../core/geom.ts'
-import { FITTED, guessKind, HUNG, KINDS, kindName, rank, type Kind } from '../core/kind.ts'
+import { cutKinds, FITTED, guessKind, HUNG, KINDS, kindName, rank, type Kind } from '../core/kind.ts'
 import { findRegions, touched } from '../core/photo.ts'
 import { jointsOf } from '../core/register.ts'
 import { partInk, partOutlines, separate, type Mark } from '../core/separate.ts'
@@ -33,6 +33,8 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const shape = (outlines: Pt[][]) => { const p = new Path2D(); for (const o of outlines) p.addPath(path(o.map(toInk))); return p }
 /** A small picture can show only one side: the front if there is anything there. */
 const sameSide = (b: B.Book, worn: B.Worn[]) => { const a = (w: B.Worn) => B.pieceOf(b, w.piece).angle, at = worn.some((w) => !a(w)) ? 0 : worn.map(a)[0]; return worn.filter((w) => B.isFlat({ angle: a(w) }, at)) }
+/** Nothing anyone could see, such as what the eraser leaves. */
+const bare = ({ data }: ImageData) => { let n = 0; for (let i = 3; i < data.length; i += 4) if (data[i] > 25 && ++n > 12) return false; return true }
 const holds = (p: B.Piece, at: Pt) => p.outlines.some((o) => inside(o, ...at))
 
 interface Moment { book: B.Book; page: string }
@@ -79,6 +81,11 @@ export class Studio {
   angle = $derived(this.page?.angle ?? 0)
   /** drawn from here, so they lie flat on the page; the others are shown as they hang */
   flat = $derived(this.worn.filter((w) => B.isFlat(w.piece, this.angle)))
+  /** what the chosen piece was cut from */
+  whole = $derived(this.current && B.cutFrom(this.book, this.current.piece.id))
+  /** ink that was looked at and encloses nothing */
+  private unclosed = $state('')
+  stray = $derived(!!this.page?.loose && this.page.loose === this.unclosed)
   source = $derived(this.picked && this.worn.find((w) => w.piece.id === this.picked!.piece))
 
   private stage: Stage
@@ -93,7 +100,6 @@ export class Studio {
   /** how each garment hung when last seen in Turn */
   private hung = new WeakMap<GarmentMesh, Float32Array>()
   private shown = new Map<string, string>()
-  private swung = 0
   private past: Moment[] = []
   private overlay: HTMLCanvasElement
   private store: BookStore
@@ -262,12 +268,13 @@ export class Studio {
   }
 
   // --- the page can be turned to any side of the figure
-  /** Turn the page to an angle. Loose ink belongs to the angle it was drawn at, so it has to become cloth first. */
-  goTo(angle: number): boolean {
-    if (B.between(angle, this.angle) < 0.005) return true
-    this.gather(); if (this.page?.loose) { this.say('There is an open line on this side. Join its ends, or rub it out, before you turn the page.'); return false }
-    this.selected = undefined; this.book = B.editPage(this.book, this.pageId, { angle: angle || undefined }); this.touch(); this.save(); return true
+  goTo(angle: number) {
+    if (B.between(angle, this.angle) < 0.005) return
+    this.gather(); const left = this.page?.loose
+    this.selected = undefined; this.book = B.turnPage(this.book, this.pageId, angle); this.unclosed = this.page?.loose ?? ''; this.touch(); this.save()
+    this.says = ''; if (left) this.say('Your open line stays on that side. Turn back to finish it.')
   }
+  rubOut() { this.commit(B.editPage(this.book, this.pageId, { loose: undefined })) }
   /** Go where the chosen garment was drawn, to cut it, move it or change its seams. */
   async toDrawing() { const p = this.current?.piece; if (!p) return; await this.setMode('page', p.angle ?? 0); if (B.isFlat(p, this.angle)) this.selected = p.id }
   private from(angle = 0) { return angle ? turned(this.fig, angle) : this.fig }
@@ -276,7 +283,7 @@ export class Studio {
   /** Closed shapes in loose ink become pieces. Small marks on top of a piece become part of it. */
   gather() {
     const loose = this.page?.loose && this.inks.get(this.page.loose); if (!loose) return
-    const half = halfSize(loose)
+    const half = halfSize(loose); if (bare(half)) { this.book = B.editPage(this.book, this.pageId, { loose: undefined }); this.touch(); this.save(); return }
     const find = (close: number) => findRegions(touched(half), half.width, half.height, { close, threshold: 0.35, fill: true })
     // a hand-drawn line often stops just short of closing: bridge wider gaps if that encloses far more
     const all = (r: { area: number }[]) => r.reduce((s, x) => s + x.area, 0), tight = find(0.007), wide = find(0.02)
@@ -287,11 +294,12 @@ export class Studio {
     const join = this.touching(each), fresh = each.filter((o) => !join.includes(o) && !host(o)), shoes = fresh.filter(isShoe)
     if (join.length) { b = this.grow(b, join, loose); used = true }
     for (const o of [...fresh.filter((o) => !isShoe(o)).map((o) => [o]), ...(shoes.length ? [shoes] : [])]) { b = this.clothe(b, this.newPiece(b, o, this.page!.loose!)); used = true }
-    if (!used) for (const w of this.flat) { // nothing new: it was detail
+    if (!used) for (const w of this.flat) { // nothing new: detail, if it is on the garment at all
+      const on = sheet(), h = on.getContext('2d')!; h.clip(shape(w.piece.outlines)); h.drawImage(loose, 0, 0); if (bare(halfSize(on))) continue
       const c = sheet(this.inks.get(w.piece.ink.front)), g = c.getContext('2d')!; g.clip(shape(w.piece.outlines)); g.drawImage(loose, 0, 0)
       b = B.editPiece(b, w.piece.id, { ink: { ...w.piece.ink, front: this.addInk(c) } }); used = true
     }
-    if (!used) { this.say('That line is not closed yet. Join its ends and it becomes cloth.'); return }
+    if (!used) { this.unclosed = this.page!.loose!; this.stale = true; return }
     this.commit(B.editPage(b, this.pageId, { loose: undefined }))
   }
   private cut(line: Pt[]) {
@@ -300,8 +308,15 @@ export class Studio {
     g.fill(shape(target.piece.outlines)); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 5; g.stroke(path(line, false))
     const parts = findRegions(touched(halfSize(c)), INK_W / 2, INK_H / 2, { close: 0, threshold: 0.5, minArea: 0.001 }).map((r) => resample(r.outline.map(fromHalf), 0.012))
     if (parts.length <= target.piece.outlines.length) { this.say('The cut has to go right across, from edge to edge.'); return }
-    const names: string[] = []; this.commit(B.splitPiece(this.book, this.pageId, target.piece.id, parts.map((o) => { const kind = guessKind(o, this.from(this.angle)), name = B.nameOf(this.book, kind, names); names.push(name); return { outlines: [o], kind, name } }))); this.selected = undefined; this.tool = 'hand'
-    this.say(`Cut into ${parts.length}. Each part is now its own piece.`)
+    const names: string[] = [], was = target.piece, off = `${was.name} offcut`
+    this.commit(B.splitPiece(this.book, this.pageId, was.id, cutKinds(was, parts, this.from(this.angle)).map(({ kind, offcut, rest }, i) => { const name = offcut ? off : rest ? was.name : B.nameOf(this.book, kind, names); names.push(name); return { outlines: [parts[i]], kind, name } })))
+    this.tool = 'hand'; this.selected = this.worn.find((w) => w.piece.name === off)?.piece.id
+    this.say(this.selected ? `Cut a piece off ${was.name}. Take it off, or put it back together.` : `Cut into ${parts.length}. Each part is now its own piece.`)
+  }
+  /** Undo a cut or a separation, however long ago. */
+  putBack() {
+    const w = this.whole; if (!w) return; this.commit(B.putBack(this.book, this.pageId, this.selected!)); this.selected = w.id; if (this.mode !== 'page') void this.sew()
+    this.say(`${w.name} is whole again, as it was before the cut. The parts are in the wardrobe.`)
   }
   // --- taking a piece apart: scribble on each part, see it coloured in, then make them pieces
   async part() {
@@ -373,16 +388,16 @@ export class Studio {
       if (mode === 'turn') this.startTurn()
     } else if (mode === 'turn') { await this.sew(); this.startTurn() } // back onto the page
     else if (mode === 'page') {
-      const at = this.stage.azimuth, was = this.mode, moved = was === 'turn' && B.between(at, this.swung) > 0.02
+      const at = this.stage.azimuth, was = this.mode, moved = was === 'turn' && this.stage.handled
       if (was === 'turn' && this.sim) for (const [id, c] of this.cloths) { const i = this.worn.findIndex((w) => w.piece.id === id); if (i >= 0) this.hung.set(this.garment(this.worn[i].piece, i), this.sim.positions(c).slice()) }
       this.walker.reset(); this.walked = 0; this.stage.clear(); this.shown.clear(); this.sim?.dispose(); this.sim = undefined
-      this.mode = mode; const id = this.selected; this.goTo(to ?? (moved ? B.settle(at, this.worn.map((w) => w.piece.angle ?? 0)) : this.angle)); this.selected = id
+      this.mode = mode; const id = this.selected; this.goTo(to ?? (moved ? B.settle(at, [...this.worn.map((w) => w.piece.angle ?? 0), ...(this.page?.aside ?? []).map((a) => a.angle)]) : this.angle)); this.selected = id
     }
     this.stage.stand(mode !== 'walk'); if (mode === 'walk') this.stage.swing(0.35, still())
     this.mode = mode; this.touch()
   }
   /** From the front, a little turn shows what Turn does; from anywhere else, stay there. */
-  private startTurn() { this.stage.home(this.angle); this.swung = this.angle || 0.6; if (!this.angle) this.stage.swing(this.swung, still()) }
+  private startTurn() { this.stage.home(this.angle); this.stage.handled = false; if (!this.angle) this.stage.swing(0.6, still()) }
   private async sew() {
     this.walker.reset(); this.walked = 0
     const worn = this.worn, sim = await createJoltSim(this.fig, this.walker.matrices()); sim.setAir(this.air)
@@ -458,6 +473,10 @@ export class Studio {
       g.restore()
     }
     const loose = this.stroke && !this.stroke.on ? this.stroke.s.result : this.page?.loose && this.inks.get(this.page.loose)
+    if (loose && this.stray && !this.stroke) { // ring it, or a pale or tiny line cannot be found
+      const c = sheet(loose), q = c.getContext('2d')!; q.globalCompositeOperation = 'source-in'; q.fillStyle = getComputedStyle(this.overlay).getPropertyValue('--pin').trim() || '#d6335c'; q.fillRect(0, 0, INK_W, INK_H)
+      for (let a = 0; a < 16; a++) g.drawImage(c, Math.cos((a * Math.PI) / 8) * 9, Math.sin((a * Math.PI) / 8) * 9)
+    }
     if (loose) g.drawImage(loose, 0, 0)
     if (this.parting) this.paintParts(g)
   }
@@ -561,6 +580,7 @@ export class Studio {
     const k = this.stroke; if (!k) return
     this.extend(k.last, 0.5, true); this.stroke = undefined; this.stage.orbit.enabled = true
     if (this.tool === 'scissors') { this.cut(k.s.line); this.touch(); return }
+    if (!k.on && this.tool === 'eraser' && bare(halfSize(k.s.result))) { if (this.page?.loose) this.rubOut(); else { this.stale = true; this.say('To rub on a garment, choose it with the hand first.') } return }
     const id = this.addInk(k.s.result)
     if (!k.on) this.commit(B.editPage(this.book, this.pageId, { loose: id }))
     else { const p = B.pieceOf(this.book, k.on.piece); this.commit(B.editPiece(this.book, p.id, { ink: k.on.side === 'back' ? { ...p.ink, back: id } : { front: id, back: p.ink.back ?? (k.cloth ? p.ink.front : undefined) } }))

@@ -117,6 +117,7 @@
     </Bar></div>
 
     <div class="modes">
+      {#if s.mode === 'page' && s.stray && !s.parting}<div class="open" role="status"><span>This line is open. Join its ends and it becomes cloth.</span><Button onclick={() => s.rubOut()}>Rub it out</Button></div>{/if}
       {#if s.mode === 'page' && s.angle && !s.parting}<div class="walk"><Button onclick={() => s.goTo(0)}>Back to the front</Button></div>{/if}
       {#if s.mode === 'walk'}<div class="walk"><Segments label="How it moves" options={STEPS} value={s.gait} onpick={(g) => s.setGait(g)} />
         {#if s.gait === 'stroll' || s.gait === 'walk'}<div class="air"><Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(v) => s.setAir(v / 100)} /></div>{/if}</div>{/if}
@@ -141,6 +142,7 @@
         {const c = $derived(s.current)}
         <Card title={c.piece.name} onclose={() => (s.selected = undefined)}>
           <ClothPicker studio={s} />
+          {#if s.whole}<div class="whole"><img src={s.thumb({ piece: s.whole.id })} alt="" /><span>Cut from {s.whole.name}</span><Button onclick={() => s.putBack()}>Put back together</Button></div>{/if}
           <Button icon={Split} onclick={() => { open = ''; void s.part() }}>Separate</Button>
           <div class="row"><Button icon={Copy} onclick={() => s.pull(c.piece.id)}>Copy</Button><Button onclick={() => s.takeOff()}>Take off</Button></div>
           <details>
@@ -173,10 +175,12 @@
   .low.docked .modes { bottom: calc(var(--foot) + 12px) } .low.docked .tools { top: calc((100% - var(--foot)) / 2) } .low.docked.narrow .tools { top: auto; bottom: calc(var(--foot) + 72px) }
   .low.docked .walk { display: none }
   .walk { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px } .air { width: 190px; padding: 3px 14px; border-radius: calc(var(--round) + 3px); background: var(--card); box-shadow: var(--lift) }
+  .whole { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px 10px; color: var(--soft) } .whole img { width: 52px; height: 52px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper) } .whole :global(button) { grid-column: 1 / -1; color: var(--ink) }
+  .open { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 14px; border-radius: calc(var(--round) + 3px); background: var(--card); box-shadow: var(--lift) }
   .modes { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px }
   .slip { position: absolute; right: 12px; top: 78px; width: 264px; max-height: calc(100% - 170px); display: grid }
   .narrow .tools { top: auto; bottom: 72px; left: 50%; transform: translateX(-50%) }
-  .narrow .modes { bottom: 10px } .narrow .walk { position: absolute; bottom: 124px; width: 100vw }
+  .narrow .open { bottom: 168px } .narrow .modes { bottom: 10px } .narrow .walk { position: absolute; bottom: 124px; width: 100vw }
   @media (min-width: 1000px) { main:not(.docked) .walk > :global(*) { position: absolute; left: calc(100% + 10px); bottom: 3px } main:not(.docked) .walk > .air { left: auto; right: calc(100% + 10px) } } /* beside, so it never covers the feet */
   .narrow .slip { right: 10px; left: 10px; width: auto; top: auto; bottom: 134px; max-height: 45% }
   .colour { width: var(--touch); height: var(--touch); padding: 9px; border: 0; border-radius: var(--round); background: none; cursor: pointer } .colour:hover { background: var(--hover) }

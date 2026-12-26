@@ -25,6 +25,8 @@ export class Stage {
   private size = { w: 1, h: 1, page: 1 }
   private easing?: { to: number; t: number; from: number }
   private onPage = true
+  /** has anyone turned the figure themselves since this was last cleared? */
+  handled = false
   private facing = 0 // which way the paper looks, in radians from the front
 
   constructor(canvas: HTMLCanvasElement, body: Body) {
@@ -52,6 +54,9 @@ export class Stage {
 
     this.orbit = new OrbitControls(this.camera, canvas)
     this.orbit.enablePan = false; this.orbit.enableDamping = true; this.stand(true)
+    let from = 0
+    this.orbit.addEventListener('start', () => { this.easing = undefined; from = this.azimuth })
+    this.orbit.addEventListener('end', () => { this.handled ||= Math.abs(this.azimuth - from) > 0.02 })
   }
 
   /** Fit the view so that, seen square on, PAGE covers `page` (css pixels) exactly. */
