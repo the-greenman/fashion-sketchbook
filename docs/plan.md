@@ -10,11 +10,11 @@ What the sketchbook does today is in the [README](../README.md), and how it is m
 
 ## To build
 
-**The style and interaction guide** (`styleguide.html`, rules in `src/app/guide.ts`) says how the sketchbook should be. It is still growing. Each rule carries where it stands, and what differs today, so the guide is also the list of what is left. What happens next, in this order, only for rules that are agreed:
+**The style and interaction guide** (`styleguide.html`, rules in `src/app/guide.ts`) says how the sketchbook should be. It is still growing. Each rule carries where it stands, and what differs today, so the guide is also the list of what is left. Its parts (P1 and on) are designed ahead of the sketchbook: a part marked to build is a real component in `src/ui` that no screen uses yet. What happens next, in this order, only for rules that are agreed:
 
 1. The outfit level: dressing apart from drawing, with the order of garments (I10, I11, I26). It replaces **Wear over what is on**, which mixes the two.
 2. Drawers and rolled slips, so that nothing closes for good (I22).
-3. Pen and fingers: choosing and moving with fingers, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
+3. Pen and fingers: choosing with a finger, moving and enlarging the page with two, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
 4. Parts, then prints. Both are laid on pattern pieces.
 
 ## Tests
@@ -46,6 +46,10 @@ What has to change: today putting a garment on makes a copy (`tryOn`, `clonePiec
 ### The order of garments
 
 The outfit holds the order, from the skin out, and the usual place comes from the kind of garment (`src/core/kind.ts`). Putting a garment on takes off what it stands in for: a dress takes off a top and a skirt. That is right for a first guess and wrong for a shirt under a pinafore, so the outfit level needs both: the guess, and a list to change it in. Whether a top goes over a dress or under it depends on the top, so the guess matters less than being able to change it. To settle there: a jacket is a coat or a top today, and as a top it takes the other top off, which is wrong.
+
+### Garments snap into place
+
+A garment is drawn on the body, so it already is where it is worn, and dragging one about has been taken out. What is left is to snap what does not sit right by itself: shoes drawn beside the foot, a hat above the head, a photo whose figure stands differently.
 
 ### Filling a drawing
 

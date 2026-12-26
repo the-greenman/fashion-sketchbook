@@ -11,7 +11,7 @@
 
 <style>
   button { position: relative; display: grid; gap: 4px; justify-items: center; padding: 5px; border: 0; border-radius: var(--corner); background: none; font-size: var(--text-small); line-height: 1.15; cursor: pointer }
-  span { width: 100%; height: 46px; min-width: 40px; background-size: cover; mask: var(--pinked) } /* cut with pinking shears */
+  span { width: 100%; height: 46px; min-width: 40px; background: center / cover; mask: var(--pinked) } /* cut with pinking shears */
   b { width: 100%; font-weight: 400; filter: drop-shadow(0 1px 1px var(--shade)) }
   svg { width: 38px; height: 34px; display: block; fill: none; stroke-linecap: round; stroke-linejoin: round } .under { stroke: var(--line); stroke-width: 9 }
   button:hover { background: var(--hover) } .pin { top: 0; right: 2px }

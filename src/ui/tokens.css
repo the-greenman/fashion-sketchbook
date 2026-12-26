@@ -9,7 +9,7 @@
   --mat: #2a4a86; --mat-line: #46659f; --mat-far: #1f3a6e; --on-mat: #ffffff;
   --paper: #ffffff; --leaf: #f4f3ee; --card: #fdfdfb; --edge: #b9bed0; --ink: #1c2547; --soft: #535c80; --line: #c3c9dc; --hover: #e9edf8;
   --cloth: #ddd8cb; --cloth-ink: #262c47; --thread: #837c69; --tab: #e6dfcd; --held: #fdfdfb;
-  --guide: #8ba2e2; --pin: #d6335c; --on-pin: #ffffff;
+  --guide: #8ba2e2; --mark: #1c2547; --pin: #d6335c; --on-pin: #ffffff;
   --round: 9px; --corner: 4px; --touch: 44px; --gap: 8px;
   --rest: 0 1px 1px rgb(10 20 60 / .28), 0 2px 4px rgb(10 20 60 / .16);
   --lift: 1px 2px 2px rgb(10 20 60 / .24), 4px 10px 22px rgb(10 20 60 / .26);

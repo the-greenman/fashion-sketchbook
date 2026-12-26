@@ -101,7 +101,7 @@ export class Studio {
   /** what the next mark becomes, in words */
   doing = $derived.by(() => {
     if (this.parting || this.mode === 'walk' || this.tool === 'dropper') return ''
-    if (this.tool === 'hand') return this.mode === 'page' ? 'Tap a garment to choose it, drag it to move it' : 'Tap a garment to choose it, drag to turn'
+    if (this.tool === 'hand') return this.mode === 'page' ? 'Tap a garment to choose it' : 'Tap a garment to choose it, drag to turn'
     if (this.tool === 'scissors') return 'Cutting a garment into parts'
     if (this.job === 'draw') return this.joining && this.source && B.isFlat(this.source.piece, this.angle) ? `Drawing on paper: a new garment, or more of ${this.source.piece.name}` : 'Drawing on paper: a new garment'
     return this.current && this.mode === 'page' ? `Painting on the cloth of ${this.current.piece.name}` : 'Painting on the cloth you touch'
@@ -127,7 +127,6 @@ export class Studio {
   private store: BookStore
   private rect: Rect = { x: 0, y: 0, w: 1, h: 1 }
   private stroke?: { s: Stroke; pointer: number; on?: { piece: string; side: Side; layer: 'ink' | 'paint' }; last: Pt; /** on hanging cloth, not on the page */ cloth: boolean }
-  private drag?: { from: Pt; by: Pt }
   private brush: 'pen' | 'crayon' = 'crayon' // what to go back to after the eyedropper
   private tap?: { id: number; x: number; y: number }
   private probe?: { color: string; wash?: string; from?: Studio['worn'][number] }
@@ -333,7 +332,7 @@ export class Studio {
     this.says = ''; if (left) this.say('Your open line stays on that side. Turn back to finish it.')
   }
   rubOut() { this.commit(B.editPage(this.book, this.pageId, { loose: undefined })) }
-  /** Go where the chosen garment was drawn, to cut it, move it or change its seams. */
+  /** Go where the chosen garment was drawn, to cut it or change its seams. */
   async toDrawing() { const p = this.current?.piece; if (!p) return; await this.setMode('page', p.angle ?? 0); if (B.isFlat(p, this.angle)) this.selected = p.id }
   private from(angle = 0) { return angle ? turned(this.fig, angle) : this.fig }
 
@@ -533,7 +532,7 @@ export class Studio {
     const as = this.job === 'draw' ? 'drawing' : 'cloth'
     for (const w of this.flat) {
       const { piece, made } = w, o = shape(piece.outlines), on = this.stroke?.on?.piece === piece.id && this.stroke.on
-      g.save(); if (this.drag && piece.id === this.selected) g.translate(...this.drag.by)
+      g.save()
       g.save(); g.clip(o); if (as === 'cloth') g.globalAlpha = 1 - (clothOf(made).sheer ?? 0); g.drawImage(on ? look({ ...this.marks(piece, 'front'), [on.layer]: this.stroke!.s.result }, made, as) : this.cloth(w, 'front', as), 0, 0); g.restore()
       g.strokeStyle = 'rgba(36,48,94,.45)'; g.lineWidth = 2; g.stroke(o)
       if (piece.id === this.selected && !this.parting) this.paintSeams(g, piece)
@@ -592,7 +591,6 @@ export class Studio {
     if (this.tool === 'hand') {
       if (this.seams && this.selected) { this.flipSeam(m); return true }
       const hit = this.flat.findLast((w) => holds(w.piece, m)); this.selected = hit?.piece.id ?? this.pick(e.x, e.y)?.piece
-      if (hit) this.drag = { from: at, by: [0, 0] }
       this.stale = true; return true
     }
     const marks = MARKS.includes(this.tool), mine = this.current && this.flat.includes(this.current) ? this.current : undefined, touched = mine && holds(mine.piece, m) ? mine : this.flat.findLast((w) => holds(w.piece, m))
@@ -624,7 +622,6 @@ export class Studio {
       return
     }
     if (this.marking) { if (this.marking.pointer === e.id) { this.marking.line.push(this.at(e.x, e.y)); this.stale = true } return }
-    if (this.drag) { const at = this.at(e.x, e.y); this.drag.by = [at[0] - this.drag.from[0], at[1] - this.drag.from[1]]; this.stale = true; return }
     const k = this.stroke; if (!k || k.pointer !== e.id) return
     if (!k.cloth) return this.extend(this.at(e.x, e.y), e.pressure)
     const h = this.pick(e.x, e.y); if (!h || h.piece !== k.on!.piece || h.side !== k.on!.side) return
@@ -640,14 +637,6 @@ export class Studio {
       this.adopt(); return
     }
     if (this.marking) { const { pick, marks } = this.parting!; this.parting = { pick, marks: [...marks, { name: pick, part: pick === 'skip' ? SKIP : rank(pick), line: this.marking.line.map(([x, y]): Pt => [x / 2, y / 2]) }] }; this.marking = undefined; this.shareOut(); return }
-    if (this.drag) {
-      const [dx, dy] = this.drag.by, w = this.current; this.drag = undefined
-      if (w && Math.hypot(dx, dy) > 12) {
-        const shift = (id: string) => { const c = sheet(); c.getContext('2d')!.drawImage(this.inks.get(id)!, dx, dy); return this.addInk(c) }, both = <T extends { front?: string; back?: string }>(l: T) => Object.fromEntries(Object.entries(l).map(([k, id]) => [k, id && shift(id)])) as T
-        this.commit(B.editPiece(this.book, w.piece.id, { outlines: w.piece.outlines.map((o) => o.map((p) => { const q = toInk(p); return fromInk([q[0] + dx, q[1] + dy]) })), ink: both(w.piece.ink), ...(w.piece.paint && { paint: both(w.piece.paint) }) }))
-      }
-      this.stale = true; return
-    }
     const k = this.stroke; if (!k) return
     this.extend(k.last, 0.5, true); this.stroke = undefined; this.stage.orbit.enabled = true
     if (this.tool === 'scissors') { this.cut(k.s.line); this.touch(); return }

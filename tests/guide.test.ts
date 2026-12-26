@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { FLOW, HANDS, SOURCES, STYLE } from '../src/app/guide.ts'
+import { FLOW, HANDS, PARTS, SOURCES, STYLE } from '../src/app/guide.ts'
 
 test('every rule has its own number, in order, so a review can name it', () => {
   expect(STYLE.map((r) => r.id)).toEqual(STYLE.map((_, i) => `S${i + 1}`)); expect([...HANDS, ...FLOW].map((r) => r.id)).toEqual([...HANDS, ...FLOW].map((_, i) => `I${i + 1}`))
@@ -8,6 +8,13 @@ test('every rule has its own number, in order, so a review can name it', () => {
 })
 test('a rule that is not wholly in the sketchbook says what is missing, and no other does', () => {
   for (const r of [...STYLE, ...HANDS, ...FLOW]) { expect(!!r.today, r.id).toBe(r.state !== 'now'); expect(r.text, r.id).not.toMatch(/\btoday\b|at the moment|not yet/i) }
+})
+test('every component is a part in the guide, and says truly whether the sketchbook uses it', () => {
+  const GUIDE = ['Styleguide', 'Parts', 'Levels', 'Mark', 'PageMarks', 'RuleList', 'Practice'], used = readdirSync('src/app').filter((f) => f.endsWith('.svelte') && !GUIDE.includes(f.slice(0, -7))).map((f) => readFileSync('src/app/' + f, 'utf8')).join()
+  const inUi = readdirSync('src/ui').filter((f) => f.endsWith('.svelte') && f !== 'Crayon.svelte').map((f) => f.slice(0, -7))
+  expect([...new Set(PARTS.flatMap((p) => p.files))].sort()).toEqual(inUi.sort()); expect(PARTS.map((p) => p.id)).toEqual(PARTS.map((_, i) => `P${i + 1}`))
+  const rules = [...STYLE, ...HANDS, ...FLOW].map((r) => r.id)
+  for (const p of PARTS) { expect(!!p.today, p.id).toBe(p.state !== 'now'); expect(p.rules.filter((r) => !rules.includes(r)), p.id).toEqual([]); for (const f of p.files) expect(used.includes(`/ui/${f}.svelte'`), `${p.id} ${f}`).toBe(p.state !== 'new') }
 })
 /** WCAG contrast, by day and by night, for every pair of tokens that words are set in. */
 test('words can be read on everything they are printed on', () => {

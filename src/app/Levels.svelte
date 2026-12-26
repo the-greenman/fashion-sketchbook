@@ -2,11 +2,15 @@
   import Eraser from '@lucide/svelte/icons/eraser'
   import Pen from '@lucide/svelte/icons/pen-line'
   import Scissors from '@lucide/svelte/icons/scissors'
-  import { swaps, type Kind } from '../core/kind.ts'
+  import Shirt from '@lucide/svelte/icons/shirt'
+  import { rank, type Kind } from '../core/kind.ts'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
   import Card from '../ui/Card.svelte'
   import Crayon from '../ui/Crayon.svelte'
+  import Drawers from '../ui/Drawers.svelte'
+  import Order from '../ui/Order.svelte'
+  import Path from '../ui/Path.svelte'
   import Segments from '../ui/Segments.svelte'
   import Slider from '../ui/Slider.svelte'
   import Swatch from '../ui/Swatch.svelte'
@@ -18,7 +22,7 @@
   /** A picture of the four levels that can be walked through, with three sample garments. Nothing here draws. */
   let { cloths }: { cloths: { id: string; name: string; src: string }[] } = $props()
   const TOOLS = [['Pen', Pen], ['Crayon', Crayon], ['Eraser', Eraser], ['Scissors', Scissors]] as const, HALVES = ['Upper part', 'Lower part'] as const, src = (id: string) => `${import.meta.env.BASE_URL}guide/${id}.webp`
-  let level = $state<(typeof LEVELS)[number]['id']>('outfit'), tool = $state('Pen'), size = $state(35), worn = $state(['dress']), chosen = $state('dress'), half = $state(1), made = $state<Record<string, string>>({}), as = $state<'drawing' | 'pattern'>('drawing'), own = $state<Record<string, boolean>>({})
+  let level = $state<(typeof LEVELS)[number]['id']>('outfit'), tool = $state('Pen'), size = $state(35), worn = $state(['dress']), chosen = $state('dress'), half = $state(1), made = $state<Record<string, string>>({}), as = $state<'drawing' | 'pattern'>('drawing'), own = $state<Record<string, boolean>>({}), drawer = $state<'wardrobe' | ''>('wardrobe'), rolled = $state(false)
   const here = $derived(LEVELS.find((l) => l.id === level)!), draws = $derived(level === 'garment' || level === 'print'), g = $derived(garments.find((x) => x.id === chosen)!), key = $derived(chosen + half), mid = (b: number[]) => (b[1] * 1.3 + b[3]) / 2.3
   const zoom = $derived.by(() => { if (level === 'outfit') return ''; const [x0, y0, x1, y1] = g.box, k = Math.min(2, 660 / (x1 - x0), 960 / (y1 - y0)); return `scale(${k}) translate(${360 / k - (x0 + x1) / 2}px, ${540 / k - (y0 + y1) / 2}px)` })
   /** the garment laid out as pattern paper */
@@ -26,13 +30,16 @@
   /** the example's outfits, and those the garment is also part of */
   const OUTFITS = [['skirt', 'top'], ['skirt'], ['top'], ['dress']], same = (a: string[], b: string[]) => a.toSorted().join() === b.toSorted().join()
   const others = $derived(level === 'garment' && !own[chosen] ? OUTFITS.filter((o) => o.includes(chosen) && !same(o, worn)) : [])
-  function wear(id: string) { worn = worn.includes(id) ? worn.filter((x) => x !== id) : [...worn.filter((x) => !swaps(id as Kind).includes(x as Kind)), id]; if (worn.length && !worn.includes(chosen)) chosen = worn.at(-1)! }
+  function wear(id: string) { worn = worn.includes(id) ? worn.filter((x) => x !== id) : [...worn, id].toSorted((a, b) => rank(a as Kind) - rank(b as Kind)); if (worn.length && !worn.includes(chosen)) chosen = worn.at(-1)! }
   function into(id: string) { chosen = id; level = 'garment' }
-  function pick(l: typeof level) { if (l !== 'outfit' && !worn.length) worn = [chosen]; level = l }
+  const named = $derived({ outfit: 'Outfit 1', garment: g.name, part: HALVES[half], print: 'Tulips' }), way = $derived(LEVELS.slice(0, LEVELS.findIndex((l) => l.id === level) + 1).map((l) => ({ id: l.id, name: named[l.id] })))
+  /** the outermost is first in the list and last on the page */
+  const layers = $derived(worn.toReversed().map((id) => ({ id, name: garments.find((x) => x.id === id)!.name, image: src(id + '-small') })))
+  function move(a: number, b: number) { const o = worn.toReversed(); o.splice(b, 0, ...o.splice(a, 1)); worn = o.toReversed() }
 </script>
 
 <div class="levels">
-  <Segments label="Level" options={LEVELS} value={level} onpick={pick} />
+  <Path steps={way} onpick={(l) => (level = l)} />
   <p><b>{here.name}.</b> {here.text}</p>
   <div class={{ bench: true, draws }}>
     {#if draws}<Bar label="Example tools for drawing">{#each TOOLS as [id, icon] (id)}{#if level !== 'print' || id !== 'Scissors'}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/if}{/each}</Bar>{/if}
@@ -50,10 +57,10 @@
         {#if level === 'part'}<clipPath id="half"><rect x="0" width="720" y={half ? mid(g.box) : 0} height={half ? 1080 : mid(g.box)} /></clipPath><clipPath id="rest"><rect x="0" width="720" y={half ? 0 : mid(g.box)} height={half ? mid(g.box) : 1080} /></clipPath><path class="veil" d={g.d} clip-path="url(#rest)" /><path class="around" d={g.d} clip-path="url(#half)" />{/if}</g>{/if}
     </svg></div>
     <div class="side">
-      {#if level === 'outfit'}<Card title="Wardrobe" onclose={() => {}}><div class="two">{#each garments as x (x.id)}<Tile name={x.name} image={src(x.id + '-small')} on={worn.includes(x.id)} onclick={() => wear(x.id)} />{/each}</div>{#each worn as id (id)}<Button onclick={() => into(id)}>Go into {garments.find((x) => x.id === id)!.name}</Button>{/each}</Card>
-      {:else if level === 'garment'}<Card yours title={g.name} onclose={() => (level = 'outfit')}><Segments flat label="See it as" options={[{ id: 'drawing', name: 'Drawing' }, { id: 'pattern', name: 'Pattern' }]} value={as} onpick={(x) => (as = x)} /><p>{own[chosen] ? 'A copy, only in this outfit.' : others.length ? `In ${others.length + 1} outfits. A change here changes it in all of them.` : 'Only in this outfit.'}</p>{#if others.length}<Button onclick={() => (own[chosen] = true)}>Make a copy</Button>{/if}<p>Go into a part</p>{#each HALVES as h, i (h)}<Button onclick={() => { half = i; level = 'part' }}>{h}</Button>{/each}<Button main onclick={() => (level = 'outfit')}>Back to the outfit</Button></Card>
-      {:else if level === 'part'}<Card title="{HALVES[half]} of {g.name}" onclose={() => (level = 'garment')}><div class="three">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={(made[key] ?? cloths[0].src) === m.src} onclick={() => (made[key] = m.src)} />{/each}</div><Button onclick={() => (level = 'print')}>Draw a print for it</Button></Card>
-      {:else}<Card yours title="Tulips" onclose={() => (level = 'part')}><Slider label="Size" min={0} max={100} value={size} onchange={(v) => (size = v)} /><Button main onclick={() => (level = 'part')}>Back to the part</Button></Card>{/if}
+      {#if level === 'outfit'}<Drawers label="Example chest at the outfit" drawers={[{ id: 'wardrobe', name: 'Wardrobe', icon: Shirt, holds: '3 garments' }]} bind:open={drawer}>{#snippet children()}<div class="three gap">{#each garments as x (x.id)}<Tile name={x.name} image={src(x.id + '-small')} on={worn.includes(x.id)} onclick={() => wear(x.id)} />{/each}</div>{/snippet}</Drawers>{#if worn.length}<Card title="Outfit 1" bind:rolled><Order label="What goes over what" first="Outermost" last="Next to the skin" items={layers} {chosen} onpick={(id) => (chosen = id)} onmove={move} /><Button main onclick={() => into(chosen)}>Go into {g.name}</Button></Card>{/if}
+      {:else if level === 'garment'}<Card yours title={g.name} bind:rolled><Segments flat label="See it as" options={[{ id: 'drawing', name: 'Drawing' }, { id: 'pattern', name: 'Pattern' }]} value={as} onpick={(x) => (as = x)} /><p>{own[chosen] ? 'A copy, only in this outfit.' : others.length ? `In ${others.length + 1} outfits. A change here changes it in all of them.` : 'Only in this outfit.'}</p>{#if others.length}<Button onclick={() => (own[chosen] = true)}>Make a copy</Button>{/if}<p>Go into a part</p>{#each HALVES as h, i (h)}<Button onclick={() => { half = i; level = 'part' }}>{h}</Button>{/each}</Card>
+      {:else if level === 'part'}<Card title="{HALVES[half]} of {g.name}" bind:rolled><div class="three">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={(made[key] ?? cloths[0].src) === m.src} onclick={() => (made[key] = m.src)} />{/each}</div><Button onclick={() => (level = 'print')}>Draw a print for it</Button></Card>
+      {:else}<Card yours title="Tulips" bind:rolled><Slider label="Size" min={0} max={100} value={size} onchange={(v) => (size = v)} /></Card>{/if}
     </div>
   </div>
 </div>
@@ -68,6 +75,6 @@
   .around, .one { fill: none; stroke: var(--pin); stroke-width: 4; stroke-dasharray: 13 10; pointer-events: none } .one { stroke-width: 1.5; stroke-dasharray: 5 4 }
   .allow { fill: var(--leaf); stroke: var(--leaf); stroke-width: 34; stroke-linejoin: round; filter: drop-shadow(1px 2px 2px var(--shade)) } .piece { fill: none; stroke: var(--guide); stroke-width: 4 } .grain { fill: none; stroke: var(--guide); stroke-width: 3 } text { font: 500 34px var(--hand); text-anchor: middle; fill: #1c2547 }
   .veil { fill: var(--paper); opacity: .72; pointer-events: none } .dye { mix-blend-mode: multiply }
-  .side { width: 100%; min-height: 330px; display: grid; align-content: center } .side p { min-height: 0 } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px } .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .side { width: 100%; min-height: 330px; display: grid; gap: 12px; align-content: center } .side p { min-height: 0 } .gap { gap: 10px } .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
   @media (max-width: 760px) { .bench { grid-template-columns: minmax(0, 1fr); padding: 18px } .draws { grid-template-columns: auto minmax(0, 1fr) } .side { grid-column: 1 / -1 } }
 </style>

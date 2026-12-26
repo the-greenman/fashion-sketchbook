@@ -1,0 +1,102 @@
+<script lang="ts">
+  import Camera from '@lucide/svelte/icons/camera'
+  import Eraser from '@lucide/svelte/icons/eraser'
+  import Hand from '@lucide/svelte/icons/hand'
+  import NotebookPen from '@lucide/svelte/icons/notebook-pen'
+  import Palette from '@lucide/svelte/icons/palette'
+  import Pen from '@lucide/svelte/icons/pen-line'
+  import Redo from '@lucide/svelte/icons/redo-2'
+  import Scissors from '@lucide/svelte/icons/scissors'
+  import Shirt from '@lucide/svelte/icons/shirt'
+  import Spool from '@lucide/svelte/icons/spool'
+  import Undo from '@lucide/svelte/icons/undo-2'
+  import Bar from '../ui/Bar.svelte'
+  import Button from '../ui/Button.svelte'
+  import Card from '../ui/Card.svelte'
+  import Crayon from '../ui/Crayon.svelte'
+  import Drawers from '../ui/Drawers.svelte'
+  import Fold from '../ui/Fold.svelte'
+  import Nib from '../ui/Nib.svelte'
+  import Note from '../ui/Note.svelte'
+  import Order from '../ui/Order.svelte'
+  import Paints from '../ui/Paints.svelte'
+  import Path from '../ui/Path.svelte'
+  import Pick from '../ui/Pick.svelte'
+  import Rail from '../ui/Rail.svelte'
+  import Segments from '../ui/Segments.svelte'
+  import Slider from '../ui/Slider.svelte'
+  import Swatch from '../ui/Swatch.svelte'
+  import Tag from '../ui/Tag.svelte'
+  import Tile from '../ui/Tile.svelte'
+  import Tool from '../ui/Tool.svelte'
+  import { CRAYONS } from './crayons.ts'
+  import { GROUPS, PARTS, STATES } from './guide.ts'
+  import Mark from './Mark.svelte'
+  import PageMarks from './PageMarks.svelte'
+  import type { Review } from './review.svelte.ts'
+  /** Every part, working, with its number: those in the sketchbook, and those designed for it. */
+  let { cloths, review }: { cloths: { id: string; name: string; src: string }[]; review: Review } = $props()
+  const pic = (n: string) => `${import.meta.env.BASE_URL}guide/${n}.webp`, none = () => {}
+  const JOBS = [['Pick', Hand], ['Draw', NotebookPen], ['Paint', Spool]] as const, TOOLS = [['Pen', Pen], ['Crayon', Crayon], ['Eraser', Eraser], ['Scissors', Scissors]] as const
+  const MODES = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }], WAY = [{ id: 'outfit', name: 'Sunday outfit' }, { id: 'garment', name: 'Dress 1' }, { id: 'part', name: 'Lower part' }, { id: 'print', name: 'Tulips' }]
+  const CHEST = [{ id: 'wardrobe', name: 'Wardrobe', icon: Shirt, holds: '3 garments' }, { id: 'colours', name: 'Colours', icon: Palette, holds: '13' }, { id: 'files', name: 'In and out', icon: Camera, holds: 'Photo, picture, 3D' }] as const
+  /** Trims, drawn as cuttings. */
+  const trim = (d: string) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 60"><rect width="96" height="60" fill="#fff"/><g fill="none" stroke="#535c80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`)
+  const TRIMS = [{ name: 'Ruffle', src: trim('<path d="M4 18H92M4 18Q2 34 8 44Q14 50 20 44Q26 36 32 44Q38 50 44 44Q50 36 56 44Q62 50 68 44Q74 36 80 44Q88 50 92 42V18M20 18Q18 30 20 42M44 18Q46 30 44 42M68 18Q66 30 68 42"/>') }, { name: 'Pleats', src: trim('<path d="M6 14H90M12 14V48L24 44V14M34 14V48L46 44V14M56 14V48L68 44V14M78 14V48L90 44V14"/>') }, { name: 'Tie', src: trim('<path d="M48 26Q30 8 18 16T48 28Q66 8 78 16T48 28M46 30Q40 44 30 52M50 30Q56 44 66 52"/>') }, { name: 'Lace', src: trim('<path d="M4 14H92M4 14V30A11 11 0 0 0 26 30A11 11 0 0 0 48 30A11 11 0 0 0 70 30A11 11 0 0 0 92 30V14"/><circle cx="15" cy="26" r="3"/><circle cx="37" cy="26" r="3"/><circle cx="59" cy="26" r="3"/><circle cx="81" cy="26" r="3"/>') }]
+  let tool = $state('Pen'), job = $state('Draw'), sizes = $state<Record<string, number>>({ Pen: 5, Crayon: 22, Eraser: 30 }), color = $state<string>(CRAYONS[3][1]), fetching = $state(false), chart = $state(false), done = $state(3), undone = $state(1), drawer = $state<(typeof CHEST)[number]['id'] | ''>('wardrobe')
+  let worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), way = $state(3), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
+</script>
+
+{#snippet sheets()}<div class="sheets">{#each ['dress', 'top', 'skirt'] as n (n)}<Tile name="{n[0].toUpperCase()}{n.slice(1)} 1" image={pic(n + '-small')} on={worn === n} onclick={() => (worn = worn === n ? '' : n)} />{/each}</div>{/snippet}
+{#snippet chart6()}<div class="crayons">{#each CRAYONS.slice(0, 10) as [name, c] (c)}<Swatch bare {name} color={c} on={color === c} onclick={() => (color = c)} />{/each}</div>{/snippet}
+
+<p>There are {PARTS.length}, and every screen is made only of these. Each one works, whether or not the sketchbook has it yet. A new one is designed here before it is used.</p>
+<div class="answers"><h3>How every part answers</h3><dl><div><dt>At rest</dt><dd><Button onclick={none}>Copy</Button></dd></div><div><dt>Chosen</dt><dd><Button pressed onclick={none}>Copy</Button></dd></div><div><dt>Cannot be pressed now</dt><dd><Button disabled onclick={none}>Copy</Button></dd></div></dl>
+  <p>Under a mouse it lightens. Under a finger or the pen it goes down, at once. From the keyboard it gets a thick ring in the colour of the pin. What cannot be pressed goes faint but keeps its place, so nothing jumps.</p></div>
+{#each Object.entries(GROUPS) as [g, title] (g)}
+  <h3>{title}</h3>
+  <div class="parts">{#each PARTS.filter((p) => p.group === g) as p (p.id)}<article id={p.id} class={{ all: p.id === 'P20' }}>
+    <div class="show">
+      {#if p.id === 'P1'}<Bar label="Example roll" flat>{#each JOBS as [id, icon] (id)}<Tool {icon} label={id} word={id} on={job === id} onclick={() => (job = id)} />{/each}</Bar><Bar label="Example tools of the roll" flat>{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/each}</Bar>
+      {:else if p.id === 'P2'}<div class="nib"><Bar label="Example tools with a size">{#each TOOLS.slice(0, 3) as [id, icon] (id)}<Tool {icon} label="{id} and its size" on={(tool === 'Scissors' ? 'Pen' : tool) === id} onclick={() => (tool = id)} />{/each}</Bar>{#key tool}{const t = $derived(tool === 'Scissors' ? 'Pen' : tool)}<span style:margin-top="{TOOLS.findIndex(([id]) => id === t) * 48}px"><Nib {color} size={sizes[t]} crayon={t === 'Crayon'} rubs={t === 'Eraser'} onsize={(v) => (sizes[t] = v)} /></span>{/key}</div>
+      {:else if p.id === 'P3'}<Paints flat {color} open={chart} {fetching} onopen={() => (chart = !chart)} onfetch={() => (fetching = !fetching)} />{#if chart}{@render chart6()}{/if}
+      {:else if p.id === 'P4'}<Bar label="Example take back" flat><Tool icon={Undo} label="Undo" disabled={!done} onclick={() => { done--; undone++ }} /><Tool icon={Redo} label="Redo" disabled={!undone} onclick={() => { undone--; done++ }} /></Bar>
+      {:else if p.id === 'P5'}<div class="wide"><Drawers label="Example chest" drawers={CHEST} bind:open={drawer}>{#snippet children(id)}{#if id === 'wardrobe'}{@render sheets()}{:else if id === 'colours'}{@render chart6()}{:else}<Button onclick={none}>Add a photo of your notebook</Button><Button onclick={none}>Save a picture</Button><Button onclick={none}>Save a 3D model</Button>{/if}{/snippet}</Drawers></div>
+      {:else if p.id === 'P6'}<div class="wide"><Card yours title="Tulip dress" bind:rolled><Button onclick={none}>Separate</Button></Card></div>
+      {:else if p.id === 'P7'}<div class="wide slip"><Fold name="More" bind:open={fold}><Button onclick={none}>Go to its drawing</Button></Fold></div>
+      {:else if p.id === 'P8'}<Note>Cut into 2. Each part is now its own piece.</Note><Note>This line is open.{#snippet action()}<Button onclick={none}>Rub it out</Button>{/snippet}</Note><Note {busy}>{busy ? 'Sewing' : 'Sewn'}{#snippet action()}<Button onclick={() => (busy = !busy)}>{busy ? 'Stop the example' : 'Again'}</Button>{/snippet}</Note>
+      {:else if p.id === 'P9'}<div class="page"><Tag>Drawing on paper: a new garment</Tag></div><div class="page"><Tag cloth>Painting on Dress 1</Tag></div>
+      {:else if p.id === 'P10'}<div class="tabs"><Segments big label="Example tabs" options={MODES} value={mode} onpick={(m) => (mode = m)} /></div>
+      {:else if p.id === 'P11'}<Path label="Example path" steps={WAY.slice(0, way)} onpick={(id) => (way = WAY.findIndex((w) => w.id === id) + 1)} />{#if way < WAY.length}<Button onclick={() => way++}>Go into {WAY[way].name}</Button>{/if}
+      {:else if p.id === 'P12'}<Segments flat label="Example choice" options={[{ id: 'colour', name: 'Colour' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(x) => (part = x)} />
+      {:else if p.id === 'P13'}<span class="row"><Button main onclick={none}>Make 2 pieces</Button><Button onclick={none}>Take off</Button><Button pressed={both} onclick={() => (both = !both)}>Both sides</Button></span>
+      {:else if p.id === 'P14'}<div class="cuts">{#each cloths.slice(0, 4) as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}{#each TRIMS as m (m.name)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div>
+      {:else if p.id === 'P15'}{@render chart6()}
+      {:else if p.id === 'P16'}<div class="wide slip"><Slider label="Wind" min={0} max={100} value={size} onchange={(v) => (size = v)} /></div>
+      {:else if p.id === 'P17'}<div class="wide slip"><Pick label="This is" options={[{ id: 'top', name: 'Top' }, { id: 'skirt', name: 'Skirt' }]} value={kind} onpick={(k) => (kind = k)} /></div>
+      {:else if p.id === 'P18'}<div class="shelf"><Rail label="Example shelves" options={[{ id: 'all', name: 'All' }, { id: 'hats', name: 'Hats' }]} value={shelf} onpick={(x) => (shelf = x)} />{#if shelf === 'all'}{@render sheets()}{:else}<p>Draw a hat, or add a photo of one, and it hangs here.</p>{/if}</div>
+      {:else if p.id === 'P19'}<div class="wide slip"><Order label="Example order" first="Outermost" last="Next to the skin" items={order} chosen={top} onpick={(id) => (top = id)} onmove={(a, b) => { const o = [...order]; o.splice(b, 0, ...o.splice(a, 1)); order = o }} /></div>
+      {:else if p.id === 'P20'}<PageMarks />
+      {:else}<a class="stack" href="#flow">{#each [2, 1, 0] as n (n)}<span class="leaf" style:--n={n}><img src={pic('figure')} alt="" /><img src={pic(['top', 'skirt', 'top'][n])} alt="" /></span>{/each}<b>Go to the picture</b></a>{/if}
+    </div>
+    <div class="words"><h3><i>{p.id}</i> {p.name} <em class={p.state}>{STATES[p.state].name}</em></h3><p>{p.text}</p>{#if p.today}<p class="today"><b>Today</b> {p.today}</p>{/if}
+      {#if p.rules.length}<p class="why">{p.rules.length > 1 ? 'Rules' : 'Rule'} {#each p.rules as r (r)}<a href="#{r}">{r}</a>{/each}</p>{/if}<Mark id={p.id} {review} /></div>
+  </article>{/each}</div>
+{/each}
+
+<style>
+  h3 { margin: 38px 0 14px; font-size: 21px } p { max-width: 66ch; font-size: 16px; line-height: 1.5; margin: 0 }
+  .answers { margin-top: 22px; padding: 4px 0 0 } .answers h3 { margin: 0 0 12px } dl { display: flex; flex-wrap: wrap; gap: 14px 34px; margin: 0 0 14px } dl div { display: grid; gap: 8px; justify-items: start } dt { font-size: 14px; color: var(--soft) } dd { margin: 0 }
+  .parts { display: flex; flex-wrap: wrap; gap: 22px } article { flex: 1 1 320px } .all { flex-basis: 100% }
+  article { display: grid; grid-template-rows: 1fr auto; border-radius: var(--corner); box-shadow: var(--rest); scroll-margin-top: 80px; overflow: hidden }
+  .show { display: grid; gap: 14px; place-content: center; justify-items: center; min-height: 176px; padding: 24px 20px; background: var(--top) } .all .show { place-content: stretch; background: var(--tab) } .words { display: grid; gap: 8px; align-content: start; padding: 16px 18px 18px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--corner) var(--corner) }
+  .show :global(> :is([aria-label='Example choice'], a)), .show > .row, .show > .shelf, .show > .crayons { max-width: 100% }
+  article h3 { margin: 0; font-size: 18px; font-weight: 600 } article i { display: inline-block; min-width: 2em; color: var(--soft); font-style: normal; font-weight: 500 } em { margin-left: 6px; padding: 2px 8px; border-radius: var(--corner); background: var(--hover); font: 500 13px/1.5 var(--print); white-space: nowrap } em.new { background: var(--ink); color: var(--card) } em.part { background: var(--tab) }
+  .today { padding-left: 12px; border-left: 3px solid var(--line); color: var(--soft) } .today b { color: var(--ink); font-weight: 600 } .why { font-size: 14px; color: var(--soft) } .why a { display: inline-block; padding: 4px 6px; color: inherit }
+  .wide { width: min(280px, 72vw) } .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px } .sheets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+  .crayons, .cuts, .shelf, .slip { padding: 10px 12px; border-radius: var(--corner); background: var(--grain), var(--card); box-shadow: var(--lift) } .crayons { display: grid; grid-template-columns: repeat(5, auto) } .cuts { display: grid; grid-template-columns: repeat(4, 66px) } .shelf { display: grid; grid-template-columns: auto minmax(0, 210px); gap: 12px; align-items: start } .shelf p { width: 210px; color: var(--soft) }
+  :global(section) .crayons { padding: 0; box-shadow: none; background: none }
+  .nib { display: flex; align-items: flex-start; gap: 16px; min-height: 204px } .page { width: min(300px, 72vw); height: 58px; display: grid; justify-items: center; align-items: start; background: var(--paper); box-shadow: var(--rest) }
+  .tabs { padding-inline: 18px; background: linear-gradient(var(--paper), var(--paper)) top / 100% 14px no-repeat; padding-top: 14px }
+  .stack { position: relative; display: grid; justify-items: center; gap: 12px; color: var(--on-mat); padding-right: 40px } .stack .leaf { grid-area: 1 / 1; position: relative; width: 104px; height: 156px; transform: translateX(calc(var(--n) * 26px)) rotate(calc(var(--n) * 1.4deg)) } .stack img { position: absolute; inset: 0; width: 100%; height: 100% } .stack b { font-weight: 500 }
+</style>
