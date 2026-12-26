@@ -1,30 +1,44 @@
 # Plan
 
-This is a prototype on code meant to last. The data format, the layers and the tests are the ones a release would use. What is not settled is whether it feels right in the hand, and how good the cloth has to be.
+Three kinds of thing, kept apart:
 
-## Before a first release
+- **To build**: agreed, and goes into the sketchbook.
+- **Tests**: built apart from the sketchbook to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
+- **Notes**: worth remembering. Nobody is working on them.
 
-In this order, because each one can change the next.
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). Nothing below is in it yet.
 
-1. **Try it on the real tablet.** Pen feel, palm rejection, and how fast the cloth runs. Nothing here has been measured on an iPad. If cloth is too slow there, the choices are a coarser mesh or a walk worked out once and played back.
-2. **Match the book's figure** (below).
-3. **Keep drawings safe.** They live in one browser, and clearing its data loses them. First a whole sketchbook saved to a file and opened again, then sync through a second `BookStore`.
-4. **Put it on the web.** Static files on Cloudflare, with a build that runs the tests first.
+## To build
 
-## Match the book's figure
+Nothing agreed and waiting.
 
-A drawing made over a notebook's printed figure follows that figure's outline: weight on one leg, a hand on the hip, feet apart. Ours stands straight. Bringing a photo in bends the drawing to fit, so lines shift and a boot can land between the legs.
+## Tests
 
-Better to bend the figure than the drawing. The page should stand the way the book stands:
+| Question | How it is tried | Where it stands |
+|---|---|---|
+| Is it fast enough, and does the pen feel right, on the real tablet? | Use the sketchbook on an iPad with a pencil | Waiting to be tried |
+| Does moving between outfit, garment, part and print feel natural? | A clickable page with one dress | Made, waiting to be tried |
+| Does a drawing land right if the figure stands like the notebook's? | One stance, one drawing | Not made |
 
-- A **stance** is a pose of the same body, kept as data beside the page (`Page.stance`), like its angle. The figure is posed first, and everything after that (seams, sewing, turning) works on whatever figure it is given, as it already does for angles.
-- A printed notebook repeats a few figures. Trace each once: set the joints on the photo, and the body is posed so that its outline follows the printed one. After that, choose the stance and the drawing lands without bending.
-- `PhotoFit` already asks for the joints. They would pose the figure instead of warping the ink. Limb lengths still differ a little, so a small warp stays, along each limb only.
-- Walking starts from the stance and blends into the clip, as it does now from the straight pose.
-- Later: find the pale printed outline in the photo and set the joints without help.
+## Notes
 
-To try first: one stance, on one drawing made over the hand-on-hip figure. It works if the drawing's edge meets the body all the way down without being bent. The risk is the hand on the hip, because an arm across the body is where cloth and seams are weakest.
+### Parts and prints
 
-## Cloth
+One garment can have areas with their own colour or print. A design is looked at in four focuses: the whole outfit, one garment, one part of it, or the print.
 
-Known weak spots, worst first: wide skirts fall close and bunch between the knees; garments do not push each other; no gathers or pleats.
+- An area is not a seam. The garment is still sewn as one, so areas cost the simulation nothing. If two parts must move differently they are two garments, as Separate makes now.
+- A print is its own page in the notebook: one repeat, its size on the cloth, how it repeats. It belongs to no garment, so several parts can use it.
+- Focus is what is looked at. Page, Turn and Walk are how. Either can change without the other.
+- Known weakness: a print is laid on flat from the front, so it stretches where the cloth turns away at the sides.
+
+### The notebook's figure
+
+A drawing made over a printed figure follows that figure: weight on one leg, a hand on the hip. Ours stands straight, so a photo's drawing is bent to fit, and a boot can land between the legs. Better to bend the figure: a page would have a stance, as it has an angle, and the drawing would stay as drawn. A notebook repeats a few figures, so each is traced once. The hand on the hip is the risk.
+
+### Keeping and sharing
+
+Drawings live in one browser, and clearing its data loses them. First a whole sketchbook saved to a file and opened again, later sync. Hosting is static files on Cloudflare.
+
+### Cloth
+
+Wide skirts fall close and bunch between the knees; garments do not push each other; no gathers or pleats.

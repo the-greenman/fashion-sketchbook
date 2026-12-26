@@ -4,7 +4,7 @@ A sketchbook for clothes that comes to life. Draw a garment on a figure, or phot
 
 It runs in a browser, on a tablet with a pen or on a computer. Nothing is sent anywhere: drawings stay in the browser.
 
-**State:** a prototype on code meant to last. The limits are in [docs/architecture.md](docs/architecture.md#known-limits), and what stands between this and a first release is in [docs/plan.md](docs/plan.md).
+**State:** a prototype on code meant to last. The limits are in [docs/architecture.md](docs/architecture.md#known-limits), and what may come next is in [docs/plan.md](docs/plan.md).
 
 ## Run it
 
