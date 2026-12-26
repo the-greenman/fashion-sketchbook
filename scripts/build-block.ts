@@ -1,0 +1,37 @@
+// Drafts src/core/block.json: FreeSewing's bodice block (Bella, MIT) for the figure in public/body.glb.
+// There is one figure, so it is drafted once, here, and the app carries the result. Run again when the figure changes.
+// usage: node scripts/build-block.ts
+import { readFileSync, writeFileSync } from 'node:fs'
+// @ts-expect-error it comes without types
+import { Bella } from '@freesewing/bella'
+import { pagePose, parseBody, snapshot } from '../src/adapters/figure-gltf.ts'
+import { Mould } from '../src/core/mould.ts'
+
+const file = readFileSync('public/body.glb'), body = await parseBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer); pagePose(body)
+const m = new Mould(snapshot(body)), g = (y: number) => m.ring(y).girth, mm = (v: number) => Math.round(v * 1000)
+
+// --- what a dressmaker would write down
+let waistY = 1.3; for (let y = 1.3; y <= 1.46; y += 0.01) if (g(y) < g(waistY)) waistY = y
+let bustY = 1.48; for (let y = 1.48; y < 1.62; y += 0.01) if (m.ring(y).p[6][1] > m.ring(bustY).p[6][1]) bustY = y
+const top = (x: number) => { for (let y = 1.79; y > 1.5; y -= 0.004) if (m.shoulder.depthIn(x, y) > 0) return y; return 0 }
+const hpsX = 0.07, hpsY = top(hpsX), tipX = 0.172, tipY = top(tipX)
+let len = 0, py = hpsY, pz = m.shoulder.front(hpsX, hpsY - 0.004) || 0, toBust = 0
+for (let y = hpsY - 0.02; y > waistY; y -= 0.02) { const z = Math.max(m.shoulder.front(0.07, y) || pz, y < bustY ? pz - 0.004 : -9); len += Math.hypot(y - py, z - pz); py = y; pz = z; if (y > bustY) toBust = len }
+const chest = g(bustY), waist = g(waistY)
+const measurements = { chest: mm(chest), waist: mm(waist), waistBack: mm(waist * 0.49), underbust: mm(g(bustY - 0.08)), highBust: mm(chest * 0.94), bustSpan: 165, neck: mm(hpsX * 2 * 2.75), hpsToBust: mm(toBust), hpsToWaistFront: mm(len), hpsToWaistBack: mm(hpsY - waistY + 0.02), shoulderToShoulder: mm(tipX * 2 + 0.02), shoulderSlope: Math.round((Math.atan2(hpsY - tipY, tipX - hpsX) * 180) / Math.PI), biceps: 260, shoulderToWrist: 560, waistToArmpit: mm((hpsY - waistY) * 0.47), wrist: 160 }
+
+// --- the block, darts drawn straight so that both sides of one match
+const p = new Bella({ measurements, complete: false, options: { waistDartCurve: 0, bustDartCurve: 0, bustDartLength: 0.75, waistDartLength: 0.8 } } as never) as any; p.draft()
+const err = p.setStores[0].logs.error; if (err.length) throw new Error(err.join())
+type XY = { x: number; y: number }
+const pt = (q: XY) => [+(q.x / 1000).toFixed(5), +(-q.y / 1000).toFixed(5)]
+const runs = (part: any) => { const out: number[][][] = []; let at = [0, 0]
+  for (const o of part.paths.seam.ops) { if (o.type === 'close') continue; const to = pt(o.to); if (o.type === 'move') { at = to; continue }
+    if (o.type === 'line') { if (Math.hypot(at[0] - to[0], at[1] - to[1]) > 1e-4) out.push([at, to]) }
+    else { const a = at, b = pt(o.cp1), c = pt(o.cp2); out.push(Array.from({ length: 25 }, (_, i) => { const t = i / 24, u = 1 - t; return [0, 1].map((k) => +(u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * to[k]).toFixed(5)) })) }
+    at = to } return out }
+const F = p.parts[0]['bella.frontSideDart'], B = p.parts[0]['bella.back'], pick = (part: any, names: string[]) => Object.fromEntries(names.map((n) => [n, pt(part.points[n])]))
+writeFileSync('src/core/block.json', JSON.stringify({ measurements, waistY: +waistY.toFixed(3), hpsY: +hpsY.toFixed(3),
+  front: { runs: runs(F), at: pick(F, ['bustDartTip', 'bustDartTop', 'bustDartBottom', 'waistDartTip', 'waistDartLeft', 'waistDartRight', 'armhole', 'sideHem', 'cfHem']) },
+  back: { runs: runs(B), at: pick(B, ['dartTip', 'dartBottomLeft', 'dartBottomRight', 'armhole', 'waistSide', 'cbWaist']) } }) + '\n')
+console.log(measurements, 'front', runs(F).length, 'back', runs(B).length)

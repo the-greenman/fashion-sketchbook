@@ -18,19 +18,21 @@ npm run build    # static files in dist/, ready for any static host
 
 ## Use it
 
-- **Page**: draw. Any closed line becomes a garment. With nothing chosen you draw something new; choose a piece with the hand to draw on it.
+- **Pick, Draw, Paint**, at the head of the tools, say what the pen is for. **Pick** chooses and moves garments. **Draw** works on paper: any closed line becomes a garment, and more lines add to it. **Paint** works on the cloth of a garment that is there, and never changes its shape.
+- **Pen** makes a thin line that swells as you press. **Crayon** lays broad, grainy colour.
 - **Eyedropper**: tap a garment to pick up its colour and its cloth. Draw on from its edge and the new part joins it.
 - **Turn**: the drawing is sewn round the body, and the figure turns while the page keeps still. The pen draws on the cloth; empty space turns the figure. Go back to **Page** and the page keeps that angle, so you can draw a new garment from the side or the back.
 - **Walk**: the model leaves the page. **Wind**, off to begin with, sets how much of the walk the cloth feels.
 - **Wardrobe** (the shirt): every garment you have drawn, by kind. Tap to put one on, tap again to take it off. A new skirt replaces the old one, unless you press **Wear over what is on**. Dye it or change its cloth below. Old pages are on the last shelf.
 - **Separate**, on a chosen piece: say what each part is (top, skirt, shoes, not clothes) and scribble on it. The colour spreads to where the part ends, then each part becomes its own piece. **Scissors** do the same along one line. A cut piece shows what it came from, and **Put back together** takes the cut back.
 - **Camera button**: choose a photo of a notebook page, tap the garments, line up the figure, lift them off.
-- On a chosen piece, **Pencil / Smooth / Plain** sets how much of the drawing the cloth keeps.
+- On a chosen piece, **Colour**, **Cloth** and **Print** are three separate choices. A new drawing starts as one plain cloth in its main colour. **Sketch over it** sets how much of the pencil shows on the cloth.
+- **Pattern** shows the pieces a dress, top or skirt is cut from, and sets how full it is. Sleeves have no pattern yet.
 
-Keys: P pen, C crayon, E eraser, X scissors, H hand, Ctrl/Cmd+Z undo.
+Keys: D Draw or Paint, H Pick, P pen, C crayon, E eraser, X scissors, I eyedropper, Ctrl/Cmd+Z undo.
 
 ## Credits
 
-Body from MakeHuman (CC0), as packaged in MPFB. Movement from Quaternius' Universal Animation Library (CC0). `npm run body` rebuilds `public/body.glb` from both. Physics: Jolt. 3D: three.js. Icons: Lucide. Type: Outfit (OFL). The sample drawings were made with this app.
+Body from MakeHuman (CC0), as packaged in MPFB. Movement from Quaternius' Universal Animation Library (CC0). `npm run body` rebuilds `public/body.glb` from both. The bodice pattern is FreeSewing's Bella (MIT). Physics: Jolt. 3D: three.js. Icons: Lucide. Type: Outfit (OFL). The sample drawings were made with this app.
 
 MIT licensed.

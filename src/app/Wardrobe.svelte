@@ -23,7 +23,7 @@
       {:else}{#each tiles as t (t.piece.id)}<Tile name={t.piece.name} image={t.src} on={t.on} onclick={() => s.tryOn(t.piece.id)} />{:else}<p>Draw a garment, or add a photo, and it hangs here.</p>{/each}{/if}
     </div>
   </div>
-  <div class="made">{#if s.current}<ClothPicker studio={s} colours />{/if}
+  <div class="made">{#if s.current}<ClothPicker studio={s} />{/if}
   {#if here !== 'pages'}<Button pressed={s.over} onclick={() => (s.over = !s.over)}>Wear over what is on</Button>{/if}</div></div>
 </Card>
 

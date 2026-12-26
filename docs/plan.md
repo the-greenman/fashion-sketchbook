@@ -10,13 +10,12 @@ What the sketchbook does today is in the [README](../README.md), and how it is m
 
 ## To build
 
-**The style and interaction guide**, made and waiting for review. It is `styleguide.html`; its rules are in `src/app/guide.ts`. The new look is already in the shared components on the working branch. What happens next, in this order, only for rules that are agreed:
+**The style and interaction guide** (`styleguide.html`, rules in `src/app/guide.ts`) says how the sketchbook should be. It is still growing. Each rule carries where it stands, and what differs today, so the guide is also the list of what is left. What happens next, in this order, only for rules that are agreed:
 
-1. The look, in the sketchbook.
-2. Pen and fingers: choosing and moving with fingers, undo and redo by tapping, a redo button, left hand.
-3. The levels: dressing apart from drawing, then parts, then prints.
-
-The pattern step (below) is a test first. If it works it comes before parts and prints, because both are laid on pattern pieces.
+1. The outfit level: dressing apart from drawing, with the order of garments (I10, I11, I26). It replaces **Wear over what is on**, which mixes the two.
+2. Drawers and rolled slips, so that nothing closes for good (I22).
+3. Pen and fingers: choosing and moving with fingers, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
+4. Parts, then prints. Both are laid on pattern pieces.
 
 ## Tests
 
@@ -26,16 +25,16 @@ The pattern step (below) is a test first. If it works it comes before parts and 
 | Does moving between outfit, garment, part and print feel natural? | A clickable page with one dress | Tried, works. Dressing and drawing need to be further apart |
 | Can a finger hold while the pen draws, on the real tablet? | The practice sheet in the guide | Made, waiting to be tried |
 | Does cleaning the pencil edge make the cloth satisfying? | Four sketched garments sewn both ways | Made. A little calmer, but wobbly sides, torn hems and holes remain. Not enough by itself |
-| Does a real pattern, fitted to the drawing, make the cloth satisfying? | Four drawn dresses: a FreeSewing bodice and six gores each, beside the same dress sewn from the pencil edge | Made, waiting to be tried. Proper folds, seams and hems, no holes. In seven seconds of walking no leg came through any of the four. About twice the work for the solver |
+| Does a real pattern, fitted to the drawing, make the cloth satisfying? | Four drawn dresses: a FreeSewing bodice and six gores each, beside the same dress sewn from the pencil edge | Yes. Agreed, and now in the sketchbook |
 | Does a drawing land right if the figure stands like the notebook's? | One stance, one drawing | Not made |
 
 ## Notes
 
 ### Levels: dressing and drawing
 
-Putting an outfit together and drawing a garment are different work, and today they share one page and one set of tools. They become levels:
+Putting an outfit together and drawing a garment are different work, and today they share one page. Pick, Draw and Paint only say what the pen is for. They become levels:
 
-- **Outfit**: compile it from garments drawn anywhere. Wardrobe open, no drawing tools.
+- **Outfit**: compile it from garments drawn anywhere, and set what goes over what. Wardrobe open, no drawing tools.
 - **Garment**: draw it. Tool roll out, this garment close, the rest faint.
 - **Part**: one area's cloth, colour or print.
 - **Print**: its own page.
@@ -44,39 +43,20 @@ An outfit then only refers to garments. **Decided:** a garment is shared. Change
 
 What has to change: today putting a garment on makes a copy (`tryOn`, `clonePiece` in `book.ts`). Copies nobody has changed can be joined up again when an old book is opened; changed ones stay garments of their own.
 
-### Cloth, colour and print
+### The order of garments
 
-Three separate choices, and today one: a `Material` holds all of them, so changing the cloth changes the colour and the pattern on it. They come apart:
-
-- **Cloth**: how it falls, and its surface (twill, knit, sheen, how sheer). No colour, no print.
-- **Colour**: the dye.
-- **Print**: one repeat and its size. No cloth and no ground colour.
-
-A wearing, or later a part, names one of each. The pattern test already works this way.
+The outfit holds the order, from the skin out, and the usual place comes from the kind of garment (`src/core/kind.ts`). Putting a garment on takes off what it stands in for: a dress takes off a top and a skirt. That is right for a first guess and wrong for a shirt under a pinafore, so the outfit level needs both: the guess, and a list to change it in. Some guesses to settle there: a jacket never takes off a top; a second top goes over the first rather than instead of it?
 
 ### Filling a drawing
 
-A sketch holds the concept, not the form. A rough green sketch is one green cloth, not the strokes it took. So the first fill is a single cloth in the drawing's main colour, and replacing it is the next step after drawing. The sketch can be laid over the cloth at any strength.
+The first fill is one plain cloth, so it loses the drawing's details: ruffles, pleats, ties, trims. They become elements of their own, added back onto a seam or an edge: a ruffle is a longer strip gathered onto a shorter seam, a pleat is width folded away at a seam. A pattern has the seams to hang them on, the pencil edge has not. Open question: found in the drawing by the sketchbook, or pointed at by hand? By hand first.
 
-What such a fill loses is the drawing's details: ruffles, pleats, ties, trims. They become elements of their own, added back onto a seam or an edge: a ruffle is a longer strip gathered onto a shorter seam, a pleat is width folded away at a seam. A pattern has the seams to hang them on, the pencil edge has not. Open question: found in the drawing by the sketchbook, or pointed at by hand? By hand first.
+### Patterns, what is left
 
-### From drawing to pattern to cloth
-
-Today the pencil edge itself is sewn, front to back. A rough drawing is right; a dress sewn along a rough edge is not. Dressmaking puts a pattern in between, and so should we:
-
-- The drawing stays as rough as it was drawn, and is never replaced.
-- The pattern is made from it: clean curves, true corners, a front and a back that match along their seams, shaping, a finished hem. It lies over the drawing and can be pulled into shape.
-- The cloth is sewn from the pattern.
-
-Cleaning the outline alone was tried and is not enough. What the test found:
-
-- The raggedness came from one thing: the cloth was puffed out from the outline and that puffed shape was kept as its shape at rest, wobble included. Cut from flat pieces instead, every thread has the length it has on the table.
-- The bodice is [FreeSewing](https://freesewing.dev)'s `bella` (MIT), drafted in the browser to our figure's own measurements. Its neck, straps and armholes are trimmed to the drawing.
-- The skirt is six gores, our own code: each as wide at every height as its share of the drawn silhouette, times a fullness. One rule makes an A-line, a full skirt and a mermaid.
-- Print and weave follow the grain of each piece, so they no longer stretch at the sides.
-- No server was needed.
-
-Still open: sleeves, trousers and coats have no pattern yet (FreeSewing has blocks for them, not tried); the waist is always at the figure's waist; the drawn hem is used for the back as well; a high strapless top can be read wrongly; pulling a piece into shape by hand. GarmentCode is richer, but it is Python and would need a server.
+- Sleeves, trousers and coats have no pattern yet, and are sewn along the pencil edge. FreeSewing has blocks for them, not tried.
+- The pattern laid over the drawing, and pulled into shape by hand. Today only the fullness can be changed.
+- The waist is always at the figure's waist, and the drawn hem is used for the back as well.
+- GarmentCode is richer, but it is Python and would need a server.
 
 ### Parts and prints
 
@@ -85,7 +65,7 @@ One garment can have areas with their own colour or print.
 - An area is not a seam. The garment is still sewn as one, so areas cost the simulation nothing. If two parts must move differently they are two garments, as Separate makes now.
 - A print is its own page in the notebook: one repeat, its size on the cloth, how it repeats. It belongs to no garment, so several parts can use it.
 - The level is what is looked at. Page, Turn and Walk are how. Either can change without the other.
-- Known weakness until cloth is sewn from patterns: a print is laid on flat from the front, so it stretches where the cloth turns away at the sides.
+- A chosen print already follows the grain of a pattern's pieces. A drawing's own colours are still laid on flat from the front, so they streak where the cloth turns away at the sides.
 
 ### A garment's own history
 

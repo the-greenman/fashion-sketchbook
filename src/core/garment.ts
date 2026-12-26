@@ -22,6 +22,20 @@ export interface GarmentMesh {
   fitted: boolean
   /** share of a full step the hem leaves room for, 0.25..1 */
   stride: number
+  /** only if it was cut from one */
+  pattern?: Pattern
+}
+
+/** What the cloth was like before it was sewn. */
+export interface Pattern {
+  /** flat place of each corner of each triangle, front then back, in metres along the grain */
+  grain: Float32Array
+  /** which panel each triangle was cut from */
+  panel: Uint8Array
+  seams: [number, number][]
+  /** length of the thread between two vertices as it was cut; without it the solver would take the shape it is given for the shape at rest */
+  rest: (a: number, b: number) => number | undefined
+  panels: { name: string; lines: Pt[][] }[]
 }
 
 const SKIN = 0.014 // metres of air between skin and cloth

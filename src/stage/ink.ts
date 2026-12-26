@@ -1,7 +1,7 @@
 import { strokeShape, mirrored, type Brush, type Sample } from '../core/brush.ts'
 import { fromUV, PAGE, toUV } from '../core/figure.ts'
 import type { Pt } from '../core/geom.ts'
-import type { Finish, Material, Weave } from '../core/book.ts'
+import { clothOf, printOf, type Cloth, type Made, type Print } from '../core/cloth.ts'
 import { smoothInk } from '../core/smooth.ts'
 
 /** Every ink layer has this size, whatever the screen. */
@@ -54,26 +54,56 @@ export class Stroke {
   get line(): Pt[] { return this.samples.map(([x, y]) => [x, y]) }
 }
 
-const WEAVES: Record<Weave, (g: CanvasRenderingContext2D, n: number) => void> = {
-  plain: () => {},
-  stripe: (g, n) => g.fillRect(0, 0, n, n / 5),
-  check: (g, n) => { g.fillRect(0, 0, n, n / 3); g.fillRect(0, 0, n / 3, n) },
-  dot: (g, n) => { g.beginPath(); g.arc(n / 2, n / 2, n / 5, 0, 7); g.fill() },
-  knit: (g, n) => { g.lineWidth = n / 9; g.beginPath(); g.moveTo(0, n * 0.2); g.lineTo(n / 2, n * 0.8); g.lineTo(n, n * 0.2); g.stroke() },
+/** One repeat of cloth, and how much of the world it covers, in metres. */
+const TILE = 512; export const REPEAT = 0.4
+type G = CanvasRenderingContext2D
+const lines = (g: G, a: string, step: number, w: number, slant = 0) => { g.strokeStyle = a; g.lineWidth = w; g.beginPath(); for (let i = -512; i < 1024; i += step) { g.moveTo(i, 0); g.lineTo(i + slant, 512) } g.stroke() }
+const D = 'rgba(20,25,60,.10)', L = 'rgba(255,255,255,.14)', INK = 'rgba(20,25,60,.34)'
+const MOTIF: Record<Print['motif'], (g: G) => void> = {
+  none: () => {},
+  stripe: (g) => { g.fillStyle = INK; for (let x = 0; x < 512; x += 64) g.fillRect(x, 0, 18, 512) },
+  check: (g) => { g.fillStyle = INK; for (let x = 0; x < 512; x += 64) { g.fillRect(x, 0, 22, 512); g.fillRect(0, x, 512, 22) } },
+  dot: (g) => { g.fillStyle = 'rgba(255,255,255,.85)'; for (let y = 0; y < 8; y++) for (let x = 0; x < 9; x++) { g.beginPath(); g.arc(x * 64 + (y % 2) * 32, y * 64 + 32, 11, 0, 7); g.fill() } },
+  tulip: (g) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (const dx of [0, -512]) { g.save(); g.translate(i * 128 + (j % 2) * 64 + dx, j * 128); g.fillStyle = '#e1332f'; g.fill(new Path2D('M22 58 Q20 18 34 38 Q46 8 54 38 Q68 18 66 58 Q44 78 22 58Z')); g.strokeStyle = '#14532d'; g.lineWidth = 6; g.lineCap = 'round'; g.stroke(new Path2D('M44 68 V94 M44 86 Q60 84 66 72')); g.restore() } },
 }
-/** Cloth with nothing drawn on it. */
-export function weave(g: CanvasRenderingContext2D, m: Pick<Material, 'color' | 'weave'>, w: number, h: number, tile = 26, print?: CanvasImageSource) {
-  g.fillStyle = m.color; g.fillRect(0, 0, w, h)
-  if (print) g.drawImage(print, 0, 0, w, h) // dyed into the cloth, so the weave shows over it
-  const t = sheet(undefined, tile, tile), q = t.getContext('2d')!
-  q.fillStyle = q.strokeStyle = 'rgba(30,40,90,.22)'; WEAVES[m.weave](q, tile)
-  g.fillStyle = g.createPattern(t, 'repeat')!; g.fillRect(0, 0, w, h)
+const SURFACE: Record<Cloth['surface'], (g: G) => void> = {
+  smooth: () => {},
+  twill: (g) => { lines(g, D, 8, 3, 512); lines(g, L, 16, 2, 512) },
+  knit: (g) => lines(g, D, 8, 2.5),
+  wool: (g) => { for (let y = 0; y < 512; y += 16) for (let x = 0; x < 512; x += 16) { g.fillStyle = (x + y) % 32 ? D : L; g.fillRect(x, y, 8, 8); g.fillRect(x + 8, y + 8, 8, 8) } },
 }
-/** Material and ink meet here and nowhere else. */
-export function cloth(ink: CanvasImageSource | undefined, m: Pick<Material, 'color' | 'weave'>, finish: Finish = 'drawn'): HTMLCanvasElement {
+const tiles = new Map<string, HTMLCanvasElement>()
+/** One repeat of the cloth: colour, then print, then the cloth's own surface. The only place the three meet. A colour taken from the drawing is not in the tile, because it does not repeat. */
+export function tile(m: Made): HTMLCanvasElement {
+  const key = [m.cloth, m.colour, m.print].join(); let c = tiles.get(key); if (c) return c
+  c = sheet(undefined, TILE, TILE); const g = c.getContext('2d')!; if (m.colour !== 'drawing') { g.fillStyle = m.colour; g.fillRect(0, 0, TILE, TILE) }
+  MOTIF[printOf(m).motif](g); SURFACE[clothOf(m).surface](g); if (tiles.size > 60) tiles.clear(); tiles.set(key, c); return c
+}
+/** A cutting to choose by, with the light on it that tells satin from cotton and chiffon from both. */
+export function cutting(m: Made, w = 96, h = 60): HTMLCanvasElement {
+  const c = sheet(undefined, w, h), g = c.getContext('2d')!, { shine, sheer } = clothOf(m)
+  if (sheer) { g.fillStyle = '#6d7690'; for (let i = 0; i < w; i += 24) g.fillRect(i, 0, 12, h); g.globalAlpha = 1 - sheer * 1.8 }
+  if (m.colour === 'drawing') { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h) }
+  g.drawImage(tile(m), 0, 0, 240, 240); g.globalAlpha = 1
+  if (shine) { const s = g.createLinearGradient(0, 0, w, h); for (const [at, a] of [[0, 0], [0.35, 0.75], [0.5, 0.1], [0.7, 0.55], [1, 0]]) s.addColorStop(at, `rgba(255,255,255,${a})`); g.fillStyle = s; g.fillRect(0, 0, w, h) }
+  return c
+}
+/** What was put on a garment by hand: the sketch, and what was painted on its cloth. */
+export interface Marks { ink?: CanvasImageSource; paint?: CanvasImageSource }
+/**
+ * A garment as the page can show it. `drawing`: the sketch on white paper. `cloth`: what it is made of, with the paint on it and
+ * as much of the sketch as it asks for. `glass`: only what lies over the cloth, for cloth that has its own grain.
+ */
+export function look({ ink, paint }: Marks, m: Made, as: 'drawing' | 'cloth' | 'glass'): HTMLCanvasElement {
   const c = sheet(), g = c.getContext('2d')!
-  weave(g, m, INK_W, INK_H, 26, ink && finish === 'smooth' ? smoothed(ink) : undefined)
-  if (ink && finish === 'drawn') g.drawImage(ink, 0, 0)
+  if (as !== 'glass') { g.fillStyle = '#fff'; g.fillRect(0, 0, INK_W, INK_H) }
+  if (as === 'drawing') { if (ink) g.drawImage(ink, 0, 0); return c }
+  if (as === 'cloth') {
+    if (ink && m.colour === 'drawing') g.drawImage(smoothed(ink), 0, 0, INK_W, INK_H)
+    const p = g.createPattern(tile(m), 'repeat')!, k = ((REPEAT / PAGE.w) * INK_W) / TILE; p.setTransform(new DOMMatrix([k, 0, 0, k, INK_W / 2, 0])); g.fillStyle = p; g.fillRect(0, 0, INK_W, INK_H)
+  }
+  if (ink && m.sketch) { g.globalAlpha = m.sketch; g.drawImage(ink, 0, 0); g.globalAlpha = 1 }
+  if (paint) g.drawImage(paint, 0, 0)
   return c
 }
 function smoothed(ink: CanvasImageSource) {

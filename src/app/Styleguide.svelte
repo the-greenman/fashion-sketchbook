@@ -1,15 +1,17 @@
 <script lang="ts">
   import Eraser from '@lucide/svelte/icons/eraser'
   import Hand from '@lucide/svelte/icons/hand'
-  import Paintbrush from '@lucide/svelte/icons/paintbrush'
-  import Pencil from '@lucide/svelte/icons/pencil'
+  import NotebookPen from '@lucide/svelte/icons/notebook-pen'
+  import Pen from '@lucide/svelte/icons/pen-line'
   import Scissors from '@lucide/svelte/icons/scissors'
+  import Spool from '@lucide/svelte/icons/spool'
   import Undo from '@lucide/svelte/icons/undo-2'
-  import { starterMaterials } from '../core/book.ts'
-  import { sheet, weave } from '../stage/ink.ts'
+  import { CLOTHS, PLAIN } from '../core/cloth.ts'
+  import { cutting } from '../stage/ink.ts'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
   import Card from '../ui/Card.svelte'
+  import Crayon from '../ui/Crayon.svelte'
   import Pick from '../ui/Pick.svelte'
   import Rail from '../ui/Rail.svelte'
   import Segments from '../ui/Segments.svelte'
@@ -18,20 +20,20 @@
   import Tile from '../ui/Tile.svelte'
   import Tool from '../ui/Tool.svelte'
   import { CRAYONS } from './crayons.ts'
-  import { FLOW, HANDS, SOURCES, STYLE, WHO } from './guide.ts'
+  import { FLOW, HANDS, SOURCES, STATES, STYLE, WHO, type State } from './guide.ts'
   import Levels from './Levels.svelte'
   import Practice from './Practice.svelte'
   import { Review } from './review.svelte.ts'
   import RuleList from './RuleList.svelte'
   /** The style and interaction guide: the real components with the real tokens, and every rule numbered. A change of look or of behaviour starts here. */
-  const pic = (n: string) => `${import.meta.env.BASE_URL}guide/${n}.webp`, IDS = [...STYLE, ...HANDS, ...FLOW].map((r) => r.id)
+  const pic = (n: string) => `${import.meta.env.BASE_URL}guide/${n}.webp`, RULES = [...STYLE, ...HANDS, ...FLOW], IDS = RULES.map((r) => r.id)
   const TOKENS = [['--mat', 'Worktop'], ['--paper', 'Page, day and night'], ['--card', 'Slips and labels'], ['--cloth', 'Tool roll'], ['--tab', 'Tabs'], ['--ink', 'Words, main action'], ['--soft', 'Quieter words'], ['--guide', 'The figure’s pencil line'], ['--pin', 'The pin']]
-  const TOPS = [{ id: 'mat', name: 'Cutting mat' }, { id: 'felt', name: 'Wool felt' }, { id: 'wood', name: 'Wooden table' }], TOOLS = [['Pen', Pencil], ['Crayon', Paintbrush], ['Eraser', Eraser], ['Scissors', Scissors], ['Hand', Hand]] as const
+  const TOPS = [{ id: 'mat', name: 'Cutting mat' }, { id: 'felt', name: 'Wool felt' }, { id: 'wood', name: 'Wooden table' }], JOBS = [['Pick', Hand], ['Draw', NotebookPen], ['Paint', Spool]] as const, TOOLS = [['Pen', Pen], ['Crayon', Crayon], ['Eraser', Eraser], ['Scissors', Scissors]] as const
   const MODES = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }]
   const review = new Review(), marked = $derived(IDS.filter((id) => review.marks[id]).length)
-  let tool = $state('Pen'), mode = $state('page'), size = $state(40), cut = $state('Cotton'), color = $state('#d8352f'), on = $state(true), shelf = $state('all'), worn = $state('Dress 1'), kind = $state('skirt'), left = $state(false), open = $state(true), out = $state(''), copied = $state(false), box = $state<HTMLTextAreaElement>()
+  let tool = $state('Pen'), job = $state('Draw'), part = $state('colour'), mode = $state('page'), size = $state(40), cut = $state('Cotton'), color = $state('#d8352f'), on = $state(true), shelf = $state('all'), worn = $state('Dress 1'), kind = $state('skirt'), left = $state(false), rolled = $state(false), out = $state(''), copied = $state(false), box = $state<HTMLTextAreaElement>()
   $effect(() => { document.documentElement.dataset.top = review.top })
-  const cloths = starterMaterials().map((m) => { const c = sheet(undefined, 96, 60); weave(c.getContext('2d')!, m, 96, 60, 20); return { ...m, src: c.toDataURL() } })
+  const cloths = CLOTHS.map((c, i) => ({ ...c, src: cutting({ ...PLAIN, cloth: c.id, colour: ['#ffffff', '#ffd9e4', '#7f9cc9', '#d8d3f0', '#e9c79b', '#bfe6dc'][i] }).toDataURL() }))
   async function finish() { out = review.text(IDS, TOPS.find((t) => t.id === review.top)!.name); try { await navigator.clipboard.writeText(out); copied = true } catch { copied = false; setTimeout(() => box?.select()) } }
 </script>
 
@@ -39,13 +41,14 @@
   <header class="band">
     <div class="intro"><h1>Style and interaction guide</h1>
       <p>The sketchbook is a notebook on a worktop. You draw on paper, take tools from a cloth roll, and pin what you choose. Everything on this page is the real part it describes, so press it.</p>
+      <p class="small">It says how the sketchbook should be, and it is still growing. Of {RULES.length} rules, {(Object.keys(STATES) as State[]).map((k) => `${RULES.filter((r) => r.state === k).length} ${STATES[k].count}`).join(', ')}. Where today’s sketchbook differs, the rule says how.</p>
       <Segments label="Worktop" options={TOPS} value={review.top} onpick={(t) => { review.top = t; review.keep() }} />
       <p class="small">Choose the worktop you like best. It goes into your review.</p>
     </div>
     <div class={{ desk: true, left }}>
-      <div class="roll"><Bar label="Example tools">{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/each}<Tool icon={Undo} label="Undo" disabled onclick={() => {}} /></Bar></div>
+      <div class="roll"><Bar label="Example tools">{#each JOBS as [id, icon] (id)}<Tool {icon} label={id} word={id} on={job === id} onclick={() => (job = id)} />{/each}<hr />{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/each}</Bar><Bar label="Example take back" flat><Tool icon={Undo} label="Undo" disabled onclick={() => {}} /></Bar></div>
       <div class="book"><div class="leaf"><img src={pic('figure')} alt="A page of the sketchbook: a dress in crayon on a pencil figure" width="720" height="1080" /><img class="over" src={pic('dress')} alt="" /></div><Segments big label="Example modes" options={MODES} value={mode} onpick={(m) => (mode = m)} /></div>
-      <div class="slip">{#if open}<Card yours title="Dress 1" onclose={() => (open = false)}><div class="cloths">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div><Button onclick={() => {}}>Separate</Button></Card>{:else}<Button onclick={() => (open = true)}>Open the slip</Button>{/if}
+      <div class="slip"><Card yours title="Dress 1" bind:rolled><div class="cloths">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div><Button onclick={() => {}}>Separate</Button></Card>
         <Button pressed={left} onclick={() => (left = !left)}>I draw with my left hand</Button></div>
     </div>
   </header>
@@ -65,9 +68,9 @@
     <h2>Parts</h2>
     <p>There are ten, and every screen is made only of these. The slip is at the top of this guide, the rest are below. A new one is added here before it is used.</p>
     <div class="parts">
-      <figure><Bar label="Example roll" flat>{#each TOOLS.slice(0, 4) as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/each}</Bar><figcaption><b>Roll and tool</b> Cloth holds tools. The one in hand is lifted out and pinned.</figcaption></figure>
+      <figure><Bar label="Example roll" flat>{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/each}</Bar><figcaption><b>Roll and tool</b> Cloth holds tools. The one in hand is lifted out and pinned. At its head, with a word under each: what the pen is for.</figcaption></figure>
       <figure><div class="tabs"><Segments big label="Example tabs" options={MODES} value={mode} onpick={(m) => (mode = m)} /></div><figcaption><b>Tabs</b> The main choice, hanging from the edge of the page.</figcaption></figure>
-      <figure><Segments flat label="Example choice" options={[{ id: 'a', name: 'Pencil' }, { id: 'b', name: 'Smooth' }, { id: 'c', name: 'Plain' }]} value={on ? 'a' : 'b'} onpick={(x) => (on = x === 'a')} /><figcaption><b>Choice</b> Exactly one of a few.</figcaption></figure>
+      <figure><Segments flat label="Example choice" options={[{ id: 'colour', name: 'Colour' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(x) => (part = x)} /><figcaption><b>Choice</b> Exactly one of a few.</figcaption></figure>
       <figure><span class="row"><Button main onclick={() => {}}>Make 2 pieces</Button><Button onclick={() => {}}>Take off</Button><Button pressed={on} onclick={() => (on = !on)}>Both sides</Button><Button disabled onclick={() => {}}>Not now</Button></span><figcaption><b>Labels</b> The woven one is the main action, one to a screen at most. A label that stays on gets the pin.</figcaption></figure>
       <figure><div class="cloths wide">{#each cloths.slice(0, 4) as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div><figcaption><b>Cuttings</b> Cloth, cut with pinking shears.</figcaption></figure>
       <figure><div class="crayons">{#each CRAYONS.slice(0, 6) as [name, c] (c)}<Swatch bare {name} color={c} on={color === c} onclick={() => (color = c)} />{/each}</div><figcaption><b>Colours</b> Scribbled on paper, as a colour chart would be.</figcaption></figure>
@@ -109,13 +112,14 @@
 </main>
 
 <style>
+  hr { width: 70%; margin: 3px 0; border: 0; border-top: 1.5px dashed var(--thread) }
   :global(html) { scroll-behavior: smooth } :global(body) { background: var(--top) }
   main { display: grid; gap: 28px; max-width: 1180px; margin: 0 auto; padding: 0 20px 20px } main > * { width: 100% }
   .band { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 36px; align-items: center; min-height: min(100vh, 760px); padding: 36px 0 }
   .intro { padding: 26px; border-radius: var(--corner); background: var(--grain), var(--card); box-shadow: var(--lift) }
   h1 { margin: 0; font-size: clamp(32px, 4vw, 46px); line-height: 1.05; font-weight: 700; text-wrap: balance } h2 { margin: 0 0 8px; font-size: 30px; line-height: 1.1 } .sheet > h3 { margin: 34px 0 12px; font-size: 21px }
-  p { max-width: 66ch; font-size: 17px; line-height: 1.5 } .small { font-size: 15px; color: var(--soft) } .intro .small { margin: 10px 0 0 }
-  .desk { display: grid; grid-template-columns: auto minmax(0, 1fr) 250px; gap: 26px; align-items: center } .desk.left { grid-template-columns: 250px minmax(0, 1fr) auto } .left .roll { order: 3 } .left .slip { order: -1 }
+  p { max-width: 66ch; font-size: 17px; line-height: 1.5 } .small { font-size: 15px; color: var(--soft) } .intro .small { margin: 12px 0 }
+  .desk { display: grid; grid-template-columns: auto minmax(0, 1fr) 250px; gap: 26px; align-items: center } .desk.left { grid-template-columns: 250px minmax(0, 1fr) auto } .roll { display: grid; justify-items: center; gap: 8px } .left .roll { order: 3 } .left .slip { order: -1 }
   .left .roll :global([role='toolbar']) { --out: -7px 0 }
   .book .leaf { position: relative } .book .over { position: absolute; inset: 0 }
   .book { display: grid; justify-items: center } .book img { display: block; width: 100%; max-width: 380px; height: auto } .slip { display: grid; gap: 16px; align-content: start }

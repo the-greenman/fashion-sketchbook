@@ -41,6 +41,15 @@ export function smoothInk({ width: w, height: h, data }: Raster, { colours = 4, 
   return { width: w, height: h, data: out }
 }
 
+/** The colour a drawing is mostly made of. Nothing if only its lines were drawn: `shape` is how many pixels it covers, and a coloured-in one is mostly ink. */
+export function mainColour(ink: Raster, shape: number): string | undefined {
+  let n = 0; for (let i = 3; i < ink.data.length; i += 4) if (ink.data[i] > 90) n++
+  if (n < shape * 0.2) return
+  const { data } = smoothInk(ink), seen = new Map<string, number>()
+  for (let i = 0; i < data.length; i += 28) if (data[i + 3]) { const k = '#' + [0, 1, 2].map((c) => data[i + c].toString(16).padStart(2, '0')).join(''); seen.set(k, (seen.get(k) ?? 0) + 1) }
+  return [...seen].sort((a, b) => b[1] - a[1])[0]?.[0]
+}
+
 function blur(s: Float32Array, w: number, h: number, r: number) {
   const pass = (a: Float32Array, n: number, m: number, step: number, jump: number) => {
     const o = new Float32Array(a.length)

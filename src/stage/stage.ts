@@ -3,9 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Body } from '../adapters/figure-gltf.ts'
 import type { GarmentMesh } from '../core/garment.ts'
 import { PAGE } from '../core/figure.ts'
+import { REPEAT } from './ink.ts'
 
-export interface Inks { front: HTMLCanvasElement; back: HTMLCanvasElement }
-interface Worn { mesh: THREE.Mesh; line: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[] }
+export interface Skin { front: HTMLCanvasElement; back: HTMLCanvasElement; /** one repeat of cloth that follows the grain; then front and back are only what lies over it */ tile?: HTMLCanvasElement; shine?: boolean; sheer?: number }
+interface Worn { parts: THREE.Object3D[]; mesh: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry }
 
 const BEHIND = -0.3 // metres from the figure back to the page
 const cssColor = (el: Element, name: string) => new THREE.Color(getComputedStyle(el).getPropertyValue(name).trim() || '#888')
@@ -103,29 +104,34 @@ export class Stage {
   get moving() { return !!this.easing }
 
   /** `layer` counts outwards from the skin, so outer garments win where cloth touches. */
-  wear(id: string, g: GarmentMesh, inks: Inks, layer = 0, lineColor = '#333a66') {
+  wear(id: string, g: GarmentMesh, skin: Skin, layer = 0, lineColor = '#333a66') {
     this.remove(id)
-    const geo = new THREE.BufferGeometry(), idx = new Uint32Array(g.front.length + g.back.length)
-    idx.set(g.front); idx.set(g.back, g.front.length)
-    geo.setAttribute('position', new THREE.BufferAttribute(g.positions.slice(), 3).setUsage(THREE.DynamicDrawUsage))
-    geo.setAttribute('uv', new THREE.BufferAttribute(g.uvs, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1))
-    geo.addGroup(0, g.front.length, 0); geo.addGroup(g.front.length, g.back.length, 1); geo.computeVertexNormals()
-    const textures = [inks.front, inks.back].map((c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t })
+    const { from, index, uvs, grain, first } = laidOut(g), geo = new THREE.BufferGeometry(), whole = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(from.length * 3), 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(from.length * 3), 3).setUsage(THREE.DynamicDrawUsage))
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); if (grain) geo.setAttribute('grain', new THREE.BufferAttribute(grain, 2)); geo.setIndex(new THREE.BufferAttribute(index, 1))
+    geo.addGroup(0, g.front.length, 0); geo.addGroup(g.front.length, g.back.length, 1)
+    whole.setAttribute('position', new THREE.BufferAttribute(g.positions.slice(), 3)); whole.setIndex([...g.front, ...g.back])
+    const paint = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t }
+    const textures = [skin.front, skin.back].map(paint), tile = grain && skin.tile && paint(skin.tile); if (tile) { tile.wrapS = tile.wrapT = THREE.RepeatWrapping; textures.push(tile) }
     const nearer = -0.05 * layer // shortcut: garments do not push each other, so the outer one is simply drawn in front; needs cloth-to-cloth contact when layers should move together
-    const mesh = new THREE.Mesh(geo, textures.map((map) => setBack(new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }), nearer)))
-    const line = new THREE.Mesh(geo, outlineMaterial(new THREE.Color(lineColor), 0.003, false, 0.004 + nearer))
-    mesh.frustumCulled = line.frustumCulled = false; mesh.userData.piece = id
-    this.scene.add(mesh, line); this.worn.set(id, { mesh, line, geo, textures })
+    const mesh = new THREE.Mesh(geo, textures.slice(0, 2).map((map) => clothMaterial(map, tile, skin, nearer))), parts: THREE.Object3D[] = [mesh, new THREE.Mesh(geo, outlineMaterial(new THREE.Color(lineColor), 0.003, false, 0.004 + nearer))]
+    if (g.pattern) { // the stitching, on the same points as the cloth
+      const seams = new THREE.BufferGeometry(); seams.setAttribute('position', geo.attributes.position); seams.setIndex(g.pattern.seams.flatMap(([a, b]) => [first[a], first[b]]))
+      parts.push(new THREE.LineSegments(seams, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.35 }), nearer - 0.004)))
+    }
+    for (const p of parts) p.frustumCulled = false; mesh.userData.piece = id
+    this.scene.add(...parts); this.worn.set(id, { parts, mesh, geo, textures, from, whole }); this.move(id, g.positions)
   }
   /** `carry` takes the cloth from where it was worked out to where the figure is. */
   move(id: string, positions: Float32Array, carry = new THREE.Matrix4()) {
     const w = this.worn.get(id); if (!w) return
-    for (const m of [w.mesh, w.line]) carry.decompose(m.position, m.quaternion, m.scale)
-    ;(w.geo.attributes.position as THREE.BufferAttribute).copyArray(positions); w.geo.attributes.position.needsUpdate = true; w.geo.computeVertexNormals()
+    for (const m of w.parts) carry.decompose(m.position, m.quaternion, m.scale)
+    ;(w.whole.attributes.position as THREE.BufferAttribute).copyArray(positions); w.whole.computeVertexNormals()
+    for (const k of ['position', 'normal']) { const to = w.geo.attributes[k], a = to.array, b = w.whole.attributes[k].array; w.from.forEach((v, i) => { a[i * 3] = b[v * 3]; a[i * 3 + 1] = b[v * 3 + 1]; a[i * 3 + 2] = b[v * 3 + 2] }); to.needsUpdate = true }
   }
   repaint(id: string, side: 'front' | 'back', c: HTMLCanvasElement) { const t = this.worn.get(id)?.textures[side === 'front' ? 0 : 1]; if (t) { t.image = c; t.needsUpdate = true } }
-  remove(id: string) { const w = this.worn.get(id); if (!w) return; this.scene.remove(w.mesh, w.line); w.geo.dispose(); w.textures.forEach((t) => t.dispose()); this.worn.delete(id) }
-  show(garments: boolean, floor: boolean) { for (const w of this.worn.values()) w.mesh.visible = w.line.visible = garments; this.floor.visible = floor }
+  remove(id: string) { const w = this.worn.get(id); if (!w) return; this.scene.remove(...w.parts); w.geo.dispose(); w.textures.forEach((t) => t.dispose()); this.worn.delete(id) }
+  show(garments: boolean, floor: boolean) { for (const w of this.worn.values()) for (const p of w.parts) p.visible = garments; this.floor.visible = floor }
 
   /** Where on which garment is the pen? Lets people draw on cloth from any angle. */
   pick(ndcX: number, ndcY: number): { piece: string; side: 'front' | 'back'; uv: [number, number] } | undefined {
@@ -140,9 +146,38 @@ export class Stage {
     this.orbit.target.add(d); this.camera.position.add(d); this.floor.position.set(at.x, 0.002, at.z)
   }
   clear() { for (const id of [...this.worn.keys()]) this.remove(id) }
-  /** What to hand to an exporter: the figure and its clothes, without page, shadow or pencil lines. */
-  get outfit(): THREE.Object3D[] { return [this.body.mesh, this.body.bones[0], ...[...this.worn.values()].map((w) => w.mesh)] }
+  /** What to hand to an exporter: the figure and its clothes, without page, shadow or pencil lines. Other programs know nothing of our grain, so each side comes as one whole picture. */
+  outfit(picture: (id: string, side: 'front' | 'back') => HTMLCanvasElement): THREE.Object3D[] {
+    return [this.body.mesh, this.body.bones[0], ...[...this.worn].map(([id, w]) => {
+      const geo = w.geo.clone().deleteAttribute('grain'), m = new THREE.Mesh(geo, (['front', 'back'] as const).map((s) => { const map = new THREE.CanvasTexture(picture(id, s)); map.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }) }))
+      m.position.copy(w.mesh.position); m.quaternion.copy(w.mesh.quaternion); m.scale.copy(w.mesh.scale); m.name = id; return m
+    })]
+  }
   render() { this.ease(); this.orbit.update(); this.placePage(); this.renderer.render(this.scene, this.camera) }
+}
+
+/** Points where two pieces of a pattern meet are drawn once for each, because each has its own grain. */
+function laidOut(g: GarmentMesh) {
+  const index = new Uint32Array(g.front.length + g.back.length); index.set(g.front); index.set(g.back, g.front.length)
+  if (!g.pattern) return { from: Uint32Array.from({ length: g.positions.length / 3 }, (_, i) => i), index, uvs: g.uvs, first: [] }
+  const from: number[] = [], uvs: number[] = [], grain: number[] = [], first: number[] = [], seen = new Map<string, number>(), { grain: flat, panel } = g.pattern
+  index.forEach((v, c) => {
+    const x = flat[c * 2], y = flat[c * 2 + 1], k = `${v},${panel[(c / 3) | 0]},${Math.round(x * 1e4)},${Math.round(y * 1e4)}`; let n = seen.get(k)
+    if (n === undefined) { seen.set(k, (n = from.length)); first[v] ??= n; from.push(v); uvs.push(g.uvs[v * 2], g.uvs[v * 2 + 1]); grain.push(x / REPEAT, y / REPEAT) }
+    index[c] = n
+  })
+  return { from: new Uint32Array(from), index, uvs: new Float32Array(uvs), grain: new Float32Array(grain), first }
+}
+function clothMaterial(map: THREE.Texture, tile: THREE.Texture | undefined, { shine, sheer }: Skin, back: number) {
+  const o = { map, side: THREE.DoubleSide, ...(sheer && { transparent: true, opacity: 1 - sheer }) }
+  const m = setBack(shine ? new THREE.MeshPhongMaterial({ ...o, specular: 0x777777, shininess: 24 }) : new THREE.MeshLambertMaterial(o), back); if (!tile) return m
+  const before = m.onBeforeCompile; m.customProgramCacheKey = () => `grain${back}`
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r); s.uniforms.tile = { value: tile }
+    s.vertexShader = 'attribute vec2 grain; varying vec2 vGrain;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvGrain = grain;')
+    s.fragmentShader = 'uniform sampler2D tile; varying vec2 vGrain;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec4 over = texture2D(map, vMapUv); diffuseColor.rgb *= mix(texture2D(tile, vGrain).rgb, over.rgb, over.a);')
+  }
+  return m
 }
 
 /** Inverted hull: only back faces, pushed out along the normal, so just the contour shows. */

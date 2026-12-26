@@ -6,6 +6,9 @@ test('every rule has its own number, in order, so a review can name it', () => {
   expect(STYLE.map((r) => r.id)).toEqual(STYLE.map((_, i) => `S${i + 1}`)); expect([...HANDS, ...FLOW].map((r) => r.id)).toEqual([...HANDS, ...FLOW].map((_, i) => `I${i + 1}`))
   expect([...HANDS, ...FLOW, ...STYLE].filter((r) => r.why && !SOURCES[r.why])).toEqual([])
 })
+test('a rule that is not wholly in the sketchbook says what is missing, and no other does', () => {
+  for (const r of [...STYLE, ...HANDS, ...FLOW]) { expect(!!r.today, r.id).toBe(r.state !== 'now'); expect(r.text, r.id).not.toMatch(/\btoday\b|at the moment|not yet/i) }
+})
 /** WCAG contrast, by day and by night, for every pair of tokens that words are set in. */
 test('words can be read on everything they are printed on', () => {
   const css = readFileSync('src/ui/tokens.css', 'utf8'), take = (from: number) => Object.fromEntries([...css.slice(from, css.indexOf('}', from)).matchAll(/--([\w-]+): (#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]))

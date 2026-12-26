@@ -10,16 +10,16 @@ A photo and a pen meet as early as possible: both become ink and an outline. One
 
 ```
 pen ───────────────┐
-                   ├─> ink + outline ─> sewn mesh ─> cloth simulation ─> picture, 3D file
-photo ─ flatten ───┘        │                ▲
-                            └─ look of the cloth: drawn, smooth or plain, on a material
+                   ├─> ink + outline ─> pattern ─> sewn mesh ─> cloth simulation ─> picture, 3D file
+photo ─ flatten ───┘                             ▲
+              cloth + colour + print + paint + sketch over it
 ```
 
 ## Layers
 
 | Layer | Holds | May import |
 |---|---|---|
-| `src/core` | The data model and every decision: outlines, seams, inflation, photo reading, smoothing. Runs in Node, no browser. | itself |
+| `src/core` | The data model and every decision: outlines, patterns, seams, inflation, photo reading, smoothing. Runs in Node, no browser. | itself |
 | `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files | core |
 | `src/stage` | Drawing: three.js scene, ink canvases | core |
 | `src/ui` | Components and tokens. No knowledge of clothes. | itself |
@@ -35,16 +35,23 @@ Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
 
 | Thing | Is | Does not know |
 |---|---|---|
-| `Material` | colour, weave, and how it moves (weight, stretch, stiffness, life) | any shape |
-| `Piece` | what kind of garment it is, its outlines (boots have two), the `angle` it was drawn from, seam corrections, ink for front and back, the piece it came `from` | any material |
-| `Page` | what is worn, from the skin outwards: piece + material + finish + tint; the `angle` the figure is turned to | pixels |
+| `Cloth` | how it falls, its surface, shine, how sheer | any colour or shape |
+| `Print` | one repeating motif | the cloth and its colour |
+| `Made` | one cloth, one colour, one print, and how much of the sketch lies over them | any shape |
+| `Piece` | what kind of garment it is, its outlines (boots have two), the `angle` it was drawn from, seam corrections, how its pattern is cut, the sketch (`ink`) and the `paint` for front and back, the piece it came `from` | what it is made of |
+| `Page` | what is worn, from the skin outwards: piece + `Made`; the `angle` the figure is turned to | pixels |
 
-- **The drawing is the source; the cloth is worked out from it.** `finish` says how much pencil the cloth keeps: `drawn`, `smooth` (the drawing's few colours as clean areas under the weave) or `plain`. It is a setting, not a second picture: change the drawing and the cloth follows. Nothing writes from cloth back to pencil.
+- **The sketch, the cloth and the paint are three layers.** The sketch says what the garment is; its pattern and first colour are worked out from it. Paint lies on the cloth and never changes the shape. Nothing writes back into the sketch.
+- `tile` in `src/stage/ink.ts` is the only place where colour, print and surface meet.
 - Copying a piece copies the outline and shares the ink. Ink is never rewritten, only replaced, so a copy and its original part ways at the first new stroke. The same rule makes undo a list of earlier books.
 - Cutting makes new pieces with new outlines over the same ink. The original stays, marked `apart`. So a cut can be taken back at any time (`putBack`), not only while Undo still remembers it. A small part that is no garment by itself is an offcut and keeps its garment's kind.
 - **Separating** (`src/core/separate.ts`) shares a drawing out between scribbles: each spot joins the scribble it is easiest to reach, and crossing a colour edge is dear. Each part gets its own ink, which carries on in its own colours a little way under whatever is worn over it.
 - `kind` orders layers, fills the wardrobe's shelves and says how a piece stays on: skirts and trousers hang from their top edge, shoes and socks follow the skin and are not simulated.
-- `parseBook` upgrades version 1 books, which had one outline and no kind.
+- `parseBook` upgrades version 1 books, which had one outline and no kind, and version 2, where one material held cloth, colour and print together.
+
+## From drawing to pattern to cloth
+
+`tailor` (`src/core/pattern.ts`) reads the neck, straps, hem and width off the drawn outline and cuts flat pieces to match: a bodice trimmed from the block, and six gores each as wide as their share of the drawn silhouette times a fullness. `sew.ts` joins them round the body. Every thread rests at the length it has on the table, not at the length of a puffed-out outline, which is what used to make the cloth ragged. `noPattern` says in words why a garment has none; those are sewn along the pencil edge by `sewGarment`.
 
 ## Drawing from any side
 
@@ -62,7 +69,8 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 |---|---|---|
 | Cloth | Jolt Physics (WebAssembly), one kinematic hull per bone | writing a solver |
 | Seams from a drawing | body distance and bone direction, after Turquin and others, 2007 | server-side pattern models |
-| Volume | one Poisson solve: its square root turns any strip into a tube | templates per garment type |
+| Patterns | FreeSewing's Bella bodice, drafted once for our figure by `scripts/build-block.ts` into `src/core/block.json`, and six gores of our own | drafting a bodice ourselves, or shipping the library |
+| Volume where there is no pattern | one Poisson solve: its square root turns any strip into a tube | templates per garment type |
 | Meshing | Delaunator + Constrainautor | own triangulator |
 | Pen | perfect-freehand on a canvas | a whiteboard SDK |
 
@@ -72,7 +80,9 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 - Drawn from the side, garments have no sleeves. On a turned page, flat drawings lie over the hanging ones, whatever the layers say.
 - A garment drawn with a boot joined to its hem tears about on the walk. Separate it first.
 - Garments do not push each other. The outer one is drawn in front.
-- Two flat panels, sewn at the sides. No darts, gathers, pleats or thickness. Wide skirts fall close.
+- Only dresses, tops and skirts without sleeves, drawn from the front, have a pattern. The rest is two flat panels along the pencil edge. No gathers, pleats or thickness anywhere.
+- A garment from a pattern costs the solver about twice as much.
+- All of a drawing's colours kept on the cloth are laid on flat from the front, and streak at the sides. A chosen colour or print follows the grain.
 - Sleeves drawn touching the body fuse with it and ride up when the arms move. Leave a gap, or cut them.
 - Hands pass through sleeveless garments.
 - Steps shorten for narrow hems. `strideFor` was fitted to four drawings.

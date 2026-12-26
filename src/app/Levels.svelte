@@ -1,12 +1,12 @@
 <script lang="ts">
   import Eraser from '@lucide/svelte/icons/eraser'
-  import Paintbrush from '@lucide/svelte/icons/paintbrush'
-  import Pencil from '@lucide/svelte/icons/pencil'
+  import Pen from '@lucide/svelte/icons/pen-line'
   import Scissors from '@lucide/svelte/icons/scissors'
   import { swaps, type Kind } from '../core/kind.ts'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
   import Card from '../ui/Card.svelte'
+  import Crayon from '../ui/Crayon.svelte'
   import Segments from '../ui/Segments.svelte'
   import Slider from '../ui/Slider.svelte'
   import Swatch from '../ui/Swatch.svelte'
@@ -17,7 +17,7 @@
   import { LEVELS } from './guide.ts'
   /** A picture of the four levels that can be walked through, with three sample garments. Nothing here draws. */
   let { cloths }: { cloths: { id: string; name: string; src: string }[] } = $props()
-  const TOOLS = [['Pen', Pencil], ['Crayon', Paintbrush], ['Eraser', Eraser], ['Scissors', Scissors]] as const, HALVES = ['Upper part', 'Lower part'] as const, src = (id: string) => `${import.meta.env.BASE_URL}guide/${id}.webp`
+  const TOOLS = [['Pen', Pen], ['Crayon', Crayon], ['Eraser', Eraser], ['Scissors', Scissors]] as const, HALVES = ['Upper part', 'Lower part'] as const, src = (id: string) => `${import.meta.env.BASE_URL}guide/${id}.webp`
   let level = $state<(typeof LEVELS)[number]['id']>('outfit'), tool = $state('Pen'), size = $state(35), worn = $state(['dress']), chosen = $state('dress'), half = $state(1), made = $state<Record<string, string>>({}), as = $state<'drawing' | 'pattern'>('drawing'), own = $state<Record<string, boolean>>({})
   const here = $derived(LEVELS.find((l) => l.id === level)!), draws = $derived(level === 'garment' || level === 'print'), g = $derived(garments.find((x) => x.id === chosen)!), key = $derived(chosen + half), mid = (b: number[]) => (b[1] * 1.3 + b[3]) / 2.3
   const zoom = $derived.by(() => { if (level === 'outfit') return ''; const [x0, y0, x1, y1] = g.box, k = Math.min(2, 660 / (x1 - x0), 960 / (y1 - y0)); return `scale(${k}) translate(${360 / k - (x0 + x1) / 2}px, ${540 / k - (y0 + y1) / 2}px)` })

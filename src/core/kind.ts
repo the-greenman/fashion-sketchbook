@@ -3,8 +3,8 @@ import { area, inside, type Pt } from './geom.ts'
 
 /** What a piece is, from the skin outwards: the order here is the order they are worn in. */
 export const KINDS = [
-  { id: 'socks', name: 'Socks', many: 'Socks' }, { id: 'trousers', name: 'Trousers', many: 'Trousers' }, { id: 'skirt', name: 'Skirt', many: 'Skirts' }, { id: 'top', name: 'Top', many: 'Tops' },
-  { id: 'dress', name: 'Dress', many: 'Dresses' }, { id: 'shoes', name: 'Shoes', many: 'Shoes' }, { id: 'coat', name: 'Coat', many: 'Coats' }, { id: 'hat', name: 'Hat', many: 'Hats' },
+  { id: 'socks', name: 'Socks', many: 'Socks' }, { id: 'trousers', name: 'Trousers', many: 'Trousers' }, { id: 'skirt', name: 'Skirt', many: 'Skirts' }, { id: 'dress', name: 'Dress', many: 'Dresses' },
+  { id: 'top', name: 'Top', many: 'Tops' }, { id: 'shoes', name: 'Shoes', many: 'Shoes' }, { id: 'coat', name: 'Coat', many: 'Coats' }, { id: 'hat', name: 'Hat', many: 'Hats' },
 ] as const
 export type Kind = (typeof KINDS)[number]['id']
 export const rank = (k: Kind) => KINDS.findIndex((x) => x.id === k)

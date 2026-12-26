@@ -76,6 +76,7 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
       a.mLRAType = Jolt.SoftBodySharedSettings_ELRAType_None
       // Distance bend, not dihedral: dihedral blew up within three seconds of walking on every garment tried.
       s.CreateConstraints(a, 1, Jolt.SoftBodySharedSettings_EBendType_Distance)
+      if (g.pattern) for (let i = 0; i < s.mEdgeConstraints.size(); i++) { const e = s.mEdgeConstraints.at(i), l = g.pattern.rest(e.get_mVertex(0), e.get_mVertex(1)); if (l) e.mRestLength = l }
 
       // held vertices follow the skin; everything else is free cloth
       s.mInvBindMatrices.resize(nb)
@@ -91,7 +92,7 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
       s.Optimize()
       rvec.Set(0, 0, 0); quat.Set(0, 0, 0, 1)
       const cs = new Jolt.SoftBodyCreationSettings(s, rvec, quat, CLOTH)
-      cs.mNumIterations = 6; cs.mLinearDamping = damp(fabric.life); cs.mFriction = 0.3; cs.mVertexRadius = 0.006
+      cs.mNumIterations = g.pattern ? 7 : 6; cs.mLinearDamping = damp(fabric.life); cs.mFriction = 0.3; cs.mVertexRadius = 0.006
       cs.mUpdatePosition = false; cs.mAllowSleeping = false; cs.mMaxLinearVelocity = 12; cs.mFacesDoubleSided = true
       const body = bodies.CreateSoftBody(cs); bodies.AddBody(body.GetID(), Jolt.EActivation_Activate)
       const mp = Jolt.castObject(body.GetMotionProperties(), Jolt.SoftBodyMotionProperties), vs = mp.GetVertices()

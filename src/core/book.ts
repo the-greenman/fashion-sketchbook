@@ -1,20 +1,16 @@
 import type { Pt } from './geom.ts'
 import type { Edge } from './garment.ts'
 import { kindName, KINDS, rank, swaps, type Kind } from './kind.ts'
-import type { Fabric } from './sim.ts'
+import { clothOf, PLAIN, printOf, type Made } from './cloth.ts'
 
 /**
- * What a sketchbook is, as plain JSON. Three things are kept apart on purpose:
- *   Material: what cloth is (how it looks, how it moves). Knows no shape.
- *   Piece:    what was drawn (outline, seams, ink). Names no material.
- *   Page:     what is worn together. The only place a piece meets a material.
- * Pixels live outside the document, in a blob store, under the ids in `Piece.ink`.
+ * What a sketchbook is, as plain JSON. Kept apart on purpose:
+ *   Piece: what was drawn (outline, seams, sketch) and what was painted on its cloth. Names no cloth.
+ *   Page:  what is worn together, and what each piece is made of there: a cloth, a colour and a print, each by itself.
+ * What cloths and prints are is in cloth.ts, which knows no shape. Pixels live outside the document, in a blob store.
  */
-export interface Book { version: 2; materials: Material[]; pieces: Piece[]; pages: Page[]; /** how much of the walk the cloth feels as wind, 0..1 */ air?: number }
+export interface Book { version: 3; pieces: Piece[]; pages: Page[]; /** how much of the walk the cloth feels as wind, 0..1 */ air?: number }
 export const AIR = 0 // still, until the reader asks for wind; from about 0.2 legs start to come through skirts
-
-export type Weave = 'plain' | 'stripe' | 'check' | 'dot' | 'knit'
-export interface Material { id: string; name: string; color: string; weave: Weave; fabric: Fabric }
 
 export interface Piece {
   id: string
@@ -26,24 +22,19 @@ export interface Piece {
   angle?: number
   /** Hand corrections to the guessed seams, as the nearest outline point. */
   edges?: { at: Pt; is: Edge }[]
-  /** Blob ids. No `back` means the back looks like the front. */
+  /** The sketch: what it should be, as blob ids. No `back` means the back looks like the front. */
   ink: { front: string; back?: string }
+  /** Painted on the cloth itself, so it goes where the cloth goes. */
+  paint?: { front?: string; back?: string }
+  /** How it is cut. `edge` sews along the drawn line instead of a pattern; `fullness` is how much wider than it looks the skirt is cut, to fall in folds. */
+  cut?: { edge?: true; fullness?: number }
   /** The piece this was copied or cut from. */
   from?: string
   /** Since taken apart into other pieces, which stand for it in the wardrobe. */
   apart?: true
 }
 
-/**
- * How much of the pencil the cloth keeps. The drawing is always the source: `smooth` is worked out from it again
- * whenever it changes, and nothing done to the cloth writes back into it.
- *   drawn:  every mark, on the material
- *   smooth: the drawing's few colours as clean areas, in the material's weave
- *   plain:  the material alone
- */
-export type Finish = 'drawn' | 'smooth' | 'plain'
-/** `tint` replaces the material's own colour, for this wearing only. */
-export interface Worn { piece: string; material: string; finish?: Finish; tint?: string }
+export interface Worn extends Made { piece: string }
 /** `worn` runs from skin outwards. `loose` is ink not yet part of any piece. `angle` is how far round the figure is turned on it, which `loose` was drawn at. `aside` is loose ink waiting on other sides. */
 export interface Page { id: string; name: string; worn: Worn[]; loose?: string; angle?: number; aside?: { angle: number; ink: string }[] }
 /** The shortest way from one angle to another. */
@@ -66,7 +57,6 @@ const byId = <T extends { id: string }>(list: T[], id: string): T => {
 }
 export const pieceOf = (b: Book, id: string) => byId(b.pieces, id)
 export const pageOf = (b: Book, id: string) => byId(b.pages, id)
-export const materialOf = (b: Book, id: string) => byId(b.materials, id)
 
 const onPage = (b: Book, page: string, f: (w: Worn[]) => Worn[]): Book =>
   ({ ...b, pages: b.pages.map((p) => (p.id === page ? { ...p, worn: f(p.worn) } : p)) })
@@ -75,12 +65,12 @@ export const editPage = (b: Book, id: string, change: Partial<Omit<Page, 'id'>>)
   ({ ...b, pages: b.pages.map((p) => (p.id === id ? { ...p, ...change } : p)) })
 export const addPage = (b: Book, page: Page): Book => ({ ...b, pages: [...b.pages, page] })
 /** Put a new piece on a page: over everything of its kind or closer to the skin, under the rest. */
-export const addPiece = (b: Book, page: string, piece: Piece, material: string): Book =>
-  onPage({ ...b, pieces: [...b.pieces, piece] }, page, (w) => { const i = w.findLastIndex((x) => rank(pieceOf(b, x.piece).kind) <= rank(piece.kind)) + 1; return w.toSpliced(i, 0, { piece: piece.id, material }) })
+export const addPiece = (b: Book, page: string, piece: Piece, made: Made = PLAIN): Book =>
+  onPage({ ...b, pieces: [...b.pieces, piece] }, page, (w) => { const i = w.findLastIndex((x) => rank(pieceOf(b, x.piece).kind) <= rank(piece.kind)) + 1; return w.toSpliced(i, 0, { ...made, piece: piece.id }) })
 /** Copy a piece onto a page. Ink ids are shared until someone draws on the copy: blobs are never rewritten, only replaced. */
-export function clonePiece(b: Book, page: string, id: string, material: string, as = newId()): Book {
+export function clonePiece(b: Book, page: string, id: string, made: Made = PLAIN, as = newId()): Book {
   const src = pieceOf(b, id)
-  return addPiece(b, page, { ...src, id: as, from: id, apart: undefined }, material)
+  return addPiece(b, page, { ...src, id: as, from: id, apart: undefined }, made)
 }
 export const editPiece = (b: Book, id: string, change: Partial<Omit<Piece, 'id'>>): Book =>
   ({ ...b, pieces: b.pieces.map((p) => (p.id === id ? { ...p, ...change } : p)) })
@@ -88,8 +78,8 @@ export const editPiece = (b: Book, id: string, change: Partial<Omit<Piece, 'id'>
 export const takeOff = (b: Book, page: string, piece: string): Book => onPage(b, page, (w) => w.filter((x) => x.piece !== piece))
 export const dress = (b: Book, page: string, piece: string, change: Partial<Omit<Worn, 'piece'>>): Book =>
   onPage(b, page, (w) => w.map((x) => (x.piece === piece ? { ...x, ...change } : x)))
-/** Make one piece into several, which take its place, its layers and its material, sorted from the skin out. They share its ink unless given their own. */
-export function splitPiece(b: Book, page: string, id: string, cuts: Pick<Piece, 'name' | 'kind' | 'outlines'>[] | Omit<Piece, 'id' | 'from'>[]): Book {
+/** Make one piece into several, which take its place, its layers and its cloth, sorted from the skin out. They share its ink unless given their own. */
+export function splitPiece(b: Book, page: string, id: string, cuts: (Pick<Piece, 'name' | 'kind' | 'outlines'> & Partial<Piece>)[]): Book {
   const src = pieceOf(b, id), marked = editPiece(b, id, { apart: true }), parts = cuts.toSorted((a, c) => rank(a.kind) - rank(c.kind)).map((c): Piece => ({ ...src, ...c, id: newId(), from: id }))
   return onPage({ ...marked, pieces: [...marked.pieces, ...parts] }, page, (w) => w.flatMap((x) => (x.piece === id ? parts.map((p) => ({ ...x, piece: p.id })) : [x])))
 }
@@ -112,7 +102,7 @@ export const relayer = (b: Book, page: string, piece: string, by: 1 | -1): Book 
   return out
 })
 /** The same drawing, wherever it was copied to. */
-const design = (p: Piece) => `${p.ink.front}|${p.ink.back ?? ''}|${JSON.stringify(p.outlines.map((o) => [o.length, o[0]]))}`
+const design = (p: Piece) => `${p.ink.front}|${p.ink.back ?? ''}|${JSON.stringify(p.paint ?? '')}|${JSON.stringify(p.outlines.map((o) => [o.length, o[0]]))}`
 /** Everything there is to put on, once each. Copies nobody has changed, and wholes that were since taken apart, are left out. */
 export function wardrobe(b: Book, page: string) {
   const worn = new Set(b.pages.flatMap((p) => p.worn.map((w) => w.piece))), seen = new Set<string>()
@@ -124,39 +114,33 @@ export function wardrobe(b: Book, page: string) {
 export function tryOn(b: Book, page: string, id: string, over = false, as = newId()): Book {
   const p = pieceOf(b, id), mine = pageOf(b, page).worn.find((w) => design(pieceOf(b, w.piece)) === design(p)); if (mine) return takeOff(b, page, mine.piece)
   const last = b.pages.flatMap((q) => q.worn).findLast((w) => w.piece === id), out = over ? [] : swaps(p.kind)
-  const c = clonePiece(onPage(b, page, (w) => w.filter((x) => !out.includes(pieceOf(b, x.piece).kind))), page, id, last?.material ?? BARE, as)
-  return last ? dress(c, page, as, { finish: last.finish, tint: last.tint }) : c
+  return clonePiece(onPage(b, page, (w) => w.filter((x) => !out.includes(pieceOf(b, x.piece).kind))), page, id, last ?? PLAIN, as)
 }
 /** Every blob the book still needs. */
-export const inkIds = (b: Book) => new Set([...b.pieces.flatMap((p) => [p.ink.front, p.ink.back]), ...b.pages.flatMap((p) => [p.loose, ...(p.aside ?? []).map((a) => a.ink)])].filter((x) => x !== undefined))
+export const inkIds = (b: Book) => new Set([...b.pieces.flatMap((p) => [p.ink.front, p.ink.back, p.paint?.front, p.paint?.back]), ...b.pages.flatMap((p) => [p.loose, ...(p.aside ?? []).map((a) => a.ink)])].filter((x) => x !== undefined))
 
-const mat = (id: string, name: string, color: string, weave: Weave, weight: number, stretch: number, stiffness: number, life: number): Material =>
-  ({ id, name, color, weave, fabric: { weight, stretch, stiffness, life } })
-/** As drawn: white cotton, so the ink keeps its own colours. */
-export const BARE = 'cotton'
-export const starterMaterials = (): Material[] => [
-  mat(BARE, 'Cotton', '#ffffff', 'plain', 0.15, 0.15, 0.2, 0.6),
-  mat('chiffon', 'Chiffon', '#ffd9e4', 'plain', 0.05, 0.2, 0.02, 0.95),
-  mat('denim', 'Denim', '#7f9cc9', 'stripe', 0.4, 0.03, 0.65, 0.3),
-  mat('jersey', 'Jersey', '#d8d3f0', 'knit', 0.2, 0.7, 0.05, 0.5),
-  mat('wool', 'Wool check', '#e9c79b', 'check', 0.35, 0.1, 0.5, 0.35),
-  mat('satin', 'Dotted satin', '#bfe6dc', 'dot', 0.12, 0.05, 0.05, 0.8),
-]
-export const emptyBook = (): Book => ({ version: 2, materials: starterMaterials(), pieces: [], pages: [{ id: newId(), name: 'First page', worn: [] }] })
+export const emptyBook = (): Book => ({ version: 3, pieces: [], pages: [{ id: newId(), name: 'First page', worn: [] }] })
 
 /** Read a book from outside: refuses what it cannot trust, rather than half-loading it. */
 export function parseBook(json: unknown): Book {
   const b = upgrade(json) as Book
-  if (b?.version !== 2 || ![b.materials, b.pieces, b.pages].every(Array.isArray)) throw new Error('This is not a sketchbook file this version can read.')
+  if (b?.version !== 3 || ![b.pieces, b.pages].every(Array.isArray)) throw new Error('This is not a sketchbook file this version can read.')
   if (!b.pages.length) throw new Error('This sketchbook has no pages.')
-  for (const p of b.pages) for (const w of p.worn) { pieceOf(b, w.piece); materialOf(b, w.material) }
+  for (const p of b.pages) for (const w of p.worn) { pieceOf(b, w.piece); clothOf(w); printOf(w) }
   for (const p of b.pieces) if (!p.outlines?.length || p.outlines.some((o) => !(o?.length > 2)) || !p.ink?.front || rank(p.kind) < 0) throw new Error(`Piece "${p.name}" has no drawing.`)
   return b
 }
-/** Version 1 had one outline per piece, and said what it was only in its name. */
+interface Old { version: number; materials: { id: string; color: string; weave: string }[]; pieces: (Piece & { outline?: Pt[] })[]; pages: (Omit<Page, 'worn'> & { worn: { piece: string; material: string; finish?: string; tint?: string }[] })[] }
 function upgrade(json: unknown): unknown {
-  const b = json as { version: number; pieces: (Partial<Piece> & { outline?: Pt[]; name: string })[] }; if (b?.version !== 1 || !Array.isArray(b.pieces)) return json
-  return { ...b, version: 2, pieces: b.pieces.map(({ outline, ...p }) => ({ ...p, outlines: [outline], kind: KINDS.find((k) => p.name.startsWith(k.name))?.id ?? 'dress' })) }
+  const b = json as Old; if (![1, 2].includes(b?.version) || ![b.pieces, b.pages, b.materials].every(Array.isArray)) return json
+  const { materials, ...rest } = b
+  return { ...rest, version: 3,
+    // version 1 had one outline per piece, and said what it was only in its name
+    pieces: b.version === 1 ? b.pieces.map(({ outline, ...p }) => ({ ...p, outlines: [outline], kind: KINDS.find((k) => p.name.startsWith(k.name))?.id ?? 'dress' })) : b.pieces,
+    // version 2 kept cloth, colour and print in one material
+    pages: b.pages.map((p) => ({ ...p, worn: p.worn.map(({ piece, material, finish = 'drawn', tint }): Worn => {
+      const m = byId(materials, material); return { piece, cloth: m.id, colour: finish === 'smooth' ? 'drawing' : tint ?? m.color, print: ['check', 'dot'].includes(m.weave) ? m.weave : 'none', sketch: finish === 'drawn' ? 1 : 0, chosen: true }
+    }) })) }
 }
 /** A name nobody else has yet: Skirt 1, Skirt 2. */
 export const nameOf = (b: Book, kind: Kind, also: string[] = []) => { const has = new Set([...b.pieces.map((p) => p.name), ...also]); let n = 1; while (has.has(`${kindName(kind)} ${n}`)) n++; return `${kindName(kind)} ${n}` }
