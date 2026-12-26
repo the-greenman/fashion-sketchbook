@@ -1,0 +1,21 @@
+@import '@fontsource-variable/outfit';
+/* The workroom: a blue cutting mat, white paper, pencil lines, one red pin. Every colour and size in the app is one of these. */
+:root {
+  --mat: #23407f; --mat-line: #3a5798; --on-mat: #ffffff;
+  --paper: #ffffff; --card: #ffffff; --ink: #1c2547; --soft: #59638a; --line: #ced5ea; --hover: #edf1fc;
+  --guide: #8ba2e2; --pin: #d6335c; --on-pin: #ffffff;
+  --round: 14px; --touch: 44px; --gap: 8px;
+  --lift: 0 1px 2px rgb(10 20 60 / .25), 0 8px 24px rgb(10 20 60 / .22);
+  --text: 15px; --text-small: 13px;
+  font: 400 var(--text)/1.4 'Outfit Variable', system-ui, sans-serif; color: var(--ink); color-scheme: light;
+}
+/* At night the room goes dark; the paper stays paper, or colours would lie. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --mat: #111b38; --mat-line: #1f2d57; --card: #202b50; --ink: #eef1fc; --soft: #aab5dc; --line: #3b4877; --hover: #2d3a68; --pin: #f0577c; --on-pin: #1a0a10; color-scheme: dark } }
+:root[data-theme='dark'] { --mat: #111b38; --mat-line: #1f2d57; --card: #202b50; --ink: #eef1fc; --soft: #aab5dc; --line: #3b4877; --hover: #2d3a68; --pin: #f0577c; --on-pin: #1a0a10; color-scheme: dark }
+*, ::before, ::after { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html, body { height: 100%; margin: 0 }
+body { background: var(--mat); overscroll-behavior: none }
+button, input { font: inherit; color: inherit }
+:focus-visible { outline: 3px solid var(--pin); outline-offset: 2px }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important } }

@@ -1,0 +1,148 @@
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import type { Body } from '../adapters/figure-gltf.ts'
+import type { GarmentMesh } from '../core/garment.ts'
+import { PAGE } from '../core/figure.ts'
+
+export interface Inks { front: HTMLCanvasElement; back: HTMLCanvasElement }
+interface Worn { mesh: THREE.Mesh; line: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[] }
+
+const BEHIND = -0.3 // metres from the figure back to the page
+const cssColor = (el: Element, name: string) => new THREE.Color(getComputedStyle(el).getPropertyValue(name).trim() || '#888')
+
+/** Draws the figure and what it wears, as line art on paper. Knows nothing about tools, documents or physics. */
+export class Stage {
+  readonly renderer: THREE.WebGLRenderer
+  readonly scene = new THREE.Scene()
+  readonly camera = new THREE.PerspectiveCamera(12, 1, 1, 80)
+  readonly orbit: OrbitControls
+  private worn = new Map<string, Worn>()
+  private floor: THREE.Mesh
+  private figureLine: THREE.ShaderMaterial
+  private body: Body
+  private ray = new THREE.Raycaster()
+  private page: THREE.Mesh
+  private size = { w: 1, h: 1, page: 1 }
+  private easing?: { to: number; t: number; from: number }
+
+  constructor(canvas: HTMLCanvasElement, body: Body) {
+    this.body = body
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
+    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xcfd3e6, 2.2))
+    const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-2, 4, 5); this.scene.add(sun)
+
+    const paper = cssColor(canvas, '--paper'), guide = cssColor(canvas, '--guide')
+    body.mesh.material = setBack(new THREE.MeshBasicMaterial({ color: paper }), 0.02); body.mesh.frustumCulled = false
+    const line = body.mesh.clone(); line.bind(body.mesh.skeleton, body.mesh.bindMatrix)
+    line.material = this.figureLine = outlineMaterial(guide, 0.0028, true, 0.07); line.frustumCulled = false
+    this.scene.add(body.mesh, line, body.bones[0])
+
+    // a soft pencil shadow on the page's floor
+    const c = document.createElement('canvas'); c.width = c.height = 128
+    const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(60,70,120,.32)'); r.addColorStop(1, 'rgba(60,70,120,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128)
+    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }))
+    this.floor.position.y = 0.002; this.floor.visible = false; this.scene.add(this.floor)
+
+    // the page itself, standing behind the figure
+    this.page = new THREE.Mesh(new THREE.PlaneGeometry(PAGE.w, PAGE.h), new THREE.MeshBasicMaterial({ color: paper, side: THREE.DoubleSide, depthWrite: false }))
+    this.page.position.set(PAGE.x0 + PAGE.w / 2, PAGE.y0 + PAGE.h / 2, BEHIND); this.page.renderOrder = -1; this.scene.add(this.page)
+
+    this.orbit = new OrbitControls(this.camera, canvas)
+    this.orbit.enablePan = false; this.orbit.enableDamping = true; this.orbit.minDistance = 4; this.orbit.maxDistance = 22; this.orbit.maxPolarAngle = Math.PI * 0.52
+  }
+
+  /** Fit the view so that, seen square on, PAGE covers `page` (css pixels) exactly. */
+  layout(w: number, h: number, page: { x: number; y: number; h: number }) {
+    this.size = { w, h, page: page.h }
+    this.renderer.setSize(w, h, false); this.camera.aspect = w / h
+    this.camera.setViewOffset(w, h, w / 2 - page.x - (page.h * PAGE.w) / PAGE.h / 2, h / 2 - page.y - page.h / 2, w, h)
+    const k = (this.distance - BEHIND) / this.distance; this.page.scale.set(k, k, 1)
+  }
+  private get distance() { return ((PAGE.h / 2) * (this.size.h / this.size.page)) / Math.tan((this.camera.fov * Math.PI) / 360) }
+  /** Face the page square on. */
+  home() {
+    this.easing = undefined; this.orbit.minDistance = this.distance * 0.35; this.orbit.maxDistance = this.distance * 1.6
+    this.orbit.target.set(PAGE.x0 + PAGE.w / 2, PAGE.y0 + PAGE.h / 2, 0)
+    this.camera.position.set(this.orbit.target.x, this.orbit.target.y, this.distance); this.orbit.update()
+  }
+  /** Swing round the figure to an angle, in radians from the front. */
+  swing(to: number, instant = false) { this.easing = { to, from: this.orbit.getAzimuthalAngle(), t: instant ? 1 : 0 } }
+  stopSwing() { this.easing = undefined }
+  private ease() {
+    const e = this.easing; if (!e) return
+    e.t = Math.min(1, e.t + 1 / 40)
+    const a = e.from + (e.to - e.from) * e.t * e.t * (3 - 2 * e.t), o = this.orbit.target, r = Math.hypot(this.camera.position.x - o.x, this.camera.position.z - o.z)
+    this.camera.position.x = o.x + Math.sin(a) * r; this.camera.position.z = o.z + Math.cos(a) * r
+    if (e.t === 1) this.easing = undefined
+  }
+  get moving() { return !!this.easing }
+
+  /** `layer` counts outwards from the skin, so outer garments win where cloth touches. */
+  wear(id: string, g: GarmentMesh, inks: Inks, layer = 0, lineColor = '#333a66') {
+    this.remove(id)
+    const geo = new THREE.BufferGeometry(), idx = new Uint32Array(g.front.length + g.back.length)
+    idx.set(g.front); idx.set(g.back, g.front.length)
+    geo.setAttribute('position', new THREE.BufferAttribute(g.positions.slice(), 3).setUsage(THREE.DynamicDrawUsage))
+    geo.setAttribute('uv', new THREE.BufferAttribute(g.uvs, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1))
+    geo.addGroup(0, g.front.length, 0); geo.addGroup(g.front.length, g.back.length, 1); geo.computeVertexNormals()
+    const textures = [inks.front, inks.back].map((c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t })
+    const nearer = -0.05 * layer // shortcut: garments do not push each other, so the outer one is simply drawn in front; needs cloth-to-cloth contact when layers should move together
+    const mesh = new THREE.Mesh(geo, textures.map((map) => setBack(new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }), nearer)))
+    const line = new THREE.Mesh(geo, outlineMaterial(new THREE.Color(lineColor), 0.003, false, 0.004 + nearer))
+    mesh.frustumCulled = line.frustumCulled = false; mesh.userData.piece = id
+    this.scene.add(mesh, line); this.worn.set(id, { mesh, line, geo, textures })
+  }
+  move(id: string, positions: Float32Array) {
+    const w = this.worn.get(id); if (!w) return
+    ;(w.geo.attributes.position as THREE.BufferAttribute).copyArray(positions); w.geo.attributes.position.needsUpdate = true; w.geo.computeVertexNormals()
+  }
+  repaint(id: string, side: 'front' | 'back', c: HTMLCanvasElement) { const t = this.worn.get(id)?.textures[side === 'front' ? 0 : 1]; if (t) { t.image = c; t.needsUpdate = true } }
+  remove(id: string) { const w = this.worn.get(id); if (!w) return; this.scene.remove(w.mesh, w.line); w.geo.dispose(); w.textures.forEach((t) => t.dispose()); this.worn.delete(id) }
+  show(garments: boolean, floor: boolean) { for (const w of this.worn.values()) w.mesh.visible = w.line.visible = garments; this.floor.visible = floor }
+
+  /** Where on which garment is the pen? Lets people draw on cloth from any angle. */
+  pick(ndcX: number, ndcY: number): { piece: string; side: 'front' | 'back'; uv: [number, number] } | undefined {
+    this.ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera)
+    const meshes = [...this.worn.values()].map((w) => w.mesh); for (const m of meshes) { m.geometry.computeBoundingSphere() }
+    const h = this.ray.intersectObjects(meshes, false)[0]
+    return h && { piece: h.object.userData.piece, side: h.face!.materialIndex === 0 ? 'front' : 'back', uv: [h.uv!.x, h.uv!.y] }
+  }
+  /** Keep the camera with the figure as it walks. */
+  follow(at: THREE.Vector3) {
+    const d = new THREE.Vector3(at.x - this.orbit.target.x, 0, at.z - this.orbit.target.z)
+    this.orbit.target.add(d); this.camera.position.add(d); this.floor.position.set(at.x, 0.002, at.z)
+  }
+  clear() { for (const id of [...this.worn.keys()]) this.remove(id) }
+  /** What to hand to an exporter: the figure and its clothes, without page, shadow or pencil lines. */
+  get outfit(): THREE.Object3D[] { return [this.body.mesh, this.body.bones[0], ...[...this.worn.values()].map((w) => w.mesh)] }
+  render() { this.ease(); this.orbit.update(); this.renderer.render(this.scene, this.camera) }
+}
+
+/** Inverted hull: only back faces, pushed out along the normal, so just the contour shows. */
+function outlineMaterial(color: THREE.Color, width: number, skinned: boolean, back = 0) {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide, uniforms: { c: { value: color }, w: { value: width } },
+    vertexShader: `uniform float w;
+      #include <common>
+      ${skinned ? '#include <skinning_pars_vertex>' : ''}
+      void main() {
+        #include <beginnormal_vertex>
+        ${skinned ? '#include <skinbase_vertex>\n#include <skinnormal_vertex>' : ''}
+        #include <begin_vertex>
+        ${skinned ? '#include <skinning_vertex>' : ''}
+        vec4 p = modelViewMatrix * vec4(transformed + normalize(objectNormal) * w, 1.);
+        gl_Position = projectionMatrix * p;
+        ${pushBack(back)}
+      }`,
+    fragmentShader: 'uniform vec3 c; void main() { gl_FragColor = vec4(c, 1.); \n#include <colorspace_fragment>\n }',
+  })
+}
+
+/** Compare depth as if the surface were `m` metres further away, without moving it on screen. Keeps skin from poking through cloth. */
+const pushBack = (m: number) => `{ vec4 q = projectionMatrix * (p - vec4(0., 0., ${m.toFixed(4)}, 0.)); gl_Position.z = q.z / q.w * gl_Position.w; }`
+function setBack<M extends THREE.Material>(mat: M, m: number) {
+  mat.customProgramCacheKey = () => `back${m}` // three compares only the function's text, which is the same for every m
+  mat.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 p = mvPosition; ${pushBack(m)} }`) }
+  return mat
+}

@@ -1,0 +1,37 @@
+{
+  "name": "fashion-sketchbook",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "body": "node scripts/build-body.ts",
+    "look": "node scripts/shoot-app.mjs out"
+  },
+  "dependencies": {
+    "@fontsource-variable/outfit": "^6.0.0",
+    "@kninnug/constrainautor": "^4.1.0",
+    "@lucide/svelte": "^1.96.0",
+    "d3-contour": "^4.0.3",
+    "delaunator": "^5.1.0",
+    "idb": "^8.0.4",
+    "jolt-physics": "^1.1.2",
+    "perfect-freehand": "^1.2.3",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/d3-contour": "^3.0.6",
+    "@types/delaunator": "^5.0.3",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

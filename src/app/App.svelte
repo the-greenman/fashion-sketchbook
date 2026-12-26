@@ -1,0 +1,176 @@
+<script lang="ts">
+  import BookOpen from '@lucide/svelte/icons/book-open'
+  import Camera from '@lucide/svelte/icons/camera'
+  import Copy from '@lucide/svelte/icons/copy'
+  import Download from '@lucide/svelte/icons/download'
+  import Eraser from '@lucide/svelte/icons/eraser'
+  import Hand from '@lucide/svelte/icons/hand'
+  import Paintbrush from '@lucide/svelte/icons/paintbrush'
+  import Pencil from '@lucide/svelte/icons/pencil'
+  import Plus from '@lucide/svelte/icons/plus'
+  import Scissors from '@lucide/svelte/icons/scissors'
+  import Undo from '@lucide/svelte/icons/undo-2'
+  import { onMount } from 'svelte'
+  import { parseBody } from '../adapters/figure-gltf.ts'
+  import { saveFile } from '../adapters/save-file.ts'
+  import { idbStore } from '../adapters/store-idb.ts'
+  import { memoryStore } from '../core/store.ts'
+  import type { Book, Finish } from '../core/book.ts'
+  import { PAGE } from '../core/figure.ts'
+  import { sheet, weave } from '../stage/ink.ts'
+  import Bar from '../ui/Bar.svelte'
+  import Button from '../ui/Button.svelte'
+  import Card from '../ui/Card.svelte'
+  import Segments from '../ui/Segments.svelte'
+  import Slider from '../ui/Slider.svelte'
+  import Swatch from '../ui/Swatch.svelte'
+  import Tool from '../ui/Tool.svelte'
+  import Drawings from './Drawings.svelte'
+  import PhotoFit from './PhotoFit.svelte'
+  import { PhotoImport } from './photo-import.svelte.ts'
+  import { GAITS, Studio, type Gait, type Mode, type Tool as ToolId } from './studio.svelte.ts'
+
+  let host: HTMLElement, stageEl: HTMLCanvasElement, inkEl: HTMLCanvasElement
+  let studio = $state.raw<Studio>(), error = $state('')
+  let open = $state<'' | 'colours' | 'drawings' | 'export'>(''), photo = $state.raw<PhotoImport>()
+  let rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false)
+
+  const CRAYONS: [string, string][] = [['Navy', '#24305e'], ['Black', '#1b1b1f'], ['White', '#ffffff'], ['Red', '#d8352f'], ['Orange', '#ee8420'], ['Yellow', '#f8da2c'], ['Leaf', '#5cc02f'], ['Pine', '#1f7a43'], ['Sky', '#4fb4dc'], ['Blue', '#2f55c4'], ['Violet', '#7a46b8'], ['Pink', '#ef79a8'], ['Brown', '#85512f']]
+  const TOOLS: { id: ToolId; name: string; icon: typeof Pencil }[] = [{ id: 'pen', name: 'Pen', icon: Pencil }, { id: 'crayon', name: 'Crayon', icon: Paintbrush }, { id: 'eraser', name: 'Eraser', icon: Eraser }, { id: 'scissors', name: 'Scissors', icon: Scissors }, { id: 'hand', name: 'Hand: choose and move', icon: Hand }]
+  const MODES: { id: Mode; name: string }[] = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }]
+  const FINISHES: { id: Finish; name: string }[] = [{ id: 'drawn', name: 'Pencil' }, { id: 'smooth', name: 'Smooth' }, { id: 'plain', name: 'Plain' }]
+  const STEPS = (Object.keys(GAITS) as Gait[]).map((id) => ({ id, name: GAITS[id] }))
+
+  function layout() {
+    const W = host.clientWidth, H = host.clientHeight; narrow = W < 700
+    const pad = narrow ? { t: 62, b: 128, s: 10 } : { t: 16, b: 80, s: 80 }
+    const h = Math.min(H - pad.t - pad.b, ((W - 2 * pad.s) * PAGE.h) / PAGE.w), w = (h * PAGE.w) / PAGE.h
+    rect = { x: (W - w) / 2, y: pad.t + (H - pad.t - pad.b - h) / 2, w, h }; studio?.layout(W, H, rect)
+  }
+  onMount(() => {
+    const watch = new ResizeObserver(layout)
+    void (async () => {
+      const body = await parseBody(await (await fetch(import.meta.env.BASE_URL + 'body.glb')).arrayBuffer())
+      const store = await idbStore().catch(memoryStore), first = await store.load().catch(() => undefined)
+      const s = new Studio(stageEl, inkEl, body, store); studio = s; layout()
+      const sample = first || location.search === '?empty' ? undefined : await fetch(import.meta.env.BASE_URL + 'sample-book.json').then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined) as { book: Book; ink: Record<string, string> } | undefined
+      if (sample) for (const [id, url] of Object.entries(sample.ink)) await store.putInk(id, await (await fetch(import.meta.env.BASE_URL + url)).blob())
+      await s.open(first ?? sample?.book); watch.observe(host); Object.assign(window, { studio: s })
+    })().catch((e) => (error = `The sketchbook could not open: ${e.message}`))
+    return () => watch.disconnect()
+  })
+
+  const touch = (e: PointerEvent) => { const r = host.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, pressure: e.pressure, id: e.pointerId, stylus: e.pointerType === 'pen', finger: e.pointerType === 'touch' } }
+  function down(e: PointerEvent) { if (open === 'colours' || open === 'export') open = ''; if (studio?.down(touch(e))) { host.querySelector<HTMLElement>('.table')!.setPointerCapture(e.pointerId); e.stopPropagation() } }
+  function move(e: PointerEvent) { if (!studio) return; for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) studio.move(touch(c)) }
+
+  async function usePhoto(file?: Blob) {
+    if (!file || !studio) return
+    try { photo = new PhotoImport(await createImageBitmap(file), studio.joints) } catch { studio.say('That picture could not be read. A JPEG or PNG works best.') }
+  }
+  async function take(kind: 'png' | 'glb' | 'book') {
+    if (!studio) return; open = ''
+    const name = (studio.page?.name ?? 'page').toLowerCase().replace(/\W+/g, '-')
+    try {
+      if (kind === 'png') await saveFile(`${name}.png`, await studio.picture())
+      if (kind === 'glb') await saveFile(`${name}.glb`, await studio.model())
+    } catch (e) { studio.say(e instanceof Error ? e.message : 'The file was not saved.') }
+  }
+  const look = new Map<string, string>()
+  function swatch(m: { id: string; color: string; weave: Parameters<typeof weave>[1]['weave'] }) { let u = look.get(m.id); if (!u) { const c = sheet(undefined, 96, 60); weave(c.getContext('2d')!, m, 96, 60, 20); look.set(m.id, (u = c.toDataURL())) } return u }
+  function keys(e: KeyboardEvent) {
+    if (!studio || photo || (e.target as HTMLElement).matches?.('input')) return
+    if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); studio.undo(); return }
+    const t = { p: 'pen', c: 'crayon', e: 'eraser', x: 'scissors', h: 'hand' }[e.key] as ToolId | undefined; if (t && !e.metaKey && !e.ctrlKey) studio.tool = t
+  }
+</script>
+
+<svelte:window onkeydown={keys} />
+<main bind:this={host} class={{ narrow }}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="table" onpointerdowncapture={down} onpointermove={move} onpointerup={() => studio?.up()} onpointercancel={() => studio?.up()} style:cursor={studio?.tool === 'hand' ? 'grab' : 'crosshair'}>
+    <canvas class="stage" bind:this={stageEl} aria-label="The figure"></canvas>
+    <canvas class="ink" bind:this={inkEl} aria-label="Your drawing" hidden={studio?.mode !== 'page'} style:left="{rect.x}px" style:top="{rect.y}px" style:width="{rect.w}px" style:height="{rect.h}px"></canvas>
+  </div>
+
+  {#if studio}
+    {const s = $derived(studio)}
+    <div class="tools"><Bar label="Tools" flat={narrow}>
+      {#each TOOLS as t (t.id)}<Tool icon={t.icon} label={t.name} on={s.tool === t.id} disabled={t.id === 'scissors' && s.mode !== 'page'} onclick={() => (s.tool = t.id)} />{/each}
+      <button class="colour" aria-label="Colour and size" aria-expanded={open === 'colours'} onclick={() => (open = open === 'colours' ? '' : 'colours')}><span style:background={s.color}></span></button>
+      <Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} />
+    </Bar></div>
+
+    <div class="left"><Bar label="Sketchbook" flat>
+      <Tool icon={BookOpen} label="Your drawings" on={open === 'drawings'} onclick={() => (open = open === 'drawings' ? '' : 'drawings')} />
+      <Tool icon={Plus} label="New page" onclick={() => s.newPage()} />
+    </Bar></div>
+    <div class="right"><Bar label="In and out" flat>
+      <label class="file" title="Add a photo of your notebook"><Camera size={22} strokeWidth={1.75} /><input type="file" accept="image/*" aria-label="Add a photo of your notebook" onchange={(e) => { void usePhoto(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label>
+      <Tool icon={Download} label="Save a picture or 3D model" on={open === 'export'} onclick={() => (open = open === 'export' ? '' : 'export')} />
+    </Bar></div>
+
+    <div class="modes">
+      {#if s.mode === 'walk'}<Segments label="How it moves" options={STEPS} value={s.gait} onpick={(g) => s.setGait(g)} />{/if}
+      <Segments big label="Page, turn or walk" options={MODES} value={s.mode} onpick={(m) => s.setMode(m)} />
+    </div>
+
+    <div class="slip">
+      {#if open === 'colours'}
+        <Card title="Colour" onclose={() => (open = '')}>
+          <div class="crayons">{#each CRAYONS as [name, c] (c)}<Swatch bare {name} color={c} on={s.color === c} onclick={() => { s.color = c; if (s.tool !== 'pen' && s.tool !== 'crayon') s.tool = 'crayon' }} />{/each}</div>
+          {#if s.tool !== 'hand' && s.tool !== 'scissors'}{const t = $derived(s.tool)}<Slider label="Size" min={2} max={90} value={s.sizes[t]} onchange={(v) => (s.sizes[t] = v)} />{/if}
+          <Button pressed={s.mirror} onclick={() => (s.mirror = !s.mirror)}>Draw both sides at once</Button>
+        </Card>
+      {:else if open === 'export'}
+        <Card title="Save" onclose={() => (open = '')}>
+          <Button onclick={() => take('png')}>Picture (PNG)</Button>
+          <Button onclick={() => take('glb')}>3D model (GLB)</Button>
+        </Card>
+      {:else if s.current && open !== 'drawings'}
+        {const c = $derived(s.current)}
+        <Card title={c.piece.name} onclose={() => (s.selected = undefined)}>
+          <div class="cloths">{#each s.book.materials as m (m.id)}<Swatch name={m.name} image={swatch(m)} on={c.material.id === m.id} onclick={() => s.dress({ material: m.id })} />{/each}</div>
+          <Segments flat label="How the drawing shows on the cloth" options={FINISHES} value={c.finish} onpick={(finish) => s.dress({ finish })} />
+          <div class="row"><Button icon={Copy} onclick={() => s.pull(c.piece.id)}>Copy</Button><Button onclick={() => s.takeOff()}>Take off</Button></div>
+          <details>
+            <summary>More</summary>
+            <div class="row"><Button disabled={s.worn[0] === c} onclick={() => s.relayer(-1)}>Wear under</Button><Button disabled={s.worn.at(-1) === c} onclick={() => s.relayer(1)}>Wear over</Button></div>
+            {#if s.mode === 'page'}<Button pressed={s.seams} onclick={() => { s.seams = !s.seams; if (s.seams) s.tool = 'hand' }}>Change seams</Button>
+              {#if s.seams}<p>Stitches are sewn. Solid red is open, for the body to pass through. Tap a line to switch it.</p>{/if}{/if}
+          </details>
+        </Card>
+      {/if}
+    </div>
+
+    {#if open === 'drawings'}<Drawings studio={s} onclose={() => (open = '')} />{/if}
+    <p class="says" role="status">{s.busy || s.says}</p>
+    {#if photo}<PhotoFit {photo} onclose={() => (photo = undefined)} ondone={() => { const parts = photo!.lift(); photo = undefined; s.addPhoto(parts) }} />{/if}
+  {:else}<p class="says" role="status">{error || 'Opening the sketchbook'}</p>{/if}
+</main>
+
+<style>
+  main { position: relative; height: 100%; overflow: hidden; background: linear-gradient(var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, var(--mat-line) 1px, transparent 1px) 0 0 / 48px 48px, var(--mat); user-select: none; -webkit-user-select: none }
+  .table { position: absolute; inset: 0; touch-action: none }
+  .stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none }
+  .ink { position: absolute; pointer-events: none }
+  .tools { position: absolute; left: 12px; top: 50%; transform: translateY(-50%) }
+  .left { position: absolute; left: 12px; top: 12px } .right { position: absolute; right: 12px; top: 12px }
+  .modes { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px }
+  .slip { position: absolute; right: 12px; top: 78px; width: 264px; max-height: calc(100% - 170px); display: grid }
+  .narrow .tools { top: auto; bottom: 72px; left: 50%; transform: translateX(-50%) }
+  .narrow .modes { bottom: 10px } .narrow .modes :global(> :first-child:not(:last-child)) { position: absolute; bottom: 124px }
+  .narrow .slip { right: 10px; left: 10px; width: auto; top: auto; bottom: 134px; max-height: 45% }
+  .colour { width: var(--touch); height: var(--touch); padding: 9px; border: 0; border-radius: var(--round); background: none; cursor: pointer } .colour:hover { background: var(--hover) }
+  .colour span { display: block; height: 100%; border-radius: 50%; border: 2px solid var(--line) }
+  .file { width: var(--touch); height: var(--touch); display: grid; place-items: center; border-radius: var(--round); cursor: pointer; position: relative } .file:hover { background: var(--hover) }
+  .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0 } .file:focus-within { outline: 3px solid var(--pin) }
+  .crayons { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center }
+  .cloths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+  details :global(> * + *) { margin-top: 8px } details :global(> button) { width: 100% }
+  summary { min-height: var(--touch); display: flex; align-items: center; cursor: pointer; color: var(--soft) } summary::after { content: '▾'; margin-left: 6px } details[open] summary::after { content: '▴' }
+  details p { margin-bottom: 0; font-size: var(--text-small); color: var(--soft) }
+  .says { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); margin: 0; max-width: min(440px, calc(100% - 250px)); padding: 10px 16px; border-radius: var(--round); background: var(--ink); color: var(--card); text-align: center; pointer-events: none } .says:empty { display: none }
+  .narrow .says { top: 74px; max-width: calc(100% - 24px); width: max-content }
+</style>

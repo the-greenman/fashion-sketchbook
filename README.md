@@ -1,0 +1,34 @@
+# Fashion sketchbook
+
+A sketchbook for clothes that comes to life. Draw a garment on a figure, or photograph one from a paper notebook. Turn the figure and draw on the cloth from any side. Then let the model walk off the page.
+
+It runs in a browser, on a tablet with a pen or on a computer. Nothing is sent anywhere: drawings stay in the browser.
+
+**State:** a working interface sketch, made to find out what is possible. The limits are listed in [docs/architecture.md](docs/architecture.md#known-limits).
+
+## Run it
+
+```bash
+npm install
+npm run dev      # the sketchbook; /styleguide.html is the style guide
+npm test         # core, physics and layer checks
+npm run check    # types
+npm run build    # static files in dist/, ready for any static host
+```
+
+## Use it
+
+- **Page**: draw. Any closed line becomes a garment. With nothing chosen you draw something new; choose a piece with the hand to draw on it.
+- **Turn**: the drawing is sewn round the body. The pen draws on the cloth; empty space turns the figure.
+- **Walk**: the model leaves the page.
+- **Drawings** (the book): open an old page, or tap a part to copy it onto this one. **Scissors** cut a piece in two, so parts can be mixed.
+- **Camera button**: choose a photo of a notebook page, tap the garments, line up the figure, lift them off.
+- On a chosen piece, **Pencil / Smooth / Plain** sets how much of the drawing the cloth keeps.
+
+Keys: P pen, C crayon, E eraser, X scissors, H hand, Ctrl/Cmd+Z undo.
+
+## Credits
+
+Body from MakeHuman (CC0), as packaged in MPFB. Movement from Quaternius' Universal Animation Library (CC0). `npm run body` rebuilds `public/body.glb` from both. Physics: Jolt. 3D: three.js. Icons: Lucide. Type: Outfit (OFL). The sample drawings were made with this app.
+
+MIT licensed.

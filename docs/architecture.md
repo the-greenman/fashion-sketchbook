@@ -1,0 +1,69 @@
+# Architecture
+
+## The one idea
+
+The figure on the page *is* the 3D body, seen square on. Everything drawn is stored in the body's own coordinates (metres). So there is no step that converts a drawing to 3D: turning the figure is a camera move, and the drawing is already in the right place.
+
+A photo and a pen meet as early as possible: both become ink and an outline. One path serves both from there.
+
+```
+pen ───────────────┐
+                   ├─> ink + outline ─> sewn mesh ─> cloth simulation ─> picture, 3D file
+photo ─ flatten ───┘        │                ▲
+                            └─ look of the cloth: drawn, smooth or plain, on a material
+```
+
+## Layers
+
+| Layer | Holds | May import |
+|---|---|---|
+| `src/core` | The data model and every decision: outlines, seams, inflation, photo reading, smoothing. Runs in Node, no browser. | itself |
+| `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files | core |
+| `src/stage` | Drawing: three.js scene, ink canvases | core |
+| `src/ui` | Components and tokens. No knowledge of clothes. | itself |
+| `src/app` | `studio.svelte.ts` and `photo-import.svelte.ts` hold behaviour with no markup; `.svelte` files hold markup with no behaviour | all |
+
+`tests/layers.test.ts` enforces the table, and that components take every colour from `src/ui/tokens.css`. Look changes start on `/styleguide.html`, which shows the real components.
+
+Two interfaces are meant to be swapped: `ClothSim` (`src/core/sim.ts`) and `BookStore` (`src/core/store.ts`).
+
+## Data
+
+Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
+
+| Thing | Is | Does not know |
+|---|---|---|
+| `Material` | colour, weave, and how it moves (weight, stretch, stiffness, life) | any shape |
+| `Piece` | outline, seam corrections, ink for front and back, the piece it came `from` | any material |
+| `Page` | what is worn, from the skin outwards: piece + material + finish | pixels |
+
+- **The drawing is the source; the cloth is worked out from it.** `finish` says how much pencil the cloth keeps: `drawn`, `smooth` (the drawing's few colours as clean areas under the weave) or `plain`. It is a setting, not a second picture: change the drawing and the cloth follows. Nothing writes from cloth back to pencil.
+- Copying a piece copies the outline and shares the ink. Ink is never rewritten, only replaced, so a copy and its original part ways at the first new stroke. The same rule makes undo a list of earlier books.
+- Cutting makes new pieces with new outlines over the same ink. The original stays.
+
+## Choices
+
+| Need | Uses | Instead of |
+|---|---|---|
+| Cloth | Jolt Physics (WebAssembly), one kinematic hull per bone | writing a solver |
+| Seams from a drawing | body distance and bone direction, after Turquin and others, 2007 | server-side pattern models |
+| Volume | one Poisson solve: its square root turns any strip into a tube | templates per garment type |
+| Meshing | Delaunator + Constrainautor | own triangulator |
+| Pen | perfect-freehand on a canvas | a whiteboard SDK |
+
+## Known limits
+
+- One figure, one page pose. Hats and shoes are pieces, but nothing holds a shoe to a foot yet.
+- Garments do not push each other. The outer one is drawn in front.
+- Two flat panels, sewn at the sides. No darts, gathers, pleats or thickness. Wide skirts fall close.
+- Sleeves drawn touching the body fuse with it and ride up when the arms move. Leave a gap, or cut them.
+- Hands pass through sleeveless garments.
+- Steps shorten for narrow hems. `strideFor` was fitted to four drawings.
+- Sewing blocks the page for up to half a second a piece; move it to a worker when that hurts.
+- The figure must be lined up by hand on a photo, though the first guess is often close.
+
+`grep -rn "shortcut:" src` lists the deliberate ones, each with when to replace it.
+
+## Hosting
+
+`npm run build` gives static files, which Cloudflare Workers static assets can serve as they are. Shared or synced sketchbooks would add one Worker that implements `BookStore` over R2.
