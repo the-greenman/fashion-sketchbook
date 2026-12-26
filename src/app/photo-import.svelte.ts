@@ -1,7 +1,7 @@
 import { PAGE } from '../core/figure.ts'
 import { inside, resample, type Pt } from '../core/geom.ts'
 import { findRegions, flatten, inkMap, liftInk, type Raster, type Region } from '../core/photo.ts'
-import { fitOf, warper, type Joint, type Joints } from '../core/register.ts'
+import { fitOf, warper, type Joints } from '../core/register.ts'
 import { INK_H, INK_W, sheet } from '../stage/ink.ts'
 
 const TALL = 1100
@@ -52,18 +52,6 @@ export class PhotoImport {
       for (let k = 0; k <= n; k++) { const cx = Math.round(a[0] + ((b[0] - a[0]) * k) / n), cy = Math.round(a[1] + ((b[1] - a[1]) * k) / n)
         for (let y = Math.max(0, cy - r); y <= Math.min(this.h - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(this.w - 1, cx + r); x++) this.ink[y * this.w + x] = 0 } }
     this.find(); this.chosen = []
-  }
-  /** Move one joint, or with `all` the whole figure. */
-  nudge(j: Joint, [x, y]: Pt, all = false) {
-    const [dx, dy] = [x - this.joints[j][0], y - this.joints[j][1]]
-    this.joints = Object.fromEntries(Object.entries(this.joints).map(([k, p]) => [k, all || k === j ? [p[0] + dx, p[1] + dy] : p])) as Joints
-  }
-  /** Turn and stretch the whole figure about its neck, by dragging the point between the ankles. */
-  stretch([x, y]: Pt) {
-    const J = this.joints, n = J.neck, a: Pt = [(J.ankle_l[0] + J.ankle_r[0]) / 2 - n[0], (J.ankle_l[1] + J.ankle_r[1]) / 2 - n[1]], b: Pt = [x - n[0], y - n[1]], d = a[0] ** 2 + a[1] ** 2
-    const c = (a[0] * b[0] + a[1] * b[1]) / d, s = (a[0] * b[1] - a[1] * b[0]) / d
-    if (Math.hypot(c, s) < 0.05) return
-    this.joints = Object.fromEntries(Object.entries(J).map(([k, [px, py]]) => { const u = px - n[0], v = py - n[1]; return [k, [n[0] + c * u - s * v, n[1] + s * u + c * v]] })) as Joints
   }
   /** Outlines and ink, as if they had been drawn on our page, over a figure with these joints. */
   lift(page: Joints): { outline: Pt[]; ink: HTMLCanvasElement }[] {

@@ -38,6 +38,7 @@
   import Tool from '../ui/Tool.svelte'
   import ClothPicker from './ClothPicker.svelte'
   import { CRAYONS } from './crayons.ts'
+  import Fitting from './Fitting.svelte'
   import Parting from './Parting.svelte'
   import Pattern from './Pattern.svelte'
   import PhotoFit from './PhotoFit.svelte'
@@ -50,7 +51,7 @@
   let open = $state<'' | 'colours' | 'wardrobe' | 'pose' | 'export'>(''), photo = $state.raw<PhotoImport>()
   let rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false), low = $state(false), rolled = $state(false)
   // the wardrobe and the parting card dock beside the page, or under it when the screen is tall, so the figure is never covered
-  const docked = $derived(open === 'wardrobe' || !!studio?.parting)
+  const docked = $derived(open === 'wardrobe' || !!studio?.parting || !!studio?.fitting)
 
   const TOOLS: { id: ToolId; name: string; icon: typeof Crayon | typeof Hand }[] = [{ id: 'pen', name: 'Pen: a thin, solid line', icon: Pen }, { id: 'crayon', name: 'Crayon: broad, grainy colour', icon: Crayon }, { id: 'eraser', name: 'Eraser', icon: Eraser }, { id: 'scissors', name: 'Scissors', icon: Scissors }]
   /** What the pen is for. Picking things up is as different from drawing as drawing is from painting, so it is not one of the tools. */
@@ -59,7 +60,7 @@
   const MODES: { id: Mode; name: string }[] = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }]
   const STEPS = (Object.keys(GAITS) as Gait[]).map((id) => ({ id, name: GAITS[id] }))
 
-  const DOCK = 392, FOOT = $derived(studio?.parting && !narrow ? 262 : 440)
+  const DOCK = 392, FOOT = $derived(studio?.fitting ? 262 : studio?.parting && !narrow ? 262 : 440)
   $effect(() => { void docked; if (studio?.croquis) untrack(layout) })
   function layout() {
     const W = host.clientWidth, H = host.clientHeight; narrow = W < 700; low = W < 1000 && H > W
@@ -135,11 +136,13 @@
     </Bar></div>
 
     {#if narrow}<div class="jobs"><Segments label="What the pen is for" options={JOBS} value={job} onpick={setJob} /></div>{/if}
+    {#if s.fitting}<div class="fitting" style:left="{rect.x}px" style:top="{rect.y}px" style:width="{rect.w}px" style:height="{rect.h}px"><Fitting studio={s} /></div>{/if}
     {#if s.doing}<div class="doing" style:left="{rect.x + rect.w / 2}px" style:top="{rect.y}px"><Tag cloth={job === 'paint'}>{s.doing}</Tag></div>{/if}
 
     <div class="modes">
-      {#if s.mode === 'page' && s.stray && !s.parting}<div class="open" role="status"><Note>This line is open. Join its ends and it becomes cloth.{#snippet action()}<Button onclick={() => s.rubOut()}>Rub it out</Button>{/snippet}</Note></div>{/if}
-      {#if s.mode === 'page' && s.angle && !s.parting}<div class="walk"><Button onclick={() => s.goTo(0)}>Back to the front</Button></div>{/if}
+      {#if s.mode === 'page' && s.stray && !docked}<div class="open" role="status"><Note>This line is open. Join its ends and it becomes cloth.{#snippet action()}<Button onclick={() => s.rubOut()}>Rub it out</Button>{/snippet}</Note></div>{/if}
+      {#if s.sliced && !docked}<div class="open" role="status"><Note>{s.sliced.name} is cut off. Don’t want it? Drag it off the page.{#snippet action()}<Button onclick={() => s.discard()}>Throw it away</Button>{/snippet}</Note></div>{/if}
+      {#if s.mode === 'page' && s.angle && !s.parting && !s.fitting}<div class="walk"><Button onclick={() => s.goTo(0)}>Back to the front</Button></div>{/if}
       {#if s.mode === 'walk'}<div class="walk"><Segments label="How it moves" options={STEPS} value={s.gait} onpick={(g) => s.setGait(g)} />
         {#if s.gait === 'stroll' || s.gait === 'walk'}<div class="air"><Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(v) => s.setAir(v / 100)} /></div>{/if}</div>{/if}
       <Segments big label="Page, turn or walk" options={MODES} value={s.mode} onpick={(m) => s.setMode(m)} />
@@ -163,12 +166,12 @@
           <Button onclick={() => take('glb')}>3D model (GLB)</Button>
           {#if s.mode !== 'page'}<p class="quiet">This device: {s.speed}</p>{/if}
         </Card>
-      {:else if s.current && !docked}
+      {:else if s.current && !docked && !(narrow && s.sliced)}
         {const c = $derived(s.current)}
         <Card yours title={c.piece.name} bind:rolled>
           <ClothPicker studio={s} />
-          {#if s.whole}<div class="whole"><img src={s.thumb({ piece: s.whole.id })} alt="" /><span>Cut from {s.whole.name}</span><Button onclick={() => s.putBack()}>Put back together</Button></div>{/if}
-          <Button icon={Split} onclick={() => { open = ''; void s.part() }}>Separate</Button>
+          {#if s.whole}<div class="whole"><img src={s.thumb({ piece: s.whole.id })} alt="" /><span>Cut from {s.whole.name}</span><Button onclick={() => s.putBack()}>Put back together</Button><Button onclick={() => s.discard()}>Throw it away</Button></div>{/if}
+          <div class="row"><Button icon={Split} onclick={() => { open = ''; void s.part() }}>Separate</Button><Button onclick={() => { open = ''; void s.fit() }}>Fit to figure</Button></div>
           <div class="row"><Button icon={Copy} onclick={() => s.pull(c.piece.id)}>Copy</Button><Button onclick={() => s.takeOff()}>Take off</Button></div>
           <Pattern studio={s} />
           <Fold name="More">
@@ -182,7 +185,10 @@
       {/if}
     </div>
 
-    {#if docked}<div class="dock">{#if s.parting}<Parting studio={s} />{:else}<Wardrobe studio={s} flat={low} onclose={() => (open = '')} />{/if}</div>{/if}
+    {#if docked}<div class="dock">{#if s.fitting}<Card title="Fit to figure" onclose={() => s.stopParting()}>
+        <p class="quiet">This is your drawing as you made it. Drag the dots to where its shoulders, elbows, hips and knees are. The big dots move and stretch them all.</p>
+        <Segments label="Do the arms carry cloth?" options={[{ id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'No sleeves' }]} value={s.sleeves ? 'yes' : 'no'} onpick={(v) => (s.fitting = { ...s.fitting!, sleeves: v === 'yes' })} />
+        <Button main onclick={() => s.finishFit()}>Fit it</Button></Card>{:else if s.parting}<Parting studio={s} />{:else}<Wardrobe studio={s} flat={low} onclose={() => (open = '')} />{/if}</div>{/if}
     <div class="says" role="status">{#if s.busy || s.says}<Note busy={!!s.busy}>{s.busy || s.says}</Note>{/if}</div>
     {#if photo}<PhotoFit {photo} onclose={() => (photo = undefined)} ondone={() => { const pose = poseOf(photo!.joints, 1), parts = photo!.lift(s.joints(pose)); photo = undefined; s.addPhoto(parts, pose) }} />{/if}
   {:else}<div class="says" role="status"><Note busy={!error}>{error || 'Opening the sketchbook'}</Note></div>{/if}
@@ -196,7 +202,7 @@
   .tools { position: absolute; left: 12px; top: 84px; bottom: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; pointer-events: none } .tools > :global(*) { pointer-events: auto }
   .jobs :global(button) { padding: 0 4px; min-width: var(--touch) } .jobs { position: absolute; top: 12px; left: 50%; transform: translateX(-50%) } hr { width: 70%; margin: 3px 0; border: 0; border-top: 1.5px dashed var(--thread) }
   .doing { position: absolute; transform: translate(-50%, -4px); width: max-content; max-width: calc(100% - 24px); pointer-events: none }
-  .stand { position: absolute; left: 12px; top: 74px } .left { position: absolute; left: 12px; top: 12px } .right { position: absolute; right: 12px; top: 12px }
+  .fitting { position: absolute; z-index: 1 } .stand { position: absolute; left: 12px; top: 74px } .left { position: absolute; left: 12px; top: 12px } .right { position: absolute; right: 12px; top: 12px }
   .dock { position: absolute; right: 12px; top: 12px; bottom: 12px; width: calc(var(--dock) - 12px); display: grid; align-items: start; z-index: 2 } .low .dock { left: 12px; top: auto; width: auto; max-height: calc(var(--foot) - 12px); height: calc(var(--foot) - 12px) }
   .docked:not(.low) .right { right: calc(var(--dock) + 12px) } .docked:not(.low) .modes, .docked:not(.low) .says { left: calc((100% - var(--dock)) / 2) }
   .low.docked .modes { bottom: calc(var(--foot) + 18px) } .low.docked .tools { bottom: calc(var(--foot) + 12px) } .low.docked.narrow .modes { bottom: calc(var(--foot) + 82px) } .low.docked.narrow .tools { bottom: calc(var(--foot) + 8px) }

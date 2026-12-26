@@ -10,7 +10,7 @@ import type { Pt } from '../src/core/geom.ts'
 import { Mould } from '../src/core/mould.ts'
 import { tailor } from '../src/core/pattern.ts'
 import { bend, POSES, poseOf, shift, type Pose } from '../src/core/pose.ts'
-import { fitOf, jointsOf } from '../src/core/register.ts'
+import { drag, fitOf, footOf, gripAt, jointsOf } from '../src/core/register.ts'
 
 let body: Body, fig: Figure, mould: Mould
 beforeAll(async () => { const b = readFileSync('public/body.glb'); body = await parseBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); pagePose(body); fig = snapshot(body); mould = new Mould(fig) })
@@ -32,6 +32,18 @@ test('after saving, a page set back to the pose it was drawn in shows the first 
   const posing = new Posing(body, fig, { get: () => undefined, add: () => 'x' }), pose = posed[0].pose, drawn = { outlines: [DRESS], ink: { front: 'first' } }
   const b = B.parseBook(JSON.parse(JSON.stringify({ version: 4, pieces: [{ id: 'd', name: 'Dress 1', kind: 'dress', outlines: [[[0, 0], [1, 0], [0, 1]]], edges: [{ at: [0, 0], as: 'open' }], ink: { front: 'bent' }, pose, drawn }], pages: [{ id: 'p', name: '', worn: [{ piece: 'd', cloth: 'cotton', colour: '#ffffff', print: 'none', sketch: 0 }] }] }))) , p = B.pieceOf(posing.settle(b, 'p'), 'd')
   expect(p).toEqual({ id: 'd', name: 'Dress 1', kind: 'dress', ...drawn }); expect(p.pose).toBeUndefined()
+})
+test('a drawing made on another figure follows once its joints are shown, each arm on its own', () => {
+  const added: string[] = [], posing = new Posing(body, fig, { get: () => undefined, add: () => (added.push('x'), 'x') }), S = jointsOf(fig), pose = posed[0].pose, T = jointsOf({ bones: bonesIn(body, pose) })
+  const dots = { ...S, elbow_l: [0.17, 1.4] as Pt, wrist_l: [0.2, 1.15] as Pt }, sleeve: Pt[] = [[-0.12, 1.68], [0.13, 1.7], [0.17, 1.55], [0.19, 1.38], [0.26, 1.1], [0.14, 1.1], [0.12, 1.3], [0.12, 0.6], [-0.12, 0.6]]
+  expect(fitOf(sleeve, S).arm_l).toBe(false); expect(fitOf(sleeve, dots)).toMatchObject({ arm_l: true, arm_r: false })
+  const wide = { ...dots, elbow_l: [0.25, 1.4] as Pt }; expect(fitOf(sleeve, wide).arm_l).toBe(false); expect(fitOf(sleeve, wide, true).arm_l).toBe(true); expect(fitOf(sleeve, dots, false).arm_l).toBe(false); expect(fitOf(DRESS, S)).toMatchObject({ arm_l: false, arm_r: false })
+  const { go } = shift(dots, T, fitOf(sleeve, dots), false), [x, y] = go(dots.elbow_l); expect(Math.hypot(x - T.elbow_l[0], y - T.elbow_l[1])).toBeLessThan(0.01); expect(posing.shown({ outlines: [sleeve], drawn: { outlines: [sleeve], ink: { front: '' }, joints: dots } } as unknown as B.Piece)).toBe(dots)
+})
+test('the dots are taken by the hand that is near, and the big ones carry the rest', () => {
+  const J = Object.fromEntries(Object.entries(jointsOf(fig)).map(([k, [x, y]]) => [k, [500 + x * 400, 900 - y * 400]])) as ReturnType<typeof jointsOf>, h = 1000
+  expect(gripAt(J, h, [J.elbow_l[0] + 5, J.elbow_l[1]])).toBe('elbow_l'); expect(gripAt(J, h, J.neck)).toBe('all'); expect(gripAt(J, h, footOf(J, h))).toBe('stretch'); expect(gripAt(J, h, [5, 5])).toBeUndefined()
+  expect(drag(J, h, 'elbow_l', [1, 2])).toEqual({ ...J, elbow_l: [1, 2] }); const f = footOf(J, h), long = drag(J, h, 'stretch', [f[0], f[1] + 100]); expect(long.neck).toEqual(J.neck); expect(footOf(long, h)[1]).toBeCloseTo(f[1] + 100, 5)
 })
 test('a picture bent by nothing is the same picture', () => {
   const data = new Uint8ClampedArray(64 * 64 * 4).map((_, i) => (i % 4 === 3 ? 255 : (i * 7) % 256)), out = bend({ width: 64, height: 64, data }, (p) => p)

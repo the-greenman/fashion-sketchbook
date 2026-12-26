@@ -28,9 +28,9 @@ export function poseOf(j: Joints, down: 1 | -1): Pose {
   return { hips: tilt(j.hip_r, j.hip_l), back: -lean(mid(j.shoulder_l, j.shoulder_r), mid(j.hip_l, j.hip_r)), shoulders: tilt(j.shoulder_r, j.shoulder_l), ...limbs } as Pose
 }
 
-/** Carries a drawing from the figure in one pose to the same figure in another. The two ways undo each other exactly, so what was drawn on a spot stays on it. */
-export function shift(a: Joints, b: Joints, fit: Fit): { go: (p: Pt) => Pt; back: (p: Pt) => Pt } {
-  const go = warper(a, b, fit, true), near = warper(b, a, fit, true)
+/** Carries a drawing from the figure in one pose to the same figure in another. `same` is untrue when `a` was shown by hand and is of another build. The two ways undo each other exactly, so what was drawn on a spot stays on it. */
+export function shift(a: Joints, b: Joints, fit: Fit, same = true): { go: (p: Pt) => Pt; back: (p: Pt) => Pt } {
+  const go = warper(a, b, fit, same), near = warper(b, a, fit, same)
   return { go, back: (p) => { let q = near(p); for (let i = 0; i < 6; i++) { const [x, y] = go(q); q = [q[0] + (p[0] - x) * 0.8, q[1] + (p[1] - y) * 0.8] } return q } }
 }
 

@@ -77,3 +77,12 @@ test('a whole that was taken apart leaves the wardrobe to its parts', () => {
   const { b, page } = start(), c = B.splitPiece(b, page, 'slip', [{ name: 'A', kind: 'top', outlines: [[[5, 0], [6, 0], [5, 1]]] }, { name: 'B', kind: 'skirt', outlines: [[[8, 0], [9, 0], [8, 1]]] }])
   expect(B.wardrobe(c, page).map((w) => w.piece.name)).toEqual(['coat', 'B', 'A'])
 })
+
+test('a part that was cut off can be thrown away, and the garment can still be put back together', () => {
+  const { b, page } = start(), cut = B.splitPiece(b, page, 'slip', [{ name: 'A', kind: 'dress', outlines: [[[5, 0], [6, 0], [5, 1]]] }, { name: 'B', kind: 'dress', outlines: [[[8, 0], [9, 0], [8, 1]]] }])
+  const id = (x: B.Book, n: string) => x.pieces.find((p) => p.name === n)!.id, one = B.throwAway(cut, page, id(cut, 'B')), has = (x: B.Book) => B.wardrobe(x, page).map((w) => w.piece.name)
+  expect(one.pieces.some((p) => p.name === 'B')).toBe(false); expect(has(one)).not.toContain('B'); expect(B.pageOf(B.putBack(one, page, id(one, 'A')), page).worn.map((w) => w.piece)).toContain('slip')
+  const both = B.throwAway(one, page, id(one, 'A')); expect(both.pieces).toHaveLength(b.pieces.length); expect(B.wardrobe(both, page).some((w) => w.piece.id === 'slip')).toBe(true)
+  const lent = B.throwAway(B.clonePiece(cut, page, id(cut, 'B'), undefined, 'copy'), page, id(cut, 'B')); expect(lent.pieces.some((p) => p.id === 'copy')).toBe(true)
+  const off = B.throwAway(b, page, 'slip'); expect(off.pieces).toHaveLength(b.pieces.length); expect(B.pageOf(off, page).worn.some((w) => w.piece === 'slip')).toBe(false)
+})

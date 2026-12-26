@@ -3,6 +3,7 @@ import type { Edge } from './garment.ts'
 import { kindName, KINDS, rank, swaps, type Kind } from './kind.ts'
 import { clothOf, PLAIN, printOf, type Made } from './cloth.ts'
 import type { Pose } from './pose.ts'
+import type { Joints } from './register.ts'
 
 /**
  * What a sketchbook is, as plain JSON. Kept apart on purpose:
@@ -39,7 +40,7 @@ export interface Piece {
   apart?: true
 }
 
-export type Drawn = Pick<Piece, 'pose' | 'outlines' | 'edges' | 'ink' | 'paint'>
+export type Drawn = Pick<Piece, 'pose' | 'outlines' | 'edges' | 'ink' | 'paint'> & { /** where its figure's joints are, once somebody has shown them; they count before the pose */ joints?: Joints; sleeves?: boolean }
 export interface Worn extends Made { piece: string }
 /** `worn` runs from skin outwards. `loose` is ink not yet part of any piece. `angle` is how far round the figure is turned on it, which `loose` was drawn at. `aside` is loose ink waiting on other sides. */
 export interface Page { id: string; name: string; worn: Worn[]; loose?: string; angle?: number; /** how the figure stands */ pose?: Pose; aside?: { angle: number; ink: string }[] }
@@ -100,6 +101,13 @@ export function putBack(b: Book, page: string, part: string): Book {
   const whole = cutFrom(b, part); if (!whole) return b
   const within = (id: string): boolean => { const w = cutFrom(b, id); return !!w && (w.id === whole.id || within(w.id)) }
   return onPage(editPiece(b, whole.id, { apart: undefined }), page, (w) => { const i = w.findIndex((x) => within(x.piece)); return w.flatMap((x, k) => (k === i ? [{ ...w.find((y) => y.piece === part)!, piece: whole.id }] : within(x.piece) || x.piece === whole.id ? [] : [x])) })
+}
+/** Off the page, and out of the book too if it was only cut from something and nothing else uses it. The garment it came from can still be put back together; once no part of it is left, it hangs in the wardrobe again. */
+export function throwAway(b: Book, page: string, part: string): Book {
+  const { from } = pieceOf(b, part), whole = from && cutFrom(b, part), off = takeOff(b, page, part)
+  if (!whole || off.pieces.some((p) => p.from === part) || off.pages.some((p) => p.worn.some((w) => w.piece === part))) return off
+  const left = { ...off, pieces: off.pieces.filter((p) => p.id !== part) }
+  return left.pieces.some((p) => cutFrom(left, p.id)?.id === whole.id) ? left : editPiece(left, whole.id, { apart: undefined })
 }
 /** Move one step out (+1) or in (-1). */
 export const relayer = (b: Book, page: string, piece: string, by: 1 | -1): Book => onPage(b, page, (w) => {
