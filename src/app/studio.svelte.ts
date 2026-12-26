@@ -29,6 +29,7 @@ export type PartName = Kind | 'skip'
 export const PARTS: { id: PartName; name: string; color: string }[] = [
   ...KINDS.map((k, i) => ({ id: k.id, name: k.name, color: ['#c9a227', '#2f55c4', '#1f9e6e', '#d6335c', '#7a46b8', '#e07b1f', '#2a8fb8', '#9a5a2c'][i] })), { id: 'skip', name: 'Not clothes', color: '#7d8494' }]
 const SKIP = KINDS.length
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const shape = (outlines: Pt[][]) => { const p = new Path2D(); for (const o of outlines) p.addPath(path(o.map(toInk))); return p }
 const holds = (p: B.Piece, at: Pt) => p.outlines.some((o) => inside(o, ...at))
 
@@ -272,8 +273,10 @@ export class Studio {
       if (!this.worn.length) { this.busy = ''; if (!this.says) this.say('Draw a garment on the figure first.'); return }
       if (this.tool === 'scissors') this.tool = 'hand'
       this.mode = mode; await this.sew(); this.busy = ''
-      this.stage.swing(mode === 'turn' ? 0.6 : 0.35, matchMedia('(prefers-reduced-motion: reduce)').matches)
-    } else if (mode === 'page') { this.walker.reset(); this.walked = 0; this.stage.home(); this.stage.clear(); this.sim?.dispose(); this.sim = undefined }
+      if (mode === 'turn') this.stage.swing(0.6, still())
+    } else if (mode === 'turn') await this.sew() // back onto the page
+    else if (mode === 'page') { this.walker.reset(); this.walked = 0; this.stage.home(); this.stage.clear(); this.sim?.dispose(); this.sim = undefined }
+    this.stage.stand(mode !== 'walk'); if (mode === 'walk') this.stage.swing(0.35, still())
     this.mode = mode; this.touch()
   }
   private async sew() {

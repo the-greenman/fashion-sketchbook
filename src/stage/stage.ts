@@ -24,6 +24,8 @@ export class Stage {
   private page: THREE.Mesh
   private size = { w: 1, h: 1, page: 1 }
   private easing?: { to: number; t: number; from: number }
+  private onPage = true
+  private facing = 0 // which way the paper looks, in radians from the front
 
   constructor(canvas: HTMLCanvasElement, body: Body) {
     this.body = body
@@ -49,7 +51,7 @@ export class Stage {
     this.page.position.set(PAGE.x0 + PAGE.w / 2, PAGE.y0 + PAGE.h / 2, BEHIND); this.page.renderOrder = -1; this.scene.add(this.page)
 
     this.orbit = new OrbitControls(this.camera, canvas)
-    this.orbit.enablePan = false; this.orbit.enableDamping = true; this.orbit.minDistance = 4; this.orbit.maxDistance = 22; this.orbit.maxPolarAngle = Math.PI * 0.52
+    this.orbit.enablePan = false; this.orbit.enableDamping = true; this.stand(true)
   }
 
   /** Fit the view so that, seen square on, PAGE covers `page` (css pixels) exactly. */
@@ -58,7 +60,6 @@ export class Stage {
     this.size = { w, h, page: page.h }
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h
     this.camera.setViewOffset(w, h, w / 2 - page.x - (page.h * PAGE.w) / PAGE.h / 2, h / 2 - page.y - page.h / 2, w, h)
-    const k = (this.distance - BEHIND) / this.distance; this.page.scale.set(k, k, 1)
     if (this.size.w > 1) this.camera.position.sub(this.orbit.target).multiplyScalar(this.distance / was).add(this.orbit.target) // keep the figure the size of its page
     this.orbit.minDistance = this.distance * 0.35; this.orbit.maxDistance = this.distance * 1.6
   }
@@ -68,6 +69,20 @@ export class Stage {
     this.easing = undefined
     this.orbit.target.set(PAGE.x0 + PAGE.w / 2, PAGE.y0 + PAGE.h / 2, 0)
     this.camera.position.set(this.orbit.target.x, this.orbit.target.y, this.distance); this.orbit.update()
+  }
+  /**
+   * On the page the paper always faces the reader, so a drag turns the figure and nothing else.
+   * Off it, the paper stays where it stood, turned back to the front the figure walks away from, and the view is free.
+   */
+  stand(onPage: boolean) {
+    this.onPage = onPage
+    this.orbit.minPolarAngle = onPage ? Math.PI / 2 : 0; this.orbit.maxPolarAngle = Math.PI * (onPage ? 0.5 : 0.52)
+  }
+  private placePage() {
+    this.facing = this.onPage ? this.orbit.getAzimuthalAngle() : this.facing * 0.9
+    const d = this.onPage ? this.orbit.getDistance() : this.distance, k = (d - BEHIND) / d // from behind, still exactly the size it has at the figure
+    this.page.scale.set(k, k, 1); this.page.rotation.y = this.facing
+    this.page.position.x = PAGE.x0 + PAGE.w / 2 + Math.sin(this.facing) * BEHIND; this.page.position.z = Math.cos(this.facing) * BEHIND
   }
   /** Swing round the figure to an angle, in radians from the front. */
   swing(to: number, instant = false) { this.easing = { to, from: this.orbit.getAzimuthalAngle(), t: instant ? 1 : 0 } }
@@ -121,7 +136,7 @@ export class Stage {
   clear() { for (const id of [...this.worn.keys()]) this.remove(id) }
   /** What to hand to an exporter: the figure and its clothes, without page, shadow or pencil lines. */
   get outfit(): THREE.Object3D[] { return [this.body.mesh, this.body.bones[0], ...[...this.worn.values()].map((w) => w.mesh)] }
-  render() { this.ease(); this.orbit.update(); this.renderer.render(this.scene, this.camera) }
+  render() { this.ease(); this.orbit.update(); this.placePage(); this.renderer.render(this.scene, this.camera) }
 }
 
 /** Inverted hull: only back faces, pushed out along the normal, so just the contour shows. */

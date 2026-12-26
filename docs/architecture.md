@@ -4,6 +4,8 @@
 
 The figure on the page *is* the 3D body, seen square on. Everything drawn is stored in the body's own coordinates (metres). So there is no step that converts a drawing to 3D: turning the figure is a camera move, and the drawing is already in the right place.
 
+To the reader it looks the other way round. In Turn the paper follows the camera (`Stage.stand`), so the page keeps still and the figure turns on it. Only Walk leaves the page behind.
+
 A photo and a pen meet as early as possible: both become ink and an outline. One path serves both from there.
 
 ```
@@ -61,6 +63,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 ## Known limits
 
 - One figure, one page pose. Shoes follow the foot, but a shoe drawn beside the foot stays beside it.
+- New garments can only be drawn from the front. Drawing one from another angle was tried by handing `sewGarment` a figure turned to face the reader and turning the result back: skirts come out right, but from the side or three-quarters a bodice also wraps the arms, because `hasSleeves` sees them in front of it.
 - Garments do not push each other. The outer one is drawn in front.
 - Two flat panels, sewn at the sides. No darts, gathers, pleats or thickness. Wide skirts fall close.
 - Sleeves drawn touching the body fuse with it and ride up when the arms move. Leave a gap, or cut them.
