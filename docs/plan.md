@@ -26,9 +26,18 @@ What the sketchbook does today is in the [README](../README.md), and how it is m
 | Can a finger hold while the pen draws, on the real tablet? | The practice sheet in the guide | Made, waiting to be tried |
 | Does cleaning the pencil edge make the cloth satisfying? | Four sketched garments sewn both ways | Made. A little calmer, but wobbly sides, torn hems and holes remain. Not enough by itself |
 | Does a real pattern, fitted to the drawing, make the cloth satisfying? | Four drawn dresses: a FreeSewing bodice and six gores each, beside the same dress sewn from the pencil edge | Yes. Agreed, and now in the sketchbook |
-| Does a drawing land right if the figure stands like the notebook's? | One stance, one drawing | Not made |
+| Does a drawing land right if the figure stands like the notebook's, and can it still be cut from a pattern? | Three photographed dresses: the figure takes the pose of the dots on the photo | Yes to both, see [poses](#poses). Not agreed yet |
 
 ## Notes
+
+### Poses
+
+Tried on three photographed dresses (I28). The dots that line up a photo are enough to turn the figure's bones, so the figure stands as the notebook's does. The step that bends a photo onto the page works between any two poses, so it also straightens a drawing: the pattern is cut on the straight figure, as now, and the cloth is worn into the pose. No leg came through, in the pose or in the walk out of it.
+
+- **Pose is half of it, build is the other half.** For its height, our figure is 20 to 40 % wider than the notebook's. Matching the pose alone still leaves drawings bent by 4 to 6 cm; matching both would leave about 3.
+- Build is a drawing matter first: a slim figure on the page, the same pattern step. Whether the 3D figure is slim too is a choice to make.
+- A page keeps its pose, a garment the pose it was drawn in, next to the angle it already keeps.
+- Not solved: figures drawn half turned (pose and angle together), legs crossed or one behind the other, sleeves on a bent arm. Arms go through wide skirts, as they do today.
 
 ### Levels: dressing and drawing
 
