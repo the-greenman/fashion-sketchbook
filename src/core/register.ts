@@ -11,7 +11,7 @@ const BONE: Record<Joint, string> = {
   neck: 'neck_01', shoulder_l: 'upperarm_l', shoulder_r: 'upperarm_r', elbow_l: 'lowerarm_l', elbow_r: 'lowerarm_r', wrist_l: 'hand_l', wrist_r: 'hand_r',
   hip_l: 'thigh_l', hip_r: 'thigh_r', knee_l: 'calf_l', knee_r: 'calf_r', ankle_l: 'foot_l', ankle_r: 'foot_r',
 }
-export const jointsOf = (f: Figure) => Object.fromEntries(JOINTS.map((j) => { const b = f.bones.find((x) => x.name === BONE[j])!; return [j, [b.a[0], b.a[1]]] })) as Joints
+export const jointsOf = (f: Pick<Figure, 'bones'>) => Object.fromEntries(JOINTS.map((j) => { const b = f.bones.find((x) => x.name === BONE[j])!; return [j, [b.a[0], b.a[1]]] })) as Joints
 
 /** Sleeves follow the arms and trousers follow each leg; a skirt is one shape and follows the line between the legs. */
 export interface Fit { arms: boolean; legs: boolean }
@@ -21,14 +21,17 @@ export function fitOf(outline: Pt[], j: Joints): Fit {
   const arms = (['l', 'r'] as const).some((s) => [0.4, 0.55, 0.7].every((t) => on(j[`shoulder_${s}`], j[`elbow_${s}`], t)))
   const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
   const covered = on(j.hip_l, j.knee_l, 0.6) && on(j.hip_r, j.knee_r, 0.6)
-  return { arms, legs: covered && !on(mid(j.hip_l, j.hip_r), mid(j.knee_l, j.knee_r), 0.6) }
+  // shoes and socks lie nearest an ankle, and go where that leg goes
+  const c: Pt = [0, 1].map((k) => outline.reduce((s, p) => s + p[k], 0) / outline.length) as Pt, far = (n: Joint) => Math.hypot(j[n][0] - c[0], j[n][1] - c[1]), low = outline.length > 0 && Math.min(far('ankle_l'), far('ankle_r')) < Math.min(far('knee_l'), far('knee_r'))
+  return { arms, legs: low || (covered && !on(mid(j.hip_l, j.hip_r), mid(j.knee_l, j.knee_r), 0.6)) }
 }
 
 /**
  * Carries points from one figure to another (photo to page, or page to photo) by the bones they lie near.
  * Each bone moves its surroundings by a turn plus separate scales along and across it.
+ * `same` says both are our own figure, in two poses: then nothing gets wider or narrower.
  */
-export function warper(from: Joints, to: Joints, { arms, legs }: Fit) {
+export function warper(from: Joints, to: Joints, { arms, legs }: Fit, same = false) {
   const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
   const segs = (j: Joints): [Pt, Pt][] => {
     const s = mid(j.shoulder_l, j.shoulder_r), h = mid(j.hip_l, j.hip_r)
@@ -38,7 +41,7 @@ export function warper(from: Joints, to: Joints, { arms, legs }: Fit) {
   const wide = (j: Joints) => (Math.hypot(j.shoulder_l[0] - j.shoulder_r[0], j.shoulder_l[1] - j.shoulder_r[1]) + 1.2 * Math.hypot(j.hip_l[0] - j.hip_r[0], j.hip_l[1] - j.hip_r[1]))
   // y points down in photos and up on the page, so the across axis may need flipping: compare which side is left
   const hand = (j: Joints) => { const s = mid(j.shoulder_l, j.shoulder_r), h = mid(j.hip_l, j.hip_r); return Math.sign((h[0] - s[0]) * (j.shoulder_l[1] - s[1]) - (h[1] - s[1]) * (j.shoulder_l[0] - s[0])) }
-  const A = segs(from), B = segs(to), across = (wide(to) / wide(from)) * hand(from) * hand(to), size = wide(from)
+  const A = segs(from), B = segs(to), across = same ? 1 : (wide(to) / wide(from)) * hand(from) * hand(to), size = same ? 0.47 : wide(from)
   const bones = A.map(([a, b], i) => {
     const [c, d] = B[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.hypot(d[0] - c[0], d[1] - c[1])
     return { a, b, c, l, u: [(b[0] - a[0]) / l, (b[1] - a[1]) / l], v: [(d[0] - c[0]) / (m || 1), (d[1] - c[1]) / (m || 1)], s: m / l }

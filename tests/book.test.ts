@@ -57,7 +57,7 @@ test('a book survives the store, and a broken one is refused', async () => {
 })
 test('a book from the first version still opens', () => {
   const { b } = start(), old = { ...b, version: 1, materials: [], pages: [{ id: 'p', name: '', worn: [] }], pieces: b.pieces.map(({ outlines, kind, ...p }) => ({ ...p, name: 'Skirt 1', outline: outlines[0] })) }
-  expect(B.parseBook(old).pieces[0]).toEqual({ id: 'slip', name: 'Skirt 1', kind: 'skirt', outlines: [[[0, 0], [1, 0], [0, 1]]], ink: { front: 'ink-slip' } })
+  expect(B.parseBook(old).pieces[0]).toEqual({ id: 'slip', name: 'Skirt 1', kind: 'skirt', outlines: [[[0, 0], [0.8, 0], [0, 1]]], ink: { front: 'ink-slip' } })
 })
 test('a book that kept cloth, colour and print in one material looks the same', () => {
   const { b } = start(), old = { ...b, version: 2, materials: [{ id: 'wool', name: 'Wool', color: '#e9c79b', weave: 'check' }, { id: 'denim', name: 'Denim', color: '#7f9cc9', weave: 'stripe' }],

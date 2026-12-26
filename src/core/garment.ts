@@ -172,7 +172,7 @@ export function buildGarment(drawn: Pt[], fig: Figure, opts: { spacing?: number;
   return { positions, uvs: new Float32Array(cut.uv), front: cut.front, back: cut.back, hold, skinIndex, skinWeight, lines: [{ outline, edges }], sleeves, fitted: !!opts.fitted, stride: opts.fitted ? 1 : strideFor(outline, fig) }
 }
 
-const ARMHOLE = 0.085 // metres from the middle of the arm to the edge of the cloth
+const ARMHOLE = 0.07 // metres from the middle of the arm to the edge of the cloth
 /** Take away the cloth an arm would run through, and round off what is left. */
 function armholes(arms: { shoulder: Bone; arm: Bone }[], pos: number[], uv: number[], rim: Uint8Array, front: ArrayLike<number>, back: ArrayLike<number>) {
   const mix = (a: V3, b: V3, t: number) => a.map((v, k) => v + (b[k] - v) * t) as V3
@@ -212,7 +212,7 @@ export function sewGarment(outlines: Pt[][], fig: Figure, { angle = 0, ...opts }
 /** A narrow skirt shortens the step, as it does in life. Fitted to four drawn garments: see test/walk.test.ts. */
 function strideFor(outline: Pt[], fig: Figure) {
   const knee = fig.bones.find((b) => b.name === 'calf_l')!.a[1], xs = outline.filter((p) => p[1] < knee + 0.05).map((p) => p[0])
-  return xs.length ? Math.min(0.75, Math.max(0.25, (Math.max(...xs) - Math.min(...xs) - 0.2) / 0.75)) : 1
+  return xs.length ? Math.min(0.75, Math.max(0.25, (Math.max(...xs) - Math.min(...xs) - 0.16) / 0.75)) : 1
 }
 
 /**

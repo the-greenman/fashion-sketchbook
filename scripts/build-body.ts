@@ -80,6 +80,16 @@ weights.forEach((l, v) => {
   if (!top.length) top.push([0, 1])
   top.forEach(([b, w], k) => { si[v * 4 + k] = b; sw[v * 4 + k] = w / (l.length ? sum : 1) })
 })
+// --- slim: notebook figures are about a fifth narrower for their height. Limbs keep their length, the trunk its height, all lose width.
+const SLIM = 0.8, slim = (n: string) => { // how this bone shrinks what hangs on it
+  if (/^head/.test(n)) return new THREE.Matrix3().set(0.88, 0, 0, 0, 0.92, 0, 0, 0, 0.88)
+  if (!/arm|hand|index|middle|pinky|ring|thumb|thigh|calf/.test(n)) return new THREE.Matrix3().set(SLIM, 0, 0, 0, 1, 0, 0, 0, SLIM)
+  const u = tail[n].clone().sub(head[n]).normalize(), k = 1 - SLIM, m = [u.x, u.y, u.z].flatMap((a, i) => [u.x, u.y, u.z].map((b, j) => k * a * b + (i === j ? SLIM : 0)))
+  return new THREE.Matrix3().set(...(m as [number, number, number, number, number, number, number, number, number]))
+}
+const was = Object.fromEntries(names.map((n) => [n, head[n].clone()])), S3 = Object.fromEntries(names.map((n) => [n, slim(n)]))
+for (const n of names) { const p = rig[n].parent; head[n] = was[n].clone().sub(p ? was[p] : new THREE.Vector3()).applyMatrix3(p ? S3[p] : S3[n]).add(p ? head[p] : new THREE.Vector3()); bone(n).position.copy(head[n]).sub(p ? head[p] : new THREE.Vector3()) }
+for (let v = 0; v < nBody; v++) { const to = new THREE.Vector3(); for (let k = 0; k < 4; k++) { const n = names[si[v * 4 + k]]; if (sw[v * 4 + k]) to.addScaledVector(P[v].clone().sub(was[n]).applyMatrix3(S3[n]).add(head[n]), sw[v * 4 + k]) } P[v].copy(to) }
 const geo = new THREE.BufferGeometry()
 geo.setAttribute('position', new THREE.Float32BufferAttribute(P.slice(0, nBody).flatMap((p) => p.toArray()), 3))
 geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4))

@@ -21,6 +21,7 @@ npm run build    # static files in dist/, ready for any static host
 - **Pick, Draw, Paint**, at the head of the tools, say what the pen is for. **Pick** chooses a garment. **Draw** works on paper: any closed line becomes a garment, and more lines add to it. **Paint** works on the cloth of a garment that is there, and never changes its shape.
 - **Pen** makes a thin line that swells as you press. **Crayon** lays broad, grainy colour.
 - **Eyedropper**: tap a garment to pick up its colour and its cloth. Draw on from its edge and the new part joins it.
+- **Pose** (the small figure, beside the shirt): stand straight, a hand on the hip, both hands on the hips, or legs apart. What is worn is drawn again to match, and the cloth moves with it. A photo brings the pose of its own figure.
 - **Turn**: the drawing is sewn round the body, and the figure turns while the page keeps still. The pen draws on the cloth; empty space turns the figure. Go back to **Page** and the page keeps that angle, so you can draw a new garment from the side or the back.
 - **Walk**: the model leaves the page. **Wind**, off to begin with, sets how much of the walk the cloth feels.
 - **Wardrobe** (the shirt): every garment you have drawn, by kind. Tap to put one on, tap again to take it off. A new skirt replaces the old one, unless you press **Wear over what is on**. Dye it or change its cloth below. Old pages are on the last shelf.

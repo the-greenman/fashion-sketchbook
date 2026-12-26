@@ -9,10 +9,10 @@ if (cases) {
   const list = JSON.parse(readFileSync(cases, 'utf8')).map((c) => ({ ...c, src: 'data:image/jpeg;base64,' + readFileSync(join(dirname(cases), c.photo)).toString('base64') }))
   for (const c of list) console.log(c.name, await p.evaluate(async (c) => {
     const { PhotoImport } = await import('/src/app/photo-import.svelte.ts'), s = window.studio
-    const f = new PhotoImport(await createImageBitmap(await (await fetch(c.src)).blob()), s.joints), k = f.h / 1200, sc = (q) => [q[0] * k, q[1] * k]
+    const f = new PhotoImport(await createImageBitmap(await (await fetch(c.src)).blob()), s.joints()), k = f.h / 1200, sc = (q) => [q[0] * k, q[1] * k]
     if (c.cut) { f.tool = 'cut'; for (const l of c.cut) f.line([l[0], [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2], l[1]].map(sc)); f.tool = 'choose' }
     f.chosen = []; for (const a of c.at) f.tap(sc(a)); f.joints = Object.fromEntries(Object.entries(c.joints).map(([j, q]) => [j, sc(q)]))
-    s.addPhoto(f.lift()); await new Promise((r) => setTimeout(r, 50)); s.rename(c.name); return s.worn.map((w) => w.piece.name).join()
+    const { poseOf } = await import('/src/core/pose.ts'), pose = c.pose === false ? undefined : poseOf(f.joints, 1); s.addPhoto(f.lift(s.joints(pose)), pose); await new Promise((r) => setTimeout(r, 50)); s.rename(c.name); return s.worn.map((w) => w.piece.name).join()
   }, c))
 } else {
   const { stroke } = await import('./sample-drawings.mjs'); await stroke(p)

@@ -2,6 +2,7 @@ import type { Pt } from './geom.ts'
 import type { Edge } from './garment.ts'
 import { kindName, KINDS, rank, swaps, type Kind } from './kind.ts'
 import { clothOf, PLAIN, printOf, type Made } from './cloth.ts'
+import type { Pose } from './pose.ts'
 
 /**
  * What a sketchbook is, as plain JSON. Kept apart on purpose:
@@ -9,7 +10,7 @@ import { clothOf, PLAIN, printOf, type Made } from './cloth.ts'
  *   Page:  what is worn together, and what each piece is made of there: a cloth, a colour and a print, each by itself.
  * What cloths and prints are is in cloth.ts, which knows no shape. Pixels live outside the document, in a blob store.
  */
-export interface Book { version: 3; pieces: Piece[]; pages: Page[]; /** how much of the walk the cloth feels as wind, 0..1 */ air?: number }
+export interface Book { version: 4; pieces: Piece[]; pages: Page[]; /** how much of the walk the cloth feels as wind, 0..1 */ air?: number; /** pictures still as wide as the figure used to be */ squash?: string[] }
 export const AIR = 0 // still, until the reader asks for wind; from about 0.2 legs start to come through skirts
 
 export interface Piece {
@@ -20,6 +21,10 @@ export interface Piece {
   outlines: Pt[][]
   /** Where it was drawn from, in radians round the figure. Left out, from the front. Its outlines and ink are as seen from there. */
   angle?: number
+  /** How the figure stood when it was drawn. Left out, straight. Its outlines and ink are of that pose, and always the pose of the page it is worn on. */
+  pose?: Pose
+  /** The drawing as it was made, while it is shown in another pose. The next change to the drawing drops it. */
+  drawn?: Drawn
   /** Hand corrections to the guessed seams, as the nearest outline point. */
   edges?: { at: Pt; is: Edge }[]
   /** The sketch: what it should be, as blob ids. No `back` means the back looks like the front. */
@@ -34,9 +39,10 @@ export interface Piece {
   apart?: true
 }
 
+export type Drawn = Pick<Piece, 'pose' | 'outlines' | 'edges' | 'ink' | 'paint'>
 export interface Worn extends Made { piece: string }
 /** `worn` runs from skin outwards. `loose` is ink not yet part of any piece. `angle` is how far round the figure is turned on it, which `loose` was drawn at. `aside` is loose ink waiting on other sides. */
-export interface Page { id: string; name: string; worn: Worn[]; loose?: string; angle?: number; aside?: { angle: number; ink: string }[] }
+export interface Page { id: string; name: string; worn: Worn[]; loose?: string; angle?: number; /** how the figure stands */ pose?: Pose; aside?: { angle: number; ink: string }[] }
 /** The shortest way from one angle to another. */
 export const between = (a = 0, b = 0) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 /** Was it drawn from here? Then it lies flat on the page. */
@@ -73,14 +79,15 @@ export function clonePiece(b: Book, page: string, id: string, made: Made = PLAIN
   return addPiece(b, page, { ...src, id: as, from: id, apart: undefined }, made)
 }
 export const editPiece = (b: Book, id: string, change: Partial<Omit<Piece, 'id'>>): Book =>
-  ({ ...b, pieces: b.pieces.map((p) => (p.id === id ? { ...p, ...change } : p)) })
+  ({ ...b, pieces: b.pieces.map((p) => (p.id === id ? { ...p, ...(DRAWING.some((k) => k in change) && { drawn: undefined }), ...change } : p)) })
+const DRAWING = ['outlines', 'edges', 'ink', 'paint'] as const
 /** Off the page, but the drawing stays in the book. */
 export const takeOff = (b: Book, page: string, piece: string): Book => onPage(b, page, (w) => w.filter((x) => x.piece !== piece))
 export const dress = (b: Book, page: string, piece: string, change: Partial<Omit<Worn, 'piece'>>): Book =>
   onPage(b, page, (w) => w.map((x) => (x.piece === piece ? { ...x, ...change } : x)))
 /** Make one piece into several, which take its place, its layers and its cloth, sorted from the skin out. They share its ink unless given their own. */
 export function splitPiece(b: Book, page: string, id: string, cuts: (Pick<Piece, 'name' | 'kind' | 'outlines'> & Partial<Piece>)[]): Book {
-  const src = pieceOf(b, id), marked = editPiece(b, id, { apart: true }), parts = cuts.toSorted((a, c) => rank(a.kind) - rank(c.kind)).map((c): Piece => ({ ...src, ...c, id: newId(), from: id }))
+  const src = pieceOf(b, id), marked = editPiece(b, id, { apart: true }), parts = cuts.toSorted((a, c) => rank(a.kind) - rank(c.kind)).map((c): Piece => ({ ...src, drawn: undefined, ...c, id: newId(), from: id }))
   return onPage({ ...marked, pieces: [...marked.pieces, ...parts] }, page, (w) => w.flatMap((x) => (x.piece === id ? parts.map((p) => ({ ...x, piece: p.id })) : [x])))
 }
 /** The garment a piece was cut from, if it was: copies in between are passed over. */
@@ -102,7 +109,7 @@ export const relayer = (b: Book, page: string, piece: string, by: 1 | -1): Book 
   return out
 })
 /** The same drawing, wherever it was copied to. */
-const design = (p: Piece) => `${p.ink.front}|${p.ink.back ?? ''}|${JSON.stringify(p.paint ?? '')}|${JSON.stringify(p.outlines.map((o) => [o.length, o[0]]))}`
+const design = ({ drawn, ...piece }: Piece) => { const p = drawn ?? piece; return `${p.ink.front}|${p.ink.back ?? ''}|${JSON.stringify(p.paint ?? '')}|${JSON.stringify(p.outlines.map((o) => [o.length, o[0]]))}` }
 /** Everything there is to put on, once each. Copies nobody has changed, and wholes that were since taken apart, are left out. */
 export function wardrobe(b: Book, page: string) {
   const worn = new Set(b.pages.flatMap((p) => p.worn.map((w) => w.piece))), seen = new Set<string>()
@@ -117,21 +124,28 @@ export function tryOn(b: Book, page: string, id: string, over = false, as = newI
   return clonePiece(onPage(b, page, (w) => w.filter((x) => !out.includes(pieceOf(b, x.piece).kind))), page, id, last ?? PLAIN, as)
 }
 /** Every blob the book still needs. */
-export const inkIds = (b: Book) => new Set([...b.pieces.flatMap((p) => [p.ink.front, p.ink.back, p.paint?.front, p.paint?.back]), ...b.pages.flatMap((p) => [p.loose, ...(p.aside ?? []).map((a) => a.ink)])].filter((x) => x !== undefined))
+export const inkIds = (b: Book) => new Set([...b.pieces.flatMap((p) => [p, ...(p.drawn ? [p.drawn] : [])]).flatMap((p) => [p.ink.front, p.ink.back, p.paint?.front, p.paint?.back]), ...b.pages.flatMap((p) => [p.loose, ...(p.aside ?? []).map((a) => a.ink)])].filter((x) => x !== undefined))
 
-export const emptyBook = (): Book => ({ version: 3, pieces: [], pages: [{ id: newId(), name: 'First page', worn: [] }] })
+export const emptyBook = (): Book => ({ version: 4, pieces: [], pages: [{ id: newId(), name: 'First page', worn: [] }] })
 
 /** Read a book from outside: refuses what it cannot trust, rather than half-loading it. */
 export function parseBook(json: unknown): Book {
   const b = upgrade(json) as Book
-  if (b?.version !== 3 || ![b.pieces, b.pages].every(Array.isArray)) throw new Error('This is not a sketchbook file this version can read.')
+  if (b?.version !== 4 || ![b.pieces, b.pages].every(Array.isArray)) throw new Error('This is not a sketchbook file this version can read.')
   if (!b.pages.length) throw new Error('This sketchbook has no pages.')
   for (const p of b.pages) for (const w of p.worn) { pieceOf(b, w.piece); clothOf(w); printOf(w) }
   for (const p of b.pieces) if (!p.outlines?.length || p.outlines.some((o) => !(o?.length > 2)) || !p.ink?.front || rank(p.kind) < 0) throw new Error(`Piece "${p.name}" has no drawing.`)
   return b
 }
 interface Old { version: number; materials: { id: string; color: string; weave: string }[]; pieces: (Piece & { outline?: Pt[] })[]; pages: (Omit<Page, 'worn'> & { worn: { piece: string; material: string; finish?: string; tint?: string }[] })[] }
+const WAS_WIDER = 0.8
+/** Up to version 3 the figure was a fifth wider than the ones in notebooks. What was drawn on it is drawn in with it. */
 function upgrade(json: unknown): unknown {
+  const b = three(json) as Book; if ((b?.version as number) !== 3 || ![b.pieces, b.pages].every(Array.isArray)) return b
+  const slim = ([x, y]: Pt): Pt => [x * WAS_WIDER, y], pieces = b.pieces.map((p) => ({ ...p, outlines: p.outlines?.map((o) => o.map(slim)), edges: p.edges?.map((e) => ({ ...e, at: slim(e.at) })) }))
+  return { ...b, version: 4, pieces, squash: [...inkIds(b)] }
+}
+function three(json: unknown): unknown {
   const b = json as Old; if (![1, 2].includes(b?.version) || ![b.pieces, b.pages, b.materials].every(Array.isArray)) return json
   const { materials, ...rest } = b
   return { ...rest, version: 3,
@@ -142,5 +156,7 @@ function upgrade(json: unknown): unknown {
       const m = byId(materials, material); return { piece, cloth: m.id, colour: finish === 'smooth' ? 'drawing' : tint ?? m.color, print: ['check', 'dot'].includes(m.weave) ? m.weave : 'none', sketch: finish === 'drawn' ? 1 : 0, chosen: true }
     }) })) }
 }
+/** Pictures got new names once they were redrawn as narrow as the figure. */
+export const squashed = (b: Book, name: (id: string) => string): Book => { const { squash = [], ...rest } = b; return JSON.parse(squash.reduce((t, id) => t.replaceAll(`"${id}"`, `"${name(id)}"`), JSON.stringify(rest))) }
 /** A name nobody else has yet: Skirt 1, Skirt 2. */
 export const nameOf = (b: Book, kind: Kind, also: string[] = []) => { const has = new Set([...b.pieces.map((p) => p.name), ...also]); let n = 1; while (has.has(`${kindName(kind)} ${n}`)) n++; return `${kindName(kind)} ${n}` }

@@ -5,6 +5,7 @@
   import Eraser from '@lucide/svelte/icons/eraser'
   import Hand from '@lucide/svelte/icons/hand'
   import NotebookPen from '@lucide/svelte/icons/notebook-pen'
+  import Figure from '@lucide/svelte/icons/person-standing'
   import Pen from '@lucide/svelte/icons/pen-line'
   import Plus from '@lucide/svelte/icons/plus'
   import Scissors from '@lucide/svelte/icons/scissors'
@@ -18,6 +19,7 @@
   import { idbStore } from '../adapters/store-idb.ts'
   import { memoryStore } from '../core/store.ts'
   import { parseBook } from '../core/book.ts'
+  import { poseOf } from '../core/pose.ts'
   import { PAGE } from '../core/figure.ts'
   import { KINDS } from '../core/kind.ts'
   import Bar from '../ui/Bar.svelte'
@@ -32,6 +34,7 @@
   import Slider from '../ui/Slider.svelte'
   import Swatch from '../ui/Swatch.svelte'
   import Tag from '../ui/Tag.svelte'
+  import Tile from '../ui/Tile.svelte'
   import Tool from '../ui/Tool.svelte'
   import ClothPicker from './ClothPicker.svelte'
   import { CRAYONS } from './crayons.ts'
@@ -44,7 +47,7 @@
 
   let host: HTMLElement, stageEl: HTMLCanvasElement, inkEl: HTMLCanvasElement
   let studio = $state.raw<Studio>(), error = $state('')
-  let open = $state<'' | 'colours' | 'wardrobe' | 'export'>(''), photo = $state.raw<PhotoImport>()
+  let open = $state<'' | 'colours' | 'wardrobe' | 'pose' | 'export'>(''), photo = $state.raw<PhotoImport>()
   let rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false), low = $state(false), rolled = $state(false)
   // the wardrobe and the parting card dock beside the page, or under it when the screen is tall, so the figure is never covered
   const docked = $derived(open === 'wardrobe' || !!studio?.parting)
@@ -83,7 +86,7 @@
 
   async function usePhoto(file?: Blob) {
     if (!file || !studio) return
-    try { photo = new PhotoImport(await createImageBitmap(file), studio.joints) } catch { studio.say('That picture could not be read. A JPEG or PNG works best.') }
+    try { photo = new PhotoImport(await createImageBitmap(file), studio.joints()) } catch { studio.say('That picture could not be read. A JPEG or PNG works best.') }
   }
   async function take(kind: 'png' | 'glb' | 'book') {
     if (!studio) return; open = ''
@@ -119,10 +122,13 @@
     <Paints color={s.color} flat={narrow} open={open === 'colours'} fetching={s.tool === 'dropper'} onopen={() => (open = open === 'colours' ? '' : 'colours')} onfetch={() => (s.tool = 'dropper')} />
     <Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} /></Bar></div>
 
+    {#snippet stand()}<Tool icon={Figure} label="Pose" on={open === 'pose'} onclick={() => { s.stopParting(); open = open === 'pose' ? '' : 'pose' }} />{/snippet}
     <div class="left"><Bar label="Sketchbook" flat>
       <Tool icon={Shirt} label="Wardrobe" on={open === 'wardrobe'} onclick={() => { s.stopParting(); open = open === 'wardrobe' ? '' : 'wardrobe' }} />
       <Tool icon={Plus} label="New page" onclick={() => s.newPage()} />
+      {#if !narrow}{@render stand()}{/if}
     </Bar></div>
+    {#if narrow}<div class="stand"><Bar label="The figure" flat>{@render stand()}</Bar></div>{/if}
     <div class="right"><Bar label="In and out" flat>
       <label class="file" title="Add a photo of your notebook"><Camera size={22} strokeWidth={1.75} /><input type="file" accept="image/*" aria-label="Add a photo of your notebook" onchange={(e) => { void usePhoto(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label>
       <Tool icon={Download} label="Save a picture or 3D model" on={open === 'export'} onclick={() => (open = open === 'export' ? '' : 'export')} />
@@ -146,6 +152,10 @@
           {#if s.tool !== 'hand' && s.tool !== 'scissors' && s.tool !== 'dropper'}{const t = $derived(s.tool)}<Slider label="Size" min={2} max={90} value={s.sizes[t]} onchange={(v) => (s.sizes[t] = v)} />{/if}
           <Button pressed={s.mirror} disabled={!s.even} onclick={() => (s.mirror = !s.mirror)}>Draw both sides at once</Button>
           {#if s.source}<Button pressed={s.joining} onclick={() => (s.joining = !s.joining)}>Join new cloth to {s.source.piece.name}</Button>{/if}
+        </Card>
+      {:else if open === 'pose'}
+        <Card title="Pose" onclose={() => (open = '')}>
+          <div class="poses">{#each s.poses as p (p.id)}<Tile tall name={p.name} image={p.image} on={p.on} onclick={() => s.setPose(p.pose)} />{/each}</div>
         </Card>
       {:else if open === 'export'}
         <Card title="Save" onclose={() => (open = '')}>
@@ -174,7 +184,7 @@
 
     {#if docked}<div class="dock">{#if s.parting}<Parting studio={s} />{:else}<Wardrobe studio={s} flat={low} onclose={() => (open = '')} />{/if}</div>{/if}
     <div class="says" role="status">{#if s.busy || s.says}<Note busy={!!s.busy}>{s.busy || s.says}</Note>{/if}</div>
-    {#if photo}<PhotoFit {photo} onclose={() => (photo = undefined)} ondone={() => { const parts = photo!.lift(); photo = undefined; s.addPhoto(parts) }} />{/if}
+    {#if photo}<PhotoFit {photo} onclose={() => (photo = undefined)} ondone={() => { const pose = poseOf(photo!.joints, 1), parts = photo!.lift(s.joints(pose)); photo = undefined; s.addPhoto(parts, pose) }} />{/if}
   {:else}<div class="says" role="status"><Note busy={!error}>{error || 'Opening the sketchbook'}</Note></div>{/if}
 </main>
 
@@ -186,7 +196,7 @@
   .tools { position: absolute; left: 12px; top: 84px; bottom: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; pointer-events: none } .tools > :global(*) { pointer-events: auto }
   .jobs :global(button) { padding: 0 4px; min-width: var(--touch) } .jobs { position: absolute; top: 12px; left: 50%; transform: translateX(-50%) } hr { width: 70%; margin: 3px 0; border: 0; border-top: 1.5px dashed var(--thread) }
   .doing { position: absolute; transform: translate(-50%, -4px); width: max-content; max-width: calc(100% - 24px); pointer-events: none }
-  .left { position: absolute; left: 12px; top: 12px } .right { position: absolute; right: 12px; top: 12px }
+  .stand { position: absolute; left: 12px; top: 74px } .left { position: absolute; left: 12px; top: 12px } .right { position: absolute; right: 12px; top: 12px }
   .dock { position: absolute; right: 12px; top: 12px; bottom: 12px; width: calc(var(--dock) - 12px); display: grid; align-items: start; z-index: 2 } .low .dock { left: 12px; top: auto; width: auto; max-height: calc(var(--foot) - 12px); height: calc(var(--foot) - 12px) }
   .docked:not(.low) .right { right: calc(var(--dock) + 12px) } .docked:not(.low) .modes, .docked:not(.low) .says { left: calc((100% - var(--dock)) / 2) }
   .low.docked .modes { bottom: calc(var(--foot) + 18px) } .low.docked .tools { bottom: calc(var(--foot) + 12px) } .low.docked.narrow .modes { bottom: calc(var(--foot) + 82px) } .low.docked.narrow .tools { bottom: calc(var(--foot) + 8px) }
@@ -203,6 +213,7 @@
   .file { width: var(--touch); height: var(--touch); display: grid; place-items: center; border-radius: var(--round); cursor: pointer; position: relative } .file:hover { background: color-mix(in srgb, currentColor, transparent 88%) }
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0 } .file:focus-within { outline: 3px solid var(--pin) }
   .crayons { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center }
+  .poses { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 2px } .narrow .poses { grid-template-columns: repeat(5, 1fr); gap: 8px }
   .quiet { margin: 0; font-size: var(--text-small); color: var(--soft) }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
   .says { position: absolute; z-index: 1; top: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(440px, calc(100% - 250px)); pointer-events: none }

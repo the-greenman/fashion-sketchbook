@@ -65,10 +65,10 @@ export class PhotoImport {
     if (Math.hypot(c, s) < 0.05) return
     this.joints = Object.fromEntries(Object.entries(J).map(([k, [px, py]]) => { const u = px - n[0], v = py - n[1]; return [k, [n[0] + c * u - s * v, n[1] + s * u + c * v]] })) as Joints
   }
-  /** Outlines and ink, as if they had been drawn on our page. */
-  lift(): { outline: Pt[]; ink: HTMLCanvasElement }[] {
+  /** Outlines and ink, as if they had been drawn on our page, over a figure with these joints. */
+  lift(page: Joints): { outline: Pt[]; ink: HTMLCanvasElement }[] {
     return this.chosen.map((i) => {
-      const r = this.regions[i], fit = fitOf(r.outline, this.joints), toPage = warper(this.joints, this.page, fit), toPhoto = warper(this.page, this.joints, fit)
+      const r = this.regions[i], fit = fitOf(r.outline, this.joints), toPage = warper(this.joints, page, fit), toPhoto = warper(page, this.joints, fit)
       const px = liftInk(this.raster, r, ([x, y]) => toPhoto([PAGE.x0 + (x / INK_W) * PAGE.w, PAGE.y0 + (1 - y / INK_H) * PAGE.h]), INK_W, INK_H, 28)
       const ink = sheet(); ink.getContext('2d')!.putImageData(new ImageData(px.data as Uint8ClampedArray<ArrayBuffer>, INK_W, INK_H), 0, 0)
       return { outline: resample(r.outline.map(toPage).map(([x, y]): Pt => [x, Math.max(0.03, y)]), 0.012), ink }

@@ -13,12 +13,12 @@ import block from './block.json'
  */
 const CUT: readonly Kind[] = ['dress', 'top', 'skirt']
 /** Why a garment is sewn along its drawn edge and not from a pattern; nothing if it can have one. */
-export function noPattern(p: { kind: Kind; outlines: Pt[][]; angle?: number; edges?: unknown[] }, fig: Figure): string | undefined {
+export function noPattern(p: { kind: Kind; outlines: Pt[][]; angle?: number; edges?: unknown[]; /** seen in the pose it was drawn in */ bare?: boolean }, fig: Figure): string | undefined {
   if (!CUT.includes(p.kind)) return 'There are patterns for dresses, tops and skirts so far.'
   if (p.angle) return 'Only a drawing seen from the front can become a pattern so far.'
   if (p.outlines.length > 1) return 'Only a garment drawn in one piece can become a pattern so far.'
   if (p.edges?.length) return 'Its seams were changed by hand, so it keeps them.'
-  if (p.kind !== 'skirt' && hasSleeves(resample(p.outlines[0], 0.015), fig)) return 'There is no pattern for sleeves yet.'
+  if (p.kind !== 'skirt' && !p.bare && hasSleeves(resample(p.outlines[0], 0.015), fig)) return 'There is no pattern for sleeves yet.'
 }
 interface Look { fullness: number; ease: number; spacing: number }
 export const FULL = 1.4
@@ -43,12 +43,12 @@ function read(outline: Pt[], m: Mould, waistY: number, armpits = waistY) {
   // the top: inside the drawn line is cloth. Under the arm the drawing says nothing, so there the block's own armhole stands. Near the shoulder the line goes over to the back.
   const over = (x: number) => { for (let y = 1.79; y > 1.5; y -= 0.004) if (m.shoulder.depthIn(x, y) > 0) return y; return 0 }
   const envelope = (x: number) => { let y = -9; for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) y = Math.max(y, lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0]))) } return y }
-  let straps = 0; const peak = Math.max(...o.filter((p) => Math.abs(p[0]) < 0.05).map((p) => p[1])), neck = (x: number) => { let y = 9; for (let q = 0; q <= Math.abs(x); q += 0.01) y = Math.min(y, envelope(Math.sign(x) * q)); return y }, near = (x: number, y: number, by: number) => { const a = Math.abs(x); return a > 0.05 && a < 0.2 && y > over(a) - by && (peak > 1.73 || neck(x) < y - 0.05) }
+  let straps = 0; const peak = Math.max(...o.filter((p) => Math.abs(p[0]) < 0.04).map((p) => p[1])), neck = (x: number) => { let y = 9; for (let q = 0; q <= Math.abs(x); q += 0.01) y = Math.min(y, envelope(Math.sign(x) * q)); return y }, near = (x: number, y: number, by: number) => { const a = Math.abs(x); return a > 0.04 && a < 0.16 && y > over(a) - by && (peak > 1.73 || neck(x) < y - 0.05) }
   const strapped = [1, -1].map((s) => o.some(([x, y]) => x * s > 0 && near(x, y, 0.075))) // a strap may be drawn as a point that only just reaches the shoulder
   const upper = smooth(o, 20).map(([x, y], i): Pt => { if (strapped[x > 0 ? 0 : 1] && (near(x, y, 0.06) || near(o[i][0], o[i][1], 0.11))) { straps++; return [x, y + 0.3] } return [x, y] })
-  const pit = ([1, -1] as const).map((s) => { let y = armpits + 0.08; while (y < 1.6 && edge(y, s) > half(y) - 0.06) y += 0.005; return Math.max(1.5, y) })
+  const pit = ([1, -1] as const).map((s) => { let y = armpits + 0.08; while (y < 1.6 && edge(y, s) > half(y) - 0.048) y += 0.005; return Math.max(1.5, y) })
   const sd = (p: Pt) => { let d = 9; for (let i = 0; i < upper.length; i++) { const a = upper[i], b = upper[(i + 1) % upper.length], ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1)); d = Math.min(d, Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t)) } return inside(upper, ...p) ? d : -d }
-  const top = (x: number, y: number, back: boolean) => { const s = x > 0 ? 0 : 1; return Math.max(Math.min(pit[s] - y, Math.abs(x) - Math.max(0.06, Math.min(edge(y, s ? -1 : 1), half(y)) - 0.04)), sd([x, back && straps ? y - 0.1 * clamp(1 - Math.abs(x) / 0.12) : y])) }
+  const top = (x: number, y: number, back: boolean) => { const s = x > 0 ? 0 : 1; return Math.max(Math.min(pit[s] - y, Math.abs(x) - Math.max(0.048, Math.min(edge(y, s ? -1 : 1), half(y)) - 0.032)), sd([x, back && straps ? y - 0.1 * clamp(1 - Math.abs(x) / 0.096) : y])) }
   return { off: (turn: number, y: number) => { const c = Math.sin(turn * 2 * Math.PI), l = at(off[0], y), r = at(off[1], y); return lerp((l + r) / 2, c > 0 ? l : r, c * c) }, hem: (x: number) => at100(hem, x), top, /** The spot of the drawing that colours this one. Cloth is cut fuller than it was drawn, so the drawing is spread over its whole width, `wide`. */ ink: (x: number, y: number, wide: number): Pt => { const Y = Math.max(bottom + 0.03, y), h = edge(Y, x < 0 ? -1 : 1) - 0.02, k = Math.min(1, h / wide); return [h > 0 ? x * k : x, Y] }, straps, outline: o, bottom }
   function at100(l: number[], x: number) { const t = clamp((x + 0.6) * 100, 0, 119.9), i = Math.floor(t); return lerp(l[i], l[i + 1], t - i) }
 }
@@ -115,7 +115,7 @@ export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, l
   return toMesh(s, m.fig, from, d, !n)
 }
 /** The height a skirt hangs from: its drawn top edge, near the middle. */
-function bandOf(outline: Pt[]) { const y = resample(outline, 0.01).filter((p) => Math.abs(p[0]) < 0.12).map((p) => p[1]), mid = (Math.max(...y) + Math.min(...y)) / 2, up = y.filter((v) => v > mid).sort((a, b) => a - b); return up[up.length >> 1] }
+function bandOf(outline: Pt[]) { const y = resample(outline, 0.01).filter((p) => Math.abs(p[0]) < 0.096).map((p) => p[1]), mid = (Math.max(...y) + Math.min(...y)) / 2, up = y.filter((v) => v > mid).sort((a, b) => a - b); return up[up.length >> 1] }
 
 /** Ready for the solver and the stage, in the shape both already know. */
 export function toMesh(s: Sewn, fig: Figure, from: number, d: Drawing, band: boolean): GarmentMesh {
@@ -135,5 +135,5 @@ export function toMesh(s: Sewn, fig: Figure, from: number, d: Drawing, band: boo
 function stepOf(pos: number[]) {
   const HIP = 0.95, KNEE = 0.58; let low = 9, l = 9, r = -9; for (let i = 1; i < pos.length; i += 3) low = Math.min(low, pos[i]); if (low > HIP - 0.1) return 1
   const y = Math.max(low + 0.08, KNEE); for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i + 1] - y) < 0.08) { l = Math.min(l, pos[i]); r = Math.max(r, pos[i]) }
-  return clamp(((r - l - 0.2) / 0.75) * Math.sqrt((HIP - KNEE) / (HIP - y)), 0.25, 0.75)
+  return clamp(((r - l - 0.16) / 0.75) * Math.sqrt((HIP - KNEE) / (HIP - y)), 0.25, 0.75)
 }

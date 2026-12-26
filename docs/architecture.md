@@ -38,8 +38,8 @@ Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
 | `Cloth` | how it falls, its surface, shine, how sheer | any colour or shape |
 | `Print` | one repeating motif | the cloth and its colour |
 | `Made` | one cloth, one colour, one print, and how much of the sketch lies over them | any shape |
-| `Piece` | what kind of garment it is, its outlines (boots have two), the `angle` it was drawn from, seam corrections, how its pattern is cut, the sketch (`ink`) and the `paint` for front and back, the piece it came `from` | what it is made of |
-| `Page` | what is worn, from the skin outwards: piece + `Made`; the `angle` the figure is turned to | pixels |
+| `Piece` | what kind of garment it is, its outlines (boots have two), the `angle` it was drawn from, the `pose` it stands in, seam corrections, how its pattern is cut, the sketch (`ink`) and the `paint` for front and back, the piece it came `from` | what it is made of |
+| `Page` | what is worn, from the skin outwards: piece + `Made`; the `angle` the figure is turned to, and its `pose` | pixels |
 
 - **The sketch, the cloth and the paint are three layers.** The sketch says what the garment is; its pattern and first colour are worked out from it. Paint lies on the cloth and never changes the shape. Nothing writes back into the sketch.
 - `tile` in `src/stage/ink.ts` is the only place where colour, print and surface meet.
@@ -47,7 +47,7 @@ Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
 - Cutting makes new pieces with new outlines over the same ink. The original stays, marked `apart`. So a cut can be taken back at any time (`putBack`), not only while Undo still remembers it. A small part that is no garment by itself is an offcut and keeps its garment's kind.
 - **Separating** (`src/core/separate.ts`) shares a drawing out between scribbles: each spot joins the scribble it is easiest to reach, and crossing a colour edge is dear. Each part gets its own ink, which carries on in its own colours a little way under whatever is worn over it.
 - `kind` orders layers, fills the wardrobe's shelves and says how a piece stays on: skirts and trousers hang from their top edge, shoes and socks follow the skin and are not simulated.
-- `parseBook` upgrades version 1 books, which had one outline and no kind, and version 2, where one material held cloth, colour and print together.
+- `parseBook` upgrades version 1 books, which had one outline and no kind, and version 2, where one material held cloth, colour and print together. Up to version 3 the figure was a fifth wider, so those drawings are drawn in with it, once.
 
 ## From drawing to pattern to cloth
 
@@ -58,6 +58,13 @@ Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
 A page can be turned. Each piece remembers the angle it was drawn from, and `sewGarment` hands the usual sewing code a figure turned to face that way, then turns the result back. So the code that finds seams only ever sees a drawing from the front. On a page, pieces drawn from that angle lie flat; the others show as they hang.
 
 A shoulder that points at the reader cannot be in a sleeve anyone could see, so there the arm comes out through a cut hole (`armholes`). Real sleeves have to be drawn from the front or the back.
+
+## Poses
+
+A page has a `pose` (`src/core/pose.ts`): how far each limb, the back, the hips and the shoulders lean, in degrees. No pose is the straight figure. The dots on a photo give one too.
+
+- **Patterns are always cut straight.** `Posing.flat` carries an outline from its pose to the straight figure, with the same bend that lays a photo on the page. The cloth is hung there, then the figure moves into the pose wearing it (`Walker.lean`). The colours are still read from the drawing as it stands on the page.
+- **What is worn on a page stands as the page does.** On a page in another pose a piece is drawn again to match, and keeps the first drawing beside it (`Piece.drawn`), so no picture is ever bent twice. Drawing on it drops the first one.
 
 ## Wind
 
@@ -76,7 +83,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 
 ## Known limits
 
-- One figure, one page pose. Shoes follow the foot, but a shoe drawn beside the foot stays beside it.
+- One figure. Sleeves have no pattern, so they smear when an arm bends far. **Draw both sides at once** needs the straight figure. Shoes follow the foot, but a shoe drawn beside the foot stays beside it.
 - Drawn from the side, garments have no sleeves. On a turned page, flat drawings lie over the hanging ones, whatever the layers say.
 - A garment drawn with a boot joined to its hem tears about on the walk. Separate it first.
 - Garments do not push each other. The outer one is drawn in front.
@@ -84,10 +91,11 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 - A garment from a pattern costs the solver about twice as much.
 - All of a drawing's colours kept on the cloth are laid on flat from the front, so they stretch a little towards the sides. A chosen colour or print follows the grain.
 - Sleeves drawn touching the body fuse with it and ride up when the arms move. Leave a gap, or cut them.
+- A strap the drawing only half reaches may run up the back and end at the shoulder.
 - Hands pass through sleeveless garments.
 - Steps shorten for narrow hems. `strideFor` was fitted to four drawings.
 - Sewing blocks the page for up to half a second a piece; move it to a worker when that hurts.
-- The figure must be lined up by hand on a photo, though the first guess is often close. It stands differently from the figures printed in notebooks, so a drawing is bent to fit; see [the plan](plan.md).
+- The figure must be lined up by hand on a photo, though the first guess is often close. A figure drawn half turned is taken as seen from the front.
 
 `grep -rn "shortcut:" src` lists the deliberate ones, each with when to replace it.
 

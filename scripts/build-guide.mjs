@@ -11,8 +11,8 @@ const out = await p.evaluate(async () => {
   const shot = async (d) => { const i = await createImageBitmap(await s.picture()), k = i.width / innerWidth, r = s.rect, c = new OffscreenCanvas(W, H), g = c.getContext('2d'); if (d) g.clip(new Path2D(d)); g.drawImage(i, r.x * k, r.y * k, r.w * k, r.h * k, 0, 0, W, H); return save(c, 0.82) }
   const off = () => { for (const w of [...s.worn]) { s.selected = w.piece.id; s.takeOff() } }
   const pieces = [...new Map(s.book.pieces.map((x) => [x.kind, x])).values()], files = {}, garments = []
-  off(); files.figure = await shot()
-  for (const q of pieces) { const d = q.outlines.map((o) => 'M' + o.map((x) => at(x).join(' ')).join('L') + 'Z').join(''), xy = q.outlines.flat().map(at), x = xy.map((v) => v[0]), y = xy.map((v) => v[1]); const t = await createImageBitmap(await (await fetch(s.thumb({ piece: q.id }))).blob()), tc = new OffscreenCanvas(t.width, t.height); tc.getContext('2d').drawImage(t, 0, 0); files[q.kind + '-small'] = await save(tc, 0.85); off(); s.tryOn(q.id); s.selected = undefined; files[q.kind] = await shot(d); garments.push({ id: q.kind, name: q.name, d, box: [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)] }) }
+  off(); await s.setPose(); files.figure = await shot()
+  for (const { id } of pieces) { off(); await s.tryOn(id); const q = s.worn[0].piece, d = q.outlines.map((o) => 'M' + o.map((x) => at(x).join(' ')).join('L') + 'Z').join(''), xy = q.outlines.flat().map(at), x = xy.map((v) => v[0]), y = xy.map((v) => v[1]); const t = await createImageBitmap(await (await fetch(s.thumb({ piece: q.id }))).blob()), tc = new OffscreenCanvas(t.width, t.height); tc.getContext('2d').drawImage(t, 0, 0); files[q.kind + '-small'] = await save(tc, 0.85); s.selected = undefined; files[q.kind] = await shot(d); garments.push({ id: q.kind, name: q.name, d, box: [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)] }) }
   return { files, garments }
 })
 for (const [n, bytes] of Object.entries(out.files)) writeFileSync(`public/guide/${n}.webp`, Buffer.from(bytes))

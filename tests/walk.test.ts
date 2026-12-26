@@ -10,9 +10,9 @@ import { cutKinds } from '../src/core/kind.ts'
 
 ;(globalThis as { self?: unknown }).self ??= globalThis
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter(([x]) => x > 0).map(([x, y]): Pt => [-x, y])]
-const DRESS = both([[0, 1.504], [0.06, 1.548], [0.1, 1.69], [0.15, 1.679], [0.15, 1.548], [0.17, 1.45], [0.13, 1.264], [0.22, 0.981], [0.34, 0.567], [0.2, 0.523], [0, 0.501]])
-const TOP = both([[0, 1.548], [0.05, 1.635], [0.1, 1.706], [0.21, 1.668], [0.27, 1.504], [0.33, 1.264], [0.24, 1.221], [0.185, 1.417], [0.17, 1.145], [0, 1.134]])
-const PENCIL = both([[0, 1.239], [0.13, 1.239], [0.19, 1.062], [0.17, 0.59], [0, 0.578]])
+const DRESS = both([[0, 1.504], [0.048, 1.548], [0.08, 1.69], [0.12, 1.679], [0.12, 1.548], [0.136, 1.45], [0.104, 1.264], [0.176, 0.981], [0.272, 0.567], [0.16, 0.523], [0, 0.501]])
+const TOP = both([[0, 1.548], [0.04, 1.635], [0.08, 1.706], [0.168, 1.668], [0.216, 1.504], [0.264, 1.264], [0.192, 1.221], [0.148, 1.417], [0.136, 1.145], [0, 1.134]])
+const PENCIL = both([[0, 1.239], [0.104, 1.239], [0.152, 1.062], [0.136, 0.59], [0, 0.578]])
 
 let body: Body, walker: Walker, fig: Figure
 beforeAll(async () => { const b = readFileSync('public/body.glb'); body = await parseBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer) })
@@ -25,7 +25,7 @@ test('seams are sewn and the body has somewhere to pass', () => {
   expect([g.sleeves, buildGarment(TOP, fig).sleeves]).toEqual([false, true])
 })
 test('drawn from the side, the arm comes out through a hole and the cloth still goes round the body', () => {
-  fresh(); const A = Math.PI / 2, side: Pt[] = [[-0.14, 1.66], [0.12, 1.7], [0.12, 1.2], [0.2, 0.9], [0.22, 0.6], [-0.2, 0.6], [-0.18, 0.9], [-0.12, 1.2], [-0.17, 1.45]], g = sewGarment([side], fig, { angle: A }), P = g.positions
+  fresh(); const A = Math.PI / 2, side: Pt[] = [[-0.112, 1.66], [0.096, 1.7], [0.096, 1.2], [0.16, 0.9], [0.176, 0.6], [-0.16, 0.6], [-0.144, 0.9], [-0.096, 1.2], [-0.136, 1.45]], g = sewGarment([side], fig, { angle: A }), P = g.positions
   expect(g.sleeves).toBe(false)
   for (const s of ['l', 'r']) { const { a, b } = fig.bones.find((x) => x.name === 'upperarm_' + s)!, q = a.map((v, k) => v + (b[k] - v) * 0.15); let near = 9; for (let i = 0; i < P.length; i += 3) near = Math.min(near, Math.hypot(P[i] - q[0], P[i + 1] - q[1], P[i + 2] - q[2])); expect(near).toBeGreaterThan(0.05) }
   const waist = [...P.keys()].filter((i) => i % 3 === 0 && Math.abs(P[i + 1] - 1.1) < 0.05), xs = waist.map((i) => P[i]), zs = waist.map((i) => P[i + 2])
@@ -40,9 +40,9 @@ test('wrists stay straight and fingers relaxed on the walk', () => {
       expect(bend(dir('lowerarm', 'hand'), dir('hand', 'middle_01'))).toBeLessThan(35); const curl = bend(dir('hand', 'middle_01'), dir('middle_02', 'middle_03')); expect(curl).toBeGreaterThan(15); expect(curl).toBeLessThan(110) } }
 })
 test('a corner cut off a dress is an offcut, a dress cut at the waist is a top and a skirt', () => {
-  fresh(); const whole = { kind: 'dress' as const, outlines: [DRESS] }, corner: Pt[] = [[0.34, 0.567], [0.2, 0.523], [0.27, 0.8]], rest = DRESS.map(([x, y]): Pt => (x > 0.3 ? [0.24, 0.7] : [x, y]))
+  fresh(); const whole = { kind: 'dress' as const, outlines: [DRESS] }, corner: Pt[] = [[0.272, 0.567], [0.16, 0.523], [0.216, 0.8]], rest = DRESS.map(([x, y]): Pt => (x > 0.24 ? [0.192, 0.7] : [x, y]))
   expect(cutKinds(whole, [rest, corner], fig).map((x) => [x.kind, x.offcut])).toEqual([['dress', false], ['dress', true]])
-  const top = both([[0, 1.504], [0.06, 1.548], [0.1, 1.69], [0.15, 1.679], [0.17, 1.45], [0.13, 1.264], [0, 1.26]]), skirt = both([[0, 1.26], [0.13, 1.264], [0.22, 0.981], [0.34, 0.567], [0, 0.501]])
+  const top = both([[0, 1.504], [0.048, 1.548], [0.08, 1.69], [0.12, 1.679], [0.136, 1.45], [0.104, 1.264], [0, 1.26]]), skirt = both([[0, 1.26], [0.104, 1.264], [0.176, 0.981], [0.272, 0.567], [0, 0.501]])
   expect(cutKinds(whole, [top, skirt], fig).map((x) => x.kind)).toEqual(['top', 'skirt'])
 })
 test('a hand-set seam wins over the guess', () => {
@@ -51,7 +51,7 @@ test('a hand-set seam wins over the guess', () => {
 })
 /** How far below the hips its top edge is, after a while. */
 const drop = async (opts: Parameters<typeof buildGarment>[2]) => {
-  fresh(); const LOW = both([[0, 0.95], [0.2, 0.95], [0.3, 0.5], [0, 0.48]]), g = buildGarment(LOW, fig, opts), sim = await createJoltSim(fig, walker.matrices()), id = sim.addGarment(g, { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 })
+  fresh(); const LOW = both([[0, 0.95], [0.16, 0.95], [0.24, 0.5], [0, 0.48]]), g = buildGarment(LOW, fig, opts), sim = await createJoltSim(fig, walker.matrices()), id = sim.addGarment(g, { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 })
   for (let f = 0; f < 90; f++) { walker.update(1 / 60); sim.step(1 / 60, walker.matrices()) }
   const top = Math.max(...sim.positions(id).filter((_, i) => i % 3 === 1)); sim.dispose(); return 0.95 - top
 }

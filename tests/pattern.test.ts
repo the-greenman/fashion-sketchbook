@@ -13,11 +13,11 @@ import { noPattern, tailor } from '../src/core/pattern.ts'
 ;(globalThis as { self?: unknown }).self ??= globalThis
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter(([x]) => x > 0).map(([x, y]): Pt => [-x, y])]
 const wobble = (o: Pt[]) => o.flatMap(([x, y], i): Pt[] => { const [u, v] = o[(i + 1) % o.length]; return Array.from({ length: 8 }, (_, k): Pt => [x + ((u - x) * k) / 8 + Math.sin(i * 7 + k * 2) * 0.006, y + ((v - y) * k) / 8 + Math.cos(i * 5 + k * 3) * 0.006]) })
-const TOPLINE: Pt[] = [[0, 1.504], [0.06, 1.548], [0.1, 1.69], [0.15, 1.679], [0.15, 1.548], [0.17, 1.45], [0.13, 1.37]]
+const TOPLINE: Pt[] = [[0, 1.504], [0.048, 1.548], [0.08, 1.69], [0.12, 1.679], [0.12, 1.548], [0.136, 1.45], [0.104, 1.37]]
 const SHAPES: Record<string, [Kind, Pt[]]> = {
-  dress: ['dress', both([...TOPLINE, [0.22, 0.981], [0.34, 0.567], [0, 0.501]])], strapless: ['dress', both([[0, 1.56], [0.16, 1.58], [0.17, 1.45], [0.13, 1.37], [0.18, 1.1], [0.2, 0.7], [0, 0.68]])],
-  top: ['top', both([...TOPLINE, [0.18, 1.16], [0, 1.14]])], cropped: ['top', both([...TOPLINE.slice(0, 6), [0.15, 1.43], [0, 1.43]])],
-  skirt: ['skirt', both([[0, 1.32], [0.13, 1.32], [0.4, 0.62], [0, 0.55]])], low: ['skirt', both([[0, 1.1], [0.19, 1.1], [0.22, 0.75], [0, 0.74]])],
+  dress: ['dress', both([...TOPLINE, [0.176, 0.981], [0.272, 0.567], [0, 0.501]])], strapless: ['dress', both([[0, 1.56], [0.128, 1.58], [0.136, 1.45], [0.104, 1.37], [0.144, 1.1], [0.16, 0.7], [0, 0.68]])],
+  top: ['top', both([...TOPLINE, [0.144, 1.16], [0, 1.14]])], cropped: ['top', both([...TOPLINE.slice(0, 6), [0.12, 1.43], [0, 1.43]])],
+  skirt: ['skirt', both([[0, 1.32], [0.104, 1.32], [0.32, 0.62], [0, 0.55]])], low: ['skirt', both([[0, 1.1], [0.152, 1.1], [0.176, 0.75], [0, 0.74]])],
 }
 let body: Body, fig: Figure, mould: Mould
 beforeAll(async () => { const b = readFileSync('public/body.glb'); body = await parseBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); pagePose(body); fig = snapshot(body); mould = new Mould(fig) })
@@ -32,7 +32,7 @@ test.each(Object.entries(SHAPES))('%s: a wobbly drawing is cut, sewn, hung and w
   expect(Math.abs(low - Math.min(...ys))).toBeLessThan(0.06); expect(Math.abs(high - Math.max(...ys))).toBeLessThan(0.09)
   expect(Math.max(...g.front, ...g.back)).toBe(g.positions.length / 3 - 1)
   for (const p of g.pattern!.panels) expect(p.lines.length, p.name).toBeLessThan(4) // darts may run right through a low back
-  const cut = g.pattern!.panels.reduce((s, p) => s + p.lines.reduce((q, l) => q + Math.abs(area(l)), 0), 0); expect(cut).toBeGreaterThan(0.15)
+  const cut = g.pattern!.panels.reduce((s, p) => s + p.lines.reduce((q, l) => q + Math.abs(area(l)), 0), 0); expect(cut).toBeGreaterThan(0.12)
   const w = new Walker(body); w.update(0); const sim = await createJoltSim(fig, w.matrices()); sim.setAir(0); const id = sim.addGarment(g, { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 })
   for (let k = 0; k < 40; k++) sim.step(1 / 60, w.matrices()); w.play('stroll'); let through = 0
   for (let k = 0; k < 150; k++) { w.blend = Math.min(1, w.blend + 1 / 60); w.stride = g.stride; w.speed = 1.1 * g.stride; w.update(1 / 60); sim.step(1 / 60, w.matrices()); if (k % 5 === 0) through += pierced(g, sim.positions(id), fig, w.matrices()) }
@@ -43,7 +43,7 @@ test('a fuller skirt is cut from more cloth and looks as it was drawn', () => {
   const [lean, full] = [size(1), size(2)]; expect(full[0] / lean[0]).toBeGreaterThan(1.3); expect(Math.abs(full[1] - lean[1])).toBeLessThan(0.02)
 })
 test('what has no pattern says why', () => {
-  const [, line] = SHAPES.dress, sleeves = both([[0, 1.548], [0.05, 1.635], [0.1, 1.706], [0.21, 1.668], [0.27, 1.504], [0.33, 1.264], [0.24, 1.221], [0.185, 1.417], [0.17, 1.145], [0, 1.134]])
+  const [, line] = SHAPES.dress, sleeves = both([[0, 1.548], [0.04, 1.635], [0.08, 1.706], [0.168, 1.668], [0.216, 1.504], [0.264, 1.264], [0.192, 1.221], [0.148, 1.417], [0.136, 1.145], [0, 1.134]])
   expect(noPattern({ kind: 'dress', outlines: [line] }, fig)).toBeUndefined()
   expect(noPattern({ kind: 'top', outlines: [sleeves] }, fig)).toMatch(/sleeves/)
   expect(noPattern({ kind: 'trousers', outlines: [line] }, fig)).toMatch(/so far/); expect(noPattern({ kind: 'dress', outlines: [line], angle: 1 }, fig)).toMatch(/front/)

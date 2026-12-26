@@ -14,11 +14,11 @@ const m = new Mould(snapshot(body)), g = (y: number) => m.ring(y).girth, mm = (v
 let waistY = 1.3; for (let y = 1.3; y <= 1.46; y += 0.01) if (g(y) < g(waistY)) waistY = y
 let bustY = 1.48; for (let y = 1.48; y < 1.62; y += 0.01) if (m.ring(y).p[6][1] > m.ring(bustY).p[6][1]) bustY = y
 const top = (x: number) => { for (let y = 1.79; y > 1.5; y -= 0.004) if (m.shoulder.depthIn(x, y) > 0) return y; return 0 }
-const hpsX = 0.07, hpsY = top(hpsX), tipX = 0.172, tipY = top(tipX)
+const hpsX = 0.056, hpsY = top(hpsX), tipX = 0.138, tipY = top(tipX)
 let len = 0, py = hpsY, pz = m.shoulder.front(hpsX, hpsY - 0.004) || 0, toBust = 0
-for (let y = hpsY - 0.02; y > waistY; y -= 0.02) { const z = Math.max(m.shoulder.front(0.07, y) || pz, y < bustY ? pz - 0.004 : -9); len += Math.hypot(y - py, z - pz); py = y; pz = z; if (y > bustY) toBust = len }
+for (let y = hpsY - 0.02; y > waistY; y -= 0.02) { const z = Math.max(m.shoulder.front(hpsX, y) || pz, y < bustY ? pz - 0.004 : -9); len += Math.hypot(y - py, z - pz); py = y; pz = z; if (y > bustY) toBust = len }
 const chest = g(bustY), waist = g(waistY)
-const measurements = { chest: mm(chest), waist: mm(waist), waistBack: mm(waist * 0.49), underbust: mm(g(bustY - 0.08)), highBust: mm(chest * 0.94), bustSpan: 165, neck: mm(hpsX * 2 * 2.75), hpsToBust: mm(toBust), hpsToWaistFront: mm(len), hpsToWaistBack: mm(hpsY - waistY + 0.02), shoulderToShoulder: mm(tipX * 2 + 0.02), shoulderSlope: Math.round((Math.atan2(hpsY - tipY, tipX - hpsX) * 180) / Math.PI), biceps: 260, shoulderToWrist: 560, waistToArmpit: mm((hpsY - waistY) * 0.47), wrist: 160 }
+const measurements = { chest: mm(chest), waist: mm(waist), waistBack: mm(waist * 0.49), underbust: mm(g(bustY - 0.08)), highBust: mm(chest * 0.94), bustSpan: 132, neck: mm(hpsX * 2 * 2.75), hpsToBust: mm(toBust), hpsToWaistFront: mm(len), hpsToWaistBack: mm(hpsY - waistY + 0.02), shoulderToShoulder: mm(tipX * 2 + 0.016), shoulderSlope: Math.round((Math.atan2(hpsY - tipY, tipX - hpsX) * 180) / Math.PI), biceps: 208, shoulderToWrist: 560, waistToArmpit: mm((hpsY - waistY) * 0.47), wrist: 128 }
 
 // --- the block, darts drawn straight so that both sides of one match
 const p = new Bella({ measurements, complete: false, options: { waistDartCurve: 0, bustDartCurve: 0, bustDartLength: 0.75, waistDartLength: 0.8 } } as never) as any; p.draft()
