@@ -11,6 +11,14 @@ export interface Body {
 const partOf = (n: string): Part =>
   /clavicle|arm|hand|index|middle|pinky|ring|thumb/.test(n) ? 'arm' : /thigh|calf|foot|ball/.test(n) ? 'leg' : /head|neck/.test(n) ? 'head' : 'torso'
 
+/** Some hosts refuse .glb files, so a copy in base64 beside it (`body.glb.json`) will do as well. */
+export async function fetchBody(url: string): Promise<Body> {
+  const r = await fetch(url).catch(() => undefined)
+  if (r?.ok) return parseBody(await r.arrayBuffer())
+  const text: string = await (await fetch(url + '.json')).json()
+  return parseBody(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer)
+}
+
 export async function parseBody(glb: ArrayBuffer): Promise<Body> {
   const g = await new GLTFLoader().parseAsync(glb, '')
   let mesh!: THREE.SkinnedMesh

@@ -11,7 +11,7 @@
   import Scissors from '@lucide/svelte/icons/scissors'
   import Undo from '@lucide/svelte/icons/undo-2'
   import { onMount } from 'svelte'
-  import { parseBody } from '../adapters/figure-gltf.ts'
+  import { fetchBody } from '../adapters/figure-gltf.ts'
   import { saveFile } from '../adapters/save-file.ts'
   import { idbStore } from '../adapters/store-idb.ts'
   import { memoryStore } from '../core/store.ts'
@@ -50,7 +50,7 @@
   onMount(() => {
     const watch = new ResizeObserver(layout)
     void (async () => {
-      const body = await parseBody(await (await fetch(import.meta.env.BASE_URL + 'body.glb')).arrayBuffer())
+      const body = await fetchBody(import.meta.env.BASE_URL + 'body.glb')
       const store = await idbStore().catch(memoryStore), first = await store.load().catch(() => undefined)
       const s = new Studio(stageEl, inkEl, body, store); studio = s; layout()
       const sample = first || location.search === '?empty' ? undefined : await fetch(import.meta.env.BASE_URL + 'sample-book.json').then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined) as { book: Book; ink: Record<string, string> } | undefined
@@ -160,6 +160,7 @@
   .slip { position: absolute; right: 12px; top: 78px; width: 264px; max-height: calc(100% - 170px); display: grid }
   .narrow .tools { top: auto; bottom: 72px; left: 50%; transform: translateX(-50%) }
   .narrow .modes { bottom: 10px } .narrow .modes :global(> :first-child:not(:last-child)) { position: absolute; bottom: 124px }
+  @media (min-width: 1000px) { .modes :global(> :first-child:not(:last-child)) { position: absolute; left: calc(100% + 10px); bottom: 3px } } /* beside, so it never covers the feet */
   .narrow .slip { right: 10px; left: 10px; width: auto; top: auto; bottom: 134px; max-height: 45% }
   .colour { width: var(--touch); height: var(--touch); padding: 9px; border: 0; border-radius: var(--round); background: none; cursor: pointer } .colour:hover { background: var(--hover) }
   .colour span { display: block; height: 100%; border-radius: 50%; border: 2px solid var(--line) }
