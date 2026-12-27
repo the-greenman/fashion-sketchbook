@@ -38,7 +38,7 @@ export class Stage {
     const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(-2, 4, 5); this.scene.add(sun)
 
     const paper = cssColor(canvas, '--paper'), guide = cssColor(canvas, '--guide')
-    body.mesh.material = setBack(new THREE.MeshBasicMaterial({ color: paper }), 0.02); body.mesh.frustumCulled = false
+    body.mesh.material = formLines(setBack(new THREE.MeshBasicMaterial({ color: paper }), 0.02), guide); body.mesh.frustumCulled = false
     const line = body.mesh.clone(); line.bind(body.mesh.skeleton, body.mesh.bindMatrix)
     line.material = this.figureLine = outlineMaterial(guide, 0.0028, true, 0.07); line.frustumCulled = false
     this.scene.add(body.mesh, line, body.bones[0])
@@ -200,6 +200,17 @@ function outlineMaterial(color: THREE.Color, width: number, skinned: boolean, ba
       }`,
     fragmentShader: 'uniform vec3 c; void main() { gl_FragColor = vec4(c, 1.); \n#include <colorspace_fragment>\n }',
   })
+}
+
+/** Gentle lines inside the figure's outline, where its surface turns away from the eye or faces the floor: the side of the nose, under the chin and the bust, the seat. Fainter than the outline, and they move as the figure turns. */
+function formLines(mat: THREE.MeshBasicMaterial, line: THREE.Color) {
+  const before = mat.onBeforeCompile; mat.customProgramCacheKey = () => 'form'
+  mat.onBeforeCompile = (s, r) => {
+    before.call(mat, s, r); s.uniforms.formLine = { value: line }
+    s.vertexShader = 'varying vec3 vFormN; varying vec3 vFormV; varying float vFormUnder;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFormN = transformedNormal; vFormUnder = -(normalize(transformedNormal) * mat3(viewMatrix)).y; vFormV = projectionMatrix[3][3] == 1. ? vec3(0., 0., 1.) : -mvPosition.xyz;')
+    s.fragmentShader = 'uniform vec3 formLine; varying vec3 vFormN; varying vec3 vFormV; varying float vFormUnder;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, formLine, max(smoothstep(.45, .95, 1. - abs(dot(normalize(vFormN), normalize(vFormV)))) * .45, smoothstep(.25, .7, vFormUnder) * .4));')
+  }
+  return mat
 }
 
 /** Compare depth as if the surface were `m` metres further away, without moving it on screen. Keeps skin from poking through cloth. */
