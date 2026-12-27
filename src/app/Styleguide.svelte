@@ -12,6 +12,7 @@
   import Button from '../ui/Button.svelte'
   import Card from '../ui/Card.svelte'
   import Crayon from '../ui/Crayon.svelte'
+  import Nib from '../ui/Nib.svelte'
   import Paints from '../ui/Paints.svelte'
   import Segments from '../ui/Segments.svelte'
   import Swatch from '../ui/Swatch.svelte'
@@ -29,7 +30,8 @@
   const TOPS = [{ id: 'mat', name: 'Cutting mat' }, { id: 'felt', name: 'Wool felt' }, { id: 'wood', name: 'Wooden table' }], JOBS = [['Pick', Hand], ['Draw', NotebookPen], ['Paint', Spool]] as const, TOOLS = [['Pen', Pen], ['Crayon', Crayon], ['Eraser', Eraser], ['Scissors', Scissors]] as const
   const MODES = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }]
   const review = new Review(), marked = $derived(IDS.filter((id) => review.marks[id]).length)
-  let tool = $state('Pen'), job = $state('Draw'), mode = $state('page'), cut = $state('Cotton'), left = $state(false), rolled = $state(false), out = $state(''), copied = $state(false), box = $state<HTMLTextAreaElement>()
+  let tool = $state('Pen'), job = $state('Draw'), mode = $state('page'), cut = $state('Cotton'), left = $state(false), rolled = $state(false), shut = $state(false), color = $state<string>(CRAYONS[3][1]), size = $state(14), out = $state(''), copied = $state(false), box = $state<HTMLTextAreaElement>()
+  const inked = $derived(tool === 'Pen' || tool === 'Crayon')
   $effect(() => { document.documentElement.dataset.top = review.top })
   const cloths = CLOTHS.map((c, i) => ({ ...c, src: cutting({ ...PLAIN, cloth: c.id, colour: ['#ffffff', '#ffd9e4', '#7f9cc9', '#d8d3f0', '#e9c79b', '#bfe6dc'][i] }).toDataURL() }))
   async function finish() { out = review.text(IDS, TOPS.find((t) => t.id === review.top)!.name); try { await navigator.clipboard.writeText(out); copied = true } catch { copied = false; setTimeout(() => box?.select()) } }
@@ -44,9 +46,10 @@
       <p class="small">Choose the worktop you like best. It goes into your review.</p>
     </div>
     <div class={{ desk: true, left }}>
-      <div class="roll"><Bar label="Example tools">{#each JOBS as [id, icon] (id)}<Tool {icon} label={id} word={id} on={job === id} onclick={() => (job = id)} />{/each}<hr />{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/each}</Bar><Paints color={CRAYONS[3][1]} onopen={() => {}} onfetch={() => {}} /><Bar label="Example take back" flat><Tool icon={Undo} label="Undo" disabled onclick={() => {}} /></Bar></div>
+      <div class="roll"><Bar label="Example tools">{#each JOBS as [id, icon] (id)}<Tool {icon} label={id} word={id} on={job === id} onclick={() => (job = id)} />{/each}<hr />{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => { tool = id; if (job === 'Pick') job = 'Draw' }} />{/each}</Bar><Bar label="Example take back" flat><Tool icon={Undo} label="Undo" disabled onclick={() => {}} /></Bar></div>
       <div class="book"><div class="leaf"><img src={pic('figure')} alt="A page of the sketchbook: a dress in crayon on a pencil figure" width="720" height="1080" /><img class="over" src={pic('dress')} alt="" /></div><Segments big label="Example modes" options={MODES} value={mode} onpick={(m) => (mode = m)} /></div>
-      <div class="slip"><Card yours title="Dress 1" bind:rolled><div class="cloths">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div><Button onclick={() => {}}>Separate</Button></Card>
+      <div class="slip">{#if job !== 'Pick'}<Card title={tool === 'Scissors' ? tool : `${tool} on ${job === 'Paint' ? 'cloth' : 'paper'}`} dot={inked ? color : undefined} bind:rolled={shut}>{#if tool !== 'Scissors'}<Nib {color} {size} crayon={tool === 'Crayon'} rubs={tool === 'Eraser'} cloth={job === 'Paint'} onsize={(v) => (size = v)} />{:else}Draw a line right across a garment to cut it apart.{/if}{#if inked}<Paints colors={CRAYONS} {color} onpick={(c) => (color = c)} onfetch={() => {}} />{/if}</Card>{/if}
+        <Card yours title="Dress 1" bind:rolled={() => job !== 'Pick' || rolled, (v) => { rolled = v; if (!v) job = 'Pick' }}><div class="cloths">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div><Button onclick={() => {}}>Separate</Button></Card>
         <Button pressed={left} onclick={() => (left = !left)}>I draw with my left hand</Button></div>
     </div>
   </header>

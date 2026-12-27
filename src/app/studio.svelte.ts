@@ -60,6 +60,8 @@ export class Studio {
   private wish = $state<Job>('draw')
   /** Off the page there is only cloth to mark. */
   job = $derived<Job>(this.mode === 'page' ? this.wish : 'paint')
+  /** what to go back to after the eyedropper */
+  brush = $state<'pen' | 'crayon'>('crayon')
   get tool() { return this.held }
   set tool(t) { if (t === 'pen' || t === 'crayon') this.brush = t; this.held = t }
   /** the garment the eyedropper was last on: what new cloth is made of, and what it joins */
@@ -112,7 +114,8 @@ export class Studio {
   source = $derived(this.picked && this.worn.find((w) => w.piece.id === this.picked!.piece))
   /** what the next mark becomes, in words */
   doing = $derived.by(() => {
-    if (this.parting || this.fitting || this.mode === 'walk' || this.tool === 'dropper') return ''
+    if (this.parting || this.fitting || this.mode === 'walk') return ''
+    if (this.tool === 'dropper') return 'Tap a colour to fetch it'
     if (this.tool === 'hand') return this.mode === 'page' ? 'Tap a garment to choose it' : 'Tap a garment to choose it, drag to turn'
     if (this.tool === 'scissors') return 'Cutting a garment into parts'
     if (this.job === 'draw') return this.joining && this.source && B.isFlat(this.source.piece, this.angle) ? `Drawing on paper: a new garment, or more of ${this.source.piece.name}` : 'Drawing on paper: a new garment'
@@ -143,7 +146,6 @@ export class Studio {
   private store: BookStore
   private rect: Rect = { x: 0, y: 0, w: 1, h: 1 }
   private stroke?: { s: Stroke; pointer: number; on?: { piece: string; side: Side; layer: 'ink' | 'paint' }; last: Pt; /** on hanging cloth, not on the page */ cloth: boolean }
-  private brush: 'pen' | 'crayon' = 'crayon' // what to go back to after the eyedropper
   private tap?: { id: number; x: number; y: number }
   /** a garment on its way off the page, in ink pixels */
   private towed?: { id: number; at: Pt; by: Pt }
@@ -298,7 +300,7 @@ export class Studio {
     const shoes = parts.filter((x) => what(x.outline) === 'shoes'), ink = sheet(); for (const x of shoes) ink.getContext('2d')!.drawImage(x.ink, 0, 0)
     for (const x of parts) if (!shoes.includes(x)) b = B.addPiece(b, p.id, this.newPiece(b, [x.outline], this.addInk(x.ink), pose, 0), this.fill([x.outline], x.ink))
     if (shoes.length) b = B.addPiece(b, p.id, this.newPiece(b, shoes.map((x) => x.outline), this.addInk(ink), pose, 0), this.fill(shoes.map((x) => x.outline), ink))
-    this.commit(b, p.id); void this.setMode('page'); this.wish = 'draw'; this.selected = this.worn.length === 1 ? this.worn[0].piece.id : undefined
+    this.commit(b, p.id); void this.setMode('page'); this.wish = 'draw'; this.tool = 'hand'; this.selected = this.worn.length === 1 ? this.worn[0].piece.id : undefined
     this.say('Is there more than one garment in this shape? Choose it, then Separate.', 8000)
   }
   private newPiece(b: B.Book, outlines: Pt[][], ink: string, pose = this.pose, angle = this.angle): B.Piece { const kind = this.kindOf(outlines[0], pose, angle); return { id: B.newId(), name: B.nameOf(b, kind), kind, outlines, ...(angle && { angle }), ...(pose && { pose }), ink: { front: ink } } }

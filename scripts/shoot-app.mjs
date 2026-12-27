@@ -9,12 +9,12 @@ await Promise.all((process.argv.slice(3).length ? process.argv.slice(3) : Object
   const shot = (k) => p.screenshot({ path: `${out}/${n}_${k}.png` }), log = (...a) => console.log(n, ((Date.now() - t0) / 1000).toFixed(1), ...a)
   p.on('pageerror', (e) => log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && log('console', m.text()))
   try {
-    await p.goto(process.env.URL ?? 'http://localhost:5199/'); await p.waitForFunction('window.studio?.croquis', null, { timeout: 25000 }); await shot('0open')
+    await p.goto(process.env.URL ?? 'http://localhost:5199/?empty'); await p.waitForFunction('window.studio?.croquis', null, { timeout: 25000 }); await shot('0open')
     await p.getByRole('button', { name: 'New page' }).click()
     const r = await p.locator('.ink').boundingBox(), at = (x, y) => [r.x + ((x + 0.75) / 1.5) * r.width, r.y + (1 - (y + 0.12) / 2.25) * r.height]
     const draw = async (pts) => { await p.mouse.move(...at(...pts[0])); await p.mouse.down(); for (const q of pts) await p.mouse.move(...at(...q), { steps: 3 }); await p.mouse.up() }
     // a dress, half of it, with mirror on
-    await p.getByRole('button', { name: 'Colour and size' }).click(); await p.getByRole('button', { name: 'Draw both sides at once' }).click(); await p.getByRole('button', { name: 'Red' }).click(); await shot('1colour')
+    await p.getByRole('button', { name: 'Crayon: broad, grainy colour' }).click(); await p.getByRole('button', { name: 'Draw both sides at once' }).click(); await p.getByRole('button', { name: 'Red' }).click(); await shot('1colour')
     await p.keyboard.press('p')
     await draw([[0, 1.526], [0.06, 1.57], [0.1, 1.69], [0.15, 1.668], [0.15, 1.548], [0.17, 1.45], [0.125, 1.264], [0.2, 1.036], [0.3, 0.654], [0.34, 0.491], [0.2, 0.458], [0, 0.436]])
     await p.keyboard.press('c')
