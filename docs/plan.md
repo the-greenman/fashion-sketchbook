@@ -35,6 +35,23 @@ The sketchbook is built around the guide's four places (sketch, tracing, pattern
 
 ## Notes
 
+### Finding your way
+
+Mocked up in the style guide (*Finding your way*, rules I39 to I42, part P25), and waiting for review. Nothing of it is in the sketchbook except the way on and the piles.
+
+- **Where you are.** The tag names the sheet and the line it came down: Outfit 2 › Dress 1 › Pattern.
+- **Back.** A paper label at the foot of the sheet, on the left, that names the sheet you had before. It retraces your steps, and in a notebook just opened it leads up the line.
+- **What could come next.** Empty outlines in the piles for a tracing, a pattern and the figure that are not there so far.
+
+What building it takes, once agreed:
+
+1. A trail of where you were (place, sheet, garment, try, side, tool), as a small tested part of the core. `go`, `turn`, `open` and `toPattern` in `table.svelte.ts` all move through it, and `back` pops it.
+2. Undo steps kept for each sheet. They are forgotten on every move now, which breaks "moving loses nothing".
+3. The line in the tag, the outlines in the piles (a tap takes the next step, or says what comes first), and the label at the foot.
+4. The walk-through check learns Back, and the phone layout needs room at the foot for two labels.
+
+Open: whether Back should follow your steps (as mocked) or always lead up the line. Whether many outfits need a contents page of their own. Whether the line in the tag should be pressable.
+
 ### Parts drawn on a sheet of their own
 
 A posed sketch shows a sleeve, but cannot be measured for one: the arm is bent, and half of it is hidden. So the sleeve is drawn again, where it can be: on a sheet of its own in the pattern, with the dummy's arm held straight out and the sheet showing just the arm. What is drawn there is how long the sleeve is and how wide along its length, which is exactly what the cutter needs (`Sleeve.end` and `Sleeve.half` in `core/sleeve.ts`), so nothing has to be guessed from a pose.

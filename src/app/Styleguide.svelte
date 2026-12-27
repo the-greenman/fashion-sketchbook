@@ -2,12 +2,15 @@
   import { CLOTHS, PLAIN } from '../core/cloth.ts'
   import { cutting } from '../stage/ink.ts'
   import Button from '../ui/Button.svelte'
-  import { PLACES, FLOW, HANDS, PARTS, SOURCES, STATES, STYLE, WHO, type State } from './guide.ts'
+  import { PLACES, FLOW, HANDS, PARTS, SOURCES, STATES, STYLE, WAYS, WHO, type State } from './guide.ts'
   import Parts from './Parts.svelte'
   import Practice from './Practice.svelte'
   import { Review } from './review.svelte.ts'
   import RuleList from './RuleList.svelte'
+  import Way from './Way.svelte'
   /** The style and interaction guide: the real components with the real tokens, and every rule numbered. A change of look or of behaviour starts here. */
+  /** the rules about getting about, shown with their mock-up */
+  const NAV = ['I11', 'I38', 'I39', 'I40', 'I41', 'I42']
   const RULES = [...STYLE, ...HANDS, ...FLOW], IDS = [...RULES, ...PARTS].map((r) => r.id)
   const TOKENS = [['--mat', 'Worktop'], ['--paper', 'Page, day and night'], ['--card', 'Slips and labels'], ['--cloth', 'Tool roll'], ['--tab', 'Tabs'], ['--ink', 'Words, main action'], ['--soft', 'Quieter words'], ['--guide', 'The figure’s pencil line'], ['--pin', 'The pin']]
   const review = new Review(), marked = $derived(IDS.filter((id) => review.marks[id]).length)
@@ -25,7 +28,7 @@
     <table class="places"><caption>Four places on two tables</caption><tbody>{#each PLACES as p (p.id)}<tr><th scope="row">{p.name}</th><td>{p.is}</td></tr>{/each}</tbody></table>
   </header>
 
-  <nav class="sheet" aria-label="In this guide"><a href="#look">Look</a><a href="#parts">Parts</a><a href="#hands">Pen and fingers</a><a href="#flow">From a sketch to a garment</a><a href="#from">Research</a></nav>
+  <nav class="sheet" aria-label="In this guide"><a href="#look">Look</a><a href="#parts">Parts</a><a href="#hands">Pen and fingers</a><a href="#way">Finding your way</a><a href="#flow">From a sketch to a garment</a><a href="#from">Research</a></nav>
 
   <section class="sheet" id="look">
     <h2>Look</h2>
@@ -51,10 +54,21 @@
     <div class="scroll" role="region" aria-label="Who does what" tabindex="0"><table><thead><tr><th>To</th><th>Pen</th><th>Finger</th><th>Mouse</th><th>Keys</th></tr></thead><tbody>{#each WHO as w (w.what)}<tr><th scope="row">{w.what}</th><td>{w.pen}</td><td>{w.finger}</td><td>{w.mouse}</td><td>{w.keys}</td></tr>{/each}</tbody></table></div>
   </section>
 
+  <section class="sheet" id="way">
+    <h2>Finding your way</h2>
+    <p>You always know where you are, how you came, and what could come next. Three things say where you are: the table, the tag at the head of the sheet, and the pin in the piles. Three things move you: the way on, the way back, and a tap on a sheet. Everything else opens where it is and takes you nowhere.</p>
+    <Way />
+    <p class="small">A mock-up to try the rules below. The sketchbook has the way on and the piles. The way back, the line in the tag and the empty outlines are designed here first.</p>
+    <RuleList rules={FLOW.filter((r) => NAV.includes(r.id))} {review} />
+    <h3>Every way between the places</h3>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="scroll" role="region" aria-label="Every way between the places" tabindex="0"><table><thead><tr><th>From</th><th>The tag says</th><th>Way on</th><th>Way back, in a notebook just opened</th><th>A tap reaches</th><th>Opens here</th></tr></thead><tbody>{#each WAYS as w (w.from)}<tr><th scope="row">{w.from}</th><td>{w.tag}</td><td>{w.on}</td><td>{w.back}</td><td>{w.jump}</td><td>{w.opens}</td></tr>{/each}</tbody></table></div>
+  </section>
+
   <section class="sheet" id="flow">
     <h2>From a sketch to a garment</h2>
     <p class="small">The sketchbook is laid out by these rules.</p>
-    <RuleList rules={FLOW} {review} />
+    <RuleList rules={FLOW.filter((r) => !NAV.includes(r.id))} {review} />
   </section>
 
   <section class="sheet" id="from">
