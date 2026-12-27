@@ -215,23 +215,24 @@ function strideFor(outline: Pt[], fig: Figure) {
   return xs.length ? Math.min(0.75, Math.max(0.25, (Math.max(...xs) - Math.min(...xs) - 0.16) / 0.75)) : 1
 }
 
+export const LEGS = [['thigh_l', 'calf_l'], ['calf_l', 'foot_l'], ['thigh_r', 'calf_r'], ['calf_r', 'foot_r']], ARMS = [['upperarm_l', 'lowerarm_l'], ['lowerarm_l', 'hand_l'], ['upperarm_r', 'lowerarm_r'], ['lowerarm_r', 'hand_r']]
 /**
- * How many times do the leg bones run through the cloth? Anything above zero is a leg sticking out of a skirt.
- * `bones` are the live matrices, `positions` the live cloth.
+ * How many times do the leg bones run through the cloth? Anything above zero is a leg sticking out of a skirt, or with `ARMS` an arm out of its sleeve.
+ * `bones` are the live matrices, `positions` the live cloth. `to` is the share of each bone that counts, from its joint: a wrist is thinner than cloth is fine, and may show at the edge of a cuff.
  */
-export function pierced(g: Pick<GarmentMesh, 'front' | 'back'>, positions: Float32Array, fig: Figure, bones: Float32Array) {
+export function pierced(g: Pick<GarmentMesh, 'front' | 'back'>, positions: Float32Array, fig: Figure, bones: Float32Array, limbs = LEGS, to = 1) {
   const at = (n: string) => { const o = fig.bones.findIndex((b) => b.name === n) * 16 + 12; return [bones[o], bones[o + 1], bones[o + 2]] }
   const sub = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
   let n = 0
-  for (const [p, q] of [['thigh_l', 'calf_l'], ['calf_l', 'foot_l'], ['thigh_r', 'calf_r'], ['calf_r', 'foot_r']]) {
+  for (const [p, q] of limbs) {
     const o = at(p), e = sub(at(q), o)
     for (const l of [g.front, g.back]) for (let t = 0; t < l.length; t += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => [positions[l[t + k] * 3], positions[l[t + k] * 3 + 1], positions[l[t + k] * 3 + 2]])
       const e1 = sub(b, a), e2 = sub(c, a), h = cross(e, e2), d = dot(e1, h)
       if (Math.abs(d) < 1e-10) continue
       const s = sub(o, a), u = dot(s, h) / d, w = cross(s, e1), v = dot(e, w) / d, r = dot(e2, w) / d
-      if (u >= 0 && v >= 0 && u + v <= 1 && r >= 0 && r <= 1) n++
+      if (u >= 0 && v >= 0 && u + v <= 1 && r >= 0 && r <= to) n++
     }
   }
   return n

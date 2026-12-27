@@ -7,14 +7,15 @@ import { KINDS, kindName, rank, type Kind } from './kind.ts'
  * `I` is whatever holds a sheet's pixels: a canvas while the notebook is open, an id once it is written down.
  * A book is never changed, only replaced, so an earlier book is an undo step and two books can share what did not change.
  */
-export const VERSION = 5
+/** Version 6 added what was said about sleeves. A notebook from version 5 opens as it is. */
+export const VERSION = 6, OLDEST = 5
 export type Side = 'front' | 'back'
 /** A sheet of paper with a whole outfit sketched on it. */
 export interface Sheet<I> { id: string; name: string; ink: I; /** the pen's lines alone: they part one garment from the next */ lines: I }
 /** One try at a garment, on its own sheet of tracing paper. */
 export interface Try<I> { id: string; n: number; edge: Edge; ink: Record<Side, I> }
 /** A pattern: its own edge, which can be refined, and the try it was cut from. */
-export interface Cut { kind: Kind; edge: Edge; /** id of the try */ from: string; /** that try's edge when it was cut: the same object while the try has not changed since */ of: Edge }
+export interface Cut { kind: Kind; edge: Edge; /** id of the try */ from: string; /** that try's edge when it was cut: the same object while the try has not changed since */ of: Edge; /** what was said about sleeves. Nothing said: cloth drawn down an arm is a sleeve. */ sleeves?: boolean }
 /** A garment belongs to the outfit sketch it was traced from. What it is made of is kept apart from its shape. */
 export interface Garment<I> { id: string; name: string; kind: Kind; sheet: string; tries: Try<I>[]; made: Made; cut?: Cut; /** the pattern before this one */ was?: Cut; worn: boolean; /** from the skin out, within its outfit */ layer: number }
 export interface Book<I> { sheets: Sheet<I>[]; garments: Garment<I>[] }
@@ -22,7 +23,7 @@ export interface Book<I> { sheets: Sheet<I>[]; garments: Garment<I>[] }
 // --- what is written down
 /** Both sides alike is said in words, since two equal halves could also have been drawn that way. */
 export interface SavedEdge { right: Half; left: Half | null; back: Edge['back'] }
-export interface SavedCut { kind: Kind; edge: SavedEdge; from: string; /** the try has not changed since */ fresh: boolean }
+export interface SavedCut { kind: Kind; edge: SavedEdge; from: string; /** the try has not changed since */ fresh: boolean; sleeves?: boolean }
 export interface SavedGarment extends Omit<Garment<string>, 'tries' | 'cut' | 'was'> { tries: (Omit<Try<string>, 'edge'> & { edge: SavedEdge })[]; cut?: SavedCut; was?: SavedCut }
 export interface SavedBook { version: typeof VERSION; sheets: Sheet<string>[]; garments: SavedGarment[] }
 
@@ -30,7 +31,7 @@ const packEdge = (e: Edge): SavedEdge => ({ right: e.right, left: e.left === e.r
 const openEdge = (s: SavedEdge): Edge => ({ right: s.right, left: s.left ?? s.right, back: s.back ?? {} })
 /** Write a book down. `inkId` says under which id a sheet's pixels are kept. */
 export async function saved<I>(b: Book<I>, inkId: (ink: I) => Promise<string>): Promise<SavedBook> {
-  const cut = (g: Garment<I>, c?: Cut): SavedCut | undefined => c && { kind: c.kind, edge: packEdge(c.edge), from: c.from, fresh: g.tries.some((t) => t.id === c.from && t.edge === c.of) }
+  const cut = (g: Garment<I>, c?: Cut): SavedCut | undefined => c && { kind: c.kind, edge: packEdge(c.edge), from: c.from, fresh: g.tries.some((t) => t.id === c.from && t.edge === c.of), sleeves: c.sleeves }
   return {
     version: VERSION,
     sheets: await Promise.all(b.sheets.map(async (s) => ({ ...s, ink: await inkId(s.ink), lines: await inkId(s.lines) }))),
@@ -45,14 +46,14 @@ export async function opened<I>(json: unknown, ink: (id: string) => Promise<I>):
   const j = json as Partial<SavedBook> | undefined, kinds = KINDS.map((k) => k.id as Kind)
   if (!j || typeof j !== 'object' || typeof j.version !== 'number') throw new Error('This is not a notebook.')
   if (j.version > VERSION) throw new Error('This notebook was saved by a newer sketchbook.')
-  if (j.version < VERSION) return undefined
+  if (j.version < OLDEST) return undefined
   if (!Array.isArray(j.sheets) || !Array.isArray(j.garments)) throw new Error('This notebook is damaged.')
   const half = (h: Half | null | undefined) => !!h && Array.isArray(h.pins) && h.pins.length > 2 && Array.isArray(h.runs) && h.runs.length === h.pins.length - 1
   const good = (g: SavedGarment) => kinds.includes(g.kind) && j.sheets!.some((s) => s.id === g.sheet) && Array.isArray(g.tries) && g.tries.length > 0 && [...g.tries.map((t) => t.edge), g.cut?.edge, g.was?.edge].every((e) => !e || (half(e.right) && (e.left === null || half(e.left))))
   const sheets = await Promise.all(j.sheets.map(async (s) => ({ ...s, ink: await ink(s.ink), lines: await ink(s.lines) })))
   const garments = await Promise.all(j.garments.filter(good).map(async (g): Promise<Garment<I>> => {
     const tries = await Promise.all(g.tries.map(async (t) => ({ ...t, edge: openEdge(t.edge), ink: { front: await ink(t.ink.front), back: await ink(t.ink.back) } })))
-    const cut = (c?: SavedCut): Cut | undefined => { if (!c) return; const edge = openEdge(c.edge), t = tries.find((x) => x.id === c.from); return { kind: c.kind, edge, from: c.from, of: (c.fresh && t?.edge) || edge } }
+    const cut = (c?: SavedCut): Cut | undefined => { if (!c) return; const edge = openEdge(c.edge), t = tries.find((x) => x.id === c.from); return { kind: c.kind, edge, from: c.from, of: (c.fresh && t?.edge) || edge, ...(typeof c.sleeves === 'boolean' ? { sleeves: c.sleeves } : {}) } }
     return { ...g, tries, cut: cut(g.cut), was: cut(g.was) }
   }))
   return { sheets, garments }
@@ -82,7 +83,7 @@ export function addTry<I>(b: Book<I>, garment: string, over: string, front: I, b
   return { id, book: edit(b, garment, { tries: [...g.tries, { id, n: g.tries.length + 1, edge: g.tries.find((t) => t.id === over)!.edge, ink: { front, back } }] }) }
 }
 /** The pattern, cut from a try. Cloth, dye and print come along, and the pattern before it is kept. */
-export function cutPattern<I>(b: Book<I>, garment: string, from: string): Book<I> { const g = b.garments.find((x) => x.id === garment)!, t = g.tries.find((x) => x.id === from)!; return edit(b, garment, { cut: { kind: g.kind, edge: t.edge, from, of: t.edge }, was: g.cut, worn: true }) }
+export function cutPattern<I>(b: Book<I>, garment: string, from: string): Book<I> { const g = b.garments.find((x) => x.id === garment)!, t = g.tries.find((x) => x.id === from)!; return edit(b, garment, { cut: { kind: g.kind, edge: t.edge, from, of: t.edge, sleeves: g.cut?.sleeves }, was: g.cut, worn: true }) }
 /** the pattern was cut from this try as it is now */
 export const fresh = <I>(g: Garment<I>, t: Try<I>) => !!g.cut && g.cut.from === t.id && g.cut.of === t.edge
 /** Back to the pattern before this one, which becomes the one before. */

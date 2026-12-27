@@ -1,15 +1,17 @@
-import { area, dist, inside, resample, smooth, type Pt } from './geom.ts'
+import { dist, even, inside, length, resample, smooth, type Pt } from './geom.ts'
 import { toUV, type Figure, type V3 } from './figure.ts'
-import { hasSleeves, type GarmentMesh } from './garment.ts'
+import type { GarmentMesh } from './garment.ts'
 import type { Kind } from './kind.ts'
 import { along, type Mould, type Ring } from './mould.ts'
 import { evenCut, lerp, outlinesOf, sew, threads, trim, type Panel, type Run, type Sewn } from './sew.ts'
+import { sleevePanel, sleevesOf, type Sleeve, type Stitches } from './sleeve.ts'
 import block from './block.json'
 
 /**
  * From a drawing to a garment cut from a pattern. The drawing says where the neck, straps and hem are and how full it is;
  * a real bodice block says how cloth has to be shaped to fit this body. Panels are cut flat and sewn, so every thread is
- * as long as it was on the table, and the wobble of a pencil line never gets into the cloth.
+ * as long as it was on the table, and the wobble of a pencil line never gets into the cloth. Cloth drawn down an arm becomes a
+ * sleeve set into the block's armhole: see `sleeve.ts`.
  */
 const CUT: readonly Kind[] = ['dress', 'top', 'skirt']
 /** Why a garment is sewn along its drawn edge and not from a pattern; nothing if it can have one. */
@@ -18,18 +20,14 @@ export function noPattern(p: { kind: Kind; outlines: Pt[][]; angle?: number; edg
   if (p.angle) return 'Only a drawing seen from the front can become a pattern so far.'
   if (p.outlines.length > 1) return 'Only a garment drawn in one piece can become a pattern so far.'
   if (p.edges?.length) return 'Its seams were changed by hand, so it keeps them.'
-  if (p.kind !== 'skirt' && !p.bare && hasSleeves(resample(p.outlines[0], 0.015), fig)) return 'There is no pattern for sleeves yet.'
 }
 interface Look { fullness: number; ease: number; spacing: number }
 export const FULL = 1.4
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), step = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
-/** n+1 points evenly along an open line */
-function even(l: Pt[], n: number): Pt[] { const at = [0]; for (let i = 1; i < l.length; i++) at.push(at[i - 1] + dist(l[i - 1], l[i])); const L = at.at(-1)!; return Array.from({ length: n + 1 }, (_, k) => { const d = (k / n) * L; let i = 0; while (i < l.length - 2 && at[i + 1] < d) i++; const t = (d - at[i]) / (at[i + 1] - at[i] || 1); return [lerp(l[i][0], l[i + 1][0], t), lerp(l[i][1], l[i + 1][1], t)] as Pt }) }
-const length = (l: Pt[]) => l.slice(1).reduce((s, p, i) => s + dist(p, l[i]), 0)
 
 
-/** The drawing, read as a dressmaker would: how full, where it ends, what shape the neck is. `waistY` is where the skirt hangs from. */
-function read(outline: Pt[], m: Mould, waistY: number, armpits = waistY) {
+/** The drawing, read as a dressmaker would: how full, where it ends, what shape the neck is. `waistY` is where the skirt hangs from. `sleeved` are the sides, x positive first, that have a sleeve, and the height above which its line is kept. */
+function read(outline: Pt[], m: Mould, waistY: number, armpits = waistY, sleeved: { on: boolean[]; shelf: number } = { on: [false, false], shelf: 0 }) {
   const o = smooth(resample(outline, 0.006), 10), rows = Array.from({ length: 200 }, (_, i) => i / 100), half = (y: number) => m.ring(Math.max(0.03, y)).p.reduce((s, p) => Math.max(s, p[0]), 0)
   const bottom = Math.min(...o.map((p) => p[1])), edge = (y: number, s: 1 | -1) => { let e = 0; for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length]; if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) e = Math.max(e, s * lerp(a[0], b[0], (y - a[1]) / (b[1] - a[1]))) } return e }
   // how far the skirt stands off the body on each side, as one easy curve
@@ -45,7 +43,9 @@ function read(outline: Pt[], m: Mould, waistY: number, armpits = waistY) {
   const envelope = (x: number) => { let y = -9; for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) y = Math.max(y, lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0]))) } return y }
   let straps = 0; const peak = Math.max(...o.filter((p) => Math.abs(p[0]) < 0.04).map((p) => p[1])), neck = (x: number) => { let y = 9; for (let q = 0; q <= Math.abs(x); q += 0.01) y = Math.min(y, envelope(Math.sign(x) * q)); return y }, near = (x: number, y: number, by: number) => { const a = Math.abs(x); return a > 0.04 && a < 0.16 && y > over(a) - by - (neck(x) < y - 0.1 ? 0.02 : 0) && (peak > 1.73 || neck(x) < y - 0.05) }
   const strapped = [1, -1].map((s) => o.some(([x, y]) => x * s > 0 && near(x, y, 0.055))) // a strap may be drawn as a point that only just reaches the shoulder
-  const upper = smooth(o, 20).map(([x, y], i): Pt => { if (strapped[x > 0 ? 0 : 1] && (near(x, y, 0.052) || near(o[i][0], o[i][1], 0.102))) { straps++; return [x, y + 0.3] } return [x, y] })
+  // where there is a sleeve the drawing cuts the neck and nothing else: outwards from its highest point the cloth goes over the shoulder to the sleeve head
+  const neckAt = [1, -1].map((s) => o.reduce((a, b) => (b[0] * s > 0.02 && b[0] * s < 0.17 && b[1] > a[1] ? b : a), [0, -9] as Pt)[0])
+  const upper = smooth(o, 20).map(([x, y], i): Pt => { if (sleeved.on[x > 0 ? 0 : 1] && Math.abs(x) > Math.abs(neckAt[x > 0 ? 0 : 1]) - 0.004 && y > sleeved.shelf + 0.06) { straps++; return [x, y + 0.3] } if (strapped[x > 0 ? 0 : 1] && (near(x, y, 0.052) || near(o[i][0], o[i][1], 0.102))) { straps++; return [x, y + 0.3] } return [x, y] })
   const pit = ([1, -1] as const).map((s) => { let y = armpits + 0.08; while (y < 1.6 && edge(y, s) > half(y) - 0.048) y += 0.005; return Math.max(1.5, y) })
   const sd = (p: Pt) => { let d = 9; for (let i = 0; i < upper.length; i++) { const a = upper[i], b = upper[(i + 1) % upper.length], ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1)); d = Math.min(d, Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t)) } return inside(upper, ...p) ? d : -d }
   const top = (x: number, y: number, back: boolean) => { const s = x > 0 ? 0 : 1; return Math.max(Math.min(pit[s] - y, Math.abs(x) - Math.max(0.048, Math.min(edge(y, s ? -1 : 1), half(y)) - 0.032)), sd([x, back && straps ? y - 0.1 * clamp(1 - Math.abs(x) / 0.096) : y])) }
@@ -55,16 +55,16 @@ function read(outline: Pt[], m: Mould, waistY: number, armpits = waistY) {
 type Drawing = ReturnType<typeof read>
 
 type Named<T> = Record<keyof T, Pt>
-/** The bodice block for this body, front and back, each cut on the fold. `waist` counts the stitches from the middle front round to the middle back, between darts and sides. */
-function bodice(m: Mould, h: number, off: number): { panels: Panel[]; waist: number[] } {
+/** The bodice block for this body, front and back, each cut on the fold. `waist` counts the stitches from the middle front round to the middle back, between darts and sides. The armholes on the sides in `arms` are sewn, not left open; `armhole` says to what. */
+function bodice(m: Mould, h: number, off: number, arms: number[] = []): { panels: Panel[]; waist: number[]; armhole: (s: 1 | -1) => { front: Stitches; back: Stitches } } {
   const { waistY, hpsY } = block, f = block.front.runs as Pt[][], b = structuredClone(block.back.runs) as Pt[][], fp = block.front.at as unknown as Named<typeof block.front.at>, bp = block.back.at as unknown as Named<typeof block.back.at>; b[1][0][0] = 0
   // front: waist1 dart dart waist2 sideLow bust bust sideHigh arm arm shoulder neck fold | back: fold waist1 dart dart waist2 side arm arm shoulder neck
   const n = (l: Pt[], k = h) => Math.max(1, Math.round(length(l) / k)), c = { w1: n(f[0]), wd: n(f[1]), w2: n(f[3]), low: n(f[4]), bust: n(f[5]), high: n(f[7]), sh: n(f[10]), bw1: n(b[1]), bd: n(b[2]), bw2: n(b[4]), arm1: n(f[8], h * 0.6), arm2: n(f[9], h * 0.6), neck: n(f[11], h * 0.6), b1: n(b[6], h * 0.6), b2: n(b[7], h * 0.6), bn: n(b[9], h * 0.6) }
   const half = c.w1 + c.w2 + c.bw2 + c.bw1, all = half * 2, mir = (l: Pt[]) => l.map(([x, y]): Pt => [-x, y]), bs = even(b[5], 200), k = Math.round((200 * length(f[4])) / (length(f[4]) + length(f[7])))
   const run = (l: Pt[], n: number, id?: (i: number) => string): Run => ({ pts: even(l, n), ids: id && Array.from({ length: n + 1 }, (_, i) => id(i)) })
-  const w = (s: number, i: number) => 'waist' + (((s * i) % all) + all) % all
-  const FR = (s: 1 | -1): Run[] => [run(f[0], c.w1, (i) => w(s, i)), run(f[1], c.wd, (i) => `dw${s}.${i}`), run(f[2], c.wd, (i) => `dw${s}.${c.wd - i}`), run(f[3], c.w2, (i) => w(s, c.w1 + i)), run(f[4], c.low, (i) => `side${s}.${i}`), run(f[5], c.bust, (i) => `db${s}.${i}`), run(f[6], c.bust, (i) => `db${s}.${c.bust - i}`), run(f[7], c.high, (i) => `side${s}.${c.low + i}`), run(f[8], c.arm1), run(f[9], c.arm2), run(f[10], c.sh, (i) => `sh${s}.${i}`), run(f[11], c.neck)]
-  const BR = (s: 1 | -1): Run[] => [run(b[1], c.bw1, (i) => w(s, half - i)), run(b[2], c.bd, (i) => `dv${s}.${i}`), run(b[3], c.bd, (i) => `dv${s}.${c.bd - i}`), run(b[4], c.bw2, (i) => w(s, half - c.bw1 - i)), run(bs.slice(0, k + 1), c.low, (i) => `side${s}.${i}`), run(bs.slice(k), c.high, (i) => `side${s}.${c.low + i}`), run(b[6], c.b1), run(b[7], c.b2), run(b[8], c.sh, (i) => `sh${s}.${i}`), run(b[9], c.bn)]
+  const w = (s: number, i: number) => 'waist' + (((s * i) % all) + all) % all, hole = (s: number, n: string, from = 0) => (arms.includes(s) ? (i: number) => `${n}${s}.${from + i}` : undefined)
+  const FR = (s: 1 | -1): Run[] => [run(f[0], c.w1, (i) => w(s, i)), run(f[1], c.wd, (i) => `dw${s}.${i}`), run(f[2], c.wd, (i) => `dw${s}.${c.wd - i}`), run(f[3], c.w2, (i) => w(s, c.w1 + i)), run(f[4], c.low, (i) => `side${s}.${i}`), run(f[5], c.bust, (i) => `db${s}.${i}`), run(f[6], c.bust, (i) => `db${s}.${c.bust - i}`), run(f[7], c.high, (i) => `side${s}.${c.low + i}`), run(f[8], c.arm1, hole(s, 'af')), run(f[9], c.arm2, hole(s, 'af', c.arm1)), run(f[10], c.sh, (i) => `sh${s}.${i}`), run(f[11], c.neck)]
+  const BR = (s: 1 | -1): Run[] => [run(b[1], c.bw1, (i) => w(s, half - i)), run(b[2], c.bd, (i) => `dv${s}.${i}`), run(b[3], c.bd, (i) => `dv${s}.${c.bd - i}`), run(b[4], c.bw2, (i) => w(s, half - c.bw1 - i)), run(bs.slice(0, k + 1), c.low, (i) => `side${s}.${i}`), run(bs.slice(k), c.high, (i) => `side${s}.${c.low + i}`), run(b[6], c.b1, hole(s, 'ab')), run(b[7], c.b2, hole(s, 'ab', c.b1)), run(b[8], c.sh, (i) => `sh${s}.${i}`), run(b[9], c.bn)]
   const whole = (r: (s: 1 | -1) => Run[]): Run[] => [...r(1), ...r(-1).toReversed().map((x) => ({ pts: mir(x.pts).toReversed(), ids: x.ids?.toReversed() }))]
   // --- where a flat point goes on the body: shut the darts, then go round by share of the width and down by share of the length
   const T = (fp.bustDartTip), top = (fp.bustDartTop), bot = (fp.bustDartBottom), open = dist(top, bot), wt = (fp.waistDartTip), wl = (fp.waistDartLeft), wr = (fp.waistDartRight), arm = (fp.armhole), sideHem = (fp.sideHem)
@@ -79,8 +79,8 @@ function bodice(m: Mould, h: number, off: number): { panels: Panel[]; waist: num
     let z = NaN, yy = Y; for (; yy > 1.4 && Number.isNaN(z); yy -= 0.006) z = front ? m.shoulder.front(x, yy) : m.shoulder.back(x, yy); const flat: V3 = [x, Y, (Number.isNaN(z) ? 0 : z) + (front ? 0.018 + off : -0.018 - off)]
     return [lerp(q[0], flat[0], k) * s, Y, lerp(q[1], flat[2], k)]
   }
-  const waist = [c.w1, c.w2, c.bw2, c.bw1]
-  return { waist: [c.w1, c.w2, c.bw2, c.bw1], panels: [{ name: 'Front', side: 'front', runs: whole(FR), place: put(true) }, { name: 'Back', side: 'back', turned: true, runs: whole(BR), place: put(false) }] }
+  const stitches = (s: 1 | -1, front: boolean): Stitches => { const pts = front ? [...even(f[8], c.arm1), ...even(f[9], c.arm2).slice(1)] : [...even(b[6], c.b1), ...even(b[7], c.b2).slice(1)], far = [0]; for (let i = 1; i < pts.length; i++) far.push(far[i - 1] + dist(pts[i - 1], pts[i])); return { ids: pts.map((_, i) => `${front ? 'af' : 'ab'}${s}.${i}`), far, at: pts.map(([x, y]) => put(front)([x * s, y])) } }
+  return { waist: [c.w1, c.w2, c.bw2, c.bw1], armhole: (s) => ({ front: stitches(s, true), back: stitches(s, false) }), panels: [{ name: 'Front', side: 'front', runs: whole(FR), place: put(true) }, { name: 'Back', side: 'back', turned: true, runs: whole(BR), place: put(false) }] }
 }
 
 /** Gores: narrow panels from the waist down, each as wide at every height as its share of the shape that was drawn. */
@@ -105,30 +105,38 @@ function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look
   })
 }
 
-/** Cut and sewn, standing round the body and ready to hang. `layer` counts garments from the skin out. */
-export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined } = {}): GarmentMesh {
-  const { waistY } = block, off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }, top = bodice(m, spacing * 0.9, off), upper = kind === 'skirt' ? [] : top.panels, n = upper.length
-  const from = n ? waistY : clamp(bandOf(outline), 0.75, waistY + 0.08), d = read(outline, m, from, waistY), e = behind ? read(behind, m, from, waistY) : d, full = !n || d.bottom < waistY - 0.06 // shortcut: a top that ends at the waist is cut straight across
-  let s = sew([...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, from, look) : [])], spacing); const P = s.pos
-  s = trim(s, (v, p) => { const x = P[v * 3], y = P[v * 3 + 1]; return p < n && y > waistY + (full ? 0.03 : -1) ? Math.min(behind ? (s.panels[p].side === 'back' ? e : d).top(x, y, false) : d.top(x, y, s.panels[p].side === 'back'), full ? 9 : y - d.bottom) : y < from - 0.1 ? y - lerp(e.hem(x), d.hem(x), step(-0.12, 0.12, P[v * 3 + 2])) : 0.1 }, spacing)
+/** Cut and sewn, standing round the body and ready to hang. `layer` counts garments from the skin out. `sleeves` is what somebody said about them: without it, cloth drawn down an arm is a sleeve. */
+export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined } = {}): GarmentMesh {
+  const { waistY } = block, off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }
+  const worn = kind === 'skirt' || sleeves === false ? undefined : sleevesOf(outline, m, sleeves), arms = worn?.sleeves ?? [], sleeved = { on: [1, -1].map((s) => arms.some((a) => a.arm.s === s)), shelf: worn?.shelf ?? 0 }; if (arms.length) outline = worn!.body
+  const top = bodice(m, spacing * 0.9, off, arms.map((a) => a.arm.s)), upper = kind === 'skirt' ? [] : top.panels, n = upper.length
+  const from = n ? waistY : clamp(bandOf(outline), 0.75, waistY + 0.08), d = read(outline, m, from, waistY, sleeved), e = behind ? read(arms.length ? sleevesOf(behind, m, sleeves).body : behind, m, from, waistY, sleeved) : d, full = !n || d.bottom < waistY - 0.06 // shortcut: a top that ends at the waist is cut straight across
+  let s = sew([...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, from, look) : []), ...arms.map((a) => { const hole = top.armhole(a.arm.s); return sleevePanel(a, hole.front, hole.back, m, spacing, off) })], spacing); const P = s.pos
+  s = trim(s, (v, p) => { const x = P[v * 3], y = P[v * 3 + 1]; if (s.panels[p].arm) return 0.1; return p < n && y > waistY + (full ? 0.03 : -1) ? Math.min(behind ? (s.panels[p].side === 'back' ? e : d).top(x, y, false) : d.top(x, y, s.panels[p].side === 'back'), full ? 9 : y - d.bottom) : y < from - 0.1 ? y - lerp(e.hem(x), d.hem(x), step(-0.12, 0.12, P[v * 3 + 2])) : 0.1 }, spacing)
   evenCut(s, waistY + 0.03); if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) throw new Error('No pattern fits this drawing.')
-  return toMesh(s, m.fig, from, d, !n)
+  return toMesh(s, m.fig, from, d, !n, arms)
 }
 /** The height a skirt hangs from: its drawn top edge, near the middle. */
 function bandOf(outline: Pt[]) { const y = resample(outline, 0.01).filter((p) => Math.abs(p[0]) < 0.096).map((p) => p[1]), mid = (Math.max(...y) + Math.min(...y)) / 2, up = y.filter((v) => v > mid).sort((a, b) => a - b); return up[up.length >> 1] }
 
-/** Ready for the solver and the stage, in the shape both already know. */
-export function toMesh(s: Sewn, fig: Figure, from: number, d: Drawing, band: boolean): GarmentMesh {
+/** Ready for the solver and the stage, in the shape both already know. A sleeve rests on its arm as the bodice rests on the trunk. */
+export function toMesh(s: Sewn, fig: Figure, from: number, d: Drawing, band: boolean, arms: Sleeve[] = []): GarmentMesh {
   const n = s.pos.length / 3, side = [[], []] as number[][], grain = [[], []] as number[][], panel = [[], []] as number[][], once = new Map<number, number>(), P = fig.positions, V = P.length / 3; for (let t = 0; t < s.tri.length; t += 3) { const w = s.panels[s.panel[t / 3]].side === 'front' ? 0 : 1; side[w].push(s.tri[t], s.tri[t + 1], s.tri[t + 2]); grain[w].push(...s.flat[t], ...s.flat[t + 1], ...s.flat[t + 2]); panel[w].push(s.panel[t / 3]); for (let k = 0; k < 3; k++) { const a = s.tri[t + k], b = s.tri[t + ((k + 1) % 3)], q = Math.min(a, b) * n + Math.max(a, b); once.set(q, (once.get(q) ?? 0) + 1) } }
   const rim = new Uint8Array(n); for (const [k, c] of once) if (c === 1) rim[Math.floor(k / n)] = rim[k % n] = 1
   const skinIndex = new Uint16Array(n * 4), skinWeight = new Float32Array(n * 4), hold = new Float32Array(n).fill(Infinity), uvs = new Float32Array(n * 2), main = (v: number) => { let k = 0; for (let j = 1; j < 4; j++) if (fig.skinWeight[v * 4 + j] > fig.skinWeight[v * 4 + k]) k = j; return fig.bones[fig.skinIndex[v * 4 + k]] }, body: number[] = []
   for (let v = 0; v < V; v += 3) { const b = main(v); if (b.part === 'torso' || b.name.startsWith('clavicle')) body.push(v) }
-  const row = (i: number) => (Math.round(s.pos[i * 3 + 1] / 0.04) + 5) * 2 + (s.pos[i * 3] > 0 ? 1 : 0), wide = new Float32Array(200); for (let i = 0; i < n; i++) wide[row(i)] = Math.max(wide[row(i)], Math.abs(s.pos[i * 3])) // how far out the cloth goes, by height and side
+  // a point is on a sleeve if no piece of the trunk has it; the armhole seam belongs to the bodice
+  const trunk = new Uint8Array(n), limb = new Int8Array(n); s.tri.forEach((v, t) => { const a = s.panels[s.panel[(t / 3) | 0]].arm; if (a) limb[v] = a; else trunk[v] = 1 }); const sleeve = (i: number) => (trunk[i] ? undefined : arms.find((a) => a.arm.s === limb[i]))
+  const skin = arms.map((a) => { const l: number[] = []; for (let v = 0; v < V; v += 2) if (a.arm.bones.includes(fig.bones.indexOf(main(v)))) l.push(v); return l })
+  const nearest = (i: number, among: number[]) => { let best = 0, bd = Infinity; for (const v of among) { const d = (P[v * 3] - s.pos[i * 3]) ** 2 + (P[v * 3 + 1] - s.pos[i * 3 + 1]) ** 2 + (P[v * 3 + 2] - s.pos[i * 3 + 2]) ** 2; if (d < bd) { bd = d; best = v } } for (let k = 0; k < 4; k++) { skinIndex[i * 4 + k] = fig.skinIndex[best * 4 + k]; skinWeight[i * 4 + k] = fig.skinWeight[best * 4 + k] } return Math.sqrt(bd) }
+  const row = (i: number) => (Math.round(s.pos[i * 3 + 1] / 0.04) + 5) * 2 + (s.pos[i * 3] > 0 ? 1 : 0), wide = new Float32Array(200); for (let i = 0; i < n; i++) if (!sleeve(i)) wide[row(i)] = Math.max(wide[row(i)], Math.abs(s.pos[i * 3])) // how far out the cloth goes, by height and side
   const reach = (i: number) => { const r = row(i), t = s.pos[i * 3 + 1] / 0.04 + 5 - (r >> 1), q = r + (t < 0 ? -2 : 2); return lerp(wide[r], wide[q] || wide[r], Math.abs(t)) }
-  for (let i = 0; i < n; i++) { uvs.set(toUV(d.ink(s.pos[i * 3], s.pos[i * 3 + 1], reach(i))), i * 2); const y = s.pos[i * 3 + 1]; if (y < from - 0.03) continue
-    let best = 0, bd = Infinity; for (const v of body) { const d = (P[v * 3] - s.pos[i * 3]) ** 2 + (P[v * 3 + 1] - y) ** 2 + (P[v * 3 + 2] - s.pos[i * 3 + 2]) ** 2; if (d < bd) { bd = d; best = v } }
-    for (let k = 0; k < 4; k++) { skinIndex[i * 4 + k] = fig.skinIndex[best * 4 + k]; skinWeight[i * 4 + k] = fig.skinWeight[best * 4 + k] } hold[i] = band ? 0.012 : rim[i] ? 0.015 : 0.03 }
-  return { positions: new Float32Array(s.pos), uvs, front: new Uint32Array(side[0]), back: new Uint32Array(side[1]), hold, skinIndex, skinWeight, lines: [], sleeves: false, fitted: false, stride: stepOf(s.pos),
+  for (let i = 0; i < n; i++) { const a = sleeve(i), y = s.pos[i * 3 + 1]
+    // a loose sleeve has room to drop until its top lies on the arm
+    if (a) { uvs.set(toUV(a.ink(s.pos[i * 3], y)), i * 2); hold[i] = clamp(nearest(i, skin[arms.indexOf(a)]) * 1.3 + 0.015, 0.02, 0.12); continue }
+    uvs.set(toUV(d.ink(s.pos[i * 3], y, reach(i))), i * 2); if (y < from - 0.03) continue
+    nearest(i, body); hold[i] = band ? 0.012 : rim[i] ? 0.015 : 0.03 }
+  return { positions: new Float32Array(s.pos), uvs, front: new Uint32Array(side[0]), back: new Uint32Array(side[1]), hold, skinIndex, skinWeight, lines: [], sleeves: arms.length > 0, fitted: false, stride: stepOf(arms.length ? s.pos.filter((_, i) => !sleeve((i / 3) | 0)) : s.pos),
     pattern: { grain: new Float32Array(grain.flat()), panel: new Uint8Array(panel.flat()), seams: s.seams, rest: threads(s), panels: outlinesOf(s) } }
 }
 /** How wide the skirt is at the knee, or at its hem if that is higher, sets how long a step it leaves room for. Legs swing less the nearer the hip. */

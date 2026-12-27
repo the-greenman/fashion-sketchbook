@@ -213,9 +213,11 @@ export class Table {
   get worn() { return this.outfit.filter((g) => g.cut && (g.worn || (this.place === 'pattern' && g.id === this.garment))).sort((a, b) => a.layer - b.layer) }
   get off() { return this.outfit.filter((g) => g.cut && !g.worn) }
   private mesh(g: Garment, layer: number) {
-    const c = g.cut!, k = [g.id, layer, tag(c.edge), c.kind].join(); let m = this.meshes.get(k)
-    if (!m) { m = tailor(c.kind, frontOf(c.edge), this.mould, { layer, behind: Object.keys(c.edge.back).length ? backOf(c.edge) : undefined }); this.meshes.set(k, m) } return m
+    const c = g.cut!, k = [g.id, layer, tag(c.edge), c.kind, c.sleeves].join(); let m = this.meshes.get(k)
+    if (!m) { m = tailor(c.kind, frontOf(c.edge), this.mould, { layer, behind: Object.keys(c.edge.back).length ? backOf(c.edge) : undefined, sleeves: c.sleeves }); this.meshes.set(k, m) } return m
   }
+  /** Say whether the pattern has sleeves, or leave it to the drawing. */
+  sleeved(v?: boolean) { const g = this.now!, cut = { ...g.cut!, sleeves: v }; try { this.mesh({ ...g, cut }, 0) } catch { return this.say('No pattern fits that.') } this.change(B.edit(this.book, g.id, { cut }), () => void this.sew()); void this.sew() }
   dress(m: Partial<Made>) { const g = this.now!; this.change(B.edit(this.book, g.id, { made: { ...g.made, ...m } }), () => void this.sew()); void this.sew(!!m.cloth) }
   wear(g: Garment, on: boolean) { this.change(B.edit(this.book, g.id, { worn: on }), () => void this.sew()); if (!on && this.garment === g.id && this.place === 'figure') this.garment = ''; void this.sew() }
   /** The order of what is worn, counted from the outermost. */

@@ -5,7 +5,7 @@ import type { V3 } from './figure.ts'
 
 /** A flat piece of cloth. Its edge is a chain of runs, counter-clockwise. Points anywhere that carry the same id are sewn together. */
 export interface Run { pts: Pt[]; ids?: string[] }
-export interface Panel { name: string; side: 'front' | 'back'; /** its right side faces the other way when it is put on */ turned?: true; runs: Run[]; /** where a flat point goes on the body */ place: (p: Pt) => V3 }
+export interface Panel { name: string; side: 'front' | 'back'; /** its right side faces the other way when it is put on */ turned?: true; /** it goes round this arm, not the trunk: 1 where x is positive */ arm?: 1 | -1; runs: Run[]; /** where a flat point goes on the body */ place: (p: Pt) => V3 }
 /** The sewn garment, and the flat panel every thread of it was cut from. */
 export interface Sewn { pos: number[]; tri: number[]; /** flat place of each corner of each triangle */ flat: Pt[]; panel: number[]; panels: Panel[]; seams: [number, number][] }
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -51,14 +51,14 @@ export function trim(s: Sewn, f: (v: number, panel: number) => number, h: number
   for (const [a, b] of seams) if (to.has(a) && to.has(b)) r.seams.push([to.get(a)!, to.get(b)!]); return r
 }
 
-/** Draw the scissors' path even: each cut point that is on no seam goes towards the two beside it. */
+/** Draw the scissors' path even: each cut point that is on no seam goes towards the two beside it. A sleeve is not cut, and its cuff meets itself at a seam, so it is left alone. */
 export function evenCut(s: Sewn, above: number) {
   const beside = new Map<number, number[]>(), once = new Map<string, [number, number]>(), sewn = new Set(s.seams.flat()), corners = new Map<number, number[]>()
   for (let t = 0; t < s.tri.length; t++) { const a = s.tri[t], b = s.tri[t % 3 === 2 ? t - 2 : t + 1], k = `${Math.min(a, b)},${Math.max(a, b)}`; if (!once.delete(k)) once.set(k, [a, b]); corners.set(a, [...(corners.get(a) ?? []), t]) }
   for (const [a, b] of once.values()) for (const [i, j] of [[a, b], [b, a]]) beside.set(i, [...(beside.get(i) ?? []), j])
   const spot = (v: number, p: number) => { const c = corners.get(v)!.find((t) => s.panel[(t / 3) | 0] === p); return c === undefined ? undefined : s.flat[c] }
   for (let k = 0; k < 8; k++) for (const [v, near] of beside) if (near.length === 2 && !sewn.has(v) && s.pos[v * 3 + 1] > above) {
-    const p = s.panel[(corners.get(v)![0] / 3) | 0], [a, b, me] = [spot(near[0], p), spot(near[1], p), spot(v, p)!]; if (!a || !b) continue
+    const p = s.panel[(corners.get(v)![0] / 3) | 0]; if (s.panels[p].arm) continue; const [a, b, me] = [spot(near[0], p), spot(near[1], p), spot(v, p)!]; if (!a || !b) continue
     const dx = (a[0] + b[0]) / 4 - me[0] / 2, dy = (a[1] + b[1]) / 4 - me[1] / 2; for (const c of corners.get(v)!) s.flat[c] = [s.flat[c][0] + dx, s.flat[c][1] + dy]
     for (let x = 0; x < 3; x++) s.pos[v * 3 + x] += (s.pos[near[0] * 3 + x] + s.pos[near[1] * 3 + x]) / 4 - s.pos[v * 3 + x] / 2
   }

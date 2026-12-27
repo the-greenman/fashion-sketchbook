@@ -1,4 +1,4 @@
-// Drafts src/core/block.json: FreeSewing's bodice block (Bella, MIT) for the figure in public/body.glb.
+// Drafts src/core/block.json: FreeSewing's bodice block (Bella, MIT) and the sleeve it fits to that bodice's armhole, for the figure in public/body.glb.
 // There is one figure, so it is drafted once, here, and the app carries the result. Run again when the figure changes.
 // usage: node scripts/build-block.ts
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -25,13 +25,15 @@ const p = new Bella({ measurements, complete: false, options: { waistDartCurve: 
 const err = p.setStores[0].logs.error; if (err.length) throw new Error(err.join())
 type XY = { x: number; y: number }
 const pt = (q: XY) => [+(q.x / 1000).toFixed(5), +(-q.y / 1000).toFixed(5)]
-const runs = (part: any) => { const out: number[][][] = []; let at = [0, 0]
-  for (const o of part.paths.seam.ops) { if (o.type === 'close') continue; const to = pt(o.to); if (o.type === 'move') { at = to; continue }
+const runs = (path: any) => { const out: number[][][] = []; let at = [0, 0]
+  for (const o of path.ops) { if (o.type === 'close') continue; const to = pt(o.to); if (o.type === 'move') { at = to; continue }
     if (o.type === 'line') { if (Math.hypot(at[0] - to[0], at[1] - to[1]) > 1e-4) out.push([at, to]) }
     else { const a = at, b = pt(o.cp1), c = pt(o.cp2); out.push(Array.from({ length: 25 }, (_, i) => { const t = i / 24, u = 1 - t; return [0, 1].map((k) => +(u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * to[k]).toFixed(5)) })) }
     at = to } return out }
-const F = p.parts[0]['bella.frontSideDart'], B = p.parts[0]['bella.back'], pick = (part: any, names: string[]) => Object.fromEntries(names.map((n) => [n, pt(part.points[n])]))
+const F = p.parts[0]['bella.frontSideDart'], B = p.parts[0]['bella.back'], S = p.parts[0]['bella.sleeve'], pick = (part: any, names: string[]) => Object.fromEntries(names.map((n) => [n, pt(part.points[n])]))
 writeFileSync('src/core/block.json', JSON.stringify({ measurements, waistY: +waistY.toFixed(3), hpsY: +hpsY.toFixed(3),
-  front: { runs: runs(F), at: pick(F, ['bustDartTip', 'bustDartTop', 'bustDartBottom', 'waistDartTip', 'waistDartLeft', 'waistDartRight', 'armhole', 'sideHem', 'cfHem']) },
-  back: { runs: runs(B), at: pick(B, ['dartTip', 'dartBottomLeft', 'dartBottomRight', 'armhole', 'waistSide', 'cbWaist']) } }) + '\n')
-console.log(measurements, 'front', runs(F).length, 'back', runs(B).length)
+  front: { runs: runs(F.paths.seam), at: pick(F, ['bustDartTip', 'bustDartTop', 'bustDartBottom', 'waistDartTip', 'waistDartLeft', 'waistDartRight', 'armhole', 'sideHem', 'cfHem']) },
+  back: { runs: runs(B.paths.seam), at: pick(B, ['dartTip', 'dartBottomLeft', 'dartBottomRight', 'armhole', 'waistSide', 'cbWaist']) },
+  // the sleeve head, from the front of the underarm over the top to the back of it; its length is the armhole's. Below it the app cuts the sleeve as long and as wide as it was drawn.
+  sleeve: { cap: runs(S.paths.sleevecap).flatMap((r, i) => (i ? r.slice(1) : r)), at: pick(S, ['bicepsRight', 'bicepsLeft', 'sleeveTip', 'wristRight', 'wristLeft']) } }) + '\n')
+console.log(measurements, 'front', runs(F.paths.seam).length, 'back', runs(B.paths.seam).length, 'sleeve head', Math.round(S.paths.sleevecap.length()), 'mm')

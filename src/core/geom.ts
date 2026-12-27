@@ -26,6 +26,12 @@ export function resample(p: Pt[], step: number): Pt[] {
   return out
 }
 
+/** How long an open line is. */
+export const length = (l: Pt[]) => l.slice(1).reduce((s, p, i) => s + dist(p, l[i]), 0)
+
+/** n+1 points evenly along an open line */
+export function even(l: Pt[], n: number): Pt[] { const at = [0]; for (let i = 1; i < l.length; i++) at.push(at[i - 1] + dist(l[i - 1], l[i])); const L = at.at(-1)!; return Array.from({ length: n + 1 }, (_, k) => { const d = (k / n) * L; let i = 0; while (i < l.length - 2 && at[i + 1] < d) i++; const t = (d - at[i]) / (at[i + 1] - at[i] || 1); return [l[i][0] + (l[i + 1][0] - l[i][0]) * t, l[i][1] + (l[i + 1][1] - l[i][1]) * t] as Pt }) }
+
 /** Gaussian-ish smoothing of a closed polyline: `rounds` passes of a 1-2-1 kernel. */
 export function smooth(p: Pt[], rounds: number): Pt[] {
   for (; rounds > 0; rounds--) p = p.map((b, i) => {

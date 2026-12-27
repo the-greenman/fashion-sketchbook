@@ -34,7 +34,7 @@ test('a book survives being written down: sides that were alike are alike, a fre
   const o = outfit(), store = memoryStore(), pixels = new Map<string, string>()
   let b = B.cutPattern(o.book, o.top, o.first); b = B.editTry(b, o.skirt, b.garments[0].tries[0].id, { edge: { ...SKIRT, left: { ...SKIRT.left } } }) // the skirt's sides let go of each other
   const down = await B.saved(b, async (ink) => { const id = 'id of ' + ink; pixels.set(id, ink); return id }); await store.save(down)
-  expect(down.version).toBe(5); expect(JSON.parse(JSON.stringify(down))).toEqual(down); expect([...B.inkIds(down)].sort()).toEqual([...pixels.keys()].sort())
+  expect(down.version).toBe(6); expect(JSON.parse(JSON.stringify(down))).toEqual(down); expect([...B.inkIds(down)].sort()).toEqual([...pixels.keys()].sort())
   const back = (await B.opened(await store.load(), async (id) => pixels.get(id)!))!, [skirt, top] = back.garments
   expect(top.tries[0].edge.left).toBe(top.tries[0].edge.right); expect(skirt.tries[0].edge.left).not.toBe(skirt.tries[0].edge.right); expect(B.fresh(top, top.tries[0])).toBe(true); expect(back.sheets[0].ink).toBe('sketch')
   expect(await B.saved(back, async (ink) => 'id of ' + ink)).toEqual(down)
@@ -48,12 +48,17 @@ test('what cannot be read is refused in plain words, and a notebook from before 
 })
 /** Every key a written book has, as paths. If this list changes, the shape of saved work changed: raise VERSION in book.ts and teach `opened` the shape before (rule B7). */
 test('B7: the shape of saved work is the one this version stands for', async () => {
-  const o = outfit(), b = B.cutPattern(o.book, o.top, o.first), down = await B.saved(b, async (ink) => ink), keys = new Set<string>()
+  const o = outfit(), c = B.cutPattern(o.book, o.top, o.first), b = B.edit(c, o.top, { cut: { ...c.garments.find((g) => g.id === o.top)!.cut!, sleeves: false } }), down = await B.saved(b, async (ink) => ink), keys = new Set<string>()
   const walk = (v: unknown, at: string) => { if (Array.isArray(v)) v.forEach((x) => walk(x, at + '[]')); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { keys.add(`${at}.${k}`); walk(x, `${at}.${k}`) } }
   walk(JSON.parse(JSON.stringify(down)), 'book'); const edge = (at: string) => ['', '.back', '.left', '.right', '.right.pins', '.right.pins[].id', '.right.pins[].p', '.right.runs'].map((k) => at + k)
-  expect(B.VERSION).toBe(5); expect([...keys].sort()).toEqual([
+  expect(B.VERSION).toBe(6); expect([...keys].sort()).toEqual([
     'book.version', 'book.sheets', ...['id', 'name', 'ink', 'lines'].map((k) => 'book.sheets[].' + k),
-    'book.garments', ...['id', 'name', 'kind', 'sheet', 'worn', 'layer', 'made', 'made.cloth', 'made.colour', 'made.print', 'made.sketch', 'tries', 'tries[].id', 'tries[].n', 'tries[].ink', 'tries[].ink.front', 'tries[].ink.back', 'cut', 'cut.kind', 'cut.from', 'cut.fresh'].map((k) => 'book.garments[].' + k),
+    'book.garments', ...['id', 'name', 'kind', 'sheet', 'worn', 'layer', 'made', 'made.cloth', 'made.colour', 'made.print', 'made.sketch', 'tries', 'tries[].id', 'tries[].n', 'tries[].ink', 'tries[].ink.front', 'tries[].ink.back', 'cut', 'cut.kind', 'cut.from', 'cut.fresh', 'cut.sleeves'].map((k) => 'book.garments[].' + k),
     ...edge('book.garments[].tries[].edge'), ...edge('book.garments[].cut.edge'),
   ].sort())
+})
+test('a notebook from the version before opens as it is, and what was said about sleeves comes along when it is cut again', async () => {
+  const o = outfit(), down = await B.saved(B.cutPattern(o.book, o.top, o.first), async (ink) => ink), back = await B.opened({ ...JSON.parse(JSON.stringify(down)), version: 5 }, async (id) => id)
+  expect(back!.garments.find((g) => g.id === o.top)!.cut!.sleeves).toBeUndefined()
+  const said = B.edit(back!, o.top, { cut: { ...back!.garments.find((g) => g.id === o.top)!.cut!, sleeves: true } }); expect(B.cutPattern(said, o.top, o.first).garments.find((g) => g.id === o.top)!.cut!.sleeves).toBe(true)
 })

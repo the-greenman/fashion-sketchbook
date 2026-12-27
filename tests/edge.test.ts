@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { backOf, frontOf, lay, movePin, pinned, pinsOf, pull, pullBack } from '../src/core/edge.ts'
-import { dist, type Pt } from '../src/core/geom.ts'
+import { area, dist, type Pt } from '../src/core/geom.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
 const TOP = both([[0, 1.5], [0.05, 1.53], [0.075, 1.6], [0.08, 1.69], [0.13, 1.679], [0.125, 1.56], [0.143, 1.47], [0.112, 1.36], [0, 1.352]]), SKIRT = both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]])
@@ -39,4 +39,18 @@ test('what you see of the pins, and what a pin takes along', () => {
   const loose = { ...skirt, left: { ...skirt.left } }, one = movePin(loose, 'left', 'in', [-0.2, 1.4], false); expect(one.right).toBe(loose.right); expect(one.left.pins.find((p) => p.id === 'in')!.p).toEqual([0.2, 1.4])
   const narrowTop = pinsOf(top, false).map((p) => p.id); expect(narrowTop.includes('out')).toBe(false); const moved = movePin(top, 'right', 'in', [0.09, 1.7], false); expect(at(moved, 'out')[0] - at(top, 'out')[0]).toBeCloseTo(0.09 - at(top, 'in')[0], 5)
   expect(movePin(top, 'right', 'arm', [0.3, 1.2], true)).toBe(top); expect(frontOf(movePin(top, 'right', 'mid', [0, 1.4], true))).toEqual(frontOf(top))
+})
+test('no stretch drawn along the edge folds a garment flat, wherever it starts, ends or strays over the middle', () => {
+  const lop: Pt[] = [], c: Pt[] = [[-0.13, 1.0], [0.13, 1.0], [0.15, 0.55], [0, 0.47], [-0.14, 0.45]]; c.forEach((a, i) => { const b = c[(i + 1) % c.length]; for (let t = 0; t < 1; t += 0.02) lop.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) })
+  let seed = 7, taken = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (const e of [pinned(lop, 'skirt'), skirt, top]) { // a skirt whose sides differ, and two whose sides are one
+    const f = frontOf(e), A = Math.abs(area(f))
+    for (let n = 0; n < 500; n++) {
+      const i = Math.floor(rnd() * f.length), span = 5 + Math.floor(rnd() * f.length * 0.5), dir = rnd() < 0.5 ? 1 : -1, bow = (rnd() - 0.5) * 0.06, jit = () => (rnd() - 0.5) * 0.02
+      const l = Array.from({ length: span + 1 }, (_, k): Pt => { const p = f[(((i + dir * k) % f.length) + f.length) % f.length], w = Math.sin((k / span) * Math.PI), j = k % span ? 0.3 : 1; return [p[0] + bow * w + jit() * j, p[1] + bow * w + jit() * j] })
+      const r = lay(e, l, false); if (!r) continue; taken++
+      const g = frontOf(r), B = Math.abs(area(g)); expect(B / A, `stretch ${n}`).toBeGreaterThan(0.6); expect(B / A, `stretch ${n}`).toBeLessThan(1.5) // a bow of three centimetres is a third of a small top, and no more; expect(g.filter((p) => Math.abs(p[0]) < 0.0041).length, `stretch ${n}`).toBeLessThan(7)
+    }
+  }
+  expect(taken).toBeGreaterThan(1200)
 })

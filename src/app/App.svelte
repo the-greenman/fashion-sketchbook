@@ -128,7 +128,7 @@
           {#if part === 'colour'}<div class="colours">{#each CRAYONS as [name, c] (c)}<Swatch small {name} image={swatch(g.made, { colour: c })} on={g.made.colour === c} onclick={() => s.dress({ colour: c })} />{/each}</div>
           {:else if part === 'cloth'}<div class="cloths">{#each CLOTHS as c (c.id)}<Swatch name={c.name} image={swatch(g.made, { cloth: c.id })} on={g.made.cloth === c.id} onclick={() => s.dress({ cloth: c.id })} />{/each}</div>
           {:else}<div class="cloths">{#each PRINTS as p (p.id)}<Swatch name={p.name} image={swatch(g.made, { print: p.id })} on={g.made.print === p.id} onclick={() => s.dress({ print: p.id })} />{/each}</div>{/if}
-          <Fold name="More" bind:open={more}>{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{#if s.side === 'back' && !g.was}<p>Nothing more from behind.</p>{/if}</Fold>
+          <Fold name="More" bind:open={more}>{#if g.kind !== 'skirt'}<Segments flat label="Sleeves" options={[{ id: 'drawn', name: 'As drawn' }, { id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'None' }]} value={g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no'} onpick={(k) => s.sleeved(k === 'drawn' ? undefined : k === 'yes')} />{/if}{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{#if s.side === 'back' && !g.was}<p>Nothing more from behind.</p>{/if}</Fold>
         </Card>
       {:else if s.place === 'figure'}
         <Card title="{s.page.name}, worn" bind:rolled>

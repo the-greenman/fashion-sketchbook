@@ -70,14 +70,19 @@ export function lay(e: Edge, drawn: Pt[], back: boolean, reach = 0.07): Edge | u
   let l = resampleOpen(drawn, 0.008); if (l.length < 6) return
   for (let k = 0; k < 8; k++) l = l.map((p, i) => (i && i < l.length - 1 ? [(l[i - 1][0] + p[0] * 2 + l[i + 1][0]) / 4, (l[i - 1][1] + p[1] * 2 + l[i + 1][1]) / 4] : p))
   const all = back ? backOf(e) : frontOf(e); if ([l[0], l.at(-1)!].some((p) => Math.min(...all.map((q) => dist(p, q))) > reach)) return
-  const over = l[0][0] * l.at(-1)![0] < 0, alike = e.right === e.left
-  if (over) { if (l[0][0] > 0) l = l.toReversed(); const c = l.findIndex((p) => p[0] >= 0), y = l[c][1], R: Pt[] = [[0, y], ...l.slice(c).filter((p) => p[0] > 0.004)], L: Pt[] = [[0, y], ...l.slice(0, c).toReversed().map(mir).filter((p) => p[0] > 0.004)]
-    const low = e.right.pins.at(-1)!.p[1], endY = (R.at(-1)![1] + L.at(-1)![1]) / 2, which: Own = Math.abs(endY - e.right.pins.find((p) => p.id === 'in')!.p[1]) < Math.abs(endY - low) ? 'mid' : 'low'
+  // the line in parts, one for each side of the middle it runs on. A short end that only strays over the middle is not a part: the line starts or ends at the middle there.
+  const parts: Pt[][] = [[l[0]]]; for (let i = 1; i < l.length; i++) if (l[i][0] * parts.at(-1)![0][0] < 0) parts.push([l[i]]); else parts.at(-1)!.push(l[i])
+  const short = (p: Pt[]) => dist(p[0], p.at(-1)!) < 0.04 && p.length < 8; let a = false, z = false
+  if (parts.length > 1 && short(parts[0])) { parts.shift(); a = true } if (parts.length > 1 && short(parts.at(-1)!)) { parts.pop(); z = true }
+  const alike = e.right === e.left, end = (y: number): Own => (Math.abs(y - e.right.pins[0].p[1]) < Math.abs(y - e.right.pins.at(-1)!.p[1]) ? 'mid' : 'low'), out = (p: Pt[]) => p.map(([x, y]): Pt => [Math.abs(x), y]).filter((q) => q[0] > 0.004)
+  if (parts.length === 2 && !a && !z) { // right across the middle: where it crosses says which, the top or the hem. Either part may go on round a corner.
+    const [p, q] = parts, y = (p.at(-1)![1] + q[0][1]) / 2, which = end(y), P: Pt[] = [[0, y], ...out(p.toReversed())], Q: Pt[] = [[0, y], ...out(q)], [R, L] = q[0][0] > 0 ? [Q, P] : [P, Q]
     if (back) return { ...e, back: { ...e.back, [which]: R } }
     const right = splice(e.right, R, which === 'mid' ? 0 : -1), left = alike ? right : splice(e.left, L, which === 'mid' ? 0 : -1); if (!right || !left) return; const r = keepNames(right); return { ...e, right: r, left: alike ? r : keepNames(left) }
   }
-  if (back) return
-  const m = l[0][0] < 0, n = splice(m ? e.left : e.right, m ? l.map(mir) : l); if (!n) return
+  if (back || parts.length !== 1) return
+  let p = parts[0]; const m = p[Math.floor(p.length / 2)][0] < 0; if (z && !a) p = p.toReversed()
+  const from = a || z ? (end(p[0][1]) === 'mid' ? 0 : -1) : undefined, n = splice(m ? e.left : e.right, from === undefined ? out(p) : [[0, p[0][1]], ...out(p)], from); if (!n) return
   const k = keepNames(n); return alike ? { ...e, right: k, left: k } : { ...e, [m ? 'left' : 'right']: k }
 }
 /** An open line with no two points closer than a step. */
