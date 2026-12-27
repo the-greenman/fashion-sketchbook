@@ -18,6 +18,7 @@
   import Crayon from '../ui/Crayon.svelte'
   import Drawers from '../ui/Drawers.svelte'
   import Fold from '../ui/Fold.svelte'
+  import Next from '../ui/Next.svelte'
   import Nib from '../ui/Nib.svelte'
   import Note from '../ui/Note.svelte'
   import Order from '../ui/Order.svelte'
@@ -88,8 +89,9 @@
         {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} /><path class="found" d={d(s.found.outline.map(toInk))} />{/if}
         {#if s.live.length > 2}<path class={s.place === 'pick' ? 'wide' : 'redrawn'} d={d(s.live, false)} />{/if}
       </svg>
-      <div class="tag"><Tag>{s.place === 'sketch' ? s.page.name : s.place === 'pick' ? 'Tap a garment to trace it' : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : ''}`}</Tag></div>
+      <div class="tag"><Tag>{s.place === 'sketch' ? s.page.name : s.place === 'pick' ? (s.found ? `A ${s.found.kind}. Tap another to change` : 'Tap the garment you want to work on') : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : ''}`}</Tag></div>
       {#if s.place === 'trace' || s.place === 'pattern'}<button class="corner" aria-label="Turn over to the {s.side === 'front' ? 'back' : 'front'}" onpointerdown={(e) => e.stopPropagation()} onclick={turnOver}><span>{s.side === 'front' ? 'Back' : 'Front'}</span></button>{/if}
+      {#if s.next}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class={{ on: true, there: !!n.at }} style={n.at ? `left:${((n.at[0] - v.x) / v.w) * 100}%;top:${((n.at[1] - v.y) / v.h) * 100}%` : undefined} onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
     </div>
 
     {#if s.tools.length}<div class="tools"><Bar label="Tools" flat={narrow}>
@@ -103,10 +105,9 @@
 
     <div class={{ slip: true, trace: s.place === 'trace' }}>
       {#if s.place === 'pick'}
-        <Card title="Trace a garment" bind:rolled>
-          {#if s.found}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => (s.found = { ...s.found!, kind: k })} />
-            <Button main onclick={() => s.pick()}>Trace this {s.found.kind}</Button><Button onclick={() => s.wipe()}>Start over</Button>
-          {:else}<p>Tap a garment, or scribble over it. More taps add more of it.</p>{/if}
+        <Card title="Tracing paper" bind:rolled>
+          {#if s.found}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => (s.found = { ...s.found!, kind: k })} /><Button onclick={() => s.wipe()}>Choose nothing</Button>{/if}
+          <p class="does">Tap a garment to choose it, and tap another to change. If a tap takes too much or too little, scribble over just the part you mean: a scribble adds to what is chosen.</p>
         </Card>
       {:else if s.tools.length}
         <Card title={TOOLS[s.tool].name} dot={s.tool === 'pen' || s.tool === 'crayon' ? s.color : undefined} bind:rolled>
@@ -118,7 +119,7 @@
       {#if s.place === 'trace' && g && tr}
         <Card yours title={tr.n > 1 ? `${g.name}, try ${tr.n}` : g.name}>
           <Button onclick={() => s.again()}>Try again on a new sheet</Button>
-          {#if s.why}<p>{s.why}</p>{:else if s.fresh}<Button main onclick={() => s.toPattern(g.id)}>To its pattern</Button>{:else}<Button main onclick={() => s.cut()}>{g.cut ? 'Cut it again' : 'Cut the pattern'}</Button>{/if}
+          {#if s.why}<p class="does">{s.why}</p>{/if}
           <Fold name="More" bind:open={more}><Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}</Fold>
         </Card>
       {:else if s.place === 'pattern' && g?.cut}
@@ -156,6 +157,7 @@
   .stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none } .page { position: absolute; touch-action: none; cursor: crosshair } .page > :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none } .page > svg { overflow: visible } .pattern > svg { overflow: hidden }
   svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke } .body { stroke: var(--guide); stroke-width: 1.5 } .spine { stroke-dasharray: 3 6 } svg .glow { fill: var(--glow) } .found { stroke: var(--seam); stroke-width: 2.2; stroke-dasharray: 9 4 } .wide { stroke: var(--glow); stroke-width: 42 } .redrawn { stroke: var(--seam); stroke-width: 3.2 } svg .cloth { opacity: .8 }
   .tag { position: absolute; top: 0; left: 50%; transform: translate(-50%, -55%); width: max-content; max-width: 100%; pointer-events: none }
+  .on { position: absolute; left: 50%; top: 100%; translate: -50% -50%; z-index: 1 } .on.there { translate: -50% 10px }
   .tracing { background: var(--tracing); box-shadow: 0 0 0 .5px var(--edge), var(--lift); translate: 7px -7px } .tracing::before { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .6; pointer-events: none }
   .pattern { background: var(--leaf); box-shadow: 0 0 0 .5px var(--edge), var(--lift) } .pattern .body { opacity: .45 }
   .corner { position: absolute; right: 0; bottom: 0; width: 92px; height: 92px; border: 0; padding: 0; background: linear-gradient(135deg, transparent 49%, var(--edge) 49% 50.5%, var(--card) 50.5% 74%, var(--tab)); clip-path: polygon(100% 0, 100% 100%, 0 100%); cursor: pointer; color: var(--ink) } .corner span { position: absolute; right: 9px; bottom: 16px; font-weight: 500 } .corner:hover { filter: brightness(1.04) }

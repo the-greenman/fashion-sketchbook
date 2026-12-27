@@ -85,7 +85,8 @@ export class Table {
   say(t: string) { this.says = t; clearTimeout(this.job); this.job = window.setTimeout(() => (this.says = ''), 5000) }
   go(p: Place) {
     this.walking = false; this.live = []; this.fetching = false; if (p !== this.place) { this.past = []; this.undoable = 0 } if (p === 'sketch' || p === 'pick') this.wipe()
-    this.view = p === 'pattern' ? this.around(this.now!.cut!.edge) : FULL; this.place = p; if (HAS[p].length && !HAS[p].includes(this.tool)) this.tool = HAS[p][0] === 'pin' ? 'edge' : 'pen'; this.drawn++; if (this.mat) void this.sew()
+    this.view = p === 'pattern' ? this.around(this.now!.cut!.edge) : FULL; const shaped = this.place === 'trace' || this.place === 'pattern'; this.place = p; if (HAS[p].length && (!HAS[p].includes(this.tool) || (p === 'trace' && !shaped))) this.tool = HAS[p].includes('pin') ? 'pin' : 'pen' // a garment arrives with its pins showing
+    this.drawn++; if (this.mat) void this.sew()
   }
   /** Pull a sheet out of the piles. */
   goto(here: string) {
@@ -174,13 +175,24 @@ export class Table {
   match() { const e = this.base!; this.reshape({ ...e, left: e.left === e.right ? { ...e.right } : e.right }) }
   get alike() { const e = this.base; return !!e && e.left === e.right }
   private shine(l: Pt[]) {
-    const c = sheet(this.glow), g = c.getContext('2d')!, was = this.glow, had = this.found, tap = l.every((q) => Math.hypot(q[0] - l[0][0], q[1] - l[0][1]) < 14); g.lineWidth = tap ? 6 : 90; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#000'; g.stroke(path(l.length > 1 ? l : [l[0], [l[0][0] + 1, l[0][1]]], false)); this.glow = c
+    const was = this.glow, had = this.found, tap = l.every((q) => Math.hypot(q[0] - l[0][0], q[1] - l[0][1]) < 14), c = tap ? sheet() : sheet(this.glow), g = c.getContext('2d')!; // a tap chooses afresh, a scribble adds to what is chosen
+    g.lineWidth = tap ? 6 : 90; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#000'; g.stroke(path(l.length > 1 ? l : [l[0], [l[0][0] + 1, l[0][1]]], false)); this.glow = c
     const p = this.page, w = INK_W / 2, h = INK_H / 2, on = (x: C) => Uint8Array.from(touched(halfSize(x)), (v) => (v > 0.2 ? 1 : 0)), o = highlighted(touched(halfSize(p.ink)), on(p.lines), on(c), w, h, tap)?.map(fromHalf)
     if (tap && !o) { this.glow = was; return this.say('No garment is closed there. Scribble over it instead.') }
     if (o) g.fill(path(o.map(toInk)))
     if (o && o.length > 8) { const outline = resample(o, 0.012), k = guessKind(outline, this.fig); this.found = { outline, kind: KINDS.includes(k) ? k : 'dress' } }
     this.keep(() => { this.glow = was; this.found = had })
   }
+  /** The one way on from the sheet in front of you, and why not if it cannot be taken yet. `at` is where on the sheet it belongs, when it belongs to something chosen. */
+  get next(): { says: string; go: () => void; no?: string; at?: Pt } | undefined {
+    const g = this.now, f = this.found
+    if (this.place === 'sketch') return this.inked(this.page.ink) ? { says: 'Trace a garment', go: () => this.go('pick') } : undefined
+    if (this.place === 'pick') { if (!f) return; const l = f.outline.map(toInk), xs = l.map((p) => p[0]); return { says: `Trace this ${f.kind}`, go: () => this.pick(), at: [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...l.map((p) => p[1]))] } }
+    if (this.place === 'trace' && g) return this.why ? { says: 'Cut the pattern', go: () => {}, no: this.why } : this.fresh ? { says: 'To its pattern', go: () => this.toPattern(g.id) } : { says: g.cut ? 'Cut it again' : 'Cut the pattern', go: () => this.cut() }
+    if (this.place === 'pattern') return { says: 'See it worn', go: () => this.go('figure') }
+  }
+  private marked = new WeakMap<C, boolean>()
+  private inked(c: C) { let m = this.marked.get(c); if (m === undefined) { const s = sheet(c, 24, 36); m = s.getContext('2d')!.getImageData(0, 0, 24, 36).data.some((v, i) => i % 4 === 3 && v > 8); this.marked.set(c, m) } return m }
   /** What the highlighter found goes onto a tracing sheet of its own, with its edge pinned. */
   pick() {
     const f = this.found; if (!f) return; const c = sheet(), g = c.getContext('2d')!; g.save(); g.clip(path(f.outline.map(toInk))); g.drawImage(this.page.ink, 0, 0); g.restore()

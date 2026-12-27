@@ -14,12 +14,13 @@ What the sketchbook does today is in the [README](../README.md), and how it is m
 
 The sketchbook is built around the guide's four places (sketch, tracing, pattern, figure). Still to build, in the guide's own words where a rule says "Partly there" or "To build":
 
-1. Throwing a sheet or a garment away, and more than one notebook. Saving in the browser is there (`core/book.ts`, version 5).
+1. Throwing a sheet or a garment away, and more than one notebook. Saving in the browser is there (`core/book.ts`, version 6).
 2. Scissors on the mat, and paint on cloth (I21, I23). `src/core/separate.ts` and `line.ts` wait for them. They go in the roll after the tools that shape.
 3. A wardrobe across outfits, with shared garments (I18), and poses on new sheets (I28).
 4. Pen and fingers: moving and enlarging the sheet with two fingers, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
 5. The pattern sheet shows the garment's edge. Its cut pieces, parts and prints come after (I11, I12).
-6. Sleeves: an experiment is running apart from the sketchbook.
+6. Layers that sit right: where an outer garment covers an inner one, the inner one is held close to the body there, so a top is tucked under a skirt and a skirt lies flat under a top. See *Cloth over cloth*.
+7. Pins put in and taken out with the Pins tool, and moved with the keys (P21).
 
 ## Tests
 
@@ -34,12 +35,43 @@ The sketchbook is built around the guide's four places (sketch, tracing, pattern
 
 ## Notes
 
+### Parts drawn on a sheet of their own
+
+A posed sketch shows a sleeve, but cannot be measured for one: the arm is bent, and half of it is hidden. So the sleeve is drawn again, where it can be: on a sheet of its own in the pattern, with the dummy's arm held straight out and the sheet showing just the arm. What is drawn there is how long the sleeve is and how wide along its length, which is exactly what the cutter needs (`Sleeve.end` and `Sleeve.half` in `core/sleeve.ts`), so nothing has to be guessed from a pose.
+
+- Feasible with what is there: a pose for the dummy is a turn of its arm bones, the sheet already shows only part of the page for a pattern, and thread and pins hold any outline.
+- New to design: a pattern with several sheets (body, sleeve, later collar or cuff), how they lie in the piles, and that the two sleeves are one sheet unless they are parted.
+- The same for looking: the sketch laid beside the pattern, to draw from by eye, without going back to the drawing table. It is a picture beside the sheet, so it costs little. Where it lies on a tablet, next to the figure, is the open question.
+- Details work the same way: sketched on the part's sheet, then joined to the garment. See *Filling a drawing*.
+
+### Other notebooks: cloth and prints
+
+Making a cloth or a print is drawing, but not drawing a garment, so it wants a place of its own: a pad of swatch cloth beside the pads of paper, where one sheet is one repeat of a print. A print made there shows up among the prints of every pattern. Before it is built it needs its flow drawn in the guide: how you get there from a pattern, and back.
+
+Painting straight onto the garment on the figure was liked in the screen before this one. It is a third place for the same thing: a print made for one garment, where it falls. It comes back with paint on cloth (I21).
+
+### The pieces of a pattern
+
+The screen before this one could show a pattern's cut pieces laid flat. The pattern sheet now shows the garment's edge instead. The pieces come back as a second way to look at the same sheet (I12).
+
+### Pins and curves
+
+Pins can be moved, not yet put in or taken out. Handles that bend a curve are left out on purpose (I34): drawing a stretch again does that job. If drawing again proves too touchy on a tablet, handles could be something a pin shows only when asked.
+
+### Cloth over cloth
+
+Garments do not push each other in the solver, which is the hard part: cloth against cloth is a research subject of its own, and costly on a tablet. Three steps, cheapest first:
+
+1. Drawn in front (there): the outer garment wins where the two are within five centimetres. It fails where the inner one stands further out, as a wide skirt does under a top.
+2. Held in (to build): where an outer garment covers an inner one, the inner one is held close to the body. That is what really happens to a tucked top or a skirt under a jumper, and it needs no new solver.
+3. Real contact (research): the outer garment collides with the inner one. Jolt's cloth does not do this. It would mean another solver, most likely on the GPU.
+
 ### Poses
 
 In the sketchbook (I28), on a figure about a fifth slimmer than before, as notebook figures are. Still open:
 
 - Figures drawn half turned (pose and angle together), and legs crossed or one behind the other.
-- Sleeves on a bent arm: they need a pattern of their own first. Until then a sleeved drawing smears under the arm.
+- Sleeves on a bent arm are not read. See *Parts drawn on a sheet of their own*.
 - Drawing both sides at once works only on the straight figure.
 - Arms go through wide skirts, as before.
 
@@ -61,7 +93,7 @@ The first fill is one plain cloth, so it loses the drawing's details: ruffles, p
 
 ### Patterns, what is left
 
-- Sleeves, trousers and coats have no pattern yet, and are sewn along the pencil edge. FreeSewing has blocks for them, not tried.
+- Sleeves are cut, from the sleeve FreeSewing drafts with the bodice. Trousers: an experiment is running apart from the sketchbook. Coats have no pattern yet.
 - The pattern laid over the drawing, and pulled into shape by hand. Today only the fullness can be changed.
 - The waist is always at the figure's waist, and the drawn hem is used for the back as well.
 - GarmentCode is richer, but it is Python and would need a server.

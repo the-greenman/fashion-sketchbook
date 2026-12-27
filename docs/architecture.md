@@ -80,15 +80,15 @@ Book
 | `Cut` | a pattern. Its edge starts as its try's and is refined apart from it | pixels |
 | `Sheet` | ink | what the ink shows |
 
-**Saved work** is `SavedBook`, version 5:
+**Saved work** is `SavedBook`, version 6 (version 5, without `sleeves`, still opens):
 
 ```
-{ version: 5,
+{ version: 6,
   sheets:   [{ id, name, ink: <id>, lines: <id> }],
   garments: [{ id, name, kind, sheet, worn, layer,
                made: { cloth, colour, print, sketch },
                tries: [{ id, n, ink: { front: <id>, back: <id> }, edge: <edge> }],
-               cut?:  { kind, from: <try id>, fresh, edge: <edge> },   was?: the same }] }
+               cut?:  { kind, from: <try id>, fresh, sleeves?, edge: <edge> },   was?: the same }] }
 <edge> = { right: <half>, left: <half> | null, back: { mid?: [[x, y]], low?: [[x, y]] } }     left null: both sides alike
 <half> = { pins: [{ id, p: [x, y] }], runs: [[[x, y]]] }                                       metres on the body
 ```
@@ -98,11 +98,11 @@ Book
 - A notebook from the screen before (version 4 and older) opens as nothing: its pieces and pages cannot be read as sheets. It is not written over until something new is drawn.
 - `tile` in `src/stage/ink.ts` is the only place where colour, print and surface meet.
 - **What a highlighter takes** (`core/pick.ts`): a closed part that a tap lands in, or that a scribble mostly covers, up to the pen's lines.
-- **An edge drawn again** (`lay` in `core/edge.ts`): a stretch may start and end anywhere on the thread. Only that stretch is replaced, pins inside it move onto the new line, and the back owns only its neck and its hem.
+- **An edge drawn again** (`lay` in `core/edge.ts`): a stretch may start and end anywhere on the thread. Only that stretch is replaced, pins inside it move onto the new line, and the back owns only its neck and its hem. The line is taken in parts, one for each side of the middle; where it crosses the middle says whether it is the top or the hem.
 
 ## From drawing to pattern to cloth
 
-`tailor` (`src/core/pattern.ts`) reads the neck, straps, hem and width off the drawn outline and cuts flat pieces to match: a bodice trimmed from the block, and six gores each as wide as their share of the drawn silhouette times a fullness. `sew.ts` joins them round the body. Every thread rests at the length it has on the table, not at the length of a puffed-out outline, which is what used to make the cloth ragged. It is given the front of the edge and, where the back differs, the back as well. `noPattern` says in words why a garment has none; such a garment cannot be cut yet.
+`tailor` (`src/core/pattern.ts`) reads the neck, straps, hem and width off the drawn outline and cuts flat pieces to match: a bodice trimmed from the block, and six gores each as wide as their share of the drawn silhouette times a fullness. `sew.ts` joins them round the body. Every thread rests at the length it has on the table, not at the length of a puffed-out outline, which is what used to make the cloth ragged. It is given the front of the edge and, where the back differs, the back as well. `sleevesOf` (`src/core/sleeve.ts`) takes cloth drawn down an arm off the outline first, and `sleevePanel` cuts it from the block's own sleeve, set into the armhole and held round the arm. `noPattern` says in words why a garment has none; such a garment cannot be cut yet.
 
 ## Wind
 
@@ -122,7 +122,9 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 ## Known limits
 
 - The notebook is kept in the browser it was drawn in, and nowhere else. A sheet or a garment cannot be thrown away yet, and there is one notebook.
-- One figure, standing straight. Only dresses, tops and skirts without sleeves have a pattern, and only what has a pattern can be cut and worn. No gathers, pleats or thickness anywhere.
+- One figure, standing straight. Dresses, tops and skirts have a pattern, and only what has a pattern can be cut and worn. No trousers or coats, and no gathers, pleats or thickness anywhere.
+- Sleeves are read only round an arm that hangs with a gap to the body. They cannot be puffed, cuffed or off the shoulder, a loose cuff can sit astride the wrist while walking, and a long-sleeved dress takes about twice the time of a sleeveless one to work out.
+- Garments do not push each other. The outer one is drawn in front where the two are within five centimetres, so a wide skirt can still show through a top that hangs over it.
 - A garment belongs to the outfit it was traced from. There is no wardrobe across outfits.
 - A pin can be pulled past its neighbour, which tangles the thread. Undo puts it back.
 - On a phone the pins of a small top crowd, so a line is hard to begin between them.

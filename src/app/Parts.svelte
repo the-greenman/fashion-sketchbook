@@ -13,6 +13,7 @@
   import Crayon from '../ui/Crayon.svelte'
   import Drawers from '../ui/Drawers.svelte'
   import Fold from '../ui/Fold.svelte'
+  import Next from '../ui/Next.svelte'
   import Nib from '../ui/Nib.svelte'
   import Note from '../ui/Note.svelte'
   import Order from '../ui/Order.svelte'
@@ -83,6 +84,7 @@
       {:else if p.id === 'P18'}<div class="shelf"><Rail label="Example shelves" options={[{ id: 'all', name: 'All' }, { id: 'hats', name: 'Hats' }]} value={shelf} onpick={(x) => (shelf = x)} />{#if shelf === 'all'}{@render sheets()}{:else}<p>Draw a hat, or add a photo of one, and it hangs here.</p>{/if}</div>
       {:else if p.id === 'P19'}<div class="wide slip"><Order label="Example order" first="Outermost" last="Next to the skin" items={order} chosen={top} onpick={(id) => (top = id)} onmove={(a, b) => { const o = [...order]; o.splice(b, 0, ...o.splice(a, 1)); order = o }} /></div>
       {:else if p.id === 'P20'}<PageMarks />
+      {:else if p.id === 'P23'}<span class="row"><Next onclick={none}>Trace this skirt</Next><Next disabled>Cut the pattern</Next></span>
       {:else if p.id === 'P22'}<Pad name="Paper" onclick={none} /><Pad name="Tracing paper" tracing on={laying} onclick={() => (laying = !laying)} />
       {:else}<Segments label="The tool in hand" options={[{ id: 'pin', name: 'Pins' }, { id: 'edge', name: 'Edge' }]} value={hand} onpick={(k) => (hand = k as typeof hand)} /><svg class="edge" viewBox={BOX} role="group" aria-label="An edge to change" onpointerdown={(e) => { const p = at(e); e.currentTarget.setPointerCapture(e.pointerId); pin = hand === 'pin' ? edge.right.pins.slice(1, -1).map((q) => ({ id: q.id, d: Math.hypot(toInk(q.p)[0] - Math.abs(p[0] - MID) - MID, toInk(q.p)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0].id : ''; line = [p] }} onpointermove={(e) => { if (!line.length) return; const p = at(e); if (pin) { const [x, y] = fromInk(p), r = pull(edge.right, pin, [Math.abs(x), y]); edge = { ...edge, right: r, left: r } } else line = [...line, p] }} onpointerup={() => { const next = !pin && lay(edge, line.map(fromInk), false); if (next) edge = next; line = []; pin = '' }}>
         <path class="cut" d={'M' + frontOf(edge).map(toInk).map((q) => q.join(' ')).join('L') + 'Z'} /><Thread line={frontOf(edge).map(toInk)} pins={[...edge.right.pins.slice(1, -1).map((q) => ({ at: toInk(q.p), free: true })), ...edge.right.pins.map((q) => ({ at: toInk([-q.p[0], q.p[1]]), free: true })).slice(1, -1)]} u={1.6} {hand} />{#if line.length > 2 && !pin}<path class="pencil" d={'M' + line.map((q) => q.join(' ')).join('L')} />{/if}</svg>{/if}
