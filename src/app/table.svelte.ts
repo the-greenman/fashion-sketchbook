@@ -49,7 +49,7 @@ export class Table {
   private past: (() => void)[] = []; private stroke?: Stroke; private line: Pt[] = []; private held?: string; private glow = sheet()
   private stage: Stage; private canvas: C; private walker: Walker; private mould: Mould; private sim?: ClothSim; private cloths = new Map<string, number>(); private meshes = new Map<string, GarmentMesh>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
   private store?: BookStore; private ids: WeakMap<C, string>; private timer = 0; private writing = Promise.resolve()
-  private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints; fig: Figure }>(); private inner = new Map<string, string>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
+  private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints; fig: Figure }>(); private inner = new Map<string, Pt[][]>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
 
   /** Fetch the figure, and open the notebook kept in this browser if there is one. */
   static async open(canvas: C, bodyUrl: string): Promise<Table> {
@@ -122,11 +122,9 @@ export class Table {
   private get stood() { return this.place === 'sketch' || this.place === 'pick' ? this.page.pose : undefined }
   /** the blue figure of the sheet in front of you */
   get croquis() { return this.stance(this.stood).outline }
-  /** The lines inside that figure, which make it one to draw on: a white picture to show through, in the figure's colour. Seen from behind when the sheet is turned over. */
-  get forms() {
-    const back = this.side === 'back' && this.place !== 'sketch' && this.place !== 'pick', k = `${poseKey(this.stood)}|${back}`; let u = this.inner.get(k)
-    if (!u) { const r = formLines(this.stance(this.stood).fig, back, INK_W), c = sheet(); c.getContext('2d')!.putImageData(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height), 0, 0); this.inner.set(k, (u = c.toDataURL())) } return u
-  }
+  /** The pen lines inside that figure, which make it one to draw on. Seen from behind when the sheet is turned over. */
+  get forms() { return this.lines(this.stood, this.side === 'back' && this.place !== 'sketch' && this.place !== 'pick') }
+  private lines(pose?: Pose, back = false) { const k = `${poseKey(pose)}|${back}`; let l = this.inner.get(k); if (!l) this.inner.set(k, (l = formLines(this.stance(pose).fig, back))); return l }
   /** the poses a sheet can have, each with a small figure standing in it */
   get poses() { return POSES.map((p) => { const k = poseKey(p.pose); if (!this.faces.has(k)) this.faces.set(k, this.thumb({ pose: p.pose })); return { id: p.id, name: p.name, image: this.faces.get(k)!, on: samePose(p.pose, this.page.pose) } }) }
   /** Stand the figure of this sheet another way. Only while nothing is drawn on it: a drawing belongs to the pose it was drawn in. */
@@ -301,7 +299,7 @@ export class Table {
     const c = sheet(undefined, 200, 300), g = c.getContext('2d')!; g.fillStyle = of.paper ?? '#fff'; g.fillRect(0, 0, 200, 300); g.save(); g.scale(200 / INK_W, 300 / INK_H)
     for (const w of of.worn ?? []) { g.fillStyle = w.made.colour; g.fill(path(frontOf(w.cut!.edge).map(toInk))) }
     if (of.edge && of.dye) { g.fillStyle = of.dye; g.fill(path(of.edge.map(toInk))) } g.restore(); if (of.ink) g.drawImage(of.ink, 0, 0, 200, 300); g.scale(200 / INK_W, 300 / INK_H)
-    if (!of.paper) { g.strokeStyle = '#8ba2e2'; g.lineWidth = 5; g.stroke(path(this.stance(of.pose).outline.map(toInk))) } if (of.edge) { g.strokeStyle = '#1c2547'; g.lineWidth = 9; g.stroke(path(of.edge.map(toInk))) } return c.toDataURL()
+    if (!of.paper) { g.strokeStyle = '#8ba2e2'; g.lineWidth = 5; g.stroke(path(this.stance(of.pose).outline.map(toInk))); g.lineWidth = 3; for (const l of this.lines(of.pose)) g.stroke(path(l.map(toInk), false)) } if (of.edge) { g.strokeStyle = '#1c2547'; g.lineWidth = 9; g.stroke(path(of.edge.map(toInk))) } return c.toDataURL()
   }
 
   // --- out
