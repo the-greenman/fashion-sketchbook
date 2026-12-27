@@ -10,7 +10,7 @@ test('a rule that is not wholly in the sketchbook says what is missing, and no o
   for (const r of [...STYLE, ...HANDS, ...FLOW]) { expect(!!r.today, r.id).toBe(r.state !== 'now'); expect(r.text, r.id).not.toMatch(/\btoday\b|at the moment|not yet/i) }
 })
 test('every component is a part in the guide, and says truly whether the sketchbook uses it', () => {
-  const GUIDE = ['Styleguide', 'Parts', 'Levels', 'Mark', 'PageMarks', 'RuleList', 'Practice', 'Thread'], used = readdirSync('src/app').filter((f) => f.endsWith('.svelte') && !GUIDE.includes(f.slice(0, -7))).map((f) => readFileSync('src/app/' + f, 'utf8')).join()
+  const GUIDE = ['Styleguide', 'Parts', 'Mark', 'PageMarks', 'RuleList', 'Practice', 'Thread'], used = readdirSync('src/app').filter((f) => f.endsWith('.svelte') && !GUIDE.includes(f.slice(0, -7))).map((f) => readFileSync('src/app/' + f, 'utf8')).join()
   const inUi = readdirSync('src/ui').filter((f) => f.endsWith('.svelte') && f !== 'Crayon.svelte').map((f) => f.slice(0, -7))
   expect([...new Set(PARTS.flatMap((p) => p.files))].sort()).toEqual(inUi.sort()); expect(PARTS.map((p) => p.id)).toEqual(PARTS.map((_, i) => `P${i + 1}`))
   const rules = [...STYLE, ...HANDS, ...FLOW].map((r) => r.id)

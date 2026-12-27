@@ -23,7 +23,7 @@ photo ─ flatten ───┘                             ▲
 | `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files | core |
 | `src/stage` | Drawing: three.js scene, ink canvases | core |
 | `src/ui` | Components and tokens. No knowledge of clothes. | itself |
-| `src/app` | `studio.svelte.ts` and `photo-import.svelte.ts` hold behaviour with no markup; `.svelte` files hold markup with no behaviour | all |
+| `src/app` | `table.svelte.ts` and `photo-import.svelte.ts` hold behaviour with no markup; `.svelte` files hold markup with no behaviour | all |
 
 `tests/layers.test.ts` enforces the table, and that components take every colour from `src/ui/tokens.css`. The style and interaction guide is `/styleguide.html`: the real components, and numbered rules from `src/app/guide.ts`. A change of look or behaviour starts there, and so does every component: `PARTS` in `src/app/guide.ts` lists them all, and a test keeps its claim of what the sketchbook uses true. `src/core/touch.ts` decides what pen and fingers mean; so far only the guide's practice sheet uses it.
 
@@ -86,21 +86,18 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 
 ## Known limits
 
-- One figure. Sleeves have no pattern, so they smear when an arm bends far. **Draw both sides at once** needs the straight figure. Shoes follow the foot, but a shoe drawn beside the foot stays beside it.
-- Drawn from the side, garments have no sleeves. On a turned page, flat drawings lie over the hanging ones, whatever the layers say.
-- A garment drawn with a boot joined to its hem tears about on the walk. Separate it first.
+- Nothing is saved between visits: close the page and the sheets are gone.
+- One figure, standing straight. Only dresses, tops and skirts without sleeves have a pattern, and only what has a pattern can be cut and worn. No gathers, pleats or thickness anywhere.
+- A garment belongs to the outfit it was traced from. There is no wardrobe across outfits.
+- A pin can be pulled past its neighbour, which tangles the thread. Undo puts it back.
+- On a phone the pins of a small top crowd, so a line is hard to begin between them.
 - Garments do not push each other. The outer one is drawn in front.
-- Only dresses, tops and skirts without sleeves, drawn from the front, have a pattern. The rest is two flat panels along the pencil edge. No gathers, pleats or thickness anywhere.
-- A garment from a pattern costs the solver about twice as much.
-- All of a drawing's colours kept on the cloth are laid on flat from the front, so they stretch a little towards the sides. A chosen colour or print follows the grain.
-- Sleeves drawn touching the body fuse with it and ride up when the arms move. Leave a gap, or cut them.
-- A strap the drawing only half reaches may run up the back and end at the shoulder.
-- Hands pass through sleeveless garments.
+- A garment from a pattern costs the solver about twice as much as two flat panels did.
+- Hands pass through sleeveless garments, and arms through wide skirts.
 - Steps shorten for narrow hems. `strideFor` was fitted to four drawings.
 - Sewing blocks the page for up to half a second a piece; move it to a worker when that hurts.
 - The figure must be lined up by hand on a photo, though the first guess is often close. A figure drawn half turned is taken as seen from the front.
-
-`grep -rn "shortcut:" src` lists the deliberate ones, each with when to replace it.
+- `core/book.ts`, `store.ts`, `separate.ts`, `line.ts` and `adapters/store-idb.ts` are tested but not joined to the screen: they wait for saving and for scissors.
 
 ## Hosting
 

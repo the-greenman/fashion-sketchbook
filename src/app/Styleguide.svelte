@@ -2,8 +2,7 @@
   import { CLOTHS, PLAIN } from '../core/cloth.ts'
   import { cutting } from '../stage/ink.ts'
   import Button from '../ui/Button.svelte'
-  import { FLOW, HANDS, PARTS, SOURCES, STATES, STYLE, WHO, type State } from './guide.ts'
-  import Levels from './Levels.svelte'
+  import { PLACES, FLOW, HANDS, PARTS, SOURCES, STATES, STYLE, WHO, type State } from './guide.ts'
   import Parts from './Parts.svelte'
   import Practice from './Practice.svelte'
   import { Review } from './review.svelte.ts'
@@ -20,10 +19,10 @@
 <main>
   <header class="band">
     <div class="intro"><h1>Style and interaction guide</h1>
-      <p>The sketchbook is a notebook on a worktop. You sketch on paper, trace one garment out, cut its pattern, and the figure wears it. Below is that whole way in small, so try it: take tracing paper and tap the top, try it again on a new sheet, cut the pattern, then tap the figure.</p>
+      <p>The sketchbook is a notebook on a worktop. You sketch on paper, trace one garment out, cut its pattern, and the figure wears it. The sketchbook itself is the example: its four places are below.</p>
       <p class="small">It says how the sketchbook should be, and it is still growing. Of {RULES.length} rules, {(Object.keys(STATES) as State[]).map((k) => `${RULES.filter((r) => r.state === k).length} ${STATES[k].count}`).join(', ')}. It also shows all {PARTS.length} parts the sketchbook is made of, and {PARTS.filter((p) => p.state === 'new').length} of those are designed here first. Where today’s sketchbook differs, the rule or the part says how.</p>
     </div>
-    <Levels />
+    <table class="places"><caption>Four places on two tables</caption><tbody>{#each PLACES as p (p.id)}<tr><th scope="row">{p.name}</th><td>{p.is}</td></tr>{/each}</tbody></table>
   </header>
 
   <nav class="sheet" aria-label="In this guide"><a href="#look">Look</a><a href="#parts">Parts</a><a href="#hands">Pen and fingers</a><a href="#flow">From a sketch to a garment</a><a href="#from">Research</a></nav>
@@ -54,7 +53,7 @@
 
   <section class="sheet" id="flow">
     <h2>From a sketch to a garment</h2>
-    <p class="small">The picture at the top of this guide follows these rules.</p>
+    <p class="small">The sketchbook is laid out by these rules.</p>
     <RuleList rules={FLOW} {review} />
   </section>
 
@@ -89,4 +88,5 @@
   footer div { width: 100% } footer p { margin: 0 0 6px; font-size: 15px } textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--card); color: var(--ink); font: 400 16px/1.4 var(--print) }
   @media (max-width: 1000px) { .band { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 20px 0 } }
   @media (max-width: 620px) { main { padding-inline: 16px } footer > span { width: 100% } }
+  .places { border-collapse: collapse; color: var(--on-mat); width: 100%; min-width: 0; max-width: 760px; table-layout: fixed } .places th { width: 6.5em } .places caption { text-align: left; font-family: var(--hand); font-size: 22px; padding-bottom: 8px } .places :is(th, td) { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-top: 1px solid var(--mat-line) } .places th { font-weight: 600 }
 </style>

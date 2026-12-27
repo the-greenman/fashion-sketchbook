@@ -7,6 +7,7 @@
  */
 :root {
   --mat: #2a4a86; --mat-line: #46659f; --mat-far: #1f3a6e; --on-mat: #ffffff;
+  --seam: #2b56c5; --glow: rgb(255 226 60 / .5); --tracing: rgb(247 250 255 / .82);
   --paper: #ffffff; --leaf: #f4f3ee; --card: #fdfdfb; --edge: #b9bed0; --ink: #1c2547; --soft: #535c80; --line: #c3c9dc; --hover: #e9edf8;
   --cloth: #ddd8cb; --cloth-ink: #262c47; --thread: #837c69; --tab: #e6dfcd; --held: #fdfdfb;
   --guide: #8ba2e2; --mark: #1c2547; --pin: #d6335c; --on-pin: #ffffff;

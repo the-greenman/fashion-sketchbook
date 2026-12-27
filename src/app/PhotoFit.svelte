@@ -5,9 +5,9 @@
   import Segments from '../ui/Segments.svelte'
   import Dots from './Dots.svelte'
   import type { PhotoImport, PhotoTool } from './photo-import.svelte.ts'
-  import type { Studio } from './studio.svelte.ts'
+  import type { Joints } from '../core/register.ts'
   /** Stand the figure under the drawing, choose the garments, lift them off. */
-  let { photo: f, body, onclose, ondone }: { photo: PhotoImport; body: Studio['still']; onclose: () => void; ondone: () => void } = $props()
+  let { photo: f, body, onclose, ondone }: { photo: PhotoImport; body: { outline: Pt[]; joints: Joints }; onclose: () => void; ondone: () => void } = $props()
   let svg: SVGSVGElement, holder: HTMLElement
   let line = $state<Pt[]>([]), grab = $state<Grip>(), from: Pt | undefined, lifting = $state(false)
   const TOOLS: { id: PhotoTool; name: string }[] = [{ id: 'choose', name: 'Choose' }, { id: 'cut', name: 'Cut' }, { id: 'trace', name: 'Trace' }]

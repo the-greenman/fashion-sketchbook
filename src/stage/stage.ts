@@ -81,6 +81,8 @@ export class Stage {
    * On the page the paper always faces the reader, so a drag turns the figure and nothing else.
    * Off it, the paper stays where it stood, turned back to the front the figure walks away from, and the view is free.
    */
+  /** No paper behind the figure: it stands on the cutting mat. */
+  noPage() { this.page.visible = false }
   stand(onPage: boolean) {
     this.onPage = onPage
     this.orbit.minPolarAngle = onPage ? Math.PI / 2 : 0; this.orbit.maxPolarAngle = Math.PI * (onPage ? 0.5 : 0.52)

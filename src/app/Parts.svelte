@@ -32,7 +32,9 @@
   import Mark from './Mark.svelte'
   import PageMarks from './PageMarks.svelte'
   import Thread from './Thread.svelte'
-  import { pinned } from '../core/edge.ts'
+  import type { Pt } from '../core/geom.ts'
+  import { frontOf, lay, pinned, pull } from '../core/edge.ts'
+  import { fromInk, toInk } from '../stage/ink.ts'
   import type { Review } from './review.svelte.ts'
   /** Every part, working, with its number: those in the sketchbook, and those designed for it. */
   let { cloths, review }: { cloths: { id: string; name: string; src: string }[]; review: Review } = $props()
@@ -44,7 +46,10 @@
   const trim = (d: string) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 60"><rect width="96" height="60" fill="#fff"/><g fill="none" stroke="#535c80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`)
   const TRIMS = [{ name: 'Ruffle', src: trim('<path d="M4 18H92M4 18Q2 34 8 44Q14 50 20 44Q26 36 32 44Q38 50 44 44Q50 36 56 44Q62 50 68 44Q74 36 80 44Q88 50 92 42V18M20 18Q18 30 20 42M44 18Q46 30 44 42M68 18Q66 30 68 42"/>') }, { name: 'Pleats', src: trim('<path d="M6 14H90M12 14V48L24 44V14M34 14V48L46 44V14M56 14V48L68 44V14M78 14V48L90 44V14"/>') }, { name: 'Tie', src: trim('<path d="M48 26Q30 8 18 16T48 28Q66 8 78 16T48 28M46 30Q40 44 30 52M50 30Q56 44 66 52"/>') }, { name: 'Lace', src: trim('<path d="M4 14H92M4 14V30A11 11 0 0 0 26 30A11 11 0 0 0 48 30A11 11 0 0 0 70 30A11 11 0 0 0 92 30V14"/><circle cx="15" cy="26" r="3"/><circle cx="37" cy="26" r="3"/><circle cx="59" cy="26" r="3"/><circle cx="81" cy="26" r="3"/>') }]
   let tool = $state('Pen'), sizes = $state<Record<string, number>>({ Pen: 5, Crayon: 22, Eraser: 30 }), color = $state<string>(CRAYONS[3][1]), fetching = $state(false), held = $state(false), done = $state(3), undone = $state(1), drawer = $state<(typeof CHEST)[number]['id'] | ''>('wardrobe')
-  let worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), sheet = $state<'o' | 'a' | 'b' | 'c' | 'f'>('b'), laying = $state(false), edge = $state.raw(pinned([[.3, .1], [.7, .1], [.9, .95], [.1, .95]], [[.3, .1], [.7, .1], [.9, .95], [.5, .95], [.1, .95]])), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
+  const SKIRT: Pt[] = ((h: Pt[]) => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])])([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]])
+  const BOX = ((l: Pt[]) => { const xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), x = Math.min(...xs) - 40, y = Math.min(...ys) - 40; return `${x} ${y} ${Math.max(...xs) + 40 - x} ${Math.max(...ys) + 80 - y}` })(SKIRT.map(toInk))
+  const at = (e: PointerEvent): Pt => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform((e.currentTarget as SVGSVGElement).getScreenCTM()!.inverse()); return [p.x, p.y] }
+  let worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), sheet = $state<'o' | 'a' | 'b' | 'c' | 'f'>('b'), laying = $state(false), edge = $state.raw(pinned(SKIRT, 'skirt')), line = $state<Pt[]>([]), pin = $state(''), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
 </script>
 
 {#snippet sheets()}<div class="sheets">{#each ['dress', 'top', 'skirt'] as n (n)}<Tile name="{n[0].toUpperCase()}{n.slice(1)} 1" image={pic(n + '-small')} on={worn === n} onclick={() => (worn = worn === n ? '' : n)} />{/each}</div>{/snippet}
@@ -78,7 +83,8 @@
       {:else if p.id === 'P19'}<div class="wide slip"><Order label="Example order" first="Outermost" last="Next to the skin" items={order} chosen={top} onpick={(id) => (top = id)} onmove={(a, b) => { const o = [...order]; o.splice(b, 0, ...o.splice(a, 1)); order = o }} /></div>
       {:else if p.id === 'P20'}<PageMarks />
       {:else if p.id === 'P22'}<Pad name="Paper" onclick={none} /><Pad name="Tracing paper" tracing on={laying} onclick={() => (laying = !laying)} />
-      {:else}<svg class="edge" viewBox="0 0 500 540" role="group" aria-label="An edge to change"><path d={'M' + edge.line.map((q) => q.map((v) => v * 500).join(' ')).join('L') + 'Z'} /><Thread w={500} h={540} bind:edge onstretch={(_, next) => { if (next) edge = next }} /></svg>{/if}
+      {:else}<svg class="edge" viewBox={BOX} role="group" aria-label="An edge to change" onpointerdown={(e) => { const p = at(e); e.currentTarget.setPointerCapture(e.pointerId); pin = edge.right.pins.find((q) => q.id !== 'mid' && q.id !== 'low' && Math.hypot(toInk(q.p)[0] - p[0], toInk(q.p)[1] - p[1]) < 22)?.id ?? ''; line = [p] }} onpointermove={(e) => { if (!line.length) return; const p = at(e); if (pin) { const r = pull(edge.right, pin, fromInk(p)); edge = { ...edge, right: r, left: r } } else line = [...line, p] }} onpointerup={() => { const next = !pin && lay(edge, line.map(fromInk), false); if (next) edge = next; line = []; pin = '' }}>
+        <path class="cut" d={'M' + frontOf(edge).map(toInk).map((q) => q.join(' ')).join('L') + 'Z'} /><Thread line={frontOf(edge).map(toInk)} pins={[...edge.right.pins.slice(1, -1).map((q) => ({ at: toInk(q.p), free: true })), ...edge.right.pins.map((q) => ({ at: toInk([-q.p[0], q.p[1]]), free: true })).slice(1, -1)]} u={1.6} />{#if line.length > 2 && !pin}<path class="pencil" d={'M' + line.map((q) => q.join(' ')).join('L')} />{/if}</svg>{/if}
     </div>
     <div class="words"><h3><i>{p.id}</i> {p.name} <em class={p.state}>{STATES[p.state].name}</em></h3><p>{p.text}</p>{#if p.today}<p class="today"><b>Today</b> {p.today}</p>{/if}
       {#if p.rules.length}<p class="why">{p.rules.length > 1 ? 'Rules' : 'Rule'} {#each p.rules as r (r)}<a href="#{r}">{r}</a>{/each}</p>{/if}<Mark id={p.id} {review} /></div>
@@ -98,5 +104,5 @@
   .crayons, .cuts, .shelf, .slip { padding: 10px 12px; border-radius: var(--corner); background: var(--grain), var(--card); box-shadow: var(--lift) } .crayons { display: grid; grid-template-columns: repeat(5, auto) } .cuts { display: grid; grid-template-columns: repeat(4, 66px) } .shelf { display: grid; grid-template-columns: auto minmax(0, 210px); gap: 12px; align-items: start } .shelf p { width: 210px; color: var(--soft) }
   .nib { display: flex; align-items: center; gap: 16px } .nib .slip { width: 224px } .paints { display: grid; gap: 10px } .page { width: min(300px, 72vw); height: 58px; display: grid; justify-items: center; align-items: start; background: var(--paper); box-shadow: var(--rest) }
   .tabs { padding-inline: 18px; background: linear-gradient(var(--paper), var(--paper)) top / 100% 14px no-repeat; padding-top: 14px }
-  .edge { width: min(300px, 72vw); overflow: visible } .edge > path { fill: var(--leaf); filter: drop-shadow(1px 2px 2px var(--shade)) }
+  .edge { width: min(300px, 72vw); overflow: visible } .edge { touch-action: none; cursor: crosshair } .edge > .cut { fill: var(--leaf); filter: drop-shadow(1px 2px 2px var(--shade)) } .edge > .pencil { fill: none; stroke: var(--ink); stroke-width: 4 }
 </style>

@@ -18,6 +18,7 @@ const SHAPES: Record<string, [Kind, Pt[]]> = {
   pointed: ['dress', both([[0, 1.5], [0.05, 1.56], [0.12, 1.655], [0.136, 1.45], [0.104, 1.37], [0.144, 1.1], [0.16, 0.7], [0, 0.68]])], // strapless, though its points come near the shoulders
   dress: ['dress', both([...TOPLINE, [0.176, 0.981], [0.272, 0.567], [0, 0.501]])], strapless: ['dress', both([[0, 1.56], [0.128, 1.58], [0.136, 1.45], [0.104, 1.37], [0.144, 1.1], [0.16, 0.7], [0, 0.68]])],
   top: ['top', both([...TOPLINE, [0.144, 1.16], [0, 1.14]])], cropped: ['top', both([...TOPLINE.slice(0, 6), [0.12, 1.43], [0, 1.43]])],
+  short: ['top', both([[0, 1.5], [0.05, 1.53], [0.075, 1.6], [0.08, 1.69], [0.13, 1.679], [0.125, 1.56], [0.143, 1.47], [0.112, 1.36], [0, 1.352]])], // its straps stop a little short of the shoulder
   skirt: ['skirt', both([[0, 1.32], [0.104, 1.32], [0.32, 0.62], [0, 0.55]])], low: ['skirt', both([[0, 1.1], [0.152, 1.1], [0.176, 0.75], [0, 0.74]])],
 }
 let body: Body, fig: Figure, mould: Mould
@@ -28,7 +29,7 @@ const edges = (g: GarmentMesh) => { const once = new Map<string, [number, number
   const next = new Map([...once.values()]); let n = 0; while (next.size) { let [at] = next.keys(); n++; while (next.has(at)) { const b = next.get(at)!; next.delete(at); at = b } } return n }
 
 test.each(Object.entries(SHAPES))('%s: a wobbly drawing is cut, sewn, hung and walked in', async (name, [kind, line]) => {
-  const g = tailor(kind, wobble(line), mould), ys = line.map((p) => p[1]), [low, high] = span(g.positions, 1), bare = name === 'dress' || name === 'top' || name === 'cropped' ? 4 : 2
+  const g = tailor(kind, wobble(line), mould), ys = line.map((p) => p[1]), [low, high] = span(g.positions, 1), bare = name === 'dress' || name === 'top' || name === 'cropped' || name === 'short' ? 4 : 2
   expect(edges(g)).toBe(bare) // hem and top; with straps also the armholes. One more would be a hole.
   expect(Math.abs(low - Math.min(...ys))).toBeLessThan(0.06); expect(Math.abs(high - Math.max(...ys))).toBeLessThan(0.09)
   expect(Math.max(...g.front, ...g.back)).toBe(g.positions.length / 3 - 1)

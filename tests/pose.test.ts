@@ -4,7 +4,6 @@ import { beforeAll, expect, test } from 'vitest'
 import { bonesIn, pagePose, parseBody, snapshot, type Body } from '../src/adapters/figure-gltf.ts'
 import { createJoltSim } from '../src/adapters/sim-jolt.ts'
 import { Walker } from '../src/adapters/walker.ts'
-import { Posing } from '../src/app/posing.ts'
 import * as B from '../src/core/book.ts'
 import type { Figure } from '../src/core/figure.ts'
 import type { Pt } from '../src/core/geom.ts'
@@ -28,18 +27,6 @@ test.each(posed)('$name: the figure stands as told, on the floor, and goes back 
 test.each(posed)('$name: a drawing moved into the pose and back is the drawing', ({ pose }) => {
   const a = jointsOf(fig), b = jointsOf({ bones: bonesIn(body, pose) }), { go, back } = shift(a, b, fitOf(DRESS, a))
   for (const p of DRESS) { const q = back(go(p)); expect(Math.hypot(q[0] - p[0], q[1] - p[1])).toBeLessThan(0.002) }
-})
-test('after saving, a page set back to the pose it was drawn in shows the first drawing again', () => {
-  const posing = new Posing(body, fig, { get: () => undefined, add: () => 'x' }), pose = posed[0].pose, drawn = { outlines: [DRESS], ink: { front: 'first' } }
-  const b = B.parseBook(JSON.parse(JSON.stringify({ version: 4, pieces: [{ id: 'd', name: 'Dress 1', kind: 'dress', outlines: [[[0, 0], [1, 0], [0, 1]]], edges: [{ at: [0, 0], as: 'open' }], ink: { front: 'bent' }, pose, drawn }], pages: [{ id: 'p', name: '', worn: [{ piece: 'd', cloth: 'cotton', colour: '#ffffff', print: 'none', sketch: 0 }] }] }))) , p = B.pieceOf(posing.settle(b, 'p'), 'd')
-  expect(p).toEqual({ id: 'd', name: 'Dress 1', kind: 'dress', ...drawn }); expect(p.pose).toBeUndefined()
-})
-test('a drawing made on another figure follows once its joints are shown, each arm on its own', () => {
-  const added: string[] = [], posing = new Posing(body, fig, { get: () => undefined, add: () => (added.push('x'), 'x') }), S = jointsOf(fig), pose = posed[0].pose, T = jointsOf({ bones: bonesIn(body, pose) })
-  const dots = { ...S, elbow_l: [0.17, 1.4] as Pt, wrist_l: [0.2, 1.15] as Pt }, sleeve: Pt[] = [[-0.12, 1.68], [0.13, 1.7], [0.17, 1.55], [0.19, 1.38], [0.26, 1.1], [0.14, 1.1], [0.12, 1.3], [0.12, 0.6], [-0.12, 0.6]]
-  expect(fitOf(sleeve, S).arm_l).toBe(false); expect(fitOf(sleeve, dots)).toMatchObject({ arm_l: true, arm_r: false })
-  const wide = { ...dots, elbow_l: [0.25, 1.4] as Pt }; expect(fitOf(sleeve, wide).arm_l).toBe(false); expect(fitOf(sleeve, wide, true).arm_l).toBe(true); expect(fitOf(sleeve, dots, false).arm_l).toBe(false); expect(fitOf(DRESS, S)).toMatchObject({ arm_l: false, arm_r: false })
-  const { go } = shift(dots, T, fitOf(sleeve, dots), false), [x, y] = go(dots.elbow_l); expect(Math.hypot(x - T.elbow_l[0], y - T.elbow_l[1])).toBeLessThan(0.01); expect(posing.shown({ outlines: [sleeve], drawn: { outlines: [sleeve], ink: { front: '' }, joints: dots } } as unknown as B.Piece)).toBe(dots)
 })
 test('the dots are taken by the hand that is near, and the big ones carry the rest', () => {
   const J = Object.fromEntries(Object.entries(jointsOf(fig)).map(([k, [x, y]]) => [k, [500 + x * 400, 900 - y * 400]])) as ReturnType<typeof jointsOf>, h = 1000

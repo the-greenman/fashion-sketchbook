@@ -6,16 +6,20 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). Nothing below is in it yet.
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md).
 
 ## To build
 
 **The style and interaction guide** (`styleguide.html`, rules in `src/app/guide.ts`) says how the sketchbook should be. It is still growing. Each rule carries where it stands, and what differs today, so the guide is also the list of what is left. Its parts (P1 and on) are designed ahead of the sketchbook: a part marked to build is a real component in `src/ui` that no screen uses yet. What happens next, in this order, only for rules that are agreed:
 
-1. The outfit level: dressing apart from drawing, with the order of garments (I10, I11, I26). It replaces **Wear over what is on**, which mixes the two.
-2. Drawers and rolled slips, so that nothing closes for good (I22).
-3. Pen and fingers: choosing with a finger, moving and enlarging the page with two, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
-4. Parts, then prints. Both are laid on pattern pieces.
+The sketchbook is built around the guide's four places (sketch, tracing, pattern, figure). Still to build, in the guide's own words where a rule says "Partly there" or "To build":
+
+1. Saving between visits. The book and its store (`src/core/book.ts`, `store.ts`, `adapters/store-idb.ts`) are from the screen before and wait to be joined to the sheets.
+2. Scissors on the mat, and paint on cloth (I21, I23). `src/core/separate.ts` and `line.ts` wait for them.
+3. A wardrobe across outfits, with shared garments (I18), and poses on new sheets (I28).
+4. Pen and fingers: moving and enlarging the sheet with two fingers, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
+5. The pattern sheet shows the garment's edge. Its cut pieces, parts and prints come after (I11, I12).
+6. Sleeves: an experiment is running apart from the sketchbook.
 
 ## Tests
 
@@ -39,18 +43,9 @@ In the sketchbook (I28), on a figure about a fifth slimmer than before, as noteb
 - Drawing both sides at once works only on the straight figure.
 - Arms go through wide skirts, as before.
 
-### Levels: dressing and drawing
+### Sharing garments
 
-Putting an outfit together and drawing a garment are different work, and today they share one page. Pick, Draw and Paint only say what the pen is for. They become levels:
-
-- **Outfit**: compile it from garments drawn anywhere, and set what goes over what. Wardrobe open, no drawing tools.
-- **Garment**: draw it. Tool roll out, this garment close, the rest faint.
-- **Part**: one area's cloth, colour or print.
-- **Print**: its own page.
-
-An outfit then only refers to garments. **Decided:** a garment is shared. Change it and it changes in every outfit that wears it, unless a copy is asked for. In a garment, its page lies on a stack: a sheet for each other outfit it is in, sticking out at the side with a thumbnail on the corner, to be pulled out (the guide has a picture of it).
-
-What has to change: today putting a garment on makes a copy (`tryOn`, `clonePiece` in `book.ts`). Copies nobody has changed can be joined up again when an old book is opened; changed ones stay garments of their own.
+**Decided:** a garment is shared. Change it and it changes in every outfit that wears it, unless a copy is asked for (I18). The four places are built with each garment belonging to one outfit; sharing comes with the wardrobe.
 
 ### The order of garments
 

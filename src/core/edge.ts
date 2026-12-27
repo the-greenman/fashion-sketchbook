@@ -1,38 +1,88 @@
-import { dist, resample, type Pt } from './geom.ts'
+import { dist, resample, smooth, type Pt } from './geom.ts'
+import type { Kind } from './kind.ts'
 
-/** The edge of a garment or of a pattern piece: a closed thread, held by pins at some of its points. */
-export interface Edge { line: Pt[]; /** places in `line`, in order */ pins: number[] }
-const STEP = 0.008
+/** The edge of a garment is a thread held by pins. Each half runs from the middle of the top round the side to the middle of the hem, as if it were the right one (x from 0 up). */
+export interface Half { pins: { id: string; p: Pt }[]; /** the thread between one pin and the next, without its ends */ runs: Pt[][] }
+export interface Edge { right: Half; left: Half; /** what the back has of its own, middle first; its ends are the front's pins */ back: Partial<Record<Own, Pt[]>> }
+/** The back only owns its top and its hem: it is as wide as the front, and hangs from the same shoulders. */
+export type Own = 'mid' | 'low'
 
-/** Put pins in a closed line, at the points nearest to where they are wanted. */
-export function pinned(outline: Pt[], at: Pt[]): Edge { const line = resample(outline, STEP); return { line, pins: at.map((p) => nearest(line, p)).sort((a, b) => a - b) } }
-
-/** Move a pin. The thread comes along on both sides, as far as the next pins, and keeps its shape as well as it can. */
-export function pull(e: Edge, pin: number, to: Pt): Edge {
-  const n = e.line.length, k = e.pins.length, at = e.pins[pin], from = e.pins[(pin + k - 1) % k], next = e.pins[(pin + 1) % k], before = (at - from + n) % n || n, after = (next - at + n) % n || n, dx = to[0] - e.line[at][0], dy = to[1] - e.line[at][1]
-  const line = e.line.map(([x, y], i): Pt => { const d = (i - at + n) % n, t = d < after ? 1 - d / after : n - d < before ? 1 - (n - d) / before : 0, s = t * t * (3 - 2 * t); return [x + dx * s, y + dy * s] })
-  return { ...e, line }
+const line = (h: Half): Pt[] => h.pins.flatMap(({ p }, i) => [p, ...(h.runs[i] ?? [])]), mir = ([x, y]: Pt): Pt => [-x, y]
+const whole = (r: Pt[], l: Pt[]): Pt[] => [...r, ...l.slice(1, -1).toReversed().map(mir)]
+export const frontOf = (e: Edge) => whole(line(e.right), line(e.left))
+/** Take a stretch of thread along when its ends move. */
+const carry = (run: Pt[], da: Pt, db: Pt): Pt[] => run.map(([x, y], i) => { const t = (i + 1) / (run.length + 1), s = t * t * (3 - 2 * t); return [x + da[0] * (1 - s) + db[0] * s, y + da[1] * (1 - s) + db[1] * s] })
+const minus = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]], O: Pt = [0, 0]
+function ends(h: Half, which: Own) { const at = h.pins.findIndex((p) => p.id === (which === 'mid' ? 'in' : 'hem')); return at } // where the back lets go of the front
+/** From the middle to the pin it shares with the front. */
+export function ownRun(e: Edge, which: Own, h = e.right): Pt[] {
+  const k = ends(h, which), l = which === 'mid' ? line({ pins: h.pins.slice(0, k + 1), runs: h.runs.slice(0, k) }) : line({ pins: h.pins.slice(k), runs: h.runs.slice(k) }).toReversed(), own = e.back[which]; if (!own) return l
+  const d = minus(l.at(-1)!, own.at(-1)!); return [own[0], ...carry(own.slice(1, -1), O, d), l.at(-1)!]
 }
+export function backOf(e: Edge): Pt[] {
+  const half = (h: Half) => { const a = ends(h, 'mid'), b = ends(h, 'low'); return [...ownRun(e, 'mid', h), ...line({ pins: h.pins.slice(a, b + 1), runs: h.runs.slice(a, b) }).slice(1, -1), ...ownRun(e, 'low', h).toReversed()] }
+  return whole(half(e.right), half(e.left))
+}
+/** Move a pin. The thread on both sides of it comes along, as far as the next pins. */
+export function pull(h: Half, id: string, to: Pt): Half {
+  const i = h.pins.findIndex((p) => p.id === id); if (i < 0) return h
+  const p: Pt = [i === 0 || i === h.pins.length - 1 ? 0 : Math.max(0.01, to[0]), to[1]], d = minus(p, h.pins[i].p)
+  return { pins: h.pins.map((q, k) => (k === i ? { id, p } : q)), runs: h.runs.map((r, k) => (k === i - 1 ? carry(r, O, d) : k === i ? carry(r, d, O) : r)) }
+}
+export function pullBack(e: Edge, which: Own, y: number): Edge { const r = ownRun(e, which), d: Pt = [0, y - r[0][1]]; return { ...e, back: { ...e.back, [which]: [[0, y], ...carry(r.slice(1, -1), d, O), r.at(-1)!] } } }
 
+/** Put pins in a drawn shape where a dressmaker would: shoulders, underarm, waist, corners of the hem. The wobble between them is smoothed out. */
+export function pinned(o: Pt[], kind: Kind): Edge {
+  const s = smooth(resample(o, 0.008), 3), half = (m: 1 | -1): Half => {
+    const l = m > 0 ? s : s.map(mir), top = l.filter((p) => Math.abs(p[0]) < 0.02).reduce((a, b) => (b[1] > a[1] ? b : a), [0, -9] as Pt)[1], low = l.filter((p) => Math.abs(p[0]) < 0.02).reduce((a, b) => (b[1] < a[1] ? b : a), [0, 9] as Pt)[1]
+    let r = l.filter((p) => p[0] > 0.004); const i0 = l.findIndex((p, i) => p[0] > 0.004 && l.at(i - 1)![0] <= 0.004); if (i0 > 0) r = [...l.slice(i0), ...l.slice(0, i0)].filter((p) => p[0] > 0.004)
+    if (Math.abs(r[0][1] - top) > Math.abs(r.at(-1)![1] - top)) r = r.toReversed()
+    const best = (f: (p: Pt) => number) => r.reduce((b, p, i) => (f(p) > f(r[b]) ? i : b), 0), side = (y: number, a: number, b: number) => { let k = -1; for (let i = a + 4; i < b - 4; i++) if (k < 0 || Math.abs(r[i][1] - y) < Math.abs(r[k][1] - y)) k = i; return k }
+    const hem = best((p) => p[0] - p[1]), at: [string, number][] = []
+    if (kind === 'skirt') at.push(['in', best((p) => p[1] * 2 + p[0])]); else { const a = best((p) => p[1] * 1.6 - p[0]), b = best((p) => p[1] * 1.6 + p[0]); at.push(['in', a]); if (b > a + 1) at.push(['out', b]); const arm = side(1.5, at.at(-1)![1], hem); if (arm > 0) at.push(['arm', arm]); const w = side(1.37, at.at(-1)![1], hem); if (w > 0 && r[w][1] < 1.42 && dist(r[w], r[hem]) > 0.07) at.push(['waist', w]) }
+    at.push(['hem', hem]); const cuts = [-1, ...at.map(([, i]) => i), r.length], calm = (q: Pt[]) => { for (let k = 0; k < 6; k++) q = q.map((p, i) => (i && i < q.length - 1 ? [(q[i - 1][0] + p[0] * 2 + q[i + 1][0]) / 4, (q[i - 1][1] + p[1] * 2 + q[i + 1][1]) / 4] : p)); return q }
+    return { pins: [{ id: 'mid', p: [0, top] }, ...at.map(([id, i]) => ({ id, p: r[i] })), { id: 'low', p: [0, low] }], runs: cuts.slice(1).map((c, k) => { const a = k ? r[cuts[k]] : ([0, top] as Pt), b = c < r.length ? r[c] : ([0, low] as Pt); return calm([a, ...r.slice(cuts[k] + 1, c), b]).slice(1, -1) }) }
+  }
+  const right = half(1), left = half(-1), f = line(right), off = Math.max(...line(left).map((p) => Math.min(...f.map((q) => dist(p, q))))); return { right, left: off < 0.05 ? right : left, back: {} }
+}
+/** The thread of a half as one line, and where its pins are on it. */
+const span = (h: Half) => { const l: Pt[] = [], at: number[] = []; h.pins.forEach(({ p }, i) => { at.push(l.length); l.push(p, ...(h.runs[i] ?? [])) }); return { l, at } }
 /**
- * Draw a stretch again. It may start and end anywhere along the edge: only what lies between is replaced, and the rest stays exactly as it was.
- * Nothing comes back if the line does not start and end within `reach` of the edge.
+ * A stretch takes the place of the thread between where it starts and where it ends, and the rest stays exactly as it was.
+ * An end by a pin goes to that pin, which may hold a corner. `from` says the stretch starts at the middle: the first pin (0) or the last (-1), which moves to it.
  */
-export function redraw(e: Edge, drawn: Pt[], reach = 0.06, snap = 0.05): Edge | undefined {
-  let s = calm(even(drawn), 8); const n = e.line.length; if (s.length < 4) return
-  const end = (p: Pt) => { const pin = e.pins.find((i) => dist(e.line[i], p) < snap), i = pin ?? nearest(e.line, p); return { i, pin: pin !== undefined, near: dist(e.line[i], p) <= reach } }
-  let a = end(s[0]), b = end(s.at(-1)!); if (!a.near || !b.near || a.i === b.i) return
-  const arc = (i: number, j: number) => Array.from({ length: ((j - i + n) % n) + 1 }, (_, k) => (i + k) % n), away = (l: number[]) => l.reduce((t, i) => t + Math.min(...s.map((q) => dist(q, e.line[i]))), 0) / l.length
-  if (away(arc(a.i, b.i)) > away(arc(b.i, a.i))) { [a, b] = [b, a]; s = s.toReversed() } // the stretch it runs along, whichever way it was drawn
-  const p = e.line[a.i], q = e.line[b.i], da: Pt = [p[0] - s[0][0], p[1] - s[0][1]], db: Pt = [q[0] - s.at(-1)![0], q[1] - s.at(-1)![1]], fade = Math.min(10, s.length / 2)
-  s = s.map(([x, y], i): Pt => { const u = Math.max(0, 1 - i / fade), v = Math.max(0, 1 - (s.length - 1 - i) / fade); return [x + da[0] * u + db[0] * v, y + da[1] * u + db[1] * v] }) // only its ends are led to the edge
-  const rest = arc(b.i, a.i), inside = arc(a.i, b.i), own = new Map(rest.map((i, k) => [i, k])), line = [...rest.map((i) => e.line[i]), ...s.slice(1, -1)], m = line.length
-  // no kink where it joins, unless there is a pin: a pin may hold a corner
-  for (const [at, held] of [[rest.length - 1, a.pin], [0, b.pin]] as const) if (!held) for (let r = 0; r < 6; r++) for (let d = -4; d <= 4; d++) { const i = (at + d + m) % m, u = line[(i + m - 1) % m], v = line[(i + 1) % m]; line[i] = [(u[0] + line[i][0] * 2 + v[0]) / 4, (u[1] + line[i][1] * 2 + v[1]) / 4] }
-  const pins = e.pins.map((i) => own.get(i) ?? rest.length - 1 + Math.round((inside.indexOf(i) / (inside.length - 1)) * (m - rest.length + 1)))
-  return { line, pins: [...new Set(pins.map((i) => i % m))].sort((x, y) => x - y) }
+function splice(h: Half, r: Pt[], from?: 0 | -1, snap = 0.035): Half | undefined {
+  const { l, at } = span(h), where = (p: Pt) => { const k = at.find((i) => dist(l[i], p) < snap); return k ?? l.reduce((b, q, i) => (dist(q, p) < dist(l[b], p) ? i : b), 0) }
+  let i = from === undefined ? where(r[0]) : from ? l.length - 1 : 0, j = where(r.at(-1)!), exact: 'a' | 'b' | '' = from === undefined ? '' : 'a'; if (i === j) return
+  if (i > j) { [i, j] = [j, i]; r = r.toReversed(); if (exact) exact = 'b' }
+  const n = r.length - 1, da = exact === 'a' ? O : minus(l[i], r[0]), db = exact === 'b' ? O : minus(l[j], r[n]), fade = Math.max(2, Math.min(10, n / 2))
+  const s = r.map(([x, y], k): Pt => { const u = Math.max(0, 1 - k / fade), v = Math.max(0, 1 - (n - k) / fade); return [x + da[0] * u + db[0] * v, y + da[1] * u + db[1] * v] }), line = [...l.slice(0, i), ...s, ...l.slice(j + 1)]
+  const to = at.map((k) => (k <= i ? k : k >= j ? k - j + i + n : i + Math.round(((k - i) / (j - i)) * n))), held = new Set(to), last = line.length - 1
+  for (const [k, pin] of [[i, at.includes(i)], [i + n, at.includes(j)]] as const) if (!pin) for (let t = 0; t < 5; t++) for (let d = -3; d <= 3; d++) { const m = k + d; if (m > 0 && m < last && !held.has(m)) line[m] = [(line[m - 1][0] + line[m][0] * 2 + line[m + 1][0]) / 4, (line[m - 1][1] + line[m][1] * 2 + line[m + 1][1]) / 4] } // no kink where it joins, unless a pin holds a corner there
+  const pins = h.pins.map((p, k) => ({ id: p.id, i: to[k] })).filter((p, k, a) => !k || p.i > a[k - 1].i || k === a.length - 1), fit = line.map(([x, y], k): Pt => [k === 0 || k === last ? 0 : Math.max(0.004, x), y])
+  return { pins: pins.map((p) => ({ id: p.id, p: fit[p.i] })), runs: pins.slice(0, -1).map((p, k) => fit.slice(p.i + 1, pins[k + 1].i)) }
 }
-const nearest = (l: Pt[], p: Pt) => l.reduce((k, q, i) => (dist(q, p) < dist(l[k], p) ? i : k), 0)
-/** An open line in steps of the same length. */
-function even(l: Pt[]): Pt[] { const r: Pt[] = [l[0]]; for (const p of l.slice(1)) for (let d = dist(r.at(-1)!, p); d >= STEP; d = dist(r.at(-1)!, p)) { const o = r.at(-1)!; r.push([o[0] + ((p[0] - o[0]) * STEP) / d, o[1] + ((p[1] - o[1]) * STEP) / d]) } return r }
-function calm(l: Pt[], times: number): Pt[] { for (let k = 0; k < times; k++) l = l.map((p, i) => (i && i < l.length - 1 ? [(l[i - 1][0] + p[0] * 2 + l[i + 1][0]) / 4, (l[i - 1][1] + p[1] * 2 + l[i + 1][1]) / 4] : p)); return l }
+/**
+ * Draw a stretch of the edge again. It may start and end anywhere on the thread, on one side or right across the middle.
+ * Nothing comes back if the line does not start and end by the edge: then it is only a mark.
+ */
+export function lay(e: Edge, drawn: Pt[], back: boolean, reach = 0.07): Edge | undefined {
+  let l = resampleOpen(drawn, 0.008); if (l.length < 6) return
+  for (let k = 0; k < 8; k++) l = l.map((p, i) => (i && i < l.length - 1 ? [(l[i - 1][0] + p[0] * 2 + l[i + 1][0]) / 4, (l[i - 1][1] + p[1] * 2 + l[i + 1][1]) / 4] : p))
+  const all = back ? backOf(e) : frontOf(e); if ([l[0], l.at(-1)!].some((p) => Math.min(...all.map((q) => dist(p, q))) > reach)) return
+  const over = l[0][0] * l.at(-1)![0] < 0, alike = e.right === e.left
+  if (over) { if (l[0][0] > 0) l = l.toReversed(); const c = l.findIndex((p) => p[0] >= 0), y = l[c][1], R: Pt[] = [[0, y], ...l.slice(c).filter((p) => p[0] > 0.004)], L: Pt[] = [[0, y], ...l.slice(0, c).toReversed().map(mir).filter((p) => p[0] > 0.004)]
+    const low = e.right.pins.at(-1)!.p[1], endY = (R.at(-1)![1] + L.at(-1)![1]) / 2, which: Own = Math.abs(endY - e.right.pins.find((p) => p.id === 'in')!.p[1]) < Math.abs(endY - low) ? 'mid' : 'low'
+    if (back) return { ...e, back: { ...e.back, [which]: R } }
+    const right = splice(e.right, R, which === 'mid' ? 0 : -1), left = alike ? right : splice(e.left, L, which === 'mid' ? 0 : -1); if (!right || !left) return; const r = keepNames(right); return { ...e, right: r, left: alike ? r : keepNames(left) }
+  }
+  if (back) return
+  const m = l[0][0] < 0, n = splice(m ? e.left : e.right, m ? l.map(mir) : l); if (!n) return
+  const k = keepNames(n); return alike ? { ...e, right: k, left: k } : { ...e, [m ? 'left' : 'right']: k }
+}
+/** An open line with no two points closer than a step. */
+export function resampleOpen(l: Pt[], step: number): Pt[] { const r: Pt[] = [l[0]]; for (const p of l) if (dist(r.at(-1)!, p) >= step) r.push(p); if (dist(r.at(-1)!, l.at(-1)!) > 0) r.push(l.at(-1)!); return r }
+/** A shape as seen from behind. */
+export const flip = (l: Pt[]): Pt[] => l.map(mir).toReversed()
+/** The back hangs on the pins called in and hem, so an edge always has both. */
+function keepNames(h: Half): Half { if (['in', 'hem'].every((n) => h.pins.some((p) => p.id === n))) return h; const pins = h.pins.map((p) => ({ ...p })); if (!pins.some((p) => p.id === 'in')) pins[1].id = 'in'; if (!pins.some((p) => p.id === 'hem')) pins.at(-2)!.id = 'hem'; return { ...h, pins } }

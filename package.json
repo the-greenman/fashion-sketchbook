@@ -9,7 +9,7 @@
     "test": "vitest run",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "body": "node scripts/build-body.ts",
-    "look": "node scripts/shoot-app.mjs out"
+    "look": "node scripts/walk.mjs out"
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^6.0.0",

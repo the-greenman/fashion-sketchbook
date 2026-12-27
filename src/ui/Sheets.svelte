@@ -7,7 +7,7 @@
 
 <style>
   nav, div { display: flex; flex-wrap: wrap } nav { gap: 14px 18px; padding-top: 8px }
-  button { position: relative; width: 62px; padding: 0; border: 0; background: none; color: var(--on-mat); font: 500 13px/1.2 var(--hand); text-align: center; cursor: pointer } button + button { margin-left: -12px }
-  img { display: block; width: 62px; height: 93px; object-fit: contain; background: var(--paper); box-shadow: var(--rest); transition: translate .18s, box-shadow .18s } .tracing img { opacity: .92; outline: 1px solid var(--edge) } .pattern img { background: var(--leaf) } .figure img { border-radius: 31px 31px 3px 3px }
-  span { display: block; margin-top: 6px } button:hover img { translate: 0 -3px } [aria-current] { z-index: 1 } [aria-current] img { translate: 0 -5px; box-shadow: var(--lift); opacity: 1 } .pin { top: -10px; left: calc(50% - 8px); z-index: 1 }
+  button { position: relative; width: var(--sheet, 62px); padding: 0; border: 0; background: none; color: var(--on-mat); font: 500 13px/1.2 var(--hand); text-align: center; cursor: pointer } button + button { margin-left: -12px }
+  img { display: block; width: var(--sheet, 62px); height: calc(var(--sheet, 62px) * 1.5); object-fit: contain; background: var(--paper); box-shadow: var(--rest); transition: translate .18s, box-shadow .18s } .tracing img { opacity: .92; outline: 1px solid var(--edge) } .pattern img { background: var(--leaf) } .figure img { border-radius: 50% 50% 3px 3px / 33% 33% 3px 3px }
+  span { display: block; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } button:hover img { translate: 0 -3px } [aria-current] { z-index: 1 } [aria-current] img { translate: 0 -5px; box-shadow: var(--lift); opacity: 1 } .pin { top: -10px; left: calc(50% - 8px); z-index: 1 }
 </style>

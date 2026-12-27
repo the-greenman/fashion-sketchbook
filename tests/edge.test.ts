@@ -1,25 +1,35 @@
 import { expect, test } from 'vitest'
-import { pinned, pull, redraw } from '../src/core/edge.ts'
+import { backOf, frontOf, lay, pinned, pull, pullBack } from '../src/core/edge.ts'
 import { dist, type Pt } from '../src/core/geom.ts'
 
-const BOX: Pt[] = [[-0.2, 0], [0.2, 0], [0.2, 0.6], [-0.2, 0.6]], edge = pinned(BOX, BOX)
-const through = (...p: Pt[]): Pt[] => p.slice(1).flatMap((b, i) => Array.from({ length: 12 }, (_, k): Pt => [p[i][0] + ((b[0] - p[i][0]) * k) / 11, p[i][1] + ((b[1] - p[i][1]) * k) / 11]))
+const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
+const TOP = both([[0, 1.5], [0.05, 1.53], [0.075, 1.6], [0.08, 1.69], [0.13, 1.679], [0.125, 1.56], [0.143, 1.47], [0.112, 1.36], [0, 1.352]]), SKIRT = both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]])
+const through = (...p: Pt[]): Pt[] => p.slice(1).flatMap((b, i) => Array.from({ length: 20 }, (_, k): Pt => [p[i][0] + ((b[0] - p[i][0]) * (k + 1)) / 20, p[i][1] + ((b[1] - p[i][1]) * (k + 1)) / 20]))
 const off = (l: Pt[], p: Pt) => Math.min(...l.map((q) => dist(p, q))), gap = (l: Pt[]) => Math.max(...l.map((p, i) => dist(p, l[(i + 1) % l.length])))
+const top = pinned(TOP, 'top'), skirt = pinned(SKIRT, 'skirt')
 
-test('a pin takes its thread along, and no more than its own', () => {
-  const k = edge.pins.findIndex((i) => dist(edge.line[i], [0.2, 0]) < 0.01), e = pull(edge, k, [0.26, -0.05])
-  expect(dist(e.line[e.pins[k]], [0.26, -0.05])).toBeLessThan(1e-9); expect(off(e.line, [-0.2, 0.3])).toBeLessThan(0.01); expect(off(e.line, [0, 0.6])).toBeLessThan(0.01); expect(gap(e.line)).toBeLessThan(0.015)
+test('pins go where a dressmaker would put them, and both sides are one', () => {
+  expect(top.right.pins.map((p) => p.id)).toEqual(['mid', 'in', 'out', 'arm', 'hem', 'low']); expect(skirt.right.pins.map((p) => p.id)).toEqual(['mid', 'in', 'hem', 'low'])
+  expect(top.right).toBe(top.left); expect(gap(frontOf(top))).toBeLessThan(0.03); expect(gap(backOf(top))).toBeLessThan(0.03)
 })
-test('a stretch drawn again replaces that stretch, whichever way it is drawn, and nothing else', () => {
-  const dip = through([-0.1, 0.61], [0, 0.45], [0.1, 0.59])
-  for (const l of [dip, dip.toReversed()]) {
-    const e = redraw(edge, l)!; expect(off(e.line, [0, 0.47])).toBeLessThan(0.02); expect(off(e.line, [0, 0.6])).toBeGreaterThan(0.05); expect(gap(e.line)).toBeLessThan(0.02)
-    for (const p of [...BOX, [-0.2, 0.3], [0, 0], [0.16, 0.6]] as Pt[]) expect(off(e.line, p)).toBeLessThan(0.01)
-    expect(e.pins.map((i) => BOX.findIndex((b) => dist(b, e.line[i]) < 0.012)).sort()).toEqual([0, 1, 2, 3])
+test('a pin takes its thread along, as far as the next pins', () => {
+  const r = pull(skirt.right, 'hem', [0.32, 0.6]), e = { ...skirt, right: r, left: r }; expect(off(frontOf(e), [0.32, 0.6])).toBeLessThan(1e-9); expect(off(frontOf(e), [-0.32, 0.6])).toBeLessThan(1e-9); expect(off(frontOf(e), [0.115, 1.366])).toBeLessThan(0.012); expect(gap(frontOf(e))).toBeLessThan(0.03)
+})
+test('a stretch drawn again replaces that stretch on both sides, whichever way it is drawn, and nothing else', () => {
+  const bulge = through([0.15, 1.2], [0.26, 1.05], [0.215, 0.9])
+  for (const l of [bulge, bulge.toReversed(), bulge.map(([x, y]): Pt => [-x, y])]) {
+    const f = frontOf(lay(skirt, l, false)!); expect(off(f, [0.25, 1.05])).toBeLessThan(0.02); expect(off(f, [-0.25, 1.05])).toBeLessThan(0.02); expect(off(f, [0.18, 1.05])).toBeGreaterThan(0.04); expect(gap(f)).toBeLessThan(0.03)
+    for (const p of [[0.115, 1.366], [0.275, 0.62], [0, 0.6], [0.13, 1.3], [0.25, 0.73]] as Pt[]) expect(off(f, p), String(p)).toBeLessThan(0.012)
   }
+  const e = lay(skirt, bulge, false)!; expect(e.right).toBe(e.left); expect(e.right.pins.map((p) => p.id)).toEqual(['mid', 'in', 'hem', 'low'])
 })
-test('a pin on the way moves onto the new line, and one at its end holds the corner', () => {
-  const e = redraw(edge, through([0, 0.6], [0.1, 0.5], [0.2, 0.3]))!; expect(e.pins).toHaveLength(4); expect(off(e.line, [0.2, 0.6])).toBeGreaterThan(0.08)
-  const c = redraw(edge, through([-0.19, 0.61], [0, 0.4], [0.21, 0.59]))!; expect(off(c.line, [0.2, 0.6])).toBeLessThan(0.005); expect(off(c.line, [-0.2, 0.6])).toBeLessThan(0.005)
+test('a line across the middle is a new neck or a new hem', () => {
+  const hem = frontOf(lay(skirt, through([-0.27, 0.63], [0, 0.4], [0.27, 0.63]), false)!); expect(off(hem, [0, 0.42])).toBeLessThan(0.03); expect(off(hem, [0, 0.6])).toBeGreaterThan(0.1); expect(off(hem, [0.115, 1.366])).toBeLessThan(0.012)
+  const part = frontOf(lay(skirt, through([-0.12, 0.61], [0, 0.5], [0.12, 0.61]), false)!); expect(off(part, [0, 0.51])).toBeLessThan(0.03); expect(off(part, [0.275, 0.62])).toBeLessThan(0.012); expect(off(part, [0.2, 0.612])).toBeLessThan(0.012)
 })
-test('a line that is not along the edge is only a mark', () => { expect(redraw(edge, through([0, 0.3], [0.1, 0.35]))).toBeUndefined(); expect(redraw(edge, [[0, 0.6]])).toBeUndefined() })
+test('the back owns its neck and hem, and hangs on the front for the rest', () => {
+  const b = pullBack(top, 'mid', 1.42), top_ = (l: Pt[]) => Math.max(...l.filter((p) => Math.abs(p[0]) < 0.02).map((p) => p[1])); expect(top_(backOf(b))).toBeCloseTo(1.42, 2); expect(top_(frontOf(b))).toBeCloseTo(top_(frontOf(top)), 5)
+  const n = lay(top, through([-0.05, 1.66], [-0.03, 1.5], [0.01, 1.44], [0.04, 1.5], [0.11, 1.65]), true)!; expect(top_(backOf(n))).toBeLessThan(1.47); expect(frontOf(n)).toEqual(frontOf(top)); expect(gap(backOf(n))).toBeLessThan(0.05)
+  const moved = pull(b.right, 'in', [0.06, 1.71]); expect(off(backOf({ ...b, right: moved, left: moved }), [0.06, 1.71])).toBeLessThan(1e-6)
+})
+test('a line that is not along the edge is only a mark', () => { expect(lay(top, through([0, 0.9], [0.1, 0.8]), false)).toBeUndefined(); expect(lay(skirt, through([0.05, 1.0], [0.1, 0.95]), false)).toBeUndefined() })

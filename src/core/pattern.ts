@@ -43,7 +43,7 @@ function read(outline: Pt[], m: Mould, waistY: number, armpits = waistY) {
   // the top: inside the drawn line is cloth. Under the arm the drawing says nothing, so there the block's own armhole stands. Near the shoulder the line goes over to the back.
   const over = (x: number) => { for (let y = 1.79; y > 1.5; y -= 0.004) if (m.shoulder.depthIn(x, y) > 0) return y; return 0 }
   const envelope = (x: number) => { let y = -9; for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) y = Math.max(y, lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0]))) } return y }
-  let straps = 0; const peak = Math.max(...o.filter((p) => Math.abs(p[0]) < 0.04).map((p) => p[1])), neck = (x: number) => { let y = 9; for (let q = 0; q <= Math.abs(x); q += 0.01) y = Math.min(y, envelope(Math.sign(x) * q)); return y }, near = (x: number, y: number, by: number) => { const a = Math.abs(x); return a > 0.04 && a < 0.16 && y > over(a) - by && (peak > 1.73 || neck(x) < y - 0.05) }
+  let straps = 0; const peak = Math.max(...o.filter((p) => Math.abs(p[0]) < 0.04).map((p) => p[1])), neck = (x: number) => { let y = 9; for (let q = 0; q <= Math.abs(x); q += 0.01) y = Math.min(y, envelope(Math.sign(x) * q)); return y }, near = (x: number, y: number, by: number) => { const a = Math.abs(x); return a > 0.04 && a < 0.16 && y > over(a) - by - (neck(x) < y - 0.1 ? 0.02 : 0) && (peak > 1.73 || neck(x) < y - 0.05) }
   const strapped = [1, -1].map((s) => o.some(([x, y]) => x * s > 0 && near(x, y, 0.055))) // a strap may be drawn as a point that only just reaches the shoulder
   const upper = smooth(o, 20).map(([x, y], i): Pt => { if (strapped[x > 0 ? 0 : 1] && (near(x, y, 0.052) || near(o[i][0], o[i][1], 0.102))) { straps++; return [x, y + 0.3] } return [x, y] })
   const pit = ([1, -1] as const).map((s) => { let y = armpits + 0.08; while (y < 1.6 && edge(y, s) > half(y) - 0.048) y += 0.005; return Math.max(1.5, y) })
@@ -106,11 +106,11 @@ function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look
 }
 
 /** Cut and sewn, standing round the body and ready to hang. `layer` counts garments from the skin out. */
-export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028 } = {}): GarmentMesh {
+export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined } = {}): GarmentMesh {
   const { waistY } = block, off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }, top = bodice(m, spacing * 0.9, off), upper = kind === 'skirt' ? [] : top.panels, n = upper.length
-  const from = n ? waistY : clamp(bandOf(outline), 0.75, waistY + 0.08), d = read(outline, m, from, waistY), full = !n || d.bottom < waistY - 0.06 // shortcut: a top that ends at the waist is cut straight across
-  let s = sew([...upper, ...(full ? skirt(m, d, top.waist, from, look) : [])], spacing); const P = s.pos
-  s = trim(s, (v, p) => { const x = P[v * 3], y = P[v * 3 + 1]; return p < n && y > waistY + (full ? 0.03 : -1) ? Math.min(d.top(x, y, s.panels[p].side === 'back'), full ? 9 : y - d.bottom) : y < from - 0.1 ? y - d.hem(x) : 0.1 }, spacing)
+  const from = n ? waistY : clamp(bandOf(outline), 0.75, waistY + 0.08), d = read(outline, m, from, waistY), e = behind ? read(behind, m, from, waistY) : d, full = !n || d.bottom < waistY - 0.06 // shortcut: a top that ends at the waist is cut straight across
+  let s = sew([...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, from, look) : [])], spacing); const P = s.pos
+  s = trim(s, (v, p) => { const x = P[v * 3], y = P[v * 3 + 1]; return p < n && y > waistY + (full ? 0.03 : -1) ? Math.min(behind ? (s.panels[p].side === 'back' ? e : d).top(x, y, false) : d.top(x, y, s.panels[p].side === 'back'), full ? 9 : y - d.bottom) : y < from - 0.1 ? y - lerp(e.hem(x), d.hem(x), step(-0.12, 0.12, P[v * 3 + 2])) : 0.1 }, spacing)
   evenCut(s, waistY + 0.03); if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) throw new Error('No pattern fits this drawing.')
   return toMesh(s, m.fig, from, d, !n)
 }
