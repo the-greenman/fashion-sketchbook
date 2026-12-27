@@ -30,7 +30,7 @@ type Marks = 'pen' | 'crayon' | 'eraser'
 const HAS: Record<Place, Tool[]> = { sketch: ['pen', 'crayon', 'eraser'], pick: [], trace: ['pen', 'crayon', 'eraser', 'pin', 'edge'], pattern: ['pin', 'edge'], figure: [] }
 type C = HTMLCanvasElement; type Book = B.Book<C>; type Sheet = B.Sheet<C>; export type Garment = B.Garment<C>
 export interface View { x: number; y: number; w: number; h: number }
-const KINDS: Kind[] = ['top', 'skirt', 'dress'], FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern', 'figure']
+const KINDS: Kind[] = ['top', 'skirt', 'dress', 'trousers'], FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern', 'figure']
 
 /**
  * What is on the table: which sheet of the notebook is in front of you, the tool in hand, and the figure that wears what is cut. No markup.
@@ -187,7 +187,7 @@ export class Table {
   get next(): { says: string; go: () => void; no?: string; at?: Pt } | undefined {
     const g = this.now, f = this.found
     if (this.place === 'sketch') return this.inked(this.page.ink) ? { says: 'Trace a garment', go: () => this.go('pick') } : undefined
-    if (this.place === 'pick') { if (!f) return; const l = f.outline.map(toInk), xs = l.map((p) => p[0]); return { says: `Trace this ${f.kind}`, go: () => this.pick(), at: [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...l.map((p) => p[1]))] } }
+    if (this.place === 'pick') { if (!f) return; const l = f.outline.map(toInk), xs = l.map((p) => p[0]); return { says: f.kind === 'trousers' ? 'Trace these trousers' : `Trace this ${f.kind}`, go: () => this.pick(), at: [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...l.map((p) => p[1]))] } }
     if (this.place === 'trace' && g) return this.why ? { says: 'Cut the pattern', go: () => {}, no: this.why } : this.fresh ? { says: 'To its pattern', go: () => this.toPattern(g.id) } : { says: g.cut ? 'Cut it again' : 'Cut the pattern', go: () => this.cut() }
     if (this.place === 'pattern') return { says: 'See it worn', go: () => this.go('figure') }
   }

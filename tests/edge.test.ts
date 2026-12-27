@@ -27,6 +27,11 @@ test('a line across the middle is a new neck or a new hem', () => {
   const hem = frontOf(lay(skirt, through([-0.27, 0.63], [0, 0.4], [0.27, 0.63]), false)!); expect(off(hem, [0, 0.42])).toBeLessThan(0.03); expect(off(hem, [0, 0.6])).toBeGreaterThan(0.1); expect(off(hem, [0.115, 1.366])).toBeLessThan(0.012)
   const part = frontOf(lay(skirt, through([-0.12, 0.61], [0, 0.5], [0.12, 0.61]), false)!); expect(off(part, [0, 0.51])).toBeLessThan(0.03); expect(off(part, [0.275, 0.62])).toBeLessThan(0.012); expect(off(part, [0.2, 0.612])).toBeLessThan(0.012)
 })
+test('a hem drawn alike keeps the sides one, and a slanted hem makes them two', () => {
+  expect(skirt.right).toBe(skirt.left); const even = lay(skirt, through([-0.27, 0.63], [0, 0.4], [0.27, 0.63]), false)!; expect(even.right).toBe(even.left)
+  const slant = lay(skirt, through([-0.21, 0.9], [-0.25, 0.42], [0.245, 0.75]), false)!, hem = frontOf(slant); expect(slant.right).not.toBe(slant.left)
+  expect(off(hem, [-0.25, 0.44])).toBeLessThan(0.04); expect(off(hem, [0.25, 0.44])).toBeGreaterThan(0.15); expect(off(hem, [0.245, 0.75])).toBeLessThan(0.03); expect(gap(hem)).toBeLessThan(0.05)
+})
 test('the back owns its neck and hem, and hangs on the front for the rest', () => {
   const b = pullBack(top, 'mid', 1.42), top_ = (l: Pt[]) => Math.max(...l.filter((p) => Math.abs(p[0]) < 0.02).map((p) => p[1])); expect(top_(backOf(b))).toBeCloseTo(1.42, 2); expect(top_(frontOf(b))).toBeCloseTo(top_(frontOf(top)), 5)
   const n = lay(top, through([-0.05, 1.66], [-0.03, 1.5], [0.01, 1.44], [0.04, 1.5], [0.11, 1.65]), true)!; expect(top_(backOf(n))).toBeLessThan(1.47); expect(frontOf(n)).toEqual(frontOf(top)); expect(gap(backOf(n))).toBeLessThan(0.05)

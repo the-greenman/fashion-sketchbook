@@ -38,6 +38,6 @@ test('B6: the notebook is never changed in place', () => {
   const table = readFileSync('src/app/table.svelte.ts', 'utf8'); expect(table.match(/this\.(book|sheets|garments)\.\w+\s*=[^=]|this\.(sheets|garments)\s*=[^=]/)?.[0]).toBeUndefined()
 })
 test('B11: every core module is used by a test of its own, unless it only describes a shape', () => {
-  const tests = readdirSync('tests').map((f) => readFileSync(`tests/${f}`, 'utf8')).join(), SHAPES = ['brush.ts', 'sim.ts'], SEWN_WITH_PATTERN = ['sew.ts'] // this list may only get shorter
+  const tests = readdirSync('tests').map((f) => readFileSync(`tests/${f}`, 'utf8')).join(), SHAPES = ['brush.ts'], SEWN_WITH_PATTERN = ['sew.ts'] // this list may only get shorter
   expect(read('core').filter(({ f }) => f.endsWith('.ts') && !tests.includes(`src/core/${f}`)).map(({ f }) => f)).toEqual([...SHAPES, ...SEWN_WITH_PATTERN].sort())
 })

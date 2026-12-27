@@ -5,6 +5,8 @@ import type { Kind } from './kind.ts'
 import { along, type Mould, type Ring } from './mould.ts'
 import { evenCut, lerp, outlinesOf, sew, threads, trim, type Panel, type Run, type Sewn } from './sew.ts'
 import { sleevePanel, sleevesOf, type Sleeve, type Stitches } from './sleeve.ts'
+import { lowerOf, trousers } from './trousers.ts'
+import { forked } from './leg.ts'
 import block from './block.json'
 
 /**
@@ -13,13 +15,14 @@ import block from './block.json'
  * as long as it was on the table, and the wobble of a pencil line never gets into the cloth. Cloth drawn down an arm becomes a
  * sleeve set into the block's armhole: see `sleeve.ts`.
  */
-const CUT: readonly Kind[] = ['dress', 'top', 'skirt']
+const CUT: readonly Kind[] = ['dress', 'top', 'skirt', 'trousers']
 /** Why a garment is sewn along its drawn edge and not from a pattern; nothing if it can have one. */
 export function noPattern(p: { kind: Kind; outlines: Pt[][]; angle?: number; edges?: unknown[]; /** seen in the pose it was drawn in */ bare?: boolean }, fig: Figure): string | undefined {
-  if (!CUT.includes(p.kind)) return 'There are patterns for dresses, tops and skirts so far.'
+  if (!CUT.includes(p.kind)) return 'There are patterns for dresses, tops, skirts and trousers so far.'
   if (p.angle) return 'Only a drawing seen from the front can become a pattern so far.'
   if (p.outlines.length > 1) return 'Only a garment drawn in one piece can become a pattern so far.'
   if (p.edges?.length) return 'Its seams were changed by hand, so it keeps them.'
+  if (p.kind === 'trousers' && !forked(p.outlines[0], lowerOf(fig).skin)) return 'Only trousers drawn with a gap between the legs can become a pattern so far.'
 }
 interface Look { fullness: number; ease: number; spacing: number }
 export const FULL = 1.4
@@ -108,6 +111,7 @@ function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look
 
 /** Cut and sewn, standing round the body and ready to hang. `layer` counts garments from the skin out. `sleeves` is what somebody said about them: without it, cloth drawn down an arm is a sleeve. */
 export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined } = {}): GarmentMesh {
+  if (kind === 'trousers') { const g = trousers(outline, m.fig, { layer, spacing }); if (!g) throw new Error('No pattern fits this drawing.'); return g }
   const { waistY } = block, off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }
   const worn = kind === 'skirt' || sleeves === false ? undefined : sleevesOf(outline, m, sleeves), arms = worn?.sleeves ?? [], sleeved = { on: [1, -1].map((s) => arms.some((a) => a.arm.s === s)), shelf: worn?.shelf ?? 0 }; if (arms.length) outline = worn!.body
   const top = bodice(m, spacing * 0.9, off, arms.map((a) => a.arm.s)), upper = kind === 'skirt' ? [] : top.panels, n = upper.length

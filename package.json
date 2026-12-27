@@ -29,6 +29,7 @@
     "@freesewing/core": "^4.10.2",
     "@freesewing/library": "^4.10.2",
     "@freesewing/plugin-transform": "^4.10.2",
+    "@freesewing/titan": "^4.10.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/d3-contour": "^3.0.6",
     "@types/delaunator": "^5.0.3",

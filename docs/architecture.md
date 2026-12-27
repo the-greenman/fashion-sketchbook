@@ -122,7 +122,8 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 ## Known limits
 
 - The notebook is kept in the browser it was drawn in, and nowhere else. A sheet or a garment cannot be thrown away yet, and there is one notebook.
-- One figure, standing straight. Dresses, tops and skirts have a pattern, and only what has a pattern can be cut and worn. No trousers or coats, and no gathers, pleats or thickness anywhere.
+- One figure, standing straight. Dresses, tops, skirts and trousers have a pattern, and only what has a pattern can be cut and worn. No coats, and no gathers, pleats or thickness anywhere.
+- Trousers need a gap drawn between the legs. They fit loosely, because the cloth has to clear legs the solver pads by 30%; wide legs in limp cloth bunch at the hem; hems are level and the hips are cut from the block (FreeSewing's Titan, `src/core/trouser-block.json`, drafted by `scripts/build-trouser-block.ts`), whatever was drawn. Nothing drawn for the back is read.
 - Sleeves are read only round an arm that hangs with a gap to the body. They cannot be puffed, cuffed or off the shoulder, a loose cuff can sit astride the wrist while walking, and a long-sleeved dress takes about twice the time of a sleeveless one to work out.
 - Garments do not push each other. The outer one is drawn in front where the two are within five centimetres, so a wide skirt can still show through a top that hangs over it.
 - A garment belongs to the outfit it was traced from. There is no wardrobe across outfits.
@@ -131,6 +132,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 - Garments do not push each other. The outer one is drawn in front.
 - A garment from a pattern costs the solver about twice as much as two flat panels did.
 - Hands pass through sleeveless garments, and arms through wide skirts. Sleeved garments worn with them still meet the arms.
+- A slit is not possible yet: every seam is sewn to its end.
 - Where a loose sleeve bunches, an arm can still show through a fold: the solver stops points of cloth, not the cloth between them.
 - Steps shorten for narrow hems. `strideFor` was fitted to four drawings.
 - Sewing blocks the page for up to half a second a piece; move it to a worker when that hurts.

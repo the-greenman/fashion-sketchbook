@@ -1,5 +1,5 @@
 import { dist, resample, smooth, type Pt } from './geom.ts'
-import type { Kind } from './kind.ts'
+import { HUNG, type Kind } from './kind.ts'
 
 /** The edge of a garment is a thread held by pins. Each half runs from the middle of the top round the side to the middle of the hem, as if it were the right one (x from 0 up). */
 export interface Half { pins: { id: string; p: Pt }[]; /** the thread between one pin and the next, without its ends */ runs: Pt[][] }
@@ -39,7 +39,7 @@ export function pinned(o: Pt[], kind: Kind): Edge {
     if (Math.abs(r[0][1] - top) > Math.abs(r.at(-1)![1] - top)) r = r.toReversed()
     const best = (f: (p: Pt) => number) => r.reduce((b, p, i) => (f(p) > f(r[b]) ? i : b), 0), side = (y: number, a: number, b: number) => { let k = -1; for (let i = a + 4; i < b - 4; i++) if (k < 0 || Math.abs(r[i][1] - y) < Math.abs(r[k][1] - y)) k = i; return k }
     const hem = best((p) => p[0] - p[1]), at: [string, number][] = []
-    if (kind === 'skirt') at.push(['in', best((p) => p[1] * 2 + p[0])]); else { const a = best((p) => p[1] * 1.6 - p[0]), b = best((p) => p[1] * 1.6 + p[0]); at.push(['in', a]); if (b > a + 1) at.push(['out', b]); const arm = side(1.5, at.at(-1)![1], hem); if (arm > 0) at.push(['arm', arm]); const w = side(1.37, at.at(-1)![1], hem); if (w > 0 && r[w][1] < 1.42 && dist(r[w], r[hem]) > 0.07) at.push(['waist', w]) }
+    if (HUNG.includes(kind)) at.push(['in', best((p) => p[1] * 2 + p[0])]); else { const a = best((p) => p[1] * 1.6 - p[0]), b = best((p) => p[1] * 1.6 + p[0]); at.push(['in', a]); if (b > a + 1) at.push(['out', b]); const arm = side(1.5, at.at(-1)![1], hem); if (arm > 0) at.push(['arm', arm]); const w = side(1.37, at.at(-1)![1], hem); if (w > 0 && r[w][1] < 1.42 && dist(r[w], r[hem]) > 0.07) at.push(['waist', w]) }
     at.push(['hem', hem]); const cuts = [-1, ...at.map(([, i]) => i), r.length], calm = (q: Pt[]) => { for (let k = 0; k < 6; k++) q = q.map((p, i) => (i && i < q.length - 1 ? [(q[i - 1][0] + p[0] * 2 + q[i + 1][0]) / 4, (q[i - 1][1] + p[1] * 2 + q[i + 1][1]) / 4] : p)); return q }
     return { pins: [{ id: 'mid', p: [0, top] }, ...at.map(([id, i]) => ({ id, p: r[i] })), { id: 'low', p: [0, low] }], runs: cuts.slice(1).map((c, k) => { const a = k ? r[cuts[k]] : ([0, top] as Pt), b = c < r.length ? r[c] : ([0, low] as Pt); return calm([a, ...r.slice(cuts[k] + 1, c), b]).slice(1, -1) }) }
   }
@@ -78,7 +78,9 @@ export function lay(e: Edge, drawn: Pt[], back: boolean, reach = 0.07): Edge | u
   if (parts.length === 2 && !a && !z) { // right across the middle: where it crosses says which, the top or the hem. Either part may go on round a corner.
     const [p, q] = parts, y = (p.at(-1)![1] + q[0][1]) / 2, which = end(y), P: Pt[] = [[0, y], ...out(p.toReversed())], Q: Pt[] = [[0, y], ...out(q)], [R, L] = q[0][0] > 0 ? [Q, P] : [P, Q]
     if (back) return { ...e, back: { ...e.back, [which]: R } }
-    const right = splice(e.right, R, which === 'mid' ? 0 : -1), left = alike ? right : splice(e.left, L, which === 'mid' ? 0 : -1); if (!right || !left) return; const r = keepNames(right); return { ...e, right: r, left: alike ? r : keepNames(left) }
+    // sides that were alike stay alike only if the line was drawn alike: a slanted hem makes them two
+    const near = (A: Pt[], B: Pt[]) => A.every((p) => B.some((q) => dist(p, q) < 0.03)), one = alike && near(R, L) && near(L, R)
+    const right = splice(e.right, R, which === 'mid' ? 0 : -1), left = one ? right : splice(e.left, L, which === 'mid' ? 0 : -1); if (!right || !left) return; const r = keepNames(right); return { ...e, right: r, left: one ? r : keepNames(left) }
   }
   if (back || parts.length !== 1) return
   let p = parts[0]; const m = p[Math.floor(p.length / 2)][0] < 0; if (z && !a) p = p.toReversed()

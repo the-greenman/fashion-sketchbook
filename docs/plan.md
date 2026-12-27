@@ -58,6 +58,10 @@ The screen before this one could show a pattern's cut pieces laid flat. The patt
 
 Pins can be moved, not yet put in or taken out. Handles that bend a curve are left out on purpose (I34): drawing a stretch again does that job. If drawing again proves too touchy on a tablet, handles could be something a pin shows only when asked.
 
+### Slits
+
+A slit is a seam left open from the hem up. From the front a side seam is the edge of the drawing, so a side slit cannot be drawn: it is said on the pattern, with a pin of its own kind on the side of the thread. The seam is open from that pin down to the hem; slide it to change the height, take it out to close the seam. A slit anywhere else (centre front, off to one side) is a snip with the scissors, and waits for them. The two edges of a slit will not feel each other; a wrap that overlaps belongs with *Cloth over cloth*.
+
 ### Cloth over cloth
 
 Garments do not push each other in the solver, which is the hard part: cloth against cloth is a research subject of its own, and costly on a tablet. Three steps, cheapest first:
@@ -93,7 +97,7 @@ The first fill is one plain cloth, so it loses the drawing's details: ruffles, p
 
 ### Patterns, what is left
 
-- Sleeves are cut, from the sleeve FreeSewing drafts with the bodice. Trousers: an experiment is running apart from the sketchbook. Coats have no pattern yet.
+- Sleeves are cut, from the sleeve FreeSewing drafts with the bodice. Trousers are cut too, from FreeSewing's trouser block above the fork and as drawn below it; they fit loosely. Coats have no pattern yet.
 - The pattern laid over the drawing, and pulled into shape by hand. Today only the fullness can be changed.
 - The waist is always at the figure's waist, and the drawn hem is used for the back as well.
 - GarmentCode is richer, but it is Python and would need a server.

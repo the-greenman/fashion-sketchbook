@@ -2,15 +2,13 @@ import initJolt from 'jolt-physics/wasm-compat'
 import type JoltNS from 'jolt-physics/wasm-compat'
 import type { Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
-import type { BoneMatrices, ClothSim, Fabric } from '../core/sim.ts'
+import { LEG_GAP, LEG_PADDING, type BoneMatrices, type ClothSim, type Fabric } from '../core/sim.ts'
 
 type J = typeof JoltNS
 let loading: Promise<J> | undefined
 
 /** Who meets whom: the trunk and legs stop all cloth; the arms stop only cloth that has sleeves. */
 const BODY = 0, CLOTH = 1, ARM = 2, SLEEVED = 3
-/** Legs swing about 8 cm a frame, more than a calf's radius. Padding them and stepping twice a frame stops cloth tunnelling. */
-const LEG_PADDING = 1.3
 
 /** ClothSim on Jolt's XPBD soft bodies. The figure is one kinematic convex hull per bone. */
 export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, substeps = 2): Promise<ClothSim> {
@@ -37,7 +35,7 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
     if (/index|middle|pinky|ring|thumb|Root/.test(fig.bones[b].name)) continue
     const pts = new Jolt.ArrayVec3(); let n = 0
     for (let v = 0; v < fig.positions.length / 3; v++) for (let k = 0; k < 4; k++) if (fig.skinIndex[v * 4 + k] === b && fig.skinWeight[v * 4 + k] > 0.35) {
-      const p = apply(inv, b * 16, fig.positions, v * 3), fat = fig.bones[b].part === 'leg' ? LEG_PADDING : 1; vec.Set(p[0] * fat, p[1], p[2] * fat); pts.push_back(vec); n++; break
+      const p = apply(inv, b * 16, fig.bones[b].part === 'leg' ? padded(fig, b, v) : fig.positions, fig.bones[b].part === 'leg' ? 0 : v * 3); vec.Set(p[0], p[1], p[2]); pts.push_back(vec); n++; break
     }
     if (n < 8) { Jolt.destroy(pts); continue }
     const hs = new Jolt.ConvexHullShapeSettings(); hs.mPoints = pts; hs.mMaxConvexRadius = 0.002
@@ -136,6 +134,16 @@ function lumped(g: GarmentMesh, density: number) {
     for (let k = 0; k < 3; k++) m[l[t + k]] += (A * density) / 3
   }
   return m
+}
+
+/** A point of the skin, moved straight out from the line of its bone: a thicker leg, but no longer and no further to one side. */
+const spot = new Float32Array(3)
+function padded(fig: Figure, bone: number, v: number) {
+  const { a, b } = fig.bones[bone], P = fig.positions, e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], q = [P[v * 3] - a[0], P[v * 3 + 1] - a[1], P[v * 3 + 2] - a[2]], t = (q[0] * e[0] + q[1] * e[1] + q[2] * e[2]) / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1)
+  for (let k = 0; k < 3; k++) { const c = a[k] + e[k] * t; spot[k] = c + (P[v * 3 + k] - c) * LEG_PADDING }
+  // not past the middle of the body, unless the skin itself is there
+  const x = P[v * 3], s = Math.sign(a[0] + b[0]) || 1; spot[0] = s * Math.max(s * spot[0], Math.min(LEG_GAP, s * x))
+  return spot
 }
 
 /** Inverses of rigid transforms. */

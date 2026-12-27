@@ -10,7 +10,7 @@
   import { frontOf } from '../core/edge.ts'
   import { PAGE } from '../core/figure.ts'
   import type { Pt } from '../core/geom.ts'
-  import type { Kind } from '../core/kind.ts'
+  import { HUNG, type Kind } from '../core/kind.ts'
   import { cutting, INK_H, INK_W, toInk } from '../stage/ink.ts'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
@@ -89,7 +89,7 @@
         {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} /><path class="found" d={d(s.found.outline.map(toInk))} />{/if}
         {#if s.live.length > 2}<path class={s.place === 'pick' ? 'wide' : 'redrawn'} d={d(s.live, false)} />{/if}
       </svg>
-      <div class="tag"><Tag>{s.place === 'sketch' ? s.page.name : s.place === 'pick' ? (s.found ? `A ${s.found.kind}. Tap another to change` : 'Tap the garment you want to work on') : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : ''}`}</Tag></div>
+      <div class="tag"><Tag>{s.place === 'sketch' ? s.page.name : s.place === 'pick' ? (s.found ? `${s.found.kind === 'trousers' ? 'Trousers' : `A ${s.found.kind}`}. Tap another to change` : 'Tap the garment you want to work on') : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : ''}`}</Tag></div>
       {#if s.place === 'trace' || s.place === 'pattern'}<button class="corner" aria-label="Turn over to the {s.side === 'front' ? 'back' : 'front'}" onpointerdown={(e) => e.stopPropagation()} onclick={turnOver}><span>{s.side === 'front' ? 'Back' : 'Front'}</span></button>{/if}
       {#if s.next}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class={{ on: true, there: !!n.at }} style={n.at ? `left:${((n.at[0] - v.x) / v.w) * 100}%;top:${((n.at[1] - v.y) / v.h) * 100}%` : undefined} onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
     </div>
@@ -113,7 +113,7 @@
         <Card title={TOOLS[s.tool].name} dot={s.tool === 'pen' || s.tool === 'crayon' ? s.color : undefined} bind:rolled>
           {#if s.marks}<Nib color={s.color} size={s.size[s.tool as 'pen']} scale={rect.w / INK_W} crayon={s.tool === 'crayon'} rubs={s.tool === 'eraser'} onsize={(x) => (s.size = { ...s.size, [s.tool]: x })} />
             {#if s.tool !== 'eraser'}<Paints colors={CRAYONS} color={s.color} fetching={s.fetching} onpick={(c) => (s.color = c)} onfetch={() => (s.fetching = !s.fetching)} />{/if}
-          {:else}<p class="does">{TOOLS[s.tool].does}</p>{#if s.side === 'back'}<p class="does">From behind, only the {g?.kind === 'skirt' ? 'waist' : 'neck'} and the hem are free. Crosses are sewn to the front.</p>{/if}{/if}
+          {:else}<p class="does">{TOOLS[s.tool].does}</p>{#if s.side === 'back'}<p class="does">From behind, only the {g && HUNG.includes(g.kind) ? 'waist' : 'neck'} and the hem are free. Crosses are sewn to the front.</p>{/if}{/if}
         </Card>
       {/if}
       {#if s.place === 'trace' && g && tr}
@@ -129,7 +129,7 @@
           {#if part === 'colour'}<div class="colours">{#each CRAYONS as [name, c] (c)}<Swatch small {name} image={swatch(g.made, { colour: c })} on={g.made.colour === c} onclick={() => s.dress({ colour: c })} />{/each}</div>
           {:else if part === 'cloth'}<div class="cloths">{#each CLOTHS as c (c.id)}<Swatch name={c.name} image={swatch(g.made, { cloth: c.id })} on={g.made.cloth === c.id} onclick={() => s.dress({ cloth: c.id })} />{/each}</div>
           {:else}<div class="cloths">{#each PRINTS as p (p.id)}<Swatch name={p.name} image={swatch(g.made, { print: p.id })} on={g.made.print === p.id} onclick={() => s.dress({ print: p.id })} />{/each}</div>{/if}
-          <Fold name="More" bind:open={more}>{#if g.kind !== 'skirt'}<Segments flat label="Sleeves" options={[{ id: 'drawn', name: 'As drawn' }, { id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'None' }]} value={g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no'} onpick={(k) => s.sleeved(k === 'drawn' ? undefined : k === 'yes')} />{/if}{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{#if s.side === 'back' && !g.was}<p>Nothing more from behind.</p>{/if}</Fold>
+          <Fold name="More" bind:open={more}>{#if !HUNG.includes(g.kind)}<Segments flat label="Sleeves" options={[{ id: 'drawn', name: 'As drawn' }, { id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'None' }]} value={g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no'} onpick={(k) => s.sleeved(k === 'drawn' ? undefined : k === 'yes')} />{/if}{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{#if s.side === 'back' && !g.was}<p>Nothing more from behind.</p>{/if}</Fold>
         </Card>
       {:else if s.place === 'figure'}
         <Card title="{s.page.name}, worn" bind:rolled>

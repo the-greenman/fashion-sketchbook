@@ -12,6 +12,11 @@ export interface Fabric {
   life: number
 }
 
+/** The solver's legs are this much thicker than the figure's, each about the line of its own bone. Legs swing about 8 cm a frame, more than a calf's radius: padding them and stepping twice a frame stops cloth tunnelling. Cloth that goes round a leg is cut to clear it. */
+export const LEG_PADDING = 1.3
+/** The padding stops this far short of the middle of the body. Thighs padded past it would overlap, and the cloth between two trouser legs would be inside both. */
+export const LEG_GAP = 0.01
+
 /** Column-major 4x4 world matrices, one per bone, in Figure bone order. */
 export type BoneMatrices = Float32Array
 
