@@ -76,11 +76,64 @@ Painting straight onto the garment on the figure was liked in the screen before 
 
 Built, to look at: a second sheet after the pattern, **Pieces**, in the piles. It lays every cut piece flat, by name and as large as its cloth (`core/pieces.ts` lays out what `tailor` already cut), with the figure beside it. It is an extra step: the way on from the pattern is still See it worn.
 
-Still a note, for when the pattern itself is worked on (owner, 2026-12-27: "work with the pattern itself eventually so that we can do different fabrics or different cuts"):
+What follows is a plan, not agreed work: nothing of it is built (owner, 2026-12-27: "A piece is just an override of a setting set at a garment level", and "guess the cuts from the drawing if it uses different colors or draws the lines as panels").
 
-- A cloth, dye or print for one piece. Today `made` belongs to the whole garment.
-- A cut of your own: a seam moved, a piece split, a dart taken out. Today the pieces are worked out from the edge every time, so there is nothing of your own to keep. That needs the pieces written down in saved work.
-- Seams shown: which edge is sewn to which, and the grain.
+#### A piece's own cloth, dye and print
+
+The rule: the garment says what it is made of, and a piece says only where it differs.
+
+```
+Garment
+├─ made     Made                           cloth, colour, print: what every piece is made of
+└─ pieces?  { [piece key]: PieceMade }     only the pieces that differ, and only the settings that differ
+PieceMade = { cloth?, colour?, print? }
+madeOf(garment, key) = { ...garment.made, ...garment.pieces?.[key] }
+```
+
+- A new dye on the garment reaches every piece that has not chosen its own. Taking a piece's choice away is deleting its entry ("as the garment").
+- `Made` stays as it is and still knows no shape. The overrides sit on the garment beside it, so they are the same in every outfit that wears the garment.
+- `sketch` (how much of the drawing shows) stays a garment setting.
+
+What it needs, in order:
+
+1. **A name that lasts for every piece.** Today a piece is only its place in a list and a label, and two pieces share the label "Side front". The pieces are cut afresh from the edge on every change, so an override needs a key that survives that: `bodice.front`, `bodice.back`, `skirt.front`, `skirt.side-front.r`, `sleeve.l`, `leg.back.r`. The pattern code gives it (`Panel.key` in `core/sew.ts`, set in `pattern.ts`, `sleeve.ts`, `trousers.ts`); the label stays for people. Test: keys are all different, and the same after a pin moves.
+2. **Saved work, version 8.** `garments[].pieces?`, as above. Older notebooks open as they are: no entry means no piece differs. When a garment is cut again, entries whose piece is still there stay and the rest are dropped, and the slip says how many kept their own.
+3. **Left and right.** A piece with a twin is written once for both (`skirt.side-front`) unless the two are told apart (`.l`, `.r`), as an edge has one half while both sides are alike.
+4. **The look.** The figure draws a garment as two groups, front and back, with one cloth. It becomes one group for each different `madeOf` among the pieces; `Pattern.panel` already says which piece every triangle is cut from. The same list feeds the 3D file. `tile` stays the only place where colour, print and surface meet.
+5. **Where it is done.** On the Pieces sheet: tap a piece, and the slip beside it shows the same Dye, Cloth and Print as the pattern, with "As the garment". No new part is needed. The pattern sheet and the pile pictures show one colour; whether they should show the pieces is a look to settle then.
+6. **A piece's own cloth in the fall.** Dye and print are only looks. Cloth changes how the garment moves, and the solver takes one cloth for a garment. Weight is already shared out point by point, and each thread's length is already set one by one, so its give can be set the same way from the piece it lies in. How lively the cloth is, and how it rubs, are one number for a garment: the garment's own cloth gives them. This wants a **Test** first (a denim bodice on a chiffon skirt), before it is promised.
+
+Steps 1 to 5 are small and need no new idea. Step 6 is the uncertain one, and can come later: until then a piece's cloth would change its surface and not its fall.
+
+#### Cuts of your own
+
+Today the kind decides the pieces: a bodice front and back, six gores, a sleeve for each arm, four legs. A cut of your own is a line added to the pattern:
+
+```
+Cut
+└─ seams?  Seam[]     Seam = { id, side: 'front' | 'back', line: [[x, y]] }     metres on the body, like the edge
+```
+
+- A seam line parts every piece it crosses in two. The two halves are pieces like any other, each with a key made of the piece it came from, the seam's id and which side of it (`skirt.front/s3.a`), so an override survives the line being moved.
+- The cloth is still sewn as one. The line is added to the flat piece before it is filled with threads, so threads run along it and the two sides can differ cleanly. Nothing is unpicked and nothing new is simulated: this is the "area, not a seam" of *Parts and prints*, given a place in saved work.
+- Shaping at a seam (a dart, flare let in) is more than this and stays a note.
+- Drawn with the edge tool on the pattern sheet, from edge to edge.
+
+The hard part is laying a line drawn on the figure onto the flat piece: a piece knows where a flat point goes on the body, and not the way back. Small for a skirt gore, less sure for a bodice.
+
+#### Guessing from the drawing
+
+The tracing a pattern is cut from keeps its pencil and colour on both sides, on the same figure as the pattern. Two guesses, the first much cheaper:
+
+1. **Which piece is which colour.** For each piece, look up the drawing's colour where the piece lies on the page. An orange top drawn over a green skirt in one dress gives an orange bodice and green gores, with the pieces the kind already cuts. Needs only the overrides above. The dividing line is then the pattern's waist, not the drawn one.
+2. **Where the cuts are.** A border between two large flat areas of colour, or a pen line that runs from edge to edge inside the garment, is offered as a seam line, with the colours either side as the two pieces' dyes. `separate` and `findRegions` already find clean areas in a drawing. Needs *Cuts of your own*.
+
+Either guess is **offered, not done**: chalk lines and colours on the pattern sheet with one button to take them, since shading, a drawn print or a fold line will sometimes read as a panel. Taking them never changes the tracing (I16).
+
+Open:
+
+- Twins alike unless told apart (as planned above), or every piece on its own?
+- When the guess is offered: once, when the pattern is first cut, or whenever asked for on the Pieces sheet?
 
 ### Pins and curves
 
