@@ -10,7 +10,7 @@
   import Way from './Way.svelte'
   /** The style and interaction guide: the real components with the real tokens, and every rule numbered. A change of look or of behaviour starts here. */
   /** the rules about getting about, shown with their mock-up */
-  const NAV = ['I11', 'I38', 'I39', 'I40', 'I41', 'I42']
+  const NAV = ['I11', 'I38', 'I39', 'I40', 'I41', 'I42', 'I43', 'I44', 'I45']
   const RULES = [...STYLE, ...HANDS, ...FLOW], IDS = [...RULES, ...PARTS].map((r) => r.id)
   const TOKENS = [['--mat', 'Worktop'], ['--paper', 'Page, day and night'], ['--card', 'Slips and labels'], ['--cloth', 'Tool roll'], ['--tab', 'Tabs'], ['--ink', 'Words, main action'], ['--soft', 'Quieter words'], ['--guide', 'The figure’s pencil line'], ['--pin', 'The pin']]
   const review = new Review(), marked = $derived(IDS.filter((id) => review.marks[id]).length)
@@ -56,9 +56,10 @@
 
   <section class="sheet" id="way">
     <h2>Finding your way</h2>
-    <p>You always know where you are, how you came, and what could come next. Three things say where you are: the table, the tag at the head of the sheet, and the pin in the piles. Three things move you: the way on, the way back, and a tap on a sheet. Everything else opens where it is and takes you nowhere.</p>
+    <p>You always know where you are, how you came, and what could come next. Three things say where you are: the table, the tag at the head of the sheet, and the pin in the piles. The stitched line above the sheet is the way you came. Three things move you: the way on, the way back, and a tap on a sheet. Everything else opens where it is and takes you nowhere.</p>
+    <p>The notebook is where every way begins: its outfits, side by side. An outfit is the figure dressed from the wardrobe, and its sketch, tracings and patterns are the sheets in the piles.</p>
     <Way />
-    <p class="small">A mock-up to try the rules below. The sketchbook has the way on and the piles. The way back, the line in the tag and the empty outlines are designed here first.</p>
+    <p class="small">A mock-up to try the rules below. The sketchbook has the way on and the piles. The way back, the way you came, the empty outlines, the notebook of outfits and the wardrobe are designed here first.</p>
     <RuleList rules={FLOW.filter((r) => NAV.includes(r.id))} {review} />
     <h3>Every way between the places</h3>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->

@@ -29,6 +29,7 @@
   import Tag from '../ui/Tag.svelte'
   import Tile from '../ui/Tile.svelte'
   import Tool from '../ui/Tool.svelte'
+  import Trail from '../ui/Trail.svelte'
   import { CRAYONS } from './crayons.ts'
   import { GROUPS, PARTS, STATES } from './guide.ts'
   import Mark from './Mark.svelte'
@@ -52,10 +53,11 @@
   const BOX = ((l: Pt[]) => { const xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), x = Math.min(...xs) - 40, y = Math.min(...ys) - 40; return `${x} ${y} ${Math.max(...xs) + 40 - x} ${Math.max(...ys) + 80 - y}` })(SKIRT.map(toInk))
   const MID = toInk([0, 0])[0]
   const at = (e: PointerEvent): Pt => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform((e.currentTarget as SVGSVGElement).getScreenCTM()!.inverse()); return [p.x, p.y] }
-  let worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), sheet = $state<'o' | 'a' | 'b' | 'c' | 'f' | 's' | 'g'>('b'), laying = $state(false), edge = $state.raw(pinned(SKIRT, 'skirt')), line = $state<Pt[]>([]), pin = $state(''), hand = $state<'pin' | 'edge'>('edge'), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
+  const WAY = ['Notebook', 'Outfit 2', 'Outfit 2, sketch', 'Dress 1', 'Dress 1, pattern', 'Outfit 2']
+  let way = $state(WAY.length - 1), worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), sheet = $state<'o' | 'a' | 'b' | 'c' | 'f' | 's' | 'g'>('b'), laying = $state(false), edge = $state.raw(pinned(SKIRT, 'skirt')), line = $state<Pt[]>([]), pin = $state(''), hand = $state<'pin' | 'edge'>('edge'), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
 </script>
 
-{#snippet sheets()}<Shelf label="Example sheets">{#each ['dress', 'top', 'skirt'] as n (n)}<Tile name="{n[0].toUpperCase()}{n.slice(1)} 1" image={pic(n + '-small')} on={worn === n} onclick={() => (worn = worn === n ? '' : n)} />{/each}</Shelf>{/snippet}
+{#snippet sheets()}<Shelf label="Example sheets" across={4}>{#each ['dress', 'top', 'skirt'] as n (n)}<Tile name="{n[0].toUpperCase()}{n.slice(1)} 1" image={pic(n + '-small')} on={worn === n} onclick={() => (worn = worn === n ? '' : n)} />{/each}<Tile name="A new one" onclick={none} /></Shelf>{/snippet}
 {#snippet chart6()}<div class="crayons">{#each CRAYONS.slice(0, 10) as [name, c] (c)}<Swatch bare {name} color={c} on={color === c} onclick={() => (color = c)} />{/each}</div>{/snippet}
 
 <p>There are {PARTS.length}, and every screen is made only of these. Each one works, whether or not the sketchbook has it yet. A new one is designed here before it is used.</p>
@@ -73,9 +75,10 @@
       {:else if p.id === 'P6'}<div class="wide"><Card yours title="Tulip dress" bind:rolled><Button onclick={none}>Separate</Button></Card></div><div class="wide"><Card title="Crayon on paper" dot={color} bind:rolled={held}><Nib {color} size={sizes.Crayon} crayon onsize={(v) => (sizes.Crayon = v)} /></Card></div>
       {:else if p.id === 'P7'}<div class="wide slip"><Fold name="More" bind:open={fold}><Button onclick={none}>Go to its drawing</Button></Fold></div>
       {:else if p.id === 'P8'}<Note>Cut into 2. Each part is now its own piece.</Note><Note>This line is open.{#snippet action()}<Button onclick={none}>Rub it out</Button>{/snippet}</Note><Note {busy}>{busy ? 'Sewing' : 'Sewn'}{#snippet action()}<Button onclick={() => (busy = !busy)}>{busy ? 'Stop the example' : 'Again'}</Button>{/snippet}</Note>
-      {:else if p.id === 'P9'}<div class="page"><Tag>Outfit 2 › Dress 1 › Pattern · moving pins</Tag></div><div class="page"><Tag cloth>Painting on Dress 1</Tag></div>
+      {:else if p.id === 'P9'}<div class="page"><Tag>Dress 1, pattern · moving pins</Tag></div><div class="page"><Tag cloth>Painting on Dress 1</Tag></div>
       {:else if p.id === 'P10'}<div class="tabs"><Segments big label="Example tabs" options={MODES} value={mode} onpick={(m) => (mode = m)} /></div>
       {:else if p.id === 'P11'}<Sheets label="Example piles" piles={[...PILES.slice(0, 2), [{ id: 's', name: 'Skirt 1', image: pic('skirt-small'), kind: 'tracing' }, { id: 'g', name: 'Pattern', kind: 'pattern', ghost: true }], PILES[2]]} here={sheet} onpick={(id) => { if (id !== 'g') sheet = id }} />
+      {:else if p.id === 'P26'}<div class="way"><Trail label="Example of the way you came" steps={WAY.slice(0, way + 1)} show={4} onback={(n) => (way = n)} /></div><Button onclick={() => (way = WAY.length - 1)}>Walk it again</Button>
       {:else if p.id === 'P25'}<span class="row"><Next back onclick={none}>Back to Outfit 2</Next><Next onclick={none}>See it worn</Next></span>
       {:else if p.id === 'P12'}<Segments flat label="Example choice" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(x) => (part = x)} />
       {:else if p.id === 'P13'}<span class="row"><Button main onclick={none}>Make 2 pieces</Button><Button onclick={none}>Take off</Button><Button pressed={both} onclick={() => (both = !both)}>Both sides</Button></span>
@@ -108,7 +111,7 @@
   .today { padding-left: 12px; border-left: 3px solid var(--line); color: var(--soft) } .today b { color: var(--ink); font-weight: 600 } .why { font-size: 14px; color: var(--soft) } .why a { display: inline-block; padding: 4px 6px; color: inherit }
   .wide { width: min(280px, 72vw) } .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px }
   .crayons, .cuts, .shelf, .slip { padding: 10px 12px; border-radius: var(--corner); background: var(--grain), var(--card); box-shadow: var(--lift) } .crayons { display: grid; grid-template-columns: repeat(5, auto) } .cuts { display: grid; grid-template-columns: repeat(4, 66px) } .shelf { display: grid; grid-template-columns: auto minmax(0, 210px); gap: 12px; align-items: start } .shelf p { width: 210px; color: var(--soft) }
-  .nib { display: flex; align-items: center; gap: 16px } .nib .slip { width: 224px } .paints { display: grid; gap: 10px } .page { width: min(300px, 72vw); height: 58px; display: grid; justify-items: center; align-items: start; background: var(--paper); box-shadow: var(--rest) }
+  .nib { display: flex; align-items: center; gap: 16px } .nib .slip { width: 224px } .paints { display: grid; gap: 10px } .way { padding: 18px 14px 12px; border-radius: var(--corner); background: var(--top) } .page { width: min(300px, 72vw); height: 58px; display: grid; justify-items: center; align-items: start; background: var(--paper); box-shadow: var(--rest) }
   .tabs { padding-inline: 18px; background: linear-gradient(var(--paper), var(--paper)) top / 100% 14px no-repeat; padding-top: 14px }
   .edge { width: min(300px, 72vw); overflow: visible } .edge { touch-action: none; cursor: crosshair } .edge > .cut { fill: var(--leaf); filter: drop-shadow(1px 2px 2px var(--shade)) } .edge > .pencil { fill: none; stroke: var(--ink); stroke-width: 4 }
 </style>

@@ -37,20 +37,25 @@ The sketchbook is built around the guide's four places (sketch, tracing, pattern
 
 ### Finding your way
 
-Mocked up in the style guide (*Finding your way*, rules I39 to I42, part P25), and waiting for review. Nothing of it is in the sketchbook except the way on and the piles.
+Mocked up in the style guide (*Finding your way*, rules I39 to I45, parts P25 and P26), and waiting for review. Nothing of it is in the sketchbook except the way on and the piles.
 
-- **Where you are.** The tag names the sheet and the line it came down: Outfit 2 › Dress 1 › Pattern.
-- **Back.** A paper label at the foot of the sheet, on the left, that names the sheet you had before. It retraces your steps, and in a notebook just opened it leads up the line.
-- **What could come next.** Empty outlines in the piles for a tracing, a pattern and the figure that are not there so far.
+- **Where you are.** The tag names the sheet: Dress 1, pattern.
+- **The way you came.** A stitched line at the head of the table with a tag for every sheet you went through, as you really went. Tap an earlier tag to go back there (owner, 2026-12-27: "lets try to show our actual path").
+- **Back.** A paper label at the foot of the sheet, on the left, that names the sheet you had before: one step along the same trail.
+- **What could come next.** Empty outlines in the piles for a tracing and a pattern that are not there so far, and in the notebook for a new outfit.
+- **The notebook.** Where you start: every outfit as a small sheet. It lies first in the piles, shut, so it can always be reached. Only the open outfit's sheets lie in the piles.
+- **The outfit page.** The figure, dressed from the wardrobe: every garment with a pattern, from any outfit, put on and taken off with a tap. This is the dress-up page (owner, 2026-12-27: "a dressup page that allows us to manage outfits and garments ... a way to browse our outfits. This was the original notebook").
 
 What building it takes, once agreed:
 
+0. Saved work changes shape (B7, a new `VERSION`): an outfit becomes a thing of its own with a name, its sketch sheets and the garments it wears in order. Today an outfit is the name of a sketch, and `worn` is a mark on the garment for the whole notebook. Old notebooks open as one outfit per sketch, wearing what was worn.
 1. A trail of where you were (place, sheet, garment, try, side, tool), as a small tested part of the core. `go`, `turn`, `open` and `toPattern` in `table.svelte.ts` all move through it, and `back` pops it.
 2. Undo steps kept for each sheet. They are forgotten on every move now, which breaks "moving loses nothing".
-3. The line in the tag, the outlines in the piles (a tap takes the next step, or says what comes first), and the label at the foot.
+3. The trail at the head of the table, the outlines in the piles (a tap takes the next step, or says what comes first), and the label at the foot.
+3a. The notebook page and the wardrobe beside the figure, both a shelf of tiles. The piles show the open outfit only.
 4. The walk-through check learns Back, and the phone layout needs room at the foot for two labels.
 
-Open: whether Back should follow your steps (as mocked) or always lead up the line. Whether many outfits need a contents page of their own. Whether the line in the tag should be pressable.
+Open: whether a garment drawn in one outfit should be offered to every other outfit at once (as mocked), or only when it is put in the wardrobe. Whether the notebook page should also be the first thing a new notebook shows, before any sketch. Where a sheet's pose and a photo sit, now that a sketch belongs to an outfit.
 
 ### Parts drawn on a sheet of their own
 
