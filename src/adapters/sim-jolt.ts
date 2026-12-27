@@ -7,7 +7,8 @@ import type { BoneMatrices, ClothSim, Fabric } from '../core/sim.ts'
 type J = typeof JoltNS
 let loading: Promise<J> | undefined
 
-const BODY = 0, CLOTH = 1
+/** Who meets whom: the trunk and legs stop all cloth; the arms stop only cloth that has sleeves. */
+const BODY = 0, CLOTH = 1, ARM = 2, SLEEVED = 3
 /** Legs swing about 8 cm a frame, more than a calf's radius. Padding them and stepping twice a frame stops cloth tunnelling. */
 const LEG_PADDING = 1.3
 
@@ -15,11 +16,11 @@ const LEG_PADDING = 1.3
 export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, substeps = 2): Promise<ClothSim> {
   const Jolt = await (loading ??= initJolt() as unknown as Promise<J>)
   const settings = new Jolt.JoltSettings()
-  const pairs = new Jolt.ObjectLayerPairFilterTable(2); pairs.EnableCollision(BODY, CLOTH)
-  const bp = new Jolt.BroadPhaseLayerInterfaceTable(2, 2)
-  bp.MapObjectToBroadPhaseLayer(BODY, new Jolt.BroadPhaseLayer(0)); bp.MapObjectToBroadPhaseLayer(CLOTH, new Jolt.BroadPhaseLayer(1))
+  const pairs = new Jolt.ObjectLayerPairFilterTable(4); pairs.EnableCollision(BODY, CLOTH); pairs.EnableCollision(BODY, SLEEVED); pairs.EnableCollision(ARM, SLEEVED)
+  const bp = new Jolt.BroadPhaseLayerInterfaceTable(4, 2)
+  for (const [layer, wide] of [[BODY, 0], [ARM, 0], [CLOTH, 1], [SLEEVED, 1]]) bp.MapObjectToBroadPhaseLayer(layer, new Jolt.BroadPhaseLayer(wide))
   settings.mObjectLayerPairFilter = pairs; settings.mBroadPhaseLayerInterface = bp
-  settings.mObjectVsBroadPhaseLayerFilter = new Jolt.ObjectVsBroadPhaseLayerFilterTable(bp, 2, pairs, 2)
+  settings.mObjectVsBroadPhaseLayerFilter = new Jolt.ObjectVsBroadPhaseLayerFilterTable(bp, 2, pairs, 4)
   settings.mMaxWorkerThreads = 0
   const jolt = new Jolt.JoltInterface(settings); Jolt.destroy(settings)
   const world = jolt.GetPhysicsSystem(), bodies = world.GetBodyInterface()
@@ -31,7 +32,7 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
   }
 
   // --- colliders: each bone's hull is built from the skin it moves, in that bone's own frame
-  const inv = invertAll(pageBones), colliders: { bone: number; id: JoltNS.BodyID; arm: boolean }[] = []
+  const inv = invertAll(pageBones), colliders: { bone: number; id: JoltNS.BodyID }[] = []
   for (let b = 0; b < nb; b++) {
     if (/index|middle|pinky|ring|thumb|Root/.test(fig.bones[b].name)) continue
     const pts = new Jolt.ArrayVec3(); let n = 0
@@ -42,9 +43,10 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
     const hs = new Jolt.ConvexHullShapeSettings(); hs.mPoints = pts; hs.mMaxConvexRadius = 0.002
     const shape = hs.Create().Get()
     const q = quatOf(pageBones, b * 16); rvec.Set(pageBones[b * 16 + 12], pageBones[b * 16 + 13], pageBones[b * 16 + 14]); quat.Set(q[0], q[1], q[2], q[3])
-    const cs = new Jolt.BodyCreationSettings(shape, rvec, quat, Jolt.EMotionType_Kinematic, BODY); cs.mFriction = 0.5
+    // shortcut: hands pass through sleeveless garments, because on the page they hang inside wide skirts; revisit with a pose that lifts the arms clear first
+    const arm = fig.bones[b].part === 'arm' && !fig.bones[b].name.startsWith('clavicle'), cs = new Jolt.BodyCreationSettings(shape, rvec, quat, Jolt.EMotionType_Kinematic, arm ? ARM : BODY); cs.mFriction = 0.5
     const body = bodies.CreateBody(cs); bodies.AddBody(body.GetID(), Jolt.EActivation_Activate)
-    colliders.push({ bone: b, id: body.GetID(), arm: fig.bones[b].part === 'arm' }); Jolt.destroy(cs); Jolt.destroy(pts)
+    colliders.push({ bone: b, id: body.GetID() }); Jolt.destroy(cs); Jolt.destroy(pts)
   }
 
   rvec.Set(0, -0.1, 0); quat.Set(0, 0, 0, 1); vec.Set(100, 0.1, 100)
@@ -91,7 +93,7 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
       s.CalculateSkinnedConstraintNormals()
       s.Optimize()
       rvec.Set(0, 0, 0); quat.Set(0, 0, 0, 1)
-      const cs = new Jolt.SoftBodyCreationSettings(s, rvec, quat, CLOTH)
+      const cs = new Jolt.SoftBodyCreationSettings(s, rvec, quat, g.sleeves ? SLEEVED : CLOTH)
       cs.mNumIterations = g.pattern ? 7 : 6; cs.mLinearDamping = damp(fabric.life); cs.mFriction = 0.3; cs.mVertexRadius = 0.006
       cs.mUpdatePosition = false; cs.mAllowSleeping = false; cs.mMaxLinearVelocity = 12; cs.mFacesDoubleSided = true
       const body = bodies.CreateSoftBody(cs); bodies.AddBody(body.GetID(), Jolt.EActivation_Activate)
@@ -99,8 +101,6 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
       const base = Jolt.getPointer(vs.at(0).mPosition), stride = N > 1 ? Jolt.getPointer(vs.at(1).mPosition) - base : 0
       garments.set(next, { body, mp, out: g.positions.slice(), base, stride, life: fabric.life })
       Jolt.destroy(cs)
-      // shortcut: hands pass through sleeveless garments, because on the page they hang inside wide skirts; revisit with a pose that lifts the arms clear first
-      if (!g.sleeves) for (const c of colliders) if (c.arm && !fig.bones[c.bone].name.startsWith('clavicle')) bodies.SetIsSensor(c.id, true)
       return next++
     },
     setAir(share) { air = share; for (const g of garments.values()) g.mp.SetLinearDamping(damp(g.life)) },

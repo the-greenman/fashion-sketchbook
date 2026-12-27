@@ -130,7 +130,8 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 - On a phone the pins of a small top crowd, so a line is hard to begin between them.
 - Garments do not push each other. The outer one is drawn in front.
 - A garment from a pattern costs the solver about twice as much as two flat panels did.
-- Hands pass through sleeveless garments, and arms through wide skirts.
+- Hands pass through sleeveless garments, and arms through wide skirts. Sleeved garments worn with them still meet the arms.
+- Where a loose sleeve bunches, an arm can still show through a fold: the solver stops points of cloth, not the cloth between them.
 - Steps shorten for narrow hems. `strideFor` was fitted to four drawings.
 - Sewing blocks the page for up to half a second a piece; move it to a worker when that hurts.
 - The figure must be lined up by hand on a photo, though the first guess is often close. A figure drawn half turned is taken as seen from the front.

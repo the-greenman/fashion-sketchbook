@@ -59,9 +59,12 @@ test.each(Object.entries(SLEEVED))('%s: cut with sleeves set in, sewn, hung and 
   /** how far down the arm a point is, and how far from its middle */
   const down = (p: number[], J: number[][]) => { let best = { d: 0, off: 9 }, from = 0; for (let i = 0; i < 2; i++) { const e = J[i + 1].map((v, k) => v - J[i][k]), L = Math.hypot(...e), t = p.reduce((s, v, k) => s + (v - J[i][k]) * e[k], 0) / L, c = Math.max(0, Math.min(L, t)), off = Math.hypot(...p.map((v, k) => v - J[i][k] - (e[k] * c) / L)); if (off < best.off) best = { d: from + (i ? Math.max(0, t) : Math.min(L, t)), off }; from += L } return best }
   const w = new Walker(body); w.update(0); const page = joints(w.matrices()), want = down([...drawn, page[2][2]], page).d, [, high] = span(g.positions, 1)
-  const sim = await createJoltSim(fig, w.matrices()); sim.setAir(0); const id = sim.addGarment(g, { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 })
+  const sim = await createJoltSim(fig, w.matrices()); sim.setAir(0); const cloth = { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 }
+  sim.addGarment(tailor(...SHAPES.low, mould), cloth) // a skirt worn with it lets the hands through itself, and must not let the arms through the sleeves
+  const id = sim.addGarment(g, cloth)
   for (let k = 0; k < 40; k++) sim.step(1 / 60, w.matrices())
   const hung = middle(sim.positions(id)); expect(Math.hypot(hung[0] - drawn[0], hung[1] - drawn[1]), 'the cuff hangs where it was drawn').toBeLessThan(0.03)
+  { const P = sim.positions(id); let sunk = 9; for (const v of arm) { const q = down([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], page); if (q.d > 0.05 && q.d < 0.2) sunk = Math.min(sunk, q.off) } expect(sunk, 'with a skirt on as well, the sleeve still lies on the arm, not in it').toBeGreaterThan(0.03) }
   // known limit: the solver stops points of cloth, not the cloth between them, and at this spacing a triangle is as wide as a wrist. A loose cuff can sit astride the last of the forearm, so that part is not counted.
   const loose = name === 'bell sleeves'; w.play('stroll'); let through = 0, out = 0, far = 0, slid = 0
   for (let k = 0; k < 150; k++) { w.blend = Math.min(1, w.blend + 1 / 60); w.stride = g.stride; w.speed = 1.1 * g.stride; w.update(1 / 60); sim.step(1 / 60, w.matrices()); if (k % 5) continue
@@ -82,6 +85,11 @@ test('a sleeve is as long and as wide as it was drawn', () => {
   expect(long.cuff).toBeLessThan(short.cuff); expect(bell.cuff).toBeGreaterThan(long.cuff * 1.3); expect(Math.abs(bell.long - long.long)).toBeLessThan(0.08)
   expect(cut(SHORT, { sleeves: false })).toBeUndefined()
 })
+test('a hem drawn on the slant is cut on the slant', () => {
+  const g = tailor('skirt', [[-0.152, 1.1], [0.152, 1.1], [0.19, 0.92], [0.17, 0.85], [-0.17, 0.42], [-0.2, 0.5]], mould), P = g.positions, low = (from: number, to: number) => { let y = 9; for (let i = 0; i < P.length; i += 3) if (P[i] > from && P[i] < to) y = Math.min(y, P[i + 1]); return y }
+  expect(low(-0.2, -0.1)).toBeLessThan(0.5); expect(low(0.1, 0.2)).toBeGreaterThan(0.72); expect(low(-0.03, 0.03)).toBeGreaterThan(0.58); expect(low(-0.03, 0.03)).toBeLessThan(0.7); expect(edges(g)).toBe(2)
+})
+
 test('a fuller skirt is cut from more cloth and looks as it was drawn', () => {
   const [kind, line] = SHAPES.skirt, size = (f: number) => { const g = tailor(kind, line, mould, { fullness: f }); return [g.pattern!.panels.reduce((s, p) => s + Math.abs(area(p.lines[0])), 0), span(g.positions, 0)[1]] }
   const [lean, full] = [size(1), size(2)]; expect(full[0] / lean[0]).toBeGreaterThan(1.3); expect(Math.abs(full[1] - lean[1])).toBeLessThan(0.02)
