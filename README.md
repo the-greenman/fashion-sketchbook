@@ -18,7 +18,7 @@ npm run build    # static files in dist/, ready for any static host
 
 ## Use it
 
-- **Pick, Draw, Paint**, at the head of the tools, say what the pen is for. **Pick** chooses a garment. **Draw** works on paper: any closed line becomes a garment, and more lines add to it. **Paint** works on the cloth of a garment that is there, and never changes its shape.
+- **Pick, Draw, Paint**, at the head of the tools, say what the pen is for. **Pick** chooses a garment. **Draw** works on paper: any closed line becomes a garment, and more lines add to it. A line with a gap shows its ends, and **Close it** joins them. **Paint** works on the cloth of a garment that is there, and never changes its shape.
 - **Pen** makes a thin line that swells as you press. **Crayon** lays broad, grainy colour.
 - **Eyedropper**: tap a garment to pick up its colour and its cloth. Draw on from its edge and the new part joins it.
 - **Pose** (the small figure, beside the shirt): stand straight, a hand on the hip, both hands on the hips, or legs apart. What is worn is drawn again to match, and the cloth moves with it. A photo brings the pose of its own figure.

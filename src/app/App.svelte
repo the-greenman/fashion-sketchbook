@@ -140,7 +140,7 @@
     {#if s.doing}<div class="doing" style:left="{rect.x + rect.w / 2}px" style:top="{rect.y}px"><Tag cloth={job === 'paint'}>{s.doing}</Tag></div>{/if}
 
     <div class="modes">
-      {#if s.mode === 'page' && s.stray && !docked}<div class="open" role="status"><Note>This line is open. Join its ends and it becomes cloth.{#snippet action()}<Button onclick={() => s.rubOut()}>Rub it out</Button>{/snippet}</Note></div>{/if}
+      {#if s.mode === 'page' && s.stray && !docked}<div class="open" role="status"><Note>{s.gap?.joins.length ? 'Your line has a gap, where the rings are.' : s.gap?.ends.length ? 'This line does not go round anything yet. Carry on from a ring.' : 'This mark is too small to be cloth.'}{#snippet action()}{#if s.gap?.joins.length}<Button onclick={() => s.joinEnds()}>Close it</Button>{/if}<Button onclick={() => s.rubOut()}>Rub it out</Button>{/snippet}</Note></div>{/if}
       {#if s.sliced && !docked}<div class="open" role="status"><Note>{s.sliced.name} is cut off. Don’t want it? Drag it off the page.{#snippet action()}<Button onclick={() => s.discard()}>Throw it away</Button>{/snippet}</Note></div>{/if}
       {#if s.mode === 'page' && s.angle && !s.parting && !s.fitting}<div class="walk"><Button onclick={() => s.goTo(0)}>Back to the front</Button></div>{/if}
       {#if s.mode === 'walk'}<div class="walk"><Segments label="How it moves" options={STEPS} value={s.gait} onpick={(g) => s.setGait(g)} />

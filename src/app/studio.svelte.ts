@@ -12,6 +12,7 @@ import { cutKinds, FITTED, guessKind, HUNG, KINDS, kindName, rank, type Kind } f
 import { first, Posing } from './posing.ts'
 import { Mould } from '../core/mould.ts'
 import { noPattern, tailor } from '../core/pattern.ts'
+import { closedShapes, openEnds } from '../core/line.ts'
 import { findRegions, silhouette, touched } from '../core/photo.ts'
 import { poseKey, POSES, samePose, type Pose } from '../core/pose.ts'
 import { fitOf, type Joints } from '../core/register.ts'
@@ -106,6 +107,8 @@ export class Studio {
   /** ink that was looked at and encloses nothing */
   private unclosed = $state('')
   stray = $derived(!!this.page?.loose && this.page.loose === this.unclosed)
+  /** where that line stops, and the joins that would close it */
+  gap = $derived.by(() => { const c = this.stray && this.inks.get(this.unclosed); if (!c) return; const { ends, joins } = openEnds(halfSize(c)); return { ends: ends.map(([x, y]): Pt => [x * 2, y * 2]), joins: joins.map((j) => j.map(([x, y]): Pt => [x * 2, y * 2])) } })
   source = $derived(this.picked && this.worn.find((w) => w.piece.id === this.picked!.piece))
   /** what the next mark becomes, in words */
   doing = $derived.by(() => {
@@ -388,6 +391,12 @@ export class Studio {
     this.selected = undefined; this.book = B.turnPage(this.book, this.pageId, angle); this.unclosed = this.page?.loose ?? ''; this.touch(); this.save()
     this.says = ''; if (left) this.say('Your open line stays on that side. Turn back to finish it.')
   }
+  /** Draw the missing bits of an open line, in its own colour. */
+  joinEnds() {
+    const c = sheet(this.inks.get(this.page!.loose!)), g = c.getContext('2d')!; g.lineWidth = 5; g.lineCap = 'round'
+    for (const [a, b] of this.gap!.joins) { const d = g.getImageData(a[0] - 4, a[1] - 4, 9, 9).data; let k = 3; for (let i = 3; i < d.length; i += 4) if (d[i] > d[k]) k = i; g.strokeStyle = d[k] ? `rgb(${d[k - 3]} ${d[k - 2]} ${d[k - 1]})` : this.color; g.stroke(path([a, b], false)) }
+    this.commit(B.editPage(this.book, this.pageId, { loose: this.addInk(c) })); this.gather()
+  }
   rubOut() { this.commit(B.editPage(this.book, this.pageId, { loose: undefined })) }
   /** Go where the chosen garment was drawn, to cut it or change its seams. */
   async toDrawing() { const p = this.current?.piece; if (!p) return; await this.setMode('page', p.angle ?? 0); if (B.isFlat(p, this.angle)) this.selected = p.id }
@@ -398,10 +407,7 @@ export class Studio {
   gather() {
     const loose = this.page?.loose && this.inks.get(this.page.loose); if (!loose) return
     const half = halfSize(loose); if (bare(half)) { this.book = B.editPage(this.book, this.pageId, { loose: undefined }); this.touch(); this.save(); return }
-    const find = (close: number) => findRegions(touched(half), half.width, half.height, { close, threshold: 0.35, fill: true })
-    // a hand-drawn line often stops just short of closing: bridge wider gaps if that encloses far more
-    const all = (r: { area: number }[]) => r.reduce((s, x) => s + x.area, 0), tight = find(0.007), wide = find(0.02)
-    const each = (all(wide) > all(tight) * 1.6 ? wide : tight).map((r) => resample(r.outline.map(fromHalf), 0.012)), isShoe = (o: Pt[]) => this.kindOf(o) === 'shoes'
+    const each = closedShapes(half).map((r) => resample(r.outline.map(fromHalf), 0.012)), isShoe = (o: Pt[]) => this.kindOf(o) === 'shoes'
     const size = (o: Pt[]) => { const x = o.map((p) => p[0]), y = o.map((p) => p[1]); return (Math.max(...x) - Math.min(...x)) * (Math.max(...y) - Math.min(...y)) }
     let b = this.book, used = false
     const host = (o: Pt[]) => this.flat.findLast((w) => w.piece.outlines.some((q) => o.every((p) => inside(q, ...p)) && size(o) < size(q) * 0.3))
@@ -617,11 +623,17 @@ export class Studio {
       g.restore()
     }
     const loose = this.stroke && !this.stroke.on ? this.stroke.s.result : this.page?.loose && this.inks.get(this.page.loose)
-    if (loose && this.stray && !this.stroke) { // ring it, or a pale or tiny line cannot be found
+    if (loose && this.stray && !this.stroke && !this.gap?.ends.length) { // a mark without ends: ring it, or a pale or tiny one cannot be found
       const c = sheet(loose), q = c.getContext('2d')!; q.globalCompositeOperation = 'source-in'; q.fillStyle = getComputedStyle(this.overlay).getPropertyValue('--pin').trim() || '#d6335c'; q.fillRect(0, 0, INK_W, INK_H)
       for (let a = 0; a < 16; a++) g.drawImage(c, Math.cos((a * Math.PI) / 8) * 9, Math.sin((a * Math.PI) / 8) * 9)
     }
     if (loose) g.drawImage(loose, 0, 0)
+    if (loose && this.gap && !this.stroke) { // P20: dark thread with a white edge, a ring at each end
+      const dark = getComputedStyle(this.overlay).getPropertyValue('--mark').trim() || '#24305e'; g.lineCap = 'round'
+      for (const j of this.gap.joins) for (const [c, w] of [['#fff', 12], [dark, 6]] as const) { g.strokeStyle = c; g.lineWidth = w; g.setLineDash([0.1, 14]); g.stroke(path(j, false)) }
+      g.setLineDash([]); g.fillStyle = '#fff'
+      for (const [x, y] of this.gap.ends) for (const [c, w] of [['#fff', 13], [dark, 6]] as const) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.strokeStyle = c; g.lineWidth = w; g.stroke(); if (c === dark) g.fill() }
+    }
     if (this.parting) this.paintParts(g)
   }
   private paintSeams(g: CanvasRenderingContext2D, piece: B.Piece) {
@@ -726,8 +738,8 @@ export class Studio {
       const p = k.on && B.pieceOf(this.book, k.on.piece); if (!k.on && this.page?.loose) { this.rubOut(); return }
       if (!p?.paint?.[k.on!.side]) { this.stale = true; if (p) this.say('Nothing is painted here yet. To rub out part of the drawing, choose Draw.'); return }
     }
-    const id = this.addInk(k.s.result)
-    if (!k.on) { this.commit(B.editPage(this.book, this.pageId, { loose: id })); return }
+    const id = this.addInk(k.s.result), open = this.stray
+    if (!k.on) { this.commit(B.editPage(this.book, this.pageId, { loose: id })); if (open) this.gather(); return } // it was waiting to be closed: look at once
     const p = B.pieceOf(this.book, k.on.piece); this.commit(k.on.layer === 'paint' ? B.editPiece(this.book, p.id, { paint: { ...p.paint, [k.on.side]: id } }) : this.refill(B.editPiece(this.book, p.id, { ink: { ...p.ink, front: id } }), p.id))
     if (this.mode !== 'page') this.wear(this.worn.findIndex((x) => x.piece.id === p.id))
   }

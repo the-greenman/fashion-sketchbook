@@ -47,9 +47,9 @@ export const touched = ({ data }: Raster) => Float32Array.from({ length: data.le
  * Trace the closed shapes in an ink map: blur, close the gaps between strokes, follow the edge. Largest first.
  * With `fill`, a bare outline counts as the whole shape it encloses. Photos leave it off: a page border would swallow everything.
  */
-export function findRegions(ink: Float32Array, w: number, h: number, { threshold = 0.18, close = 0.007, minArea = 0.004, fill = false } = {}): Region[] {
+export function findRegions(ink: Float32Array, w: number, h: number, { threshold = 0.18, close = 0.007, minArea = 0.004, fill = false, blur = 1 } = {}): Region[] {
   const r = Math.round(h * close)
-  let m: Float32Array = box(ink, w, h, 1).map((v) => (v > threshold ? 1 : 0))
+  let m: Float32Array = box(ink, w, h, blur).map((v) => (v > threshold ? 1 : 0))
   m = slide(slide(m, w, h, r, Math.max), w, h, r, Math.min)          // close
   if (fill) enclosed(m, w, h)
   m = slide(slide(m, w, h, r >> 1, Math.min), w, h, r >> 1, Math.max) // open
