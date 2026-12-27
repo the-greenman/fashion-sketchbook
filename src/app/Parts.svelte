@@ -1,14 +1,11 @@
 <script lang="ts">
   import Camera from '@lucide/svelte/icons/camera'
   import Eraser from '@lucide/svelte/icons/eraser'
-  import Hand from '@lucide/svelte/icons/hand'
-  import NotebookPen from '@lucide/svelte/icons/notebook-pen'
   import Pen from '@lucide/svelte/icons/pen-line'
   import Figure from '@lucide/svelte/icons/person-standing'
   import Redo from '@lucide/svelte/icons/redo-2'
   import Scissors from '@lucide/svelte/icons/scissors'
   import Shirt from '@lucide/svelte/icons/shirt'
-  import Spool from '@lucide/svelte/icons/spool'
   import Undo from '@lucide/svelte/icons/undo-2'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
@@ -20,10 +17,11 @@
   import Note from '../ui/Note.svelte'
   import Order from '../ui/Order.svelte'
   import Paints from '../ui/Paints.svelte'
-  import Path from '../ui/Path.svelte'
+  import Pad from '../ui/Pad.svelte'
   import Pick from '../ui/Pick.svelte'
   import Rail from '../ui/Rail.svelte'
   import Segments from '../ui/Segments.svelte'
+  import Sheets from '../ui/Sheets.svelte'
   import Slider from '../ui/Slider.svelte'
   import Swatch from '../ui/Swatch.svelte'
   import Tag from '../ui/Tag.svelte'
@@ -33,18 +31,20 @@
   import { GROUPS, PARTS, STATES } from './guide.ts'
   import Mark from './Mark.svelte'
   import PageMarks from './PageMarks.svelte'
+  import Thread from './Thread.svelte'
+  import { pinned } from '../core/edge.ts'
   import type { Review } from './review.svelte.ts'
   /** Every part, working, with its number: those in the sketchbook, and those designed for it. */
   let { cloths, review }: { cloths: { id: string; name: string; src: string }[]; review: Review } = $props()
   const pic = (n: string) => `${import.meta.env.BASE_URL}guide/${n}.webp`, none = () => {}
-  const JOBS = [['Pick', Hand], ['Draw', NotebookPen], ['Paint', Spool]] as const, TOOLS = [['Pen', Pen], ['Crayon', Crayon], ['Eraser', Eraser], ['Scissors', Scissors]] as const
-  const MODES = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }], WAY = [{ id: 'outfit', name: 'Sunday outfit' }, { id: 'garment', name: 'Dress 1' }, { id: 'part', name: 'Lower part' }, { id: 'print', name: 'Tulips' }]
+  const TOOLS = [['Pen', Pen], ['Crayon', Crayon], ['Eraser', Eraser], ['Scissors', Scissors]] as const
+  const MODES = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }], PILES = [[{ id: 'o', name: 'Outfit 1', image: pic('outfit-small'), kind: 'paper' }], [{ id: 'a', name: 'Top 1', image: pic('top-small'), kind: 'tracing' }, { id: 'b', name: 'try 2', image: pic('top-small'), kind: 'tracing' }, { id: 'c', name: 'Pattern', image: pic('top-small'), kind: 'pattern' }]] as const
   const CHEST = [{ id: 'wardrobe', name: 'Wardrobe', icon: Shirt, holds: '3 garments' }, { id: 'poses', name: 'Poses', icon: Figure, holds: '4' }, { id: 'files', name: 'In and out', icon: Camera, holds: 'Photo, picture, 3D' }] as const
   /** Trims, drawn as cuttings. */
   const trim = (d: string) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 60"><rect width="96" height="60" fill="#fff"/><g fill="none" stroke="#535c80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`)
   const TRIMS = [{ name: 'Ruffle', src: trim('<path d="M4 18H92M4 18Q2 34 8 44Q14 50 20 44Q26 36 32 44Q38 50 44 44Q50 36 56 44Q62 50 68 44Q74 36 80 44Q88 50 92 42V18M20 18Q18 30 20 42M44 18Q46 30 44 42M68 18Q66 30 68 42"/>') }, { name: 'Pleats', src: trim('<path d="M6 14H90M12 14V48L24 44V14M34 14V48L46 44V14M56 14V48L68 44V14M78 14V48L90 44V14"/>') }, { name: 'Tie', src: trim('<path d="M48 26Q30 8 18 16T48 28Q66 8 78 16T48 28M46 30Q40 44 30 52M50 30Q56 44 66 52"/>') }, { name: 'Lace', src: trim('<path d="M4 14H92M4 14V30A11 11 0 0 0 26 30A11 11 0 0 0 48 30A11 11 0 0 0 70 30A11 11 0 0 0 92 30V14"/><circle cx="15" cy="26" r="3"/><circle cx="37" cy="26" r="3"/><circle cx="59" cy="26" r="3"/><circle cx="81" cy="26" r="3"/>') }]
-  let tool = $state('Pen'), job = $state('Draw'), sizes = $state<Record<string, number>>({ Pen: 5, Crayon: 22, Eraser: 30 }), color = $state<string>(CRAYONS[3][1]), fetching = $state(false), held = $state(false), done = $state(3), undone = $state(1), drawer = $state<(typeof CHEST)[number]['id'] | ''>('wardrobe')
-  let worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), way = $state(3), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
+  let tool = $state('Pen'), sizes = $state<Record<string, number>>({ Pen: 5, Crayon: 22, Eraser: 30 }), color = $state<string>(CRAYONS[3][1]), fetching = $state(false), held = $state(false), done = $state(3), undone = $state(1), drawer = $state<(typeof CHEST)[number]['id'] | ''>('wardrobe')
+  let worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), sheet = $state<'o' | 'a' | 'b' | 'c'>('b'), laying = $state(false), edge = $state.raw(pinned([[.3, .1], [.7, .1], [.9, .95], [.1, .95]], [[.3, .1], [.7, .1], [.9, .95], [.5, .95], [.1, .95]])), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
 </script>
 
 {#snippet sheets()}<div class="sheets">{#each ['dress', 'top', 'skirt'] as n (n)}<Tile name="{n[0].toUpperCase()}{n.slice(1)} 1" image={pic(n + '-small')} on={worn === n} onclick={() => (worn = worn === n ? '' : n)} />{/each}</div>{/snippet}
@@ -57,8 +57,8 @@
   <h3>{title}</h3>
   <div class="parts">{#each PARTS.filter((p) => p.group === g) as p (p.id)}<article id={p.id} class={{ all: p.id === 'P20' }}>
     <div class="show">
-      {#if p.id === 'P1'}<Bar label="Example roll" flat>{#each JOBS as [id, icon] (id)}<Tool {icon} label={id} word={id} on={job === id} onclick={() => (job = id)} />{/each}</Bar><Bar label="Example tools of the roll" flat>{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/each}</Bar>
-      {:else if p.id === 'P2'}<div class="nib"><Bar label="Example tools with a size">{#each TOOLS.slice(0, 3) as [id, icon] (id)}<Tool {icon} label="{id} and its size" on={(tool === 'Scissors' ? 'Pen' : tool) === id} onclick={() => (tool = id)} />{/each}</Bar>{const t = $derived(tool === 'Scissors' ? 'Pen' : tool)}<div class="slip"><Nib {color} size={sizes[t]} crayon={t === 'Crayon'} rubs={t === 'Eraser'} cloth={job === 'Paint'} onsize={(v) => (sizes[t] = v)} /></div></div>
+      {#if p.id === 'P1'}<Bar label="Example tools of the roll" flat>{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/each}</Bar>
+      {:else if p.id === 'P2'}<div class="nib"><Bar label="Example tools with a size">{#each TOOLS.slice(0, 3) as [id, icon] (id)}<Tool {icon} label="{id} and its size" on={(tool === 'Scissors' ? 'Pen' : tool) === id} onclick={() => (tool = id)} />{/each}</Bar>{const t = $derived(tool === 'Scissors' ? 'Pen' : tool)}<div class="slip"><Nib {color} size={sizes[t]} crayon={t === 'Crayon'} rubs={t === 'Eraser'} onsize={(v) => (sizes[t] = v)} /></div></div>
       {:else if p.id === 'P3'}<div class="wide slip paints"><Paints colors={CRAYONS} {color} {fetching} onpick={(c) => (color = c)} onfetch={() => (fetching = !fetching)} /></div>
       {:else if p.id === 'P4'}<Bar label="Example take back" flat><Tool icon={Undo} label="Undo" disabled={!done} onclick={() => { done--; undone++ }} /><Tool icon={Redo} label="Redo" disabled={!undone} onclick={() => { undone--; done++ }} /></Bar>
       {:else if p.id === 'P5'}<div class="wide"><Drawers label="Example chest" drawers={CHEST} bind:open={drawer}>{#snippet children(id)}{#if id === 'wardrobe'}{@render sheets()}{:else if id === 'poses'}<Button onclick={none}>Straight</Button><Button onclick={none}>Hand on hip</Button>{:else}<Button onclick={none}>Add a photo of your notebook</Button><Button onclick={none}>Save a picture</Button><Button onclick={none}>Save a 3D model</Button>{/if}{/snippet}</Drawers></div>
@@ -67,7 +67,7 @@
       {:else if p.id === 'P8'}<Note>Cut into 2. Each part is now its own piece.</Note><Note>This line is open.{#snippet action()}<Button onclick={none}>Rub it out</Button>{/snippet}</Note><Note {busy}>{busy ? 'Sewing' : 'Sewn'}{#snippet action()}<Button onclick={() => (busy = !busy)}>{busy ? 'Stop the example' : 'Again'}</Button>{/snippet}</Note>
       {:else if p.id === 'P9'}<div class="page"><Tag>Drawing on paper: a new garment</Tag></div><div class="page"><Tag cloth>Painting on Dress 1</Tag></div>
       {:else if p.id === 'P10'}<div class="tabs"><Segments big label="Example tabs" options={MODES} value={mode} onpick={(m) => (mode = m)} /></div>
-      {:else if p.id === 'P11'}<Path label="Example path" steps={WAY.slice(0, way)} onpick={(id) => (way = WAY.findIndex((w) => w.id === id) + 1)} />{#if way < WAY.length}<Button onclick={() => way++}>Go into {WAY[way].name}</Button>{/if}
+      {:else if p.id === 'P11'}<Sheets label="Example piles" piles={PILES} here={sheet} onpick={(id) => (sheet = id)} />
       {:else if p.id === 'P12'}<Segments flat label="Example choice" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(x) => (part = x)} />
       {:else if p.id === 'P13'}<span class="row"><Button main onclick={none}>Make 2 pieces</Button><Button onclick={none}>Take off</Button><Button pressed={both} onclick={() => (both = !both)}>Both sides</Button></span>
       {:else if p.id === 'P14'}<div class="cuts">{#each cloths.slice(0, 4) as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}{#each CRAYONS.slice(3, 7) as [name, c] (c)}<Swatch {name} color={c} on={cut === name} onclick={() => (cut = name)} />{/each}{#each TRIMS as m (m.name)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div>
@@ -77,7 +77,8 @@
       {:else if p.id === 'P18'}<div class="shelf"><Rail label="Example shelves" options={[{ id: 'all', name: 'All' }, { id: 'hats', name: 'Hats' }]} value={shelf} onpick={(x) => (shelf = x)} />{#if shelf === 'all'}{@render sheets()}{:else}<p>Draw a hat, or add a photo of one, and it hangs here.</p>{/if}</div>
       {:else if p.id === 'P19'}<div class="wide slip"><Order label="Example order" first="Outermost" last="Next to the skin" items={order} chosen={top} onpick={(id) => (top = id)} onmove={(a, b) => { const o = [...order]; o.splice(b, 0, ...o.splice(a, 1)); order = o }} /></div>
       {:else if p.id === 'P20'}<PageMarks />
-      {:else}<a class="stack" href="#flow">{#each [2, 1, 0] as n (n)}<span class="leaf" style:--n={n}><img src={pic('figure')} alt="" /><img src={pic(['top', 'skirt', 'top'][n])} alt="" /></span>{/each}<b>Go to the picture</b></a>{/if}
+      {:else if p.id === 'P22'}<Pad name="Paper" onclick={none} /><Pad name="Tracing paper" tracing on={laying} onclick={() => (laying = !laying)} />
+      {:else}<svg class="edge" viewBox="0 0 500 540" role="group" aria-label="An edge to change"><path d={'M' + edge.line.map((q) => q.map((v) => v * 500).join(' ')).join('L') + 'Z'} /><Thread w={500} h={540} bind:edge onstretch={(_, next) => { if (next) edge = next }} /></svg>{/if}
     </div>
     <div class="words"><h3><i>{p.id}</i> {p.name} <em class={p.state}>{STATES[p.state].name}</em></h3><p>{p.text}</p>{#if p.today}<p class="today"><b>Today</b> {p.today}</p>{/if}
       {#if p.rules.length}<p class="why">{p.rules.length > 1 ? 'Rules' : 'Rule'} {#each p.rules as r (r)}<a href="#{r}">{r}</a>{/each}</p>{/if}<Mark id={p.id} {review} /></div>
@@ -97,5 +98,5 @@
   .crayons, .cuts, .shelf, .slip { padding: 10px 12px; border-radius: var(--corner); background: var(--grain), var(--card); box-shadow: var(--lift) } .crayons { display: grid; grid-template-columns: repeat(5, auto) } .cuts { display: grid; grid-template-columns: repeat(4, 66px) } .shelf { display: grid; grid-template-columns: auto minmax(0, 210px); gap: 12px; align-items: start } .shelf p { width: 210px; color: var(--soft) }
   .nib { display: flex; align-items: center; gap: 16px } .nib .slip { width: 224px } .paints { display: grid; gap: 10px } .page { width: min(300px, 72vw); height: 58px; display: grid; justify-items: center; align-items: start; background: var(--paper); box-shadow: var(--rest) }
   .tabs { padding-inline: 18px; background: linear-gradient(var(--paper), var(--paper)) top / 100% 14px no-repeat; padding-top: 14px }
-  .stack { position: relative; display: grid; justify-items: center; gap: 12px; color: var(--on-mat); padding-right: 40px } .stack .leaf { grid-area: 1 / 1; position: relative; width: 104px; height: 156px; transform: translateX(calc(var(--n) * 26px)) rotate(calc(var(--n) * 1.4deg)) } .stack img { position: absolute; inset: 0; width: 100%; height: 100% } .stack b { font-weight: 500 }
+  .edge { width: min(300px, 72vw); overflow: visible } .edge > path { fill: var(--leaf); filter: drop-shadow(1px 2px 2px var(--shade)) }
 </style>

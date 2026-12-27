@@ -1,10 +1,6 @@
 <script lang="ts">
   import Eraser from '@lucide/svelte/icons/eraser'
-  import Hand from '@lucide/svelte/icons/hand'
-  import NotebookPen from '@lucide/svelte/icons/notebook-pen'
   import Pen from '@lucide/svelte/icons/pen-line'
-  import Scissors from '@lucide/svelte/icons/scissors'
-  import Spool from '@lucide/svelte/icons/spool'
   import Undo from '@lucide/svelte/icons/undo-2'
   import { CLOTHS, PLAIN } from '../core/cloth.ts'
   import { cutting } from '../stage/ink.ts'
@@ -27,10 +23,10 @@
   /** The style and interaction guide: the real components with the real tokens, and every rule numbered. A change of look or of behaviour starts here. */
   const pic = (n: string) => `${import.meta.env.BASE_URL}guide/${n}.webp`, RULES = [...STYLE, ...HANDS, ...FLOW], IDS = [...RULES, ...PARTS].map((r) => r.id)
   const TOKENS = [['--mat', 'Worktop'], ['--paper', 'Page, day and night'], ['--card', 'Slips and labels'], ['--cloth', 'Tool roll'], ['--tab', 'Tabs'], ['--ink', 'Words, main action'], ['--soft', 'Quieter words'], ['--guide', 'The figure’s pencil line'], ['--pin', 'The pin']]
-  const TOPS = [{ id: 'mat', name: 'Cutting mat' }, { id: 'felt', name: 'Wool felt' }, { id: 'wood', name: 'Wooden table' }], JOBS = [['Pick', Hand], ['Draw', NotebookPen], ['Paint', Spool]] as const, TOOLS = [['Pen', Pen], ['Crayon', Crayon], ['Eraser', Eraser], ['Scissors', Scissors]] as const
+  const TOPS = [{ id: 'mat', name: 'Cutting mat' }, { id: 'felt', name: 'Wool felt' }, { id: 'wood', name: 'Wooden table' }], TOOLS = [['Pen', Pen], ['Crayon', Crayon], ['Eraser', Eraser]] as const
   const MODES = [{ id: 'page', name: 'Page' }, { id: 'turn', name: 'Turn' }, { id: 'walk', name: 'Walk' }]
   const review = new Review(), marked = $derived(IDS.filter((id) => review.marks[id]).length)
-  let tool = $state('Pen'), job = $state('Draw'), mode = $state('page'), cut = $state('Cotton'), left = $state(false), rolled = $state(false), shut = $state(false), color = $state<string>(CRAYONS[3][1]), size = $state(14), out = $state(''), copied = $state(false), box = $state<HTMLTextAreaElement>()
+  let tool = $state('Pen'), mode = $state('page'), cut = $state('Cotton'), left = $state(false), rolled = $state(true), shut = $state(false), color = $state<string>(CRAYONS[3][1]), size = $state(14), out = $state(''), copied = $state(false), box = $state<HTMLTextAreaElement>()
   const inked = $derived(tool === 'Pen' || tool === 'Crayon')
   $effect(() => { document.documentElement.dataset.top = review.top })
   const cloths = CLOTHS.map((c, i) => ({ ...c, src: cutting({ ...PLAIN, cloth: c.id, colour: ['#ffffff', '#ffd9e4', '#7f9cc9', '#d8d3f0', '#e9c79b', '#bfe6dc'][i] }).toDataURL() }))
@@ -46,15 +42,15 @@
       <p class="small">Choose the worktop you like best. It goes into your review.</p>
     </div>
     <div class={{ desk: true, left }}>
-      <div class="roll"><Bar label="Example tools">{#each JOBS as [id, icon] (id)}<Tool {icon} label={id} word={id} on={job === id} onclick={() => (job = id)} />{/each}<hr />{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => { tool = id; if (job === 'Pick') job = 'Draw' }} />{/each}</Bar><Bar label="Example take back" flat><Tool icon={Undo} label="Undo" disabled onclick={() => {}} /></Bar></div>
+      <div class="roll"><Bar label="Example tools">{#each TOOLS as [id, icon] (id)}<Tool {icon} label={id} on={tool === id} onclick={() => (tool = id)} />{/each}</Bar><Bar label="Example take back" flat><Tool icon={Undo} label="Undo" disabled onclick={() => {}} /></Bar></div>
       <div class="book"><div class="leaf"><img src={pic('figure')} alt="A page of the sketchbook: a dress in crayon on a pencil figure" width="720" height="1080" /><img class="over" src={pic('dress')} alt="" /></div><Segments big label="Example modes" options={MODES} value={mode} onpick={(m) => (mode = m)} /></div>
-      <div class="slip">{#if job !== 'Pick'}<Card title={tool === 'Scissors' ? tool : `${tool} on ${job === 'Paint' ? 'cloth' : 'paper'}`} dot={inked ? color : undefined} bind:rolled={shut}>{#if tool !== 'Scissors'}<Nib {color} {size} crayon={tool === 'Crayon'} rubs={tool === 'Eraser'} cloth={job === 'Paint'} onsize={(v) => (size = v)} />{:else}Draw a line right across a garment to cut it apart.{/if}{#if inked}<Paints colors={CRAYONS} {color} onpick={(c) => (color = c)} onfetch={() => {}} />{/if}</Card>{/if}
-        <Card yours title="Dress 1" bind:rolled={() => job !== 'Pick' || rolled, (v) => { rolled = v; if (!v) job = 'Pick' }}><div class="cloths">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div><Button onclick={() => {}}>Separate</Button></Card>
+      <div class="slip"><Card title={tool} dot={inked ? color : undefined} bind:rolled={shut}><Nib {color} {size} crayon={tool === 'Crayon'} rubs={tool === 'Eraser'} onsize={(v) => (size = v)} />{#if inked}<Paints colors={CRAYONS} {color} onpick={(c) => (color = c)} onfetch={() => {}} />{/if}</Card>
+        <Card yours title="Dress 1" bind:rolled><div class="cloths">{#each cloths as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div><Button onclick={() => {}}>Separate</Button></Card>
         <Button pressed={left} onclick={() => (left = !left)}>I draw with my left hand</Button></div>
     </div>
   </header>
 
-  <nav class="sheet" aria-label="In this guide"><a href="#look">Look</a><a href="#parts">Parts</a><a href="#hands">Pen and fingers</a><a href="#flow">Finding your way</a><a href="#from">Research</a></nav>
+  <nav class="sheet" aria-label="In this guide"><a href="#look">Look</a><a href="#parts">Parts</a><a href="#hands">Pen and fingers</a><a href="#flow">From a sketch to a garment</a><a href="#from">Research</a></nav>
 
   <section class="sheet" id="look">
     <h2>Look</h2>
@@ -81,9 +77,9 @@
   </section>
 
   <section class="sheet" id="flow">
-    <h2>Finding your way</h2>
-    <Levels {cloths} />
-    <p class="small">A picture of the levels, not a working sketchbook. Put the top on with the dress and change which goes over the other. Then go into one of them. The path at the top brings you out again.</p>
+    <h2>From a sketch to a garment</h2>
+    <Levels />
+    <p class="small">A picture of the way through, not a working sketchbook, but the edges are real. Take tracing paper and tap the top. Try it again on a new sheet. Then trace the skirt, draw its hem again and cut the pattern.</p>
     <RuleList rules={FLOW} {review} />
   </section>
 
@@ -102,7 +98,6 @@
 </main>
 
 <style>
-  hr { width: 70%; margin: 3px 0; border: 0; border-top: 1.5px dashed var(--thread) }
   :global(html) { scroll-behavior: smooth } :global(body) { background: var(--top) }
   main { display: grid; gap: 28px; max-width: 1180px; margin: 0 auto; padding: 0 20px 20px } main > * { width: 100% }
   .band { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 36px; align-items: center; min-height: min(100vh, 760px); padding: 36px 0 }

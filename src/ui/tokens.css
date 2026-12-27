@@ -30,15 +30,15 @@
   --top: var(--fibre), var(--grain), var(--mat);
   --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09 .12' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-:root[data-top='wood'] {
+[data-top='wood'] {
   --mat: #a5714a; --mat-line: #7f5231; --mat-far: #8a5b39;
   --top: var(--fibre), var(--mat);
   --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='420'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .11' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .1 0 0 0 0 .04 0 0 0 1.5 -.5'/%3E%3C/filter%3E%3Crect width='900' height='420' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 /* At night the lamp goes down: worktop, slips and cloth darken. The paper drawn on stays white, or colours would lie. */
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --mat: #14213f; --mat-line: #263864; --mat-far: #0e1830; --leaf: #c9ccda; --card: #232c4c; --edge: #0f1630; --ink: #eef1fc; --soft: #b0badd; --line: #46527f; --hover: #303b63; --weave: var(--weave-fine); --cloth: #3a4060; --cloth-ink: #eef1fc; --thread: #8d95b8; --tab: #2b345a; --held: #4b578a; --pin: #f0577c; --on-pin: #1a0a10; color-scheme: dark } :root:not([data-theme='light'])[data-top='felt'] { --mat: #2b303a; --mat-line: #414855 } :root:not([data-theme='light'])[data-top='wood'] { --mat: #3f2a1c; --mat-line: #5b3e2a } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --mat: #14213f; --mat-line: #263864; --mat-far: #0e1830; --leaf: #c9ccda; --card: #232c4c; --edge: #0f1630; --ink: #eef1fc; --soft: #b0badd; --line: #46527f; --hover: #303b63; --weave: var(--weave-fine); --cloth: #3a4060; --cloth-ink: #eef1fc; --thread: #8d95b8; --tab: #2b345a; --held: #4b578a; --pin: #f0577c; --on-pin: #1a0a10; color-scheme: dark } :root:not([data-theme='light'])[data-top='felt'] { --mat: #2b303a; --mat-line: #414855 } :root:not([data-theme='light'])[data-top='wood'], :root:not([data-theme='light']) [data-top='wood'] { --mat: #3f2a1c; --mat-line: #5b3e2a } }
 :root[data-theme='dark'] { --mat: #14213f; --mat-line: #263864; --mat-far: #0e1830; --leaf: #c9ccda; --card: #232c4c; --edge: #0f1630; --ink: #eef1fc; --soft: #b0badd; --line: #46527f; --hover: #303b63; --weave: var(--weave-fine); --cloth: #3a4060; --cloth-ink: #eef1fc; --thread: #8d95b8; --tab: #2b345a; --held: #4b578a; --pin: #f0577c; --on-pin: #1a0a10; color-scheme: dark }
-:root[data-theme='dark'][data-top='felt'] { --mat: #2b303a; --mat-line: #414855 } :root[data-theme='dark'][data-top='wood'] { --mat: #3f2a1c; --mat-line: #5b3e2a }
+:root[data-theme='dark'][data-top='felt'] { --mat: #2b303a; --mat-line: #414855 } :root[data-theme='dark'][data-top='wood'], :root[data-theme='dark'] [data-top='wood'] { --mat: #3f2a1c; --mat-line: #5b3e2a }
 *, ::before, ::after { box-sizing: border-box; min-width: 0 }
 [hidden] { display: none !important }
 html, body { height: 100%; margin: 0 }
