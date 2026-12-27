@@ -93,7 +93,8 @@ In the sketchbook (I28): a blank sheet of paper takes a pose from the poses draw
 
 - A sheet that is drawn on keeps its pose. Changing it would mean bending the drawing.
 - A photo is stood on the straight figure with dots. It could bring its own pose instead (`poseOf` reads one off the dots).
-- Only four poses, all seen from the front. The blue figure on the page is an outline only: the gentle form lines are on the 3D figure.
+- Only four poses, all seen from the front.
+- The blue figure on the page has its inner lines (`core/relief.ts`): a firm line where one part lies in front of another, gentle shade at the face, under the bust and at the seat. From behind, the shade under the back of the head reads a little like a band.
 
 - Figures drawn half turned (pose and angle together), and legs crossed or one behind the other.
 - Sleeves on a bent arm are not read. See *Parts drawn on a sheet of their own*.

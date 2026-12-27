@@ -14,6 +14,7 @@ import { guessKind, type Kind } from '../core/kind.ts'
 import { Mould } from '../core/mould.ts'
 import { noPattern, tailor } from '../core/pattern.ts'
 import { silhouette, touched } from '../core/photo.ts'
+import { formLines } from '../core/relief.ts'
 import { highlighted } from '../core/pick.ts'
 import { bend, poseKey, POSES, samePose, shift, straighten, type Pose } from '../core/pose.ts'
 import { jointsOf, type Joints } from '../core/register.ts'
@@ -48,7 +49,7 @@ export class Table {
   private past: (() => void)[] = []; private stroke?: Stroke; private line: Pt[] = []; private held?: string; private glow = sheet()
   private stage: Stage; private canvas: C; private walker: Walker; private mould: Mould; private sim?: ClothSim; private cloths = new Map<string, number>(); private meshes = new Map<string, GarmentMesh>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
   private store?: BookStore; private ids: WeakMap<C, string>; private timer = 0; private writing = Promise.resolve()
-  private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints }>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
+  private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints; fig: Figure }>(); private inner = new Map<string, string>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
 
   /** Fetch the figure, and open the notebook kept in this browser if there is one. */
   static async open(canvas: C, bodyUrl: string): Promise<Table> {
@@ -60,7 +61,7 @@ export class Table {
   }
   constructor(canvas: C, bodyIn: Body, book?: Book, store?: BookStore, ids = new WeakMap<C, string>()) {
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
-    this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.mould = new Mould(this.fig); this.body = silhouette(this.fig); this.stands.set('', this.still); this.store = store; this.kept = !!store; this.ids = ids
+    this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.mould = new Mould(this.fig); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
     if (book?.sheets.length) this.book = book; else { const s = sampleSheet(); this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
     this.sheet = this.book.sheets.at(-1)!.id; requestAnimationFrame(this.frame)
   }
@@ -116,9 +117,16 @@ export class Table {
 
   // --- poses: a sheet of paper has one, and everything after it is on the straight figure
   /** The figure as it stands in a pose: its outline and its joints. No pose is the straight figure patterns are cut on. */
-  private stance(pose?: Pose) { const k = poseKey(pose); let s = this.stands.get(k); if (!s) { const f = figureIn(this.rig, pose!); this.stands.set(k, (s = { outline: silhouette(f), joints: jointsOf(f) })) } return s }
+  private stance(pose?: Pose) { const k = poseKey(pose); let s = this.stands.get(k); if (!s) { const f = figureIn(this.rig, pose!); this.stands.set(k, (s = { outline: silhouette(f), joints: jointsOf(f), fig: f })) } return s }
+  /** the pose of the blue figure in front of you: a sheet of paper has its own, and everything after it is straight */
+  private get stood() { return this.place === 'sketch' || this.place === 'pick' ? this.page.pose : undefined }
   /** the blue figure of the sheet in front of you */
-  get croquis() { return this.place === 'sketch' || this.place === 'pick' ? this.stance(this.page.pose).outline : this.body }
+  get croquis() { return this.stance(this.stood).outline }
+  /** The lines inside that figure, which make it one to draw on: a white picture to show through, in the figure's colour. Seen from behind when the sheet is turned over. */
+  get forms() {
+    const back = this.side === 'back' && this.place !== 'sketch' && this.place !== 'pick', k = `${poseKey(this.stood)}|${back}`; let u = this.inner.get(k)
+    if (!u) { const r = formLines(this.stance(this.stood).fig, back, INK_W), c = sheet(); c.getContext('2d')!.putImageData(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height), 0, 0); this.inner.set(k, (u = c.toDataURL())) } return u
+  }
   /** the poses a sheet can have, each with a small figure standing in it */
   get poses() { return POSES.map((p) => { const k = poseKey(p.pose); if (!this.faces.has(k)) this.faces.set(k, this.thumb({ pose: p.pose })); return { id: p.id, name: p.name, image: this.faces.get(k)!, on: samePose(p.pose, this.page.pose) } }) }
   /** Stand the figure of this sheet another way. Only while nothing is drawn on it: a drawing belongs to the pose it was drawn in. */
