@@ -5,12 +5,13 @@
   import Segments from '../ui/Segments.svelte'
   import Dots from './Dots.svelte'
   import type { PhotoImport, PhotoTool } from './photo-import.svelte.ts'
+  import type { Studio } from './studio.svelte.ts'
   /** Stand the figure under the drawing, choose the garments, lift them off. */
-  let { photo: f, onclose, ondone }: { photo: PhotoImport; onclose: () => void; ondone: () => void } = $props()
+  let { photo: f, body, onclose, ondone }: { photo: PhotoImport; body: Studio['still']; onclose: () => void; ondone: () => void } = $props()
   let svg: SVGSVGElement, holder: HTMLElement
   let line = $state<Pt[]>([]), grab = $state<Grip>(), from: Pt | undefined, lifting = $state(false)
   const TOOLS: { id: PhotoTool; name: string }[] = [{ id: 'choose', name: 'Choose' }, { id: 'cut', name: 'Cut' }, { id: 'trace', name: 'Trace' }]
-  const HINT = { choose: 'Tap the garments you want. Drag the dots onto the drawn figure’s joints.', cut: 'Draw a line to part a garment from hair, hats or tights.', trace: 'Draw round a garment the photo is too faint to show.' }
+  const HINT = { choose: 'Tap the garments you want. Drag the dots until the blue figure stands under your drawing.', cut: 'Draw a line to part a garment from hair, hats or tights.', trace: 'Draw round a garment the photo is too faint to show.' }
   const show = $derived(f.tool === 'choose' && f.chosen.length > 0)
   const d = (p: Pt[], close = true) => p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('') + (close ? 'Z' : '')
   $effect(() => { holder.prepend(f.flat) })
@@ -38,7 +39,7 @@
   <div class="photo" bind:this={holder} style:aspect-ratio="{f.w} / {f.h}">
     <svg bind:this={svg} viewBox="0 0 {f.w} {f.h}" role="application" aria-label="Garments found on the page" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
       {#each f.regions as r, i (i)}<path class={{ region: true, on: f.chosen.includes(i) }} d={d(r.outline)} />{/each}
-      {#if show}<Dots joints={f.joints} h={f.h} />{/if}
+      {#if show}<Dots joints={f.joints} h={f.h} {body} />{/if}
       {#if line.length}<path class="line" d={d(line, f.tool === 'trace')} />{/if}
     </svg>
   </div>

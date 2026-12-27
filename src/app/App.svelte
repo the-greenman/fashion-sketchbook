@@ -186,11 +186,11 @@
     </div>
 
     {#if docked}<div class="dock">{#if s.fitting}<Card title="Fit to figure" onclose={() => s.stopParting()}>
-        <p class="quiet">This is your drawing as you made it. Drag the dots to where its shoulders, elbows, hips and knees are. The big dots move and stretch them all.</p>
+        <p class="quiet">This is your drawing as you made it. Drag the dots until the blue figure wears it: shoulders at its shoulders, elbows in its sleeves. The big dots move and stretch the whole figure.</p>
         <Segments label="Do the arms carry cloth?" options={[{ id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'No sleeves' }]} value={s.sleeves ? 'yes' : 'no'} onpick={(v) => (s.fitting = { ...s.fitting!, sleeves: v === 'yes' })} />
         <Button main onclick={() => s.finishFit()}>Fit it</Button></Card>{:else if s.parting}<Parting studio={s} />{:else}<Wardrobe studio={s} flat={low} onclose={() => (open = '')} />{/if}</div>{/if}
     <div class="says" role="status">{#if s.busy || s.says}<Note busy={!!s.busy}>{s.busy || s.says}</Note>{/if}</div>
-    {#if photo}<PhotoFit {photo} onclose={() => (photo = undefined)} ondone={() => { const pose = poseOf(photo!.joints, 1), parts = photo!.lift(s.joints(pose)); photo = undefined; s.addPhoto(parts, pose) }} />{/if}
+    {#if photo}<PhotoFit {photo} body={s.still} onclose={() => (photo = undefined)} ondone={() => { const pose = poseOf(photo!.joints, 1), parts = photo!.lift(s.joints(pose)); photo = undefined; s.addPhoto(parts, pose) }} />{/if}
   {:else}<div class="says" role="status"><Note busy={!error}>{error || 'Opening the sketchbook'}</Note></div>{/if}
 </main>
 
@@ -201,7 +201,7 @@
   .ink, .page { position: absolute; pointer-events: none }
   .tools { position: absolute; left: 12px; top: 84px; bottom: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; pointer-events: none } .tools > :global(*) { pointer-events: auto }
   .jobs :global(button) { padding: 0 4px; min-width: var(--touch) } .jobs { position: absolute; top: 12px; left: 50%; transform: translateX(-50%) } hr { width: 70%; margin: 3px 0; border: 0; border-top: 1.5px dashed var(--thread) }
-  .doing { position: absolute; transform: translate(-50%, -4px); width: max-content; max-width: calc(100% - 24px); pointer-events: none }
+  .doing { position: absolute; transform: translate(-50%, -55%); width: max-content; max-width: calc(100% - 24px); pointer-events: none }
   .fitting { position: absolute; z-index: 1 } .stand { position: absolute; left: 12px; top: 74px } .left { position: absolute; left: 12px; top: 12px } .right { position: absolute; right: 12px; top: 12px }
   .dock { position: absolute; right: 12px; top: 12px; bottom: 12px; width: calc(var(--dock) - 12px); display: grid; align-items: start; z-index: 2 } .low .dock { left: 12px; top: auto; width: auto; max-height: calc(var(--foot) - 12px); height: calc(var(--foot) - 12px) }
   .docked:not(.low) .right { right: calc(var(--dock) + 12px) } .docked:not(.low) .modes, .docked:not(.low) .says { left: calc((100% - var(--dock)) / 2) }

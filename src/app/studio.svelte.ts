@@ -12,7 +12,7 @@ import { cutKinds, FITTED, guessKind, HUNG, KINDS, kindName, rank, type Kind } f
 import { first, Posing } from './posing.ts'
 import { Mould } from '../core/mould.ts'
 import { noPattern, tailor } from '../core/pattern.ts'
-import { findRegions, touched } from '../core/photo.ts'
+import { findRegions, silhouette, touched } from '../core/photo.ts'
 import { poseKey, POSES, samePose, type Pose } from '../core/pose.ts'
 import { fitOf, type Joints } from '../core/register.ts'
 import { partInk, partOutlines, separate, type Mark } from '../core/separate.ts'
@@ -299,6 +299,9 @@ export class Studio {
     this.say('Is there more than one garment in this shape? Choose it, then Separate.', 8000)
   }
   private newPiece(b: B.Book, outlines: Pt[][], ink: string, pose = this.pose, angle = this.angle): B.Piece { const kind = this.kindOf(outlines[0], pose, angle); return { id: B.newId(), name: B.nameOf(b, kind), kind, outlines, ...(angle && { angle }), ...(pose && { pose }), ink: { front: ink } } }
+  private edge?: Pt[]
+  /** The straight figure as a line, to stand under a drawing while its joints are shown. */
+  get still() { return { outline: (this.edge ??= silhouette(this.fig)), joints: this.joints() } }
   /** Guessed on the straight figure, whatever pose it was drawn in. */
   private straight(o: Pt[], pose = this.pose, angle = this.angle): Pt[] { return this.posing.flat({ outlines: [o], pose, angle } as B.Piece).piece.outlines[0] }
   private kindOf(o: Pt[], pose = this.pose, angle = this.angle) { return guessKind(this.straight(o, pose, angle), this.from(angle)) }

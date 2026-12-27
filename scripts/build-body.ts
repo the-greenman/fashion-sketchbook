@@ -38,6 +38,9 @@ morph(`${M}height/${K}averageweight-maxheight`, 0.35)
 // Croquis legs: about 9 heads tall rather than 7.5
 morph('legs/upperlegs-height-incr', 1); morph('legs/lowerlegs-height-incr', 1)
 
+// a croquis face: an egg that narrows to the chin
+morph('head/head-oval', 0.8); morph('chin/chin-width-decr', 0.8); morph('chin/chin-triangle', 0.5)
+
 const S = 0.1 // MakeHuman decimetres -> metres
 const nBody = 13380
 let minY = Infinity
@@ -82,14 +85,19 @@ weights.forEach((l, v) => {
 })
 // --- slim: notebook figures are about a fifth narrower for their height. Limbs keep their length, the trunk its height, all lose width.
 const SLIM = 0.8, slim = (n: string) => { // how this bone shrinks what hangs on it
-  if (/^head/.test(n)) return new THREE.Matrix3().set(0.88, 0, 0, 0, 0.92, 0, 0, 0, 0.88)
+  if (/^head/.test(n)) return new THREE.Matrix3().set(1.04, 0, 0, 0, 1.07, 0, 0, 0, 1)
   if (!/arm|hand|index|middle|pinky|ring|thumb|thigh|calf/.test(n)) return new THREE.Matrix3().set(SLIM, 0, 0, 0, 1, 0, 0, 0, SLIM)
   const u = tail[n].clone().sub(head[n]).normalize(), k = 1 - SLIM, m = [u.x, u.y, u.z].flatMap((a, i) => [u.x, u.y, u.z].map((b, j) => k * a * b + (i === j ? SLIM : 0)))
   return new THREE.Matrix3().set(...(m as [number, number, number, number, number, number, number, number, number]))
 }
 const was = Object.fromEntries(names.map((n) => [n, head[n].clone()])), S3 = Object.fromEntries(names.map((n) => [n, slim(n)]))
-for (const n of names) { const p = rig[n].parent; head[n] = was[n].clone().sub(p ? was[p] : new THREE.Vector3()).applyMatrix3(p ? S3[p] : S3[n]).add(p ? head[p] : new THREE.Vector3()); bone(n).position.copy(head[n]).sub(p ? head[p] : new THREE.Vector3()) }
+for (const n of names) { const p = rig[n].parent; head[n] = was[n].clone().sub(p ? was[p] : new THREE.Vector3()).applyMatrix3(p ? S3[p] : S3[n]).add(p ? head[p] : new THREE.Vector3()); if (n === 'head') head[n].y += 0.013 /* a longer neck */; bone(n).position.copy(head[n]).sub(p ? head[p] : new THREE.Vector3()) }
 for (let v = 0; v < nBody; v++) { const to = new THREE.Vector3(); for (let k = 0; k < 4; k++) { const n = names[si[v * 4 + k]]; if (sw[v * 4 + k]) to.addScaledVector(P[v].clone().sub(was[n]).applyMatrix3(S3[n]).add(head[n]), sw[v * 4 + k]) } P[v].copy(to) }
+// --- shoulders: the notebook's run in one straight line from a corner at the neck to the tip. Whatever swells above that line comes down on to it.
+const NECK = [0.048, 1.752], TIP = [0.168, 1.692], line = (x: number) => NECK[1] - ((x - NECK[0]) * (NECK[1] - TIP[1])) / (TIP[0] - NECK[0]), ease = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u) }
+const tops = Array.from({ length: 41 }, (_, i) => { let t = 0; for (let v = 0; v < nBody; v++) if (Math.abs(Math.abs(P[v].x) - i * 0.005) < 0.006 && P[v].y < 1.8) t = Math.max(t, P[v].y); return t })
+const over = tops.map((t, i) => Math.max(0, t - line(Math.max(NECK[0], i * 0.005))) * ease((i * 0.005 - 0.03) / 0.02) * ease((0.185 - i * 0.005) / 0.04)).map((_, i, a) => (a[Math.max(0, i - 1)] + a[i] + a[Math.min(40, i + 1)]) / 3)
+for (let v = 0; v < nBody; v++) { const p = P[v], x = Math.abs(p.x) / 0.005, i = Math.floor(x); if (i < 40 && p.y < 1.82) p.y -= (over[i] * (1 - x + i) + over[i + 1] * (x - i)) * ease(1 - (tops[i] - p.y) / 0.16) }
 const geo = new THREE.BufferGeometry()
 geo.setAttribute('position', new THREE.Float32BufferAttribute(P.slice(0, nBody).flatMap((p) => p.toArray()), 3))
 geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4))

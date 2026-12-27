@@ -15,6 +15,7 @@ const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter(([x]) => x > 0).
 const wobble = (o: Pt[]) => o.flatMap(([x, y], i): Pt[] => { const [u, v] = o[(i + 1) % o.length]; return Array.from({ length: 8 }, (_, k): Pt => [x + ((u - x) * k) / 8 + Math.sin(i * 7 + k * 2) * 0.006, y + ((v - y) * k) / 8 + Math.cos(i * 5 + k * 3) * 0.006]) })
 const TOPLINE: Pt[] = [[0, 1.504], [0.048, 1.548], [0.08, 1.69], [0.12, 1.679], [0.12, 1.548], [0.136, 1.45], [0.104, 1.37]]
 const SHAPES: Record<string, [Kind, Pt[]]> = {
+  pointed: ['dress', both([[0, 1.5], [0.05, 1.56], [0.12, 1.655], [0.136, 1.45], [0.104, 1.37], [0.144, 1.1], [0.16, 0.7], [0, 0.68]])], // strapless, though its points come near the shoulders
   dress: ['dress', both([...TOPLINE, [0.176, 0.981], [0.272, 0.567], [0, 0.501]])], strapless: ['dress', both([[0, 1.56], [0.128, 1.58], [0.136, 1.45], [0.104, 1.37], [0.144, 1.1], [0.16, 0.7], [0, 0.68]])],
   top: ['top', both([...TOPLINE, [0.144, 1.16], [0, 1.14]])], cropped: ['top', both([...TOPLINE.slice(0, 6), [0.12, 1.43], [0, 1.43]])],
   skirt: ['skirt', both([[0, 1.32], [0.104, 1.32], [0.32, 0.62], [0, 0.55]])], low: ['skirt', both([[0, 1.1], [0.152, 1.1], [0.176, 0.75], [0, 0.74]])],

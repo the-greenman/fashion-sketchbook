@@ -1,3 +1,4 @@
+import { silhouette } from '../src/core/photo.ts'
 import { readFileSync } from 'node:fs'
 import { beforeAll, expect, test } from 'vitest'
 import { bonesIn, pagePose, parseBody, snapshot, type Body } from '../src/adapters/figure-gltf.ts'
@@ -69,3 +70,8 @@ function hits(a: number[], b: number[], [p, q, r]: number[][]) {
   const d = sub(b, a), e = sub(q, p), f = sub(r, p), h = cross(d, f), k = dot(e, h); if (Math.abs(k) < 1e-12) return false
   const s = sub(a, p), u = dot(s, h) / k, c = cross(s, e), v = dot(d, c) / k, t = dot(f, c) / k; return u >= 0 && v >= 0 && u + v <= 1 && t >= 0 && t <= 1
 }
+test('the figure has an edge to show under a drawing, with the shoulders of a notebook figure', () => {
+  const o = silhouette(fig), at = (x: number) => Math.max(...o.filter((p) => Math.abs(p[0] - x) < 0.008 && p[1] < 1.79).map((p) => p[1])), y = (x: number) => 1.752 - (x - 0.048) * 0.5
+  expect(Math.max(...o.map((p) => p[1]))).toBeGreaterThan(2.04); expect(Math.min(...o.map((p) => p[1]))).toBeLessThan(0.03)
+  for (const x of [0.07, 0.09, 0.11, 0.13, 0.15]) { expect(Math.abs(at(x) - y(x))).toBeLessThan(0.012); expect(Math.abs(at(-x) - y(x))).toBeLessThan(0.012) }
+})

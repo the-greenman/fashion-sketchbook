@@ -66,6 +66,7 @@ A page has a `pose` (`src/core/pose.ts`): how far each limb, the back, the hips 
 - **Patterns are always cut straight.** `Posing.flat` carries an outline from its pose to the straight figure, with the same bend that lays a photo on the page. The cloth is hung there, then the figure moves into the pose wearing it (`Walker.lean`). The colours are still read from the drawing as it stands on the page.
 - **What is worn on a page stands as the page does.** On a page in another pose a piece is drawn again to match, and keeps the first drawing beside it (`Piece.drawn`), so no picture is ever bent twice. Drawing on it drops the first one.
 - **A drawing can say how its own figure stands.** `Piece.drawn.joints` and `.sleeves`, given with the dots of Fit to figure (`gripAt`, `drag` in `src/core/register.ts`, the same dots as on a photo). They count before the pose. Without them each sleeve is guessed from the outline: the upper arm must lie inside it, give or take a centimetre.
+- **The figure has the measures of a printed croquis**: a head of 24.5 cm with a narrow chin, a slim neck, and shoulders in one straight line from the neck to the tip. `scripts/build-body.ts` bakes that in; run `scripts/build-block.ts` after it, and `scripts/build-guide.mjs` for the guide's pictures. Its edge (`silhouette`) is what stands under a drawing while it is fitted.
 
 ## Wind
 

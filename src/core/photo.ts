@@ -1,5 +1,6 @@
 import { contours } from 'd3-contour'
-import { area, type Pt } from './geom.ts'
+import { PAGE, type Figure } from './figure.ts'
+import { area, resample, type Pt } from './geom.ts'
 
 /** The subset of ImageData the core needs, so it also runs in Node. */
 export interface Raster { width: number; height: number; data: Uint8ClampedArray }
@@ -152,4 +153,17 @@ export function bleedEdges({ width: w, height: h, data }: Raster, rounds: number
     for (const [i, r, g, b] of paint) { data[i * 4] = r; data[i * 4 + 1] = g; data[i * 4 + 2] = b; data[i * 4 + 3] = 255 }
     edge = [...next].filter((i) => !data[i * 4 + 3])
   }
+}
+
+/** The edge of a figure as seen from the front, in page metres. */
+export function silhouette({ positions: p, index }: Figure): Pt[] {
+  const w = 512, h = Math.round((w * PAGE.h) / PAGE.w), m = new Float32Array(w * h), k = w / PAGE.w, X = (i: number) => (p[i * 3] - PAGE.x0) * k, Y = (i: number) => (PAGE.y0 + PAGE.h - p[i * 3 + 1]) * k
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [index[i], index[i + 1], index[i + 2]].map((v): Pt => [X(v), Y(v)]), side = (q: Pt, r: Pt, x: number, y: number) => (r[0] - q[0]) * (y - q[1]) - (r[1] - q[1]) * (x - q[0])
+    for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))); y <= Math.min(h - 1, Math.max(a[1], b[1], c[1])); y++) for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))); x <= Math.min(w - 1, Math.max(a[0], b[0], c[0])); x++) {
+      const s = side(a, b, x, y), t = side(b, c, x, y), u = side(c, a, x, y); if ((s >= 0 && t >= 0 && u >= 0) || (s <= 0 && t <= 0 && u <= 0)) m[y * w + x] = 1
+    }
+  }
+  const o = findRegions(m, w, h, { threshold: 0.5, close: 0 }).sort((a, b) => b.area - a.area)[0]?.outline ?? []
+  return resample(o.map(([x, y]): Pt => [PAGE.x0 + x / k, PAGE.y0 + PAGE.h - y / k]), 0.008)
 }

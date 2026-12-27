@@ -22,7 +22,7 @@ npm run build    # static files in dist/, ready for any static host
 - **Pen** makes a thin line that swells as you press. **Crayon** lays broad, grainy colour.
 - **Eyedropper**: tap a garment to pick up its colour and its cloth. Draw on from its edge and the new part joins it.
 - **Pose** (the small figure, beside the shirt): stand straight, a hand on the hip, both hands on the hips, or legs apart. What is worn is drawn again to match, and the cloth moves with it. A photo brings the pose of its own figure.
-- **Fit to figure** (on the garment's card): when a drawing does not follow the pose, lay the dots on the shoulders, elbows, hips and knees you drew, and say whether it has sleeves.
+- **Fit to figure** (on the garment's card): when a drawing does not follow the pose, drag the dots until the blue figure stands under your drawing, and say whether it has sleeves.
 - **Cut something off** with the scissors, then drag it off the page or press Throw it away. Undo and Put back together both bring it back. A whole garment dragged off the page goes to the wardrobe.
 - **Turn**: the drawing is sewn round the body, and the figure turns while the page keeps still. The pen draws on the cloth; empty space turns the figure. Go back to **Page** and the page keeps that angle, so you can draw a new garment from the side or the back.
 - **Walk**: the model leaves the page. **Wind**, off to begin with, sets how much of the walk the cloth feels.

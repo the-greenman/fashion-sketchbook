@@ -12,6 +12,6 @@
   function move(e: PointerEvent) { if (grip) s.fitting = { ...s.fitting!, joints: drag(s.fitting!.joints, INK_H, grip, at(e)) } }
 </script>
 
-<svg bind:this={svg} viewBox="0 0 {INK_W} {INK_H}" role="application" aria-label="The joints in your drawing" onpointerdown={down} onpointermove={move} onpointerup={() => (grip = undefined)} onpointercancel={() => (grip = undefined)}><Dots joints={s.fitting!.joints} h={INK_H} /></svg>
+<svg bind:this={svg} viewBox="0 0 {INK_W} {INK_H}" role="application" aria-label="The joints in your drawing" onpointerdown={down} onpointermove={move} onpointerup={() => (grip = undefined)} onpointercancel={() => (grip = undefined)}><Dots joints={s.fitting!.joints} h={INK_H} body={s.still} /></svg>
 
 <style>svg { display: block; width: 100%; height: 100%; overflow: visible; touch-action: none; cursor: grab }</style>
