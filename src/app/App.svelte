@@ -2,6 +2,7 @@
   import Camera from '@lucide/svelte/icons/camera'
   import Eraser from '@lucide/svelte/icons/eraser'
   import Pen from '@lucide/svelte/icons/pen-line'
+  import Standing from '@lucide/svelte/icons/person-standing'
   import Pin from '@lucide/svelte/icons/pin'
   import Spline from '@lucide/svelte/icons/spline'
   import Undo from '@lucide/svelte/icons/undo-2'
@@ -26,6 +27,8 @@
   import Paints from '../ui/Paints.svelte'
   import Segments from '../ui/Segments.svelte'
   import Sheets from '../ui/Sheets.svelte'
+  import Shelf from '../ui/Shelf.svelte'
+  import Tile from '../ui/Tile.svelte'
   import Slider from '../ui/Slider.svelte'
   import Swatch from '../ui/Swatch.svelte'
   import Tag from '../ui/Tag.svelte'
@@ -37,7 +40,7 @@
   import Thread from './Thread.svelte'
   /** The one screen: a sheet in the middle, tools on one side, slips on the other, piles and pads at the near edge. Which sheet it is decides the rest. */
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
-  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | ''>(''), more = $state(false), photo = $state.raw<PhotoImport>()
+  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | ''>(''), more = $state(false), photo = $state.raw<PhotoImport>()
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
   const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'Drag a blue pin, and the thread comes along as far as the next pins. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } }, KIND: { id: Kind; name: string }[] = [{ id: 'top', name: 'Top' }, { id: 'skirt', name: 'Skirt' }, { id: 'dress', name: 'Dress' }]
   /** Turn the sheet over, as you would to look through it from behind. */
@@ -66,7 +69,7 @@
   /** units of the page in one pixel of the screen */
   const units = $derived((t?.view.w ?? INK_W) / rect.w)
   const piles = $derived.by(() => { if (!t) return []; void t.drawn; const s = t
-    const paper = (p: (typeof s.sheets)[number]) => [{ id: 'p' + p.id, name: p.name, image: s.thumb({ ink: p.ink }), kind: 'paper' as const }]
+    const paper = (p: (typeof s.sheets)[number]) => [{ id: 'p' + p.id, name: p.name, image: s.thumb({ ink: p.ink, pose: p.pose }), kind: 'paper' as const }]
     const garment = (g: (typeof s.garments)[number]) => [...g.tries.map((x) => ({ id: 't' + x.id, name: x.n > 1 ? `try ${x.n}` : g.name, image: s.thumb({ ink: x.ink.front, edge: frontOf(x.edge), dye: g.made.colour }), kind: 'tracing' as const })), ...(g.cut ? [{ id: 'c' + g.id, name: 'Pattern', image: s.thumb({ edge: frontOf(g.cut.edge), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }] : [])]
     // every outfit's paper, and for the outfit on the table a pile for each garment and the figure that wears them
     return [...s.sheets.flatMap((p) => [paper(p), ...(p.id === s.sheet ? [...s.outfit.map(garment), [{ id: 'f', name: 'Worn', image: s.thumb({ worn: s.outfit.filter((g) => g.cut && g.worn).sort((a, b) => a.layer - b.layer) }), kind: 'figure' as const }]] : [])])] })
@@ -82,7 +85,7 @@
     <div class="leaf page under" hidden={!thin} style={box}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div bind:this={leaf} class={{ leaf: s.place !== 'pattern', page: true, tracing: thin, pattern: s.place === 'pattern', grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure'} style={box} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
-      <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true"><g transform={back ? `translate(${INK_W}) scale(-1 1)` : undefined}><path class="body" d={d(s.body.map(toInk))} /></g>{#if back}<path class="body spine" d="M{INK_W / 2} 300V690" />{/if}</svg>
+      <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true"><g transform={back ? `translate(${INK_W}) scale(-1 1)` : undefined}><path class="body" d={d(s.croquis.map(toInk))} /></g>{#if back}<path class="body spine" d="M{INK_W / 2} 300V690" />{/if}</svg>
       <canvas bind:this={under} width={INK_W} height={INK_H} hidden={s.place === 'pattern'}></canvas><canvas bind:this={over} width={INK_W} height={INK_H} hidden={s.place === 'pattern'} aria-label="Your drawing"></canvas>
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true">
         {#if s.edge && (s.place === 'trace' || s.place === 'pattern')}{#if s.place === 'pattern'}<path class="cloth" d={d(s.edge.map(toInk))} style:fill={g?.made.colour} />{/if}<Thread line={s.edge.map(toInk)} pins={s.pins.map((p) => ({ at: toInk(p.at), free: p.free }))} u={units} hand={s.marks ? 'rest' : (s.tool as 'pin' | 'edge')} />{/if}
@@ -140,9 +143,10 @@
           {#if s.walking}<Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(x) => s.setAir(x / 100)} />{/if}
         </Card>
       {/if}
-      <div class="chest"><Drawers label="The notebook" drawers={[{ id: 'files', name: 'In and out', icon: Camera, holds: 'Photo, picture, 3D' }]} bind:open={drawer}>{#snippet children()}
+      <div class="chest"><Drawers label="The notebook" drawers={[...(s.place === 'sketch' ? [{ id: 'poses' as const, name: 'Poses', icon: Standing, holds: s.poses.find((p) => p.on)?.name ?? 'From a photo' }] : []), { id: 'files' as const, name: 'In and out', icon: Camera, holds: 'Photo, picture, 3D' }]} bind:open={drawer}>{#snippet children(id)}
+        {#if id === 'poses'}<Shelf label="Poses" across={4}>{#each s.poses as p (p.id)}<Tile tall name={p.name} image={p.image} on={p.on} onclick={() => s.setPose(p.id)} />{/each}</Shelf><p>How the figure stands on this sheet. Choose it before you draw: a drawing belongs to the pose it was drawn in. A garment you trace is laid on the straight figure.</p>{:else}
         <label class="file"><input type="file" accept="image/*" onchange={(e) => { void usePhoto(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /><span>Add a photo of your notebook</span></label>
-        <Button onclick={() => s.out('png')}>Save a picture</Button><Button onclick={() => s.out('glb')}>Save a 3D model</Button><p>{s.kept ? 'Your sheets are kept in this browser.' : 'Your sheets cannot be kept here. They last until you close the page.'}</p>{/snippet}</Drawers></div>
+        <Button onclick={() => s.out('png')}>Save a picture</Button><Button onclick={() => s.out('glb')}>Save a 3D model</Button><p>{s.kept ? 'Your sheets are kept in this browser.' : 'Your sheets cannot be kept here. They last until you close the page.'}</p>{/if}{/snippet}</Drawers></div>
     </div>
 
     {#if s.place === 'figure'}<div class="foot"><Segments big label="How the figure moves" options={[{ id: 'stand', name: 'Stand' }, { id: 'walk', name: 'Walk' }]} value={s.walking ? 'walk' : 'stand'} onpick={(x) => (s.walking = x === 'walk')} /></div>{/if}

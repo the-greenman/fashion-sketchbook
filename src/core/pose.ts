@@ -1,6 +1,6 @@
 import type { Pt } from './geom.ts'
 import type { Raster } from './photo.ts'
-import { warper, type Fit, type Joints } from './register.ts'
+import { fitOf, warper, type Fit, type Joints } from './register.ts'
 
 /**
  * How the figure stands on a page, seen from the front: which way each part leans, in degrees.
@@ -33,6 +33,9 @@ export function shift(a: Joints, b: Joints, fit: Fit, same = true): { go: (p: Pt
   const go = warper(a, b, fit, same), near = warper(b, a, fit, same)
   return { go, back: (p) => { let q = near(p); for (let i = 0; i < 6; i++) { const [x, y] = go(q); q = [q[0] + (p[0] - x) * 0.8, q[1] + (p[1] - y) * 0.8] } return q } }
 }
+
+/** A garment drawn on a posed figure, laid on the straight one patterns are cut on. `fit` says which limbs the drawing followed, and `back` where each spot of the straight sheet was on the posed one. */
+export function straighten(outline: Pt[], posed: Joints, straight: Joints, fit: Fit = fitOf(outline, posed)) { const { go, back } = shift(posed, straight, fit); return { outline: outline.map(go), back, fit } }
 
 /** A picture bent to fit: `from` says where each new pixel was. Asked for only every `STEP` pixels, which is plenty for so smooth a bend. */
 const STEP = 16

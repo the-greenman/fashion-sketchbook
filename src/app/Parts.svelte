@@ -21,6 +21,7 @@
   import Pad from '../ui/Pad.svelte'
   import Pick from '../ui/Pick.svelte'
   import Rail from '../ui/Rail.svelte'
+  import Shelf from '../ui/Shelf.svelte'
   import Segments from '../ui/Segments.svelte'
   import Sheets from '../ui/Sheets.svelte'
   import Slider from '../ui/Slider.svelte'
@@ -54,7 +55,7 @@
   let worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), sheet = $state<'o' | 'a' | 'b' | 'c' | 'f'>('b'), laying = $state(false), edge = $state.raw(pinned(SKIRT, 'skirt')), line = $state<Pt[]>([]), pin = $state(''), hand = $state<'pin' | 'edge'>('edge'), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
 </script>
 
-{#snippet sheets()}<div class="sheets">{#each ['dress', 'top', 'skirt'] as n (n)}<Tile name="{n[0].toUpperCase()}{n.slice(1)} 1" image={pic(n + '-small')} on={worn === n} onclick={() => (worn = worn === n ? '' : n)} />{/each}</div>{/snippet}
+{#snippet sheets()}<Shelf label="Example sheets">{#each ['dress', 'top', 'skirt'] as n (n)}<Tile name="{n[0].toUpperCase()}{n.slice(1)} 1" image={pic(n + '-small')} on={worn === n} onclick={() => (worn = worn === n ? '' : n)} />{/each}</Shelf>{/snippet}
 {#snippet chart6()}<div class="crayons">{#each CRAYONS.slice(0, 10) as [name, c] (c)}<Swatch bare {name} color={c} on={color === c} onclick={() => (color = c)} />{/each}</div>{/snippet}
 
 <p>There are {PARTS.length}, and every screen is made only of these. Each one works, whether or not the sketchbook has it yet. A new one is designed here before it is used.</p>
@@ -81,7 +82,8 @@
       {:else if p.id === 'P15'}{@render chart6()}
       {:else if p.id === 'P16'}<div class="wide slip"><Slider label="Wind" min={0} max={100} value={size} onchange={(v) => (size = v)} /></div>
       {:else if p.id === 'P17'}<div class="wide slip"><Pick label="This is" options={[{ id: 'top', name: 'Top' }, { id: 'skirt', name: 'Skirt' }]} value={kind} onpick={(k) => (kind = k)} /></div>
-      {:else if p.id === 'P18'}<div class="shelf"><Rail label="Example shelves" options={[{ id: 'all', name: 'All' }, { id: 'hats', name: 'Hats' }]} value={shelf} onpick={(x) => (shelf = x)} />{#if shelf === 'all'}{@render sheets()}{:else}<p>Draw a hat, or add a photo of one, and it hangs here.</p>{/if}</div>
+      {:else if p.id === 'P18'}<div class="wide">{@render sheets()}</div>
+      {:else if p.id === 'P24'}<div class="shelf"><Rail label="Example shelves" options={[{ id: 'all', name: 'All' }, { id: 'hats', name: 'Hats' }]} value={shelf} onpick={(x) => (shelf = x)} />{#if shelf === 'all'}{@render sheets()}{:else}<p>Draw a hat, or add a photo of one, and it hangs here.</p>{/if}</div>
       {:else if p.id === 'P19'}<div class="wide slip"><Order label="Example order" first="Outermost" last="Next to the skin" items={order} chosen={top} onpick={(id) => (top = id)} onmove={(a, b) => { const o = [...order]; o.splice(b, 0, ...o.splice(a, 1)); order = o }} /></div>
       {:else if p.id === 'P20'}<PageMarks />
       {:else if p.id === 'P23'}<span class="row"><Next onclick={none}>Trace this skirt</Next><Next disabled>Cut the pattern</Next></span>
@@ -103,7 +105,7 @@
   .show :global(> :is([aria-label='Example choice'], a)), .show > .row, .show > .shelf, .show > .crayons { max-width: 100% }
   article h3 { margin: 0; font-size: 18px; font-weight: 600 } article i { display: inline-block; min-width: 2em; color: var(--soft); font-style: normal; font-weight: 500 } em { margin-left: 6px; padding: 2px 8px; border-radius: var(--corner); background: var(--hover); font: 500 13px/1.5 var(--print); white-space: nowrap } em.new { background: var(--ink); color: var(--card) } em.part { background: var(--tab) }
   .today { padding-left: 12px; border-left: 3px solid var(--line); color: var(--soft) } .today b { color: var(--ink); font-weight: 600 } .why { font-size: 14px; color: var(--soft) } .why a { display: inline-block; padding: 4px 6px; color: inherit }
-  .wide { width: min(280px, 72vw) } .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px } .sheets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+  .wide { width: min(280px, 72vw) } .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px }
   .crayons, .cuts, .shelf, .slip { padding: 10px 12px; border-radius: var(--corner); background: var(--grain), var(--card); box-shadow: var(--lift) } .crayons { display: grid; grid-template-columns: repeat(5, auto) } .cuts { display: grid; grid-template-columns: repeat(4, 66px) } .shelf { display: grid; grid-template-columns: auto minmax(0, 210px); gap: 12px; align-items: start } .shelf p { width: 210px; color: var(--soft) }
   .nib { display: flex; align-items: center; gap: 16px } .nib .slip { width: 224px } .paints { display: grid; gap: 10px } .page { width: min(300px, 72vw); height: 58px; display: grid; justify-items: center; align-items: start; background: var(--paper); box-shadow: var(--rest) }
   .tabs { padding-inline: 18px; background: linear-gradient(var(--paper), var(--paper)) top / 100% 14px no-repeat; padding-top: 14px }

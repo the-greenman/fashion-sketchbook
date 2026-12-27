@@ -1,23 +1,25 @@
 import type { Made } from './cloth.ts'
 import type { Edge, Half } from './edge.ts'
 import { KINDS, kindName, rank, type Kind } from './kind.ts'
+import type { Pose } from './pose.ts'
+import type { Fit } from './register.ts'
 
 /**
  * The notebook: every sheet and every garment, and nothing about the screen.
  * `I` is whatever holds a sheet's pixels: a canvas while the notebook is open, an id once it is written down.
  * A book is never changed, only replaced, so an earlier book is an undo step and two books can share what did not change.
  */
-/** Version 6 added what was said about sleeves. A notebook from version 5 opens as it is. */
-export const VERSION = 6, OLDEST = 5
+/** Version 6 added what was said about sleeves, version 7 a sheet's pose and the limbs a garment's drawing followed on it. Notebooks from 5 and 6 open as they are: a sheet without a pose stands straight. */
+export const VERSION = 7, OLDEST = 5
 export type Side = 'front' | 'back'
 /** A sheet of paper with a whole outfit sketched on it. */
-export interface Sheet<I> { id: string; name: string; ink: I; /** the pen's lines alone: they part one garment from the next */ lines: I }
+export interface Sheet<I> { id: string; name: string; ink: I; /** the pen's lines alone: they part one garment from the next */ lines: I; /** how the figure stands on it. None is the straight figure. */ pose?: Pose }
 /** One try at a garment, on its own sheet of tracing paper. */
 export interface Try<I> { id: string; n: number; edge: Edge; ink: Record<Side, I> }
 /** A pattern: its own edge, which can be refined, and the try it was cut from. */
 export interface Cut { kind: Kind; edge: Edge; /** id of the try */ from: string; /** that try's edge when it was cut: the same object while the try has not changed since */ of: Edge; /** what was said about sleeves. Nothing said: cloth drawn down an arm is a sleeve. */ sleeves?: boolean }
 /** A garment belongs to the outfit sketch it was traced from. What it is made of is kept apart from its shape. */
-export interface Garment<I> { id: string; name: string; kind: Kind; sheet: string; tries: Try<I>[]; made: Made; cut?: Cut; /** the pattern before this one */ was?: Cut; worn: boolean; /** from the skin out, within its outfit */ layer: number }
+export interface Garment<I> { id: string; name: string; kind: Kind; sheet: string; tries: Try<I>[]; made: Made; cut?: Cut; /** the pattern before this one */ was?: Cut; worn: boolean; /** from the skin out, within its outfit */ layer: number; /** traced off a posed sheet: which limbs its drawing followed there, so the sketch can be laid straight under it the same way */ fit?: Fit }
 export interface Book<I> { sheets: Sheet<I>[]; garments: Garment<I>[] }
 
 // --- what is written down
@@ -68,14 +70,16 @@ export const emptyBook = <I>(): Book<I> => ({ sheets: [], garments: [] })
 export const outfit = <I>(b: Book<I>, sheet: string) => b.garments.filter((g) => g.sheet === sheet)
 /** what an outfit's figure has on, from the skin out */
 export const worn = <I>(b: Book<I>, sheet: string) => outfit(b, sheet).filter((g) => g.cut && g.worn).sort((a, c) => a.layer - c.layer)
-export function addSheet<I>(b: Book<I>, ink: I, lines: I): { book: Book<I>; id: string } { const id = newId(); return { id, book: { ...b, sheets: [...b.sheets, { id, name: `Outfit ${b.sheets.length + 1}`, ink, lines }] } } }
+export function addSheet<I>(b: Book<I>, ink: I, lines: I, pose?: Pose): { book: Book<I>; id: string } { const id = newId(); return { id, book: { ...b, sheets: [...b.sheets, { id, name: `Outfit ${b.sheets.length + 1}`, ink, lines, ...(pose && { pose }) }] } } }
+/** Stand the figure of a sheet another way. For a sheet nothing is drawn on yet: a drawing belongs to the pose it was drawn in. */
+export const poseSheet = <I>(b: Book<I>, id: string, pose?: Pose): Book<I> => ({ ...b, sheets: b.sheets.map((s) => (s.id === id ? { ...s, pose } : s)) })
 export const inkSheet = <I>(b: Book<I>, id: string, ink: I, lines?: I): Book<I> => ({ ...b, sheets: b.sheets.map((s) => (s.id === id ? { ...s, ink, lines: lines ?? s.lines } : s)) })
 export const edit = <I>(b: Book<I>, id: string, more: Partial<Garment<I>>): Book<I> => ({ ...b, garments: b.garments.map((g) => (g.id === id ? { ...g, ...more } : g)) })
 export const editTry = <I>(b: Book<I>, garment: string, id: string, more: Partial<Try<I>>): Book<I> => edit(b, garment, { tries: b.garments.find((g) => g.id === garment)!.tries.map((t) => (t.id === id ? { ...t, ...more } : t)) })
 /** A garment traced off a sketch. It gets the next name of its kind, its first try, and the usual place of its kind in what is worn. */
-export function addGarment<I>(b: Book<I>, sheet: string, kind: Kind, edge: Edge, made: Made, front: I, back: I): { book: Book<I>; id: string; first: string } {
+export function addGarment<I>(b: Book<I>, sheet: string, kind: Kind, edge: Edge, made: Made, front: I, back: I, fit?: Fit): { book: Book<I>; id: string; first: string } {
   const id = newId(), first = newId(), n = b.garments.filter((g) => g.kind === kind).length
-  return { id, first, book: { ...b, garments: [...b.garments, { id, name: `${kindName(kind)} ${n + 1}`, kind, sheet, tries: [{ id: first, n: 1, edge, ink: { front, back } }], made, worn: true, layer: rank(kind) * 100 + b.garments.length }] } }
+  return { id, first, book: { ...b, garments: [...b.garments, { id, name: `${kindName(kind)} ${n + 1}`, kind, sheet, tries: [{ id: first, n: 1, edge, ink: { front, back } }], made, worn: true, layer: rank(kind) * 100 + b.garments.length, ...(fit && { fit }) }] } }
 }
 /** A new sheet over a try. The edge comes along, the pencil marks stay behind. */
 export function addTry<I>(b: Book<I>, garment: string, over: string, front: I, back: I): { book: Book<I>; id: string } {

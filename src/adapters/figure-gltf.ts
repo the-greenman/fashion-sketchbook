@@ -59,9 +59,13 @@ function lean({ bones }: Body, pose: Pose) {
   const low = Math.min(...['l', 'r'].map((q) => spot(`foot_${q}`).y)) - 0.071, feet = middle('foot').x; at('pelvis').position.y -= low; at('pelvis').position.x += x - (feet * 0.5 + spot('neck_01').x * 0.5); top.updateMatrixWorld(true)
 }
 /** Where the bones are in a pose, without disturbing the figure. */
-export function bonesIn(body: Body, pose: Pose): Bone[] {
+export const bonesIn = (body: Body, pose: Pose): Bone[] => inPose(body, pose, () => bonesOf(body))
+/** The whole figure as it stands in a pose, for its outline on a sheet. */
+export const figureIn = (body: Body, pose: Pose): Figure => inPose(body, pose, () => snapshot(body))
+/** Look at the figure in a pose, and leave it standing as it was. */
+function inPose<T>(body: Body, pose: Pose, see: () => T): T {
   const had = body.bones.map((b) => ({ q: b.quaternion.clone(), p: b.position.clone() })), top = body.bones[0]
-  top.position.set(0, 0, 0); pagePose(body, pose); top.quaternion.identity(); top.updateMatrixWorld(true); const out = bonesOf(body)
+  top.position.set(0, 0, 0); pagePose(body, pose); top.quaternion.identity(); top.updateMatrixWorld(true); const out = see()
   body.bones.forEach((b, i) => { b.quaternion.copy(had[i].q); b.position.copy(had[i].p) }); top.updateMatrixWorld(true); return out
 }
 

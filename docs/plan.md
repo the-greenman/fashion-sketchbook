@@ -16,7 +16,7 @@ The sketchbook is built around the guide's four places (sketch, tracing, pattern
 
 1. Throwing a sheet or a garment away, and more than one notebook. Saving in the browser is there (`core/book.ts`, version 6).
 2. Scissors on the mat, and paint on cloth (I21, I23). `src/core/separate.ts` and `line.ts` wait for them. They go in the roll after the tools that shape.
-3. A wardrobe across outfits, with shared garments (I18), and poses on new sheets (I28).
+3. A wardrobe across outfits, with shared garments (I18).
 4. Pen and fingers: moving and enlarging the sheet with two fingers, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
 5. The pattern sheet shows the garment's edge. Its cut pieces, parts and prints come after (I11, I12).
 6. Layers that sit right: where an outer garment covers an inner one, the inner one is held close to the body there, so a top is tucked under a skirt and a skirt lies flat under a top. See *Cloth over cloth*.
@@ -72,7 +72,11 @@ Garments do not push each other in the solver, which is the hard part: cloth aga
 
 ### Poses
 
-In the sketchbook (I28), on a figure about a fifth slimmer than before, as notebook figures are. Still open:
+In the sketchbook (I28): a blank sheet of paper takes a pose from the poses drawer, and a new sheet stands as the last one did. Everything after the sketch is on the straight figure: a garment traced off a posed sheet is laid straight, and so is the sketch seen through its tracing paper. The sketch itself is never changed. Still open:
+
+- A sheet that is drawn on keeps its pose. Changing it would mean bending the drawing.
+- A photo is stood on the straight figure with dots. It could bring its own pose instead (`poseOf` reads one off the dots).
+- Only four poses, all seen from the front. The blue figure on the page is an outline only: the gentle form lines are on the 3D figure.
 
 - Figures drawn half turned (pose and angle together), and legs crossed or one behind the other.
 - Sleeves on a bent arm are not read. See *Parts drawn on a sheet of their own*.

@@ -8,7 +8,7 @@ import type { Figure } from '../src/core/figure.ts'
 import type { Pt } from '../src/core/geom.ts'
 import { Mould } from '../src/core/mould.ts'
 import { tailor } from '../src/core/pattern.ts'
-import { bend, POSES, poseOf, shift, type Pose } from '../src/core/pose.ts'
+import { bend, POSES, poseOf, shift, straighten, type Pose } from '../src/core/pose.ts'
 import { drag, fitOf, footOf, gripAt, jointsOf } from '../src/core/register.ts'
 
 let body: Body, fig: Figure, mould: Mould
@@ -60,4 +60,9 @@ test('the figure has an edge to show under a drawing, with the shoulders of a no
   const o = silhouette(fig), at = (x: number) => Math.max(...o.filter((p) => Math.abs(p[0] - x) < 0.008 && p[1] < 1.79).map((p) => p[1])), y = (x: number) => 1.752 - (x - 0.048) * 0.5
   expect(Math.max(...o.map((p) => p[1]))).toBeGreaterThan(2.04); expect(Math.min(...o.map((p) => p[1]))).toBeLessThan(0.03)
   for (const x of [0.07, 0.09, 0.11, 0.13, 0.15]) { expect(Math.abs(at(x) - y(x))).toBeLessThan(0.012); expect(Math.abs(at(-x) - y(x))).toBeLessThan(0.012) }
+})
+test.each(posed)('a dress drawn on the figure in "$name" is laid straight, and each spot of the straight sheet knows where it was', ({ pose }) => {
+  const a = jointsOf({ bones: bonesIn(body, pose) }), b = jointsOf(fig), drawn = DRESS.map(shift(b, a, fitOf(DRESS, b)).go), s = straighten(drawn, a, b)
+  expect(Math.max(...s.outline.map((p, i) => Math.hypot(p[0] - DRESS[i][0], p[1] - DRESS[i][1])))).toBeLessThan(0.03)
+  expect(Math.max(...s.outline.map((p, i) => { const q = s.back(p); return Math.hypot(q[0] - drawn[i][0], q[1] - drawn[i][1]) }))).toBeLessThan(0.002)
 })

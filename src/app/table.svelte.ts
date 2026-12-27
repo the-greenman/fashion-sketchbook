@@ -1,4 +1,4 @@
-import { fetchBody, pagePose, snapshot, type Body } from '../adapters/figure-gltf.ts'
+import { fetchBody, figureIn, pagePose, snapshot, type Body } from '../adapters/figure-gltf.ts'
 import { saveFile } from '../adapters/save-file.ts'
 import { createJoltSim } from '../adapters/sim-jolt.ts'
 import { idbStore } from '../adapters/store-idb.ts'
@@ -15,7 +15,8 @@ import { Mould } from '../core/mould.ts'
 import { noPattern, tailor } from '../core/pattern.ts'
 import { silhouette, touched } from '../core/photo.ts'
 import { highlighted } from '../core/pick.ts'
-import { jointsOf } from '../core/register.ts'
+import { bend, poseKey, POSES, samePose, shift, straighten, type Pose } from '../core/pose.ts'
+import { jointsOf, type Joints } from '../core/register.ts'
 import type { ClothSim } from '../core/sim.ts'
 import { mainColour } from '../core/smooth.ts'
 import type { BookStore } from '../core/store.ts'
@@ -47,6 +48,7 @@ export class Table {
   private past: (() => void)[] = []; private stroke?: Stroke; private line: Pt[] = []; private held?: string; private glow = sheet()
   private stage: Stage; private canvas: C; private walker: Walker; private mould: Mould; private sim?: ClothSim; private cloths = new Map<string, number>(); private meshes = new Map<string, GarmentMesh>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
   private store?: BookStore; private ids: WeakMap<C, string>; private timer = 0; private writing = Promise.resolve()
+  private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints }>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
 
   /** Fetch the figure, and open the notebook kept in this browser if there is one. */
   static async open(canvas: C, bodyUrl: string): Promise<Table> {
@@ -57,8 +59,8 @@ export class Table {
     const t = new Table(canvas, body, book, store, ids); if (told) t.say(told); return t
   }
   constructor(canvas: C, bodyIn: Body, book?: Book, store?: BookStore, ids = new WeakMap<C, string>()) {
-    pagePose(bodyIn); this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
-    this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.mould = new Mould(this.fig); this.body = silhouette(this.fig); this.store = store; this.kept = !!store; this.ids = ids
+    pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
+    this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.mould = new Mould(this.fig); this.body = silhouette(this.fig); this.stands.set('', this.still); this.store = store; this.kept = !!store; this.ids = ids
     if (book?.sheets.length) this.book = book; else { const s = sampleSheet(); this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
     this.sheet = this.book.sheets.at(-1)!.id; requestAnimationFrame(this.frame)
   }
@@ -109,13 +111,33 @@ export class Table {
   }
 
   // --- sheets
-  add(ink = sheet(), lines = sheet()) { const { book, id } = B.addSheet(this.book, ink, lines); this.put(book); this.turn(id) }
+  /** A new sheet. Its figure stands as the one in front of you does, unless it is told to stand straight. */
+  add(ink = sheet(), lines = sheet(), straight = false) { const { book, id } = B.addSheet(this.book, ink, lines, straight ? undefined : this.page.pose); this.put(book); this.turn(id) }
+
+  // --- poses: a sheet of paper has one, and everything after it is on the straight figure
+  /** The figure as it stands in a pose: its outline and its joints. No pose is the straight figure patterns are cut on. */
+  private stance(pose?: Pose) { const k = poseKey(pose); let s = this.stands.get(k); if (!s) { const f = figureIn(this.rig, pose!); this.stands.set(k, (s = { outline: silhouette(f), joints: jointsOf(f) })) } return s }
+  /** the blue figure of the sheet in front of you */
+  get croquis() { return this.place === 'sketch' || this.place === 'pick' ? this.stance(this.page.pose).outline : this.body }
+  /** the poses a sheet can have, each with a small figure standing in it */
+  get poses() { return POSES.map((p) => { const k = poseKey(p.pose); if (!this.faces.has(k)) this.faces.set(k, this.thumb({ pose: p.pose })); return { id: p.id, name: p.name, image: this.faces.get(k)!, on: samePose(p.pose, this.page.pose) } }) }
+  /** Stand the figure of this sheet another way. Only while nothing is drawn on it: a drawing belongs to the pose it was drawn in. */
+  setPose(id: string) {
+    const p = POSES.find((x) => x.id === id); if (!p || samePose(p.pose, this.page.pose)) return
+    if (this.inked(this.page.ink) || this.outfit.length) return this.say('This sheet is drawn on already. Take a new sheet of paper for another pose.')
+    this.change(B.poseSheet(this.book, this.sheet, p.pose))
+  }
+  /** A drawing off this sheet, laid on the straight figure. Nothing if the sheet stands straight already. */
+  private flat(outline: Pt[]) { const p = this.page.pose; return p && straighten(outline, this.stance(p).joints, this.stance().joints) }
+  private bent(from: C, back: (p: Pt) => Pt) { const c = sheet(from), g = c.getContext('2d')!, r = bend(g.getImageData(0, 0, INK_W, INK_H), (p) => toInk(back(fromInk(p)))); g.putImageData(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, INK_W, INK_H), 0, 0); return c }
+  /** The sketch as it lies under a garment's tracing paper: straightened the way the garment was, so the two still fit. The sketch itself is never changed. */
+  private sketch(g: Garment) { const p = this.page; if (!p.pose || !g.fit) return p.ink; let m = this.under.get(p.ink); if (!m) this.under.set(p.ink, (m = new Map())); let c = m.get(g.id); if (!c) m.set(g.id, (c = this.bent(p.ink, shift(this.stance(p.pose).joints, this.stance().joints, g.fit).back))); return c }
   turn(to: string) { this.sheet = to; this.garment = ''; this.go('sketch') }
   wipe() { this.found = undefined; this.glow = sheet(); this.drawn++ }
   /** A photo of a notebook page, already stood on our figure, becomes a sheet of paper. Each drawing's outline parts it from the next. */
   addPhoto(parts: { outline: Pt[]; ink: C }[]) {
     const ink = sheet(), lines = sheet(), a = ink.getContext('2d')!, b = lines.getContext('2d')!; b.lineWidth = 6
-    for (const p of parts) { a.drawImage(p.ink, 0, 0); b.stroke(path(p.outline.map(toInk))) } this.add(ink, lines)
+    for (const p of parts) { a.drawImage(p.ink, 0, 0); b.stroke(path(p.outline.map(toInk))) } this.add(ink, lines, true)
   }
   /** what a photo is stood on */
   get still() { return { outline: this.body, joints: jointsOf({ bones: this.fig.bones }) } }
@@ -180,7 +202,7 @@ export class Table {
     const p = this.page, w = INK_W / 2, h = INK_H / 2, on = (x: C) => Uint8Array.from(touched(halfSize(x)), (v) => (v > 0.2 ? 1 : 0)), o = highlighted(touched(halfSize(p.ink)), on(p.lines), on(c), w, h, tap)?.map(fromHalf)
     if (tap && !o) { this.glow = was; return this.say('No garment is closed there. Scribble over it instead.') }
     if (o) g.fill(path(o.map(toInk)))
-    if (o && o.length > 8) { const outline = resample(o, 0.012), k = guessKind(outline, this.fig); this.found = { outline, kind: KINDS.includes(k) ? k : 'dress' } }
+    if (o && o.length > 8) { const outline = resample(o, 0.012), k = guessKind(this.flat(outline)?.outline ?? outline, this.fig); this.found = { outline, kind: KINDS.includes(k) ? k : 'dress' } }
     this.keep(() => { this.glow = was; this.found = had })
   }
   /** The one way on from the sheet in front of you, and why not if it cannot be taken yet. `at` is where on the sheet it belongs, when it belongs to something chosen. */
@@ -189,7 +211,7 @@ export class Table {
     if (this.place === 'sketch') return this.inked(this.page.ink) ? { says: 'Trace a garment', go: () => this.go('pick') } : undefined
     if (this.place === 'pick') { if (!f) return; const l = f.outline.map(toInk), xs = l.map((p) => p[0]); return { says: f.kind === 'trousers' ? 'Trace these trousers' : `Trace this ${f.kind}`, go: () => this.pick(), at: [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...l.map((p) => p[1]))] } }
     if (this.place === 'trace' && g) return this.why ? { says: 'Cut the pattern', go: () => {}, no: this.why } : this.fresh ? { says: 'To its pattern', go: () => this.toPattern(g.id) } : { says: g.cut ? 'Cut it again' : 'Cut the pattern', go: () => this.cut() }
-    if (this.place === 'pattern') return { says: 'See it worn', go: () => this.go('figure') }
+    if (this.place === 'pattern' && g) return { says: 'See it worn', go: () => { if (!g.worn) this.put(B.edit(this.book, g.id, { worn: true })); this.go('figure') } } // a garment that was taken off is put back on: the step says worn
   }
   private marked = new WeakMap<C, boolean>()
   private inked(c: C) { let m = this.marked.get(c); if (m === undefined) { const s = sheet(c, 24, 36); m = s.getContext('2d')!.getImageData(0, 0, 24, 36).data.some((v, i) => i % 4 === 3 && v > 8); this.marked.set(c, m) } return m }
@@ -197,7 +219,8 @@ export class Table {
   pick() {
     const f = this.found; if (!f) return; const c = sheet(), g = c.getContext('2d')!; g.save(); g.clip(path(f.outline.map(toInk))); g.drawImage(this.page.ink, 0, 0); g.restore()
     const made = { ...PLAIN, colour: mainColour(halfSize(c), Math.abs(area(f.outline.map(toInk))) / 4) ?? '#e6d9bd' } // no colour in the sketch: unbleached calico, as first tries are cut from
-    const { book, id } = B.addGarment(this.book, this.sheet, f.kind, pinned(f.outline, f.kind), made, c, sheet()); this.put(book); this.wipe(); this.open(id)
+    const s = this.flat(f.outline) // drawn in a pose, traced on the straight figure
+    const { book, id } = B.addGarment(this.book, this.sheet, f.kind, pinned(s?.outline ?? f.outline, f.kind), made, s ? this.bent(c, s.back) : c, sheet(), s?.fit); this.put(book); this.wipe(); this.open(id)
   }
   /** Go to a try of a garment: its last, unless you say which. */
   open(g: string, t?: string) { this.garment = g; const x = this.now!; this.attempt = t ?? x.tries.at(-1)!.id; this.side = 'front'; this.sheet = x.sheet; this.go('trace') }
@@ -260,17 +283,17 @@ export class Table {
     if (this.place === 'sketch') { o.drawImage(this.stroke?.result ?? this.page.ink, 0, 0); return }
     const g = this.now, t = this.tr; if (this.place !== 'trace' || !g || !t) return; const last = g.tries.find((x) => x.n === t.n - 1)
     if (this.side === 'back') u.setTransform(-1, 0, 0, 1, INK_W, 0) // from behind, the same sketch the other way round
-    u.globalAlpha = this.through / 100; u.drawImage(this.page.ink, 0, 0); if (last) { u.globalAlpha = 0.3; u.drawImage(last.ink.front, 0, 0) }
+    u.globalAlpha = this.through / 100; u.drawImage(this.sketch(g), 0, 0); if (last) { u.globalAlpha = 0.3; u.drawImage(last.ink.front, 0, 0) }
     u.globalAlpha = 0.5; const shape = path(this.edge!.map(toInk)); u.save(); u.setTransform(1, 0, 0, 1, 0, 0); u.fillStyle = g.made.colour; u.fill(shape); u.restore() // the garment as it is now, wherever its edge has gone
     if (this.side === 'back') { u.globalAlpha = Math.max(0.25, this.through / 100); u.drawImage(t.ink.front, 0, 0); u.globalAlpha = 0.55; u.strokeStyle = '#535c80'; u.lineWidth = 4; u.stroke(path(frontOf(this.shape!).map(toInk))) }
     u.globalAlpha = 1; o.drawImage(this.stroke?.result ?? t.ink[this.side], 0, 0)
   }
   /** A small picture of a sheet for the piles: paper with its ink, a try with its edge, a pattern piece, or the figure as it is dressed. */
-  thumb(of: { ink?: C; edge?: Pt[]; dye?: string; paper?: string; worn?: Garment[] }) {
+  thumb(of: { ink?: C; edge?: Pt[]; dye?: string; paper?: string; worn?: Garment[]; pose?: Pose }) {
     const c = sheet(undefined, 200, 300), g = c.getContext('2d')!; g.fillStyle = of.paper ?? '#fff'; g.fillRect(0, 0, 200, 300); g.save(); g.scale(200 / INK_W, 300 / INK_H)
     for (const w of of.worn ?? []) { g.fillStyle = w.made.colour; g.fill(path(frontOf(w.cut!.edge).map(toInk))) }
     if (of.edge && of.dye) { g.fillStyle = of.dye; g.fill(path(of.edge.map(toInk))) } g.restore(); if (of.ink) g.drawImage(of.ink, 0, 0, 200, 300); g.scale(200 / INK_W, 300 / INK_H)
-    if (!of.paper) { g.strokeStyle = '#8ba2e2'; g.lineWidth = 5; g.stroke(path(this.body.map(toInk))) } if (of.edge) { g.strokeStyle = '#1c2547'; g.lineWidth = 9; g.stroke(path(of.edge.map(toInk))) } return c.toDataURL()
+    if (!of.paper) { g.strokeStyle = '#8ba2e2'; g.lineWidth = 5; g.stroke(path(this.stance(of.pose).outline.map(toInk))) } if (of.edge) { g.strokeStyle = '#1c2547'; g.lineWidth = 9; g.stroke(path(of.edge.map(toInk))) } return c.toDataURL()
   }
 
   // --- out

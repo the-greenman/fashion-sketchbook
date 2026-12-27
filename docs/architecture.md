@@ -63,13 +63,14 @@ The notebook is a `Book` (`src/core/book.ts`). While it is open its pixels are c
 
 ```
 Book
-├─ sheets[]      Sheet     id, name, ink, lines          a whole outfit on paper; `lines` is the pen alone, which parts garments
+├─ sheets[]      Sheet     id, name, ink, lines, pose?   a whole outfit on paper; `lines` is the pen alone, which parts garments; `pose` is how its figure stands
 └─ garments[]    Garment   id, name, kind, sheet         belongs to the sheet it was traced from
                  ├─ tries[]  Try    id, n, edge, ink{front, back}     one sheet of tracing paper each
                  ├─ made     Made   cloth, colour, print              what it is made of, apart from its shape
                  ├─ cut?     Cut    kind, edge, from, of              the pattern: its own edge, and the try it came from
                  ├─ was?     Cut                                      the pattern before this one
-                 └─ worn, layer                                       on the figure or off, and from the skin out
+                 ├─ worn, layer                                       on the figure or off, and from the skin out
+                 └─ fit?     Fit    arm_l, arm_r, legs                traced off a posed sheet: the limbs its drawing followed there
 ```
 
 | Thing | Is | Does not know |
@@ -80,12 +81,12 @@ Book
 | `Cut` | a pattern. Its edge starts as its try's and is refined apart from it | pixels |
 | `Sheet` | ink | what the ink shows |
 
-**Saved work** is `SavedBook`, version 6 (version 5, without `sleeves`, still opens):
+**Saved work** is `SavedBook`, version 7 (version 5, without `sleeves`, and version 6, without `pose` and `fit`, still open):
 
 ```
-{ version: 6,
-  sheets:   [{ id, name, ink: <id>, lines: <id> }],
-  garments: [{ id, name, kind, sheet, worn, layer,
+{ version: 7,
+  sheets:   [{ id, name, ink: <id>, lines: <id>, pose?: { hips, back, shoulders, arm_l, … } }],
+  garments: [{ id, name, kind, sheet, worn, layer, fit?: { arm_l, arm_r, legs },
                made: { cloth, colour, print, sketch },
                tries: [{ id, n, ink: { front: <id>, back: <id> }, edge: <edge> }],
                cut?:  { kind, from: <try id>, fresh, sleeves?, edge: <edge> },   was?: the same }] }
