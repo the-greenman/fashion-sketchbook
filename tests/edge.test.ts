@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { backOf, frontOf, lay, pinned, pull, pullBack } from '../src/core/edge.ts'
+import { backOf, frontOf, lay, movePin, pinned, pinsOf, pull, pullBack } from '../src/core/edge.ts'
 import { dist, type Pt } from '../src/core/geom.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
@@ -33,3 +33,10 @@ test('the back owns its neck and hem, and hangs on the front for the rest', () =
   const moved = pull(b.right, 'in', [0.06, 1.71]); expect(off(backOf({ ...b, right: moved, left: moved }), [0.06, 1.71])).toBeLessThan(1e-6)
 })
 test('a line that is not along the edge is only a mark', () => { expect(lay(top, through([0, 0.9], [0.1, 0.8]), false)).toBeUndefined(); expect(lay(skirt, through([0.05, 1.0], [0.1, 0.95]), false)).toBeUndefined() })
+test('what you see of the pins, and what a pin takes along', () => {
+  expect(pinsOf(skirt, false).map((p) => p.half[0] + p.id)).toEqual(['rmid', 'rin', 'rhem', 'rlow', 'lin', 'lhem']); expect(pinsOf(skirt, true).filter((p) => p.free).map((p) => p.id)).toEqual(['mid', 'low'])
+  const down = movePin(skirt, 'left', 'hem', [-0.3, 0.5], false), at = (e: typeof skirt, id: string) => e.right.pins.find((p) => p.id === id)!.p; expect(down.left).toBe(down.right); expect(at(down, 'hem')).toEqual([0.3, 0.5]); expect(at(down, 'low')[1] - at(skirt, 'low')[1]).toBeCloseTo(0.5 - at(skirt, 'hem')[1], 5) // the hem goes down as a whole
+  const loose = { ...skirt, left: { ...skirt.left } }, one = movePin(loose, 'left', 'in', [-0.2, 1.4], false); expect(one.right).toBe(loose.right); expect(one.left.pins.find((p) => p.id === 'in')!.p).toEqual([0.2, 1.4])
+  const narrowTop = pinsOf(top, false).map((p) => p.id); expect(narrowTop.includes('out')).toBe(false); const moved = movePin(top, 'right', 'in', [0.09, 1.7], false); expect(at(moved, 'out')[0] - at(top, 'out')[0]).toBeCloseTo(0.09 - at(top, 'in')[0], 5)
+  expect(movePin(top, 'right', 'arm', [0.3, 1.2], true)).toBe(top); expect(frontOf(movePin(top, 'right', 'mid', [0, 1.4], true))).toEqual(frontOf(top))
+})

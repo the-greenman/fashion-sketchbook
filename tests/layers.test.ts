@@ -25,3 +25,19 @@ test('core never touches the browser', () => {
 test('components take every colour from the tokens', () => {
   for (const { f, s } of read('ui').filter(({ f }) => f.endsWith('.svelte'))) expect(s.match(/<style>[\s\S]*/)?.[0].match(/#[0-9a-f]{3,8}\b|rgba?\(/i)?.[0], f).toBeUndefined()
 })
+
+// --- the building rules of docs/architecture.md that a machine can check. Each test names its rule.
+test('B5: markup talks to a state class, never to an adapter or the scene', () => {
+  for (const { f, s } of read('app').filter(({ f }) => f.endsWith('.svelte'))) expect(s.match(/from\s+['"]\.\.\/(adapters\/[^'"]+|stage\/stage\.ts)['"]/)?.[1], f).toBeUndefined()
+})
+test('B5: a state file has no markup, and only state files and components may use runes', () => {
+  for (const { f, s } of read('app').filter(({ f }) => f.endsWith('.ts'))) { expect(s.includes('<svelte:') || /<\/(div|span|button)>/.test(s), f).toBe(false); if (!f.endsWith('.svelte.ts')) expect(/\$(state|derived|effect)\b/.test(s), f).toBe(false) }
+})
+test('B6: the notebook is never changed in place', () => {
+  const book = readFileSync('src/core/book.ts', 'utf8'); expect(book.match(/\.(push|pop|shift|unshift|sort|reverse)\(/g)?.filter((m) => m !== '.sort(') ?? []).toEqual([]) // sort is only ever called on a fresh list from filter
+  const table = readFileSync('src/app/table.svelte.ts', 'utf8'); expect(table.match(/this\.(book|sheets|garments)\.\w+\s*=[^=]|this\.(sheets|garments)\s*=[^=]/)?.[0]).toBeUndefined()
+})
+test('B11: every core module is used by a test of its own, unless it only describes a shape', () => {
+  const tests = readdirSync('tests').map((f) => readFileSync(`tests/${f}`, 'utf8')).join(), SHAPES = ['brush.ts', 'sim.ts'], SEWN_WITH_PATTERN = ['sew.ts'] // this list may only get shorter
+  expect(read('core').filter(({ f }) => f.endsWith('.ts') && !tests.includes(`src/core/${f}`)).map(({ f }) => f)).toEqual([...SHAPES, ...SEWN_WITH_PATTERN].sort())
+})

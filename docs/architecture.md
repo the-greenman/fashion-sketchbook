@@ -1,73 +1,108 @@
 # Architecture
 
+How the sketchbook is made, and the rules for building on it. What it does is in the [README](../README.md), how it should look and behave is the guide (`/styleguide.html`), and what comes next is the [plan](plan.md).
+
 ## The one idea
 
-The figure on the page *is* the 3D body, seen square on. Everything drawn is stored in the body's own coordinates (metres). So there is no step that converts a drawing to 3D: turning the figure is a camera move, and the drawing is already in the right place.
+The figure on the page *is* the 3D body, seen square on. Everything drawn is stored in the body's own coordinates (metres). So no step converts a drawing to 3D: a garment's edge is already where it is worn, and turning the figure is a camera move.
 
-To the reader it looks the other way round. In Turn the paper follows the camera (`Stage.stand`), so the page keeps still and the figure turns on it. Only Walk leaves the page behind.
-
-A photo and a pen meet as early as possible: both become ink and an outline. One path serves both from there.
+A photo and a pen meet as early as possible: both become ink on a sheet. One path serves both from there.
 
 ```
-pen ───────────────┐
-                   ├─> ink + outline ─> pattern ─> sewn mesh ─> cloth simulation ─> picture, 3D file
-photo ─ flatten ───┘                             ▲
-              cloth + colour + print + paint + sketch over it
+pen ────────────┐
+                ├─> sketch ─ tracing paper ─> edge (thread and pins) ─ cut ─> pattern ─> sewn mesh ─> cloth simulation ─> picture, 3D file
+photo ─ lift ───┘   (ink)                      one try per sheet               ▲
+                                                                   cloth + dye + print
 ```
+
+Nothing flows backwards: making never changes a sketch, and a pattern never changes the try it was cut from.
 
 ## Layers
 
 | Layer | Holds | May import |
 |---|---|---|
-| `src/core` | The data model and every decision: outlines, patterns, seams, inflation, photo reading, smoothing. Runs in Node, no browser. | itself |
+| `src/core` | The notebook and every decision about clothes: edges, patterns, seams, photo reading. Runs in Node, no browser. | itself |
 | `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files | core |
 | `src/stage` | Drawing: three.js scene, ink canvases | core |
 | `src/ui` | Components and tokens. No knowledge of clothes. | itself |
-| `src/app` | `table.svelte.ts` and `photo-import.svelte.ts` hold behaviour with no markup; `.svelte` files hold markup with no behaviour | all |
+| `src/app` | State classes (`*.svelte.ts`): what is on the table, no markup. Components (`*.svelte`): markup, no decisions. The guide. | all |
 
-`tests/layers.test.ts` enforces the table, and that components take every colour from `src/ui/tokens.css`. The style and interaction guide is `/styleguide.html`: the real components, and numbered rules from `src/app/guide.ts`. A change of look or behaviour starts there, and so does every component: `PARTS` in `src/app/guide.ts` lists them all, and a test keeps its claim of what the sketchbook uses true. `src/core/touch.ts` decides what pen and fingers mean; so far only the guide's practice sheet uses it.
+```
+            ui  ◄──────────────┐
+                               │
+core ◄── adapters ◄──┐         │
+  ▲                  ├── app state ◄── app markup
+  └───── stage ◄─────┘
+```
 
-Two interfaces are meant to be swapped: `ClothSim` (`src/core/sim.ts`) and `BookStore` (`src/core/store.ts`).
+## Building rules
+
+Each rule says how it is kept. "Test" means the build fails when it is broken; "review" means a person has to look.
+
+| | Rule | Kept by |
+|---|---|---|
+| B1 | **Imports go one way.** The table above is the whole list. A layer that needs something from above it gets it handed in. | test: `layers.test.ts` |
+| B2 | **Core is plain.** No browser, no canvas, no three.js. Anything about what a garment is or how it changes is decided there, in a function that can be called from a test. | test: `layers.test.ts` |
+| B3 | **One owner for each outside thing.** A package belongs to one layer, and an adapter is one file for one thing. What may be swapped is an interface in core (`ClothSim`, `BookStore`) that an adapter fills. | test: `layers.test.ts` |
+| B4 | **Components know nothing of clothes.** `src/ui` imports only itself, takes every colour from `tokens.css`, and every component is a part in the guide, which says whether the sketchbook uses it. | tests: `layers.test.ts`, `guide.test.ts` |
+| B5 | **State and markup are two files.** A state class holds what is on the table and calls the core. Markup shows it and passes touches on. Markup never imports an adapter or the scene, and runes live only in `*.svelte.ts` and components. | test: `layers.test.ts` |
+| B6 | **The notebook is a value.** It is never changed in place. Every change is a function in `core/book.ts` that returns a new book, and the state class only chooses which. So an earlier book is an undo step, and two books share what did not change. | tests: `layers.test.ts`, `book.test.ts` |
+| B7 | **Saved work has one shape and a version.** `saved` and `opened` in `core/book.ts` are the only way out and in. A change to the shape raises `VERSION` and teaches `opened` to read the shape before, or to say plainly that it cannot. What could not be read is never written over. | test: `book.test.ts` lists every key |
+| B8 | **Shape, material and pixels are three things.** An `Edge` knows no colour, a `Made` knows no shape, ink is only pixels, and none is worked out from another after its first guess. | review, by the types in `core` |
+| B9 | **Everything is in the body's metres.** Screen pixels end at the state class (`toInk`, `fromInk`). Core never sees a screen size. | review |
+| B10 | **The guide comes first.** A change of look or behaviour starts as a rule or a part in `src/app/guide.ts`, with where it stands today. Then core with a test, then state, then markup. | test: `guide.test.ts`; review |
+| B11 | **Every core module has a test of its own.** | test: `layers.test.ts`, with a list of exceptions that may only get shorter |
+| B12 | **Look for a library before writing a tool,** and give it a row under Choices. | review |
+| B13 | **What a person reads is plain words.** Messages, labels and names in the data (`Try`, `Cut`, `Sheet`) are the words on the screen. | review |
+
+Before a push: `npm test`, `npm run check`, `npm run build`, and `npm run look` against a preview, which walks all four places at three screen sizes.
 
 ## Data
 
-Plain JSON (`src/core/book.ts`), with pixels kept beside it in a blob store.
+The notebook is a `Book` (`src/core/book.ts`). While it is open its pixels are canvases; written down they are ids, with the pixels kept beside the JSON in a blob store.
+
+```
+Book
+├─ sheets[]      Sheet     id, name, ink, lines          a whole outfit on paper; `lines` is the pen alone, which parts garments
+└─ garments[]    Garment   id, name, kind, sheet         belongs to the sheet it was traced from
+                 ├─ tries[]  Try    id, n, edge, ink{front, back}     one sheet of tracing paper each
+                 ├─ made     Made   cloth, colour, print              what it is made of, apart from its shape
+                 ├─ cut?     Cut    kind, edge, from, of              the pattern: its own edge, and the try it came from
+                 ├─ was?     Cut                                      the pattern before this one
+                 └─ worn, layer                                       on the figure or off, and from the skin out
+```
 
 | Thing | Is | Does not know |
 |---|---|---|
-| `Cloth` | how it falls, its surface, shine, how sheer | any colour or shape |
-| `Print` | one repeating motif | the cloth and its colour |
-| `Made` | one cloth, one colour, one print, and how much of the sketch lies over them | any shape |
-| `Piece` | what kind of garment it is, its outlines (boots have two), the `angle` it was drawn from, the `pose` it stands in, seam corrections, how its pattern is cut, the sketch (`ink`) and the `paint` for front and back, the piece it came `from` | what it is made of |
-| `Page` | what is worn, from the skin outwards: piece + `Made`; the `angle` the figure is turned to, and its `pose` | pixels |
+| `Edge` (`core/edge.ts`) | a thread held by pins: a right half, a left half (the same object while both sides are alike), and what the back has of its own | colour, cloth, pixels |
+| `Made` (`core/cloth.ts`) | one cloth, one dye, one print | any shape |
+| `Try` | one attempt at a garment: an edge, and the pencil marks on both sides of its sheet | the other tries |
+| `Cut` | a pattern. Its edge starts as its try's and is refined apart from it | pixels |
+| `Sheet` | ink | what the ink shows |
 
-- **The sketch, the cloth and the paint are three layers.** The sketch says what the garment is; its pattern and first colour are worked out from it. Paint lies on the cloth and never changes the shape. Nothing writes back into the sketch.
+**Saved work** is `SavedBook`, version 5:
+
+```
+{ version: 5,
+  sheets:   [{ id, name, ink: <id>, lines: <id> }],
+  garments: [{ id, name, kind, sheet, worn, layer,
+               made: { cloth, colour, print, sketch },
+               tries: [{ id, n, ink: { front: <id>, back: <id> }, edge: <edge> }],
+               cut?:  { kind, from: <try id>, fresh, edge: <edge> },   was?: the same }] }
+<edge> = { right: <half>, left: <half> | null, back: { mid?: [[x, y]], low?: [[x, y]] } }     left null: both sides alike
+<half> = { pins: [{ id, p: [x, y] }], runs: [[[x, y]]] }                                       metres on the body
+```
+
+- Pixels are PNG files named by the ids, in the store's second box. `inkIds` lists those a book needs; the store throws the rest away.
+- `BookStore` (`core/store.ts`) is four calls: `load`, `save`, `getInk`, `putInk`. IndexedDB fills it today (`adapters/store-idb.ts`); a Worker with R2 can fill it tomorrow without any other file changing.
+- A notebook from the screen before (version 4 and older) opens as nothing: its pieces and pages cannot be read as sheets. It is not written over until something new is drawn.
 - `tile` in `src/stage/ink.ts` is the only place where colour, print and surface meet.
-- Copying a piece copies the outline and shares the ink. Ink is never rewritten, only replaced, so a copy and its original part ways at the first new stroke. The same rule makes undo a list of earlier books.
-- Cutting makes new pieces with new outlines over the same ink. The original stays, marked `apart`. So a cut can be taken back at any time (`putBack`), not only while Undo still remembers it. A small part that is no garment by itself is an offcut and keeps its garment's kind.
-- **What a line encloses** (`src/core/line.ts`): any touch of the pen counts, however light. A drawing that encloses nothing is worn down to one pixel to find its ends (`openEnds`), and the ends are paired, nearest first, into the fewest joins that would close it.
-- **Separating** (`src/core/separate.ts`) shares a drawing out between scribbles: each spot joins the scribble it is easiest to reach, and crossing a colour edge is dear. Each part gets its own ink, which carries on in its own colours a little way under whatever is worn over it.
-- `kind` orders layers, fills the wardrobe's shelves and says how a piece stays on: skirts and trousers hang from their top edge, shoes and socks follow the skin and are not simulated.
-- `parseBook` upgrades version 1 books, which had one outline and no kind, and version 2, where one material held cloth, colour and print together. Up to version 3 the figure was a fifth wider, so those drawings are drawn in with it, once.
+- **What a highlighter takes** (`core/pick.ts`): a closed part that a tap lands in, or that a scribble mostly covers, up to the pen's lines.
+- **An edge drawn again** (`lay` in `core/edge.ts`): a stretch may start and end anywhere on the thread. Only that stretch is replaced, pins inside it move onto the new line, and the back owns only its neck and its hem.
 
 ## From drawing to pattern to cloth
 
-`tailor` (`src/core/pattern.ts`) reads the neck, straps, hem and width off the drawn outline and cuts flat pieces to match: a bodice trimmed from the block, and six gores each as wide as their share of the drawn silhouette times a fullness. `sew.ts` joins them round the body. Every thread rests at the length it has on the table, not at the length of a puffed-out outline, which is what used to make the cloth ragged. `noPattern` says in words why a garment has none; those are sewn along the pencil edge by `sewGarment`.
-
-## Drawing from any side
-
-A page can be turned. Each piece remembers the angle it was drawn from, and `sewGarment` hands the usual sewing code a figure turned to face that way, then turns the result back. So the code that finds seams only ever sees a drawing from the front. On a page, pieces drawn from that angle lie flat; the others show as they hang.
-
-A shoulder that points at the reader cannot be in a sleeve anyone could see, so there the arm comes out through a cut hole (`armholes`). Real sleeves have to be drawn from the front or the back.
-
-## Poses
-
-A page has a `pose` (`src/core/pose.ts`): how far each limb, the back, the hips and the shoulders lean, in degrees. No pose is the straight figure. The dots on a photo give one too.
-
-- **Patterns are always cut straight.** `Posing.flat` carries an outline from its pose to the straight figure, with the same bend that lays a photo on the page. The cloth is hung there, then the figure moves into the pose wearing it (`Walker.lean`). The colours are still read from the drawing as it stands on the page.
-- **What is worn on a page stands as the page does.** On a page in another pose a piece is drawn again to match, and keeps the first drawing beside it (`Piece.drawn`), so no picture is ever bent twice. Drawing on it drops the first one.
-- **A drawing can say how its own figure stands.** `Piece.drawn.joints` and `.sleeves`, given with the dots of Fit to figure (`gripAt`, `drag` in `src/core/register.ts`, the same dots as on a photo). They count before the pose. Without them each sleeve is guessed from the outline: the upper arm must lie inside it, give or take a centimetre.
-- **The figure has the measures of a printed croquis**: a head of 24.5 cm with a narrow chin, a slim neck, and shoulders in one straight line from the neck to the tip. `scripts/build-body.ts` bakes that in; run `scripts/build-block.ts` after it, and `scripts/build-guide.mjs` for the guide's pictures. Its edge (`silhouette`) is what stands under a drawing while it is fitted.
+`tailor` (`src/core/pattern.ts`) reads the neck, straps, hem and width off the drawn outline and cuts flat pieces to match: a bodice trimmed from the block, and six gores each as wide as their share of the drawn silhouette times a fullness. `sew.ts` joins them round the body. Every thread rests at the length it has on the table, not at the length of a puffed-out outline, which is what used to make the cloth ragged. It is given the front of the edge and, where the back differs, the back as well. `noPattern` says in words why a garment has none; such a garment cannot be cut yet.
 
 ## Wind
 
@@ -86,7 +121,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 
 ## Known limits
 
-- Nothing is saved between visits: close the page and the sheets are gone.
+- The notebook is kept in the browser it was drawn in, and nowhere else. A sheet or a garment cannot be thrown away yet, and there is one notebook.
 - One figure, standing straight. Only dresses, tops and skirts without sleeves have a pattern, and only what has a pattern can be cut and worn. No gathers, pleats or thickness anywhere.
 - A garment belongs to the outfit it was traced from. There is no wardrobe across outfits.
 - A pin can be pulled past its neighbour, which tangles the thread. Undo puts it back.
@@ -97,7 +132,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 - Steps shorten for narrow hems. `strideFor` was fitted to four drawings.
 - Sewing blocks the page for up to half a second a piece; move it to a worker when that hurts.
 - The figure must be lined up by hand on a photo, though the first guess is often close. A figure drawn half turned is taken as seen from the front.
-- `core/book.ts`, `store.ts`, `separate.ts`, `line.ts` and `adapters/store-idb.ts` are tested but not joined to the screen: they wait for saving and for scissors.
+- `core/separate.ts` and `line.ts` are tested but not joined to the screen: they wait for the scissors.
 
 ## Hosting
 

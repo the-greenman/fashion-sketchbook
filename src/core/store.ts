@@ -1,9 +1,9 @@
-import type { Book } from './book.ts'
+import type { SavedBook } from './book.ts'
 
-/** Where a sketchbook is kept. IndexedDB today; a Worker with R2 can implement the same four calls. */
+/** Where a notebook is kept. IndexedDB today; a Worker with R2 can implement the same four calls. What comes back from `load` is not trusted: `opened` in `book.ts` reads it. */
 export interface BookStore {
-  load(): Promise<Book | undefined>
-  save(book: Book): Promise<void>
+  load(): Promise<unknown>
+  save(book: SavedBook): Promise<void>
   getInk(id: string): Promise<Blob | undefined>
   putInk(id: string, png: Blob): Promise<void>
 }

@@ -14,8 +14,8 @@ What the sketchbook does today is in the [README](../README.md), and how it is m
 
 The sketchbook is built around the guide's four places (sketch, tracing, pattern, figure). Still to build, in the guide's own words where a rule says "Partly there" or "To build":
 
-1. Saving between visits. The book and its store (`src/core/book.ts`, `store.ts`, `adapters/store-idb.ts`) are from the screen before and wait to be joined to the sheets.
-2. Scissors on the mat, and paint on cloth (I21, I23). `src/core/separate.ts` and `line.ts` wait for them.
+1. Throwing a sheet or a garment away, and more than one notebook. Saving in the browser is there (`core/book.ts`, version 5).
+2. Scissors on the mat, and paint on cloth (I21, I23). `src/core/separate.ts` and `line.ts` wait for them. They go in the roll after the tools that shape.
 3. A wardrobe across outfits, with shared garments (I18), and poses on new sheets (I28).
 4. Pen and fingers: moving and enlarging the sheet with two fingers, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
 5. The pattern sheet shows the garment's edge. Its cut pieces, parts and prints come after (I11, I12).

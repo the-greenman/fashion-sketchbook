@@ -113,3 +113,7 @@ function smoothed(ink: CanvasImageSource) {
 /** Closed shapes on a layer, traced at half size, in page metres. */
 export const halfSize = (from: CanvasImageSource) => sheet(from, INK_W / 2, INK_H / 2).getContext('2d')!.getImageData(0, 0, INK_W / 2, INK_H / 2)
 export const fromHalf = ([x, y]: Pt): Pt => fromInk([x * 2, y * 2])
+
+/** A sheet's pixels as a file to keep, and back. */
+export const inkBlob = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The drawing could not be kept.'))), 'image/png'))
+export async function inkFrom(b: Blob): Promise<HTMLCanvasElement> { const i = await createImageBitmap(b), c = sheet(i, i.width, i.height); i.close(); return c }

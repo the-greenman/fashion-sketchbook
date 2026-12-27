@@ -1,88 +1,59 @@
 import { expect, test } from 'vitest'
 import * as B from '../src/core/book.ts'
 import { PLAIN } from '../src/core/cloth.ts'
+import { pinned } from '../src/core/edge.ts'
+import type { Pt } from '../src/core/geom.ts'
 import { memoryStore } from '../src/core/store.ts'
 
-const WOOL = { ...PLAIN, cloth: 'wool' }, DENIM = { ...PLAIN, cloth: 'denim' }
-const piece = (id: string): B.Piece => ({ id, name: id, kind: id === 'coat' ? 'coat' : 'dress', outlines: [[[0, 0], [1, 0], [0, 1]]], ink: { front: 'ink-' + id } })
-const start = () => { const b = B.emptyBook(), page = b.pages[0].id; return { page, b: B.addPiece(B.addPiece(b, page, piece('slip')), page, piece('coat'), WOOL) } }
+const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
+const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]]), 'skirt'), TOP = pinned(both([[0, 1.5], [0.05, 1.53], [0.075, 1.6], [0.08, 1.69], [0.13, 1.679], [0.125, 1.56], [0.143, 1.47], [0.112, 1.36], [0, 1.352]]), 'top')
+/** Pixels here are just words. */
+function outfit() {
+  const a = B.addSheet(B.emptyBook<string>(), 'sketch', 'lines'), s = B.addGarment(a.book, a.id, 'skirt', SKIRT, PLAIN, 'skirt front', 'blank'), t = B.addGarment(s.book, a.id, 'top', TOP, { ...PLAIN, colour: '#e07020' }, 'top front', 'blank')
+  return { book: t.book, sheet: a.id, skirt: s.id, top: t.id, first: t.first }
+}
 
-test('a copy is its own piece, remembers its source and shares its ink', () => {
-  const { b, page } = start(), c = B.clonePiece(b, page, 'coat', DENIM, 'coat2')
-  expect(B.pieceOf(c, 'coat2')).toMatchObject({ from: 'coat', ink: { front: 'ink-coat' } })
-  const d = B.editPiece(c, 'coat2', { ink: { front: 'new' } })
-  expect(B.pieceOf(d, 'coat').ink.front).toBe('ink-coat')
+test('a garment gets its name, its first try and its usual place: a top over a skirt', () => {
+  const { book, sheet } = outfit(); expect(book.garments.map((g) => g.name)).toEqual(['Skirt 1', 'Top 1']); expect(B.worn(book, sheet)).toEqual([]) // nothing is worn until it is cut
+  const cut = book.garments.reduce((b, g) => B.cutPattern(b, g.id, g.tries[0].id), book); expect(B.worn(cut, sheet).map((g) => g.name)).toEqual(['Skirt 1', 'Top 1'])
+  const under = B.relayer(cut, sheet, 0, 1); expect(B.worn(under, sheet).map((g) => g.name)).toEqual(['Top 1', 'Skirt 1']); expect(B.relayer(under, sheet, 0, 5)).toBe(under); expect(B.worn(cut, sheet).map((g) => g.name)).toEqual(['Skirt 1', 'Top 1'])
 })
-test('cutting puts the parts where the whole was, in the same cloth, the skirt under the top', () => {
-  const { b, page } = start(), out = (n: number): B.Piece['outlines'] => [[[n, 0], [n + 1, 0], [n, 1]]]
-  const c = B.splitPiece(b, page, 'slip', [{ name: 'Top', kind: 'top', outlines: out(0) }, { name: 'Skirt', kind: 'skirt', outlines: out(2) }]), worn = B.pageOf(c, page).worn
-  expect(worn.map((w) => [B.pieceOf(c, w.piece).name, w.cloth])).toEqual([['Skirt', 'cotton'], ['Top', 'cotton'], ['coat', 'wool']])
-  expect(B.pieceOf(c, 'slip')).toBeTruthy() // the original drawing is never lost
+test('a new try brings the edge and leaves the pencil, and no try changes another', () => {
+  const o = outfit(), again = B.addTry(o.book, o.top, o.first, 'new front', 'new back'), g = again.book.garments.find((x) => x.id === o.top)!
+  expect(g.tries.map((t) => t.n)).toEqual([1, 2]); expect(g.tries[1].edge).toBe(g.tries[0].edge); expect(g.tries[1].ink.front).toBe('new front')
+  const changed = B.editTry(again.book, o.top, again.id, { edge: SKIRT }).garments.find((x) => x.id === o.top)!; expect(changed.tries[0].edge).toBe(TOP); expect(o.book.garments.find((x) => x.id === o.top)!.tries).toHaveLength(1)
 })
-test('a page turned nearly to a side is turned to that side, or to where something was drawn', () => {
-  expect([B.settle(1.5), B.settle(0.05), B.settle(-3.1), B.settle(0.8), B.settle(0.8, [0.75])]).toEqual([Math.PI / 2, 0, Math.PI, 0.8, 0.75])
-  expect([B.isFlat({}, 0), B.isFlat({ angle: Math.PI }, -Math.PI), B.isFlat({ angle: 1 }, 0)]).toEqual([true, true, false])
+test('cutting again keeps what it is made of and the pattern before, and a pattern knows whether its try has changed since', () => {
+  const o = outfit(), top = (b: B.Book<string>) => b.garments.find((x) => x.id === o.top)!
+  let b = B.cutPattern(o.book, o.top, o.first); expect(B.fresh(top(b), top(b).tries[0])).toBe(true); expect(top(b).was).toBeUndefined()
+  b = B.edit(b, o.top, { made: { ...top(b).made, cloth: 'denim' } }); b = B.edit(b, o.top, { cut: { ...top(b).cut!, edge: SKIRT } }); expect(top(b).tries[0].edge).toBe(TOP) // refining a pattern leaves the tracing as it was
+  const again = B.addTry(b, o.top, o.first, 'f', 'b'); b = B.editTry(again.book, o.top, again.id, { edge: SKIRT }); expect(B.fresh(top(b), top(b).tries[0])).toBe(true)
+  b = B.cutPattern(b, o.top, again.id); expect(top(b).made.cloth).toBe('denim'); expect(top(b).made.colour).toBe('#e07020'); expect(top(b).was!.from).toBe(o.first); expect(top(B.swapCut(b, o.top)).cut!.from).toBe(o.first)
 })
-test('an open line stays on its side, and is there when the page is turned back', () => {
-  const { b, page } = start(), at = (x: B.Book) => { const { loose, angle, aside } = B.pageOf(x, page); return [loose, angle, aside?.length] }
-  const side = B.turnPage(B.editPage(b, page, { loose: 'line' }), page, 1), back = B.turnPage(B.editPage(side, page, { loose: 'other' }), page, 0)
-  expect([at(side), at(back), at(B.turnPage(back, page, 1))]).toEqual([[undefined, 1, 1], ['line', undefined, 1], ['other', 1, 1]])
-  expect([...B.inkIds(back)]).toEqual(expect.arrayContaining(['line', 'other']))
+test('a book survives being written down: sides that were alike are alike, a fresh pattern is fresh, and pixels are named once', async () => {
+  const o = outfit(), store = memoryStore(), pixels = new Map<string, string>()
+  let b = B.cutPattern(o.book, o.top, o.first); b = B.editTry(b, o.skirt, b.garments[0].tries[0].id, { edge: { ...SKIRT, left: { ...SKIRT.left } } }) // the skirt's sides let go of each other
+  const down = await B.saved(b, async (ink) => { const id = 'id of ' + ink; pixels.set(id, ink); return id }); await store.save(down)
+  expect(down.version).toBe(5); expect(JSON.parse(JSON.stringify(down))).toEqual(down); expect([...B.inkIds(down)].sort()).toEqual([...pixels.keys()].sort())
+  const back = (await B.opened(await store.load(), async (id) => pixels.get(id)!))!, [skirt, top] = back.garments
+  expect(top.tries[0].edge.left).toBe(top.tries[0].edge.right); expect(skirt.tries[0].edge.left).not.toBe(skirt.tries[0].edge.right); expect(B.fresh(top, top.tries[0])).toBe(true); expect(back.sheets[0].ink).toBe('sketch')
+  expect(await B.saved(back, async (ink) => 'id of ' + ink)).toEqual(down)
 })
-test('a cut can be taken back later, even one inside another, and through a copy', () => {
-  const { b, page } = start(), o = (n: number) => [[[n, 0], [n + 1, 0], [n, 1]] as [number, number][]], cut = (x: B.Book, id: string, n: number) => B.splitPiece(x, page, id, [{ name: 'a' + n, kind: 'dress', outlines: o(n) }, { name: 'b' + n, kind: 'dress', outlines: o(n + 5) }])
-  const id = (x: B.Book, name: string) => x.pieces.find((p) => p.name === name)!.id, once = cut(b, 'slip', 1), twice = cut(once, id(once, 'a1'), 20), worn = (x: B.Book) => B.pageOf(x, page).worn.map((w) => B.pieceOf(x, w.piece).name)
-  expect([worn(twice), B.cutFrom(twice, id(twice, 'a20'))?.name, B.cutFrom(twice, 'slip')]).toEqual([['a20', 'b20', 'b1', 'coat'], 'a1', undefined])
-  expect(worn(B.putBack(twice, page, id(twice, 'a20')))).toEqual(['a1', 'b1', 'coat'])
-  expect(worn(B.putBack(twice, page, id(twice, 'b1')))).toEqual(['slip', 'coat'])
-  expect(B.cutFrom(B.clonePiece(once, page, id(once, 'b1'), PLAIN, 'copy'), 'copy')?.name).toBe('slip')
+test('what cannot be read is refused in plain words, and a notebook from before the sheets opens as nothing', async () => {
+  const ink = async (id: string) => id
+  await expect(B.opened('nonsense', ink)).rejects.toThrow('not a notebook'); await expect(B.opened({ version: 9, sheets: [], garments: [] }, ink)).rejects.toThrow('newer sketchbook'); await expect(B.opened({ version: 5 }, ink)).rejects.toThrow('damaged')
+  expect(await B.opened({ version: 4, pieces: [], pages: [] }, ink)).toBeUndefined()
+  const o = outfit(), down = await B.saved(o.book, ink), lost = { ...down, sheets: [] }, bent = { ...down, garments: [{ ...down.garments[0], tries: [{ ...down.garments[0].tries[0], edge: { right: { pins: [], runs: [] }, left: null, back: {} } }] }, down.garments[1]] }
+  expect((await B.opened(lost, ink))!.garments).toEqual([]); expect((await B.opened(bent, ink))!.garments.map((g) => g.name)).toEqual(['Top 1'])
 })
-test('changing the cloth touches neither the piece, nor its ink, nor its colour or print', () => {
-  const { b, page } = start(), c = B.dress(b, page, 'coat', { cloth: 'satin' })
-  expect(c.pieces).toBe(b.pieces)
-  expect(B.pageOf(c, page).worn[1]).toEqual({ ...PLAIN, piece: 'coat', cloth: 'satin' })
-  expect(B.pageOf(B.dress(c, page, 'coat', { print: 'dot' }), page).worn[1]).toEqual({ ...PLAIN, piece: 'coat', cloth: 'satin', print: 'dot' })
-})
-test('layers swap and stop at the ends', () => {
-  const { b, page } = start(), order = (x: B.Book) => B.pageOf(x, page).worn.map((w) => w.piece)
-  expect(order(B.relayer(b, page, 'coat', -1))).toEqual(['coat', 'slip'])
-  expect(order(B.relayer(b, page, 'coat', 1))).toEqual(['slip', 'coat'])
-})
-test('a book survives the store, and a broken one is refused', async () => {
-  const { b, page } = start(), s = memoryStore(); await s.save(b)
-  expect(B.parseBook(await s.load())).toEqual(b)
-  expect(() => B.parseBook({ version: 4 })).toThrow(/sketchbook/)
-  expect(() => B.parseBook({ ...b, pages: [{ id: page, name: '', worn: [{ ...PLAIN, piece: 'gone' }] }] })).toThrow(/gone/)
-  expect(() => B.parseBook({ ...b, pages: [{ id: page, name: '', worn: [{ ...PLAIN, piece: 'slip', print: 'paisley' }] }] })).toThrow(/paisley/)
-})
-test('a book from the first version still opens', () => {
-  const { b } = start(), old = { ...b, version: 1, materials: [], pages: [{ id: 'p', name: '', worn: [] }], pieces: b.pieces.map(({ outlines, kind, ...p }) => ({ ...p, name: 'Skirt 1', outline: outlines[0] })) }
-  expect(B.parseBook(old).pieces[0]).toEqual({ id: 'slip', name: 'Skirt 1', kind: 'skirt', outlines: [[[0, 0], [0.8, 0], [0, 1]]], ink: { front: 'ink-slip' } })
-})
-test('a book that kept cloth, colour and print in one material looks the same', () => {
-  const { b } = start(), old = { ...b, version: 2, materials: [{ id: 'wool', name: 'Wool', color: '#e9c79b', weave: 'check' }, { id: 'denim', name: 'Denim', color: '#7f9cc9', weave: 'stripe' }],
-    pages: [{ id: 'p', name: '', worn: [{ piece: 'slip', material: 'wool' }, { piece: 'coat', material: 'denim', finish: 'plain', tint: '#d8352f' }, { piece: 'coat', material: 'denim', finish: 'smooth' }] }] }
-  expect(B.parseBook(old).pages[0].worn).toEqual([{ piece: 'slip', cloth: 'wool', colour: '#e9c79b', print: 'check', sketch: 1, chosen: true }, { piece: 'coat', cloth: 'denim', colour: '#d8352f', print: 'none', sketch: 0, chosen: true }, { piece: 'coat', cloth: 'denim', colour: 'drawing', print: 'none', sketch: 0, chosen: true }])
-})
-test('the wardrobe shows each design once, and putting one on swaps what it replaces', () => {
-  const { b, page } = start(), top: B.Piece = { ...piece('tee'), kind: 'top' }, c = B.addPage({ ...b, pieces: [...b.pieces, top] }, { id: 'p2', name: '', worn: [] }), names = (x: B.Book, p = 'p2') => B.pageOf(x, p).worn.map((w) => B.pieceOf(x, w.piece).name)
-  const d = B.tryOn(B.tryOn(c, 'p2', 'slip'), 'p2', 'coat')
-  expect(names(d)).toEqual(['slip', 'coat']); expect(B.wardrobe(d, 'p2').map((w) => [w.piece.id, w.on])).toEqual([['slip', true], ['coat', true], ['tee', false]])
-  expect(names(B.tryOn(d, 'p2', 'tee'))).toEqual(['tee', 'coat'])             // a top replaces the dress, not the coat
-  expect(names(B.tryOn(d, 'p2', 'tee', true))).toEqual(['tee', 'slip', 'coat']) // unless worn over: both stay, in the order bodies wear them
-  expect(names(B.tryOn(d, 'p2', 'coat'))).toEqual(['slip'])                   // again takes it off
-  expect(names(d, page)).toEqual(['slip', 'coat'])
-})
-test('a whole that was taken apart leaves the wardrobe to its parts', () => {
-  const { b, page } = start(), c = B.splitPiece(b, page, 'slip', [{ name: 'A', kind: 'top', outlines: [[[5, 0], [6, 0], [5, 1]]] }, { name: 'B', kind: 'skirt', outlines: [[[8, 0], [9, 0], [8, 1]]] }])
-  expect(B.wardrobe(c, page).map((w) => w.piece.name)).toEqual(['coat', 'B', 'A'])
-})
-
-test('a part that was cut off can be thrown away, and the garment can still be put back together', () => {
-  const { b, page } = start(), cut = B.splitPiece(b, page, 'slip', [{ name: 'A', kind: 'dress', outlines: [[[5, 0], [6, 0], [5, 1]]] }, { name: 'B', kind: 'dress', outlines: [[[8, 0], [9, 0], [8, 1]]] }])
-  const id = (x: B.Book, n: string) => x.pieces.find((p) => p.name === n)!.id, one = B.throwAway(cut, page, id(cut, 'B')), has = (x: B.Book) => B.wardrobe(x, page).map((w) => w.piece.name)
-  expect(one.pieces.some((p) => p.name === 'B')).toBe(false); expect(has(one)).not.toContain('B'); expect(B.pageOf(B.putBack(one, page, id(one, 'A')), page).worn.map((w) => w.piece)).toContain('slip')
-  const both = B.throwAway(one, page, id(one, 'A')); expect(both.pieces).toHaveLength(b.pieces.length); expect(B.wardrobe(both, page).some((w) => w.piece.id === 'slip')).toBe(true)
-  const lent = B.throwAway(B.clonePiece(cut, page, id(cut, 'B'), undefined, 'copy'), page, id(cut, 'B')); expect(lent.pieces.some((p) => p.id === 'copy')).toBe(true)
-  const off = B.throwAway(b, page, 'slip'); expect(off.pieces).toHaveLength(b.pieces.length); expect(B.pageOf(off, page).worn.some((w) => w.piece === 'slip')).toBe(false)
+/** Every key a written book has, as paths. If this list changes, the shape of saved work changed: raise VERSION in book.ts and teach `opened` the shape before (rule B7). */
+test('B7: the shape of saved work is the one this version stands for', async () => {
+  const o = outfit(), b = B.cutPattern(o.book, o.top, o.first), down = await B.saved(b, async (ink) => ink), keys = new Set<string>()
+  const walk = (v: unknown, at: string) => { if (Array.isArray(v)) v.forEach((x) => walk(x, at + '[]')); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { keys.add(`${at}.${k}`); walk(x, `${at}.${k}`) } }
+  walk(JSON.parse(JSON.stringify(down)), 'book'); const edge = (at: string) => ['', '.back', '.left', '.right', '.right.pins', '.right.pins[].id', '.right.pins[].p', '.right.runs'].map((k) => at + k)
+  expect(B.VERSION).toBe(5); expect([...keys].sort()).toEqual([
+    'book.version', 'book.sheets', ...['id', 'name', 'ink', 'lines'].map((k) => 'book.sheets[].' + k),
+    'book.garments', ...['id', 'name', 'kind', 'sheet', 'worn', 'layer', 'made', 'made.cloth', 'made.colour', 'made.print', 'made.sketch', 'tries', 'tries[].id', 'tries[].n', 'tries[].ink', 'tries[].ink.front', 'tries[].ink.back', 'cut', 'cut.kind', 'cut.from', 'cut.fresh'].map((k) => 'book.garments[].' + k),
+    ...edge('book.garments[].tries[].edge'), ...edge('book.garments[].cut.edge'),
+  ].sort())
 })

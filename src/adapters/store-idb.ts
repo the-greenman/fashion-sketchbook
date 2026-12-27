@@ -1,12 +1,12 @@
 import { openDB } from 'idb'
-import { inkIds, parseBook } from '../core/book.ts'
+import { inkIds } from '../core/book.ts'
 import type { BookStore } from '../core/store.ts'
 
-/** A sketchbook in this browser. */
+/** A notebook in this browser. */
 export async function idbStore(name = 'fashion-sketchbook'): Promise<BookStore> {
   const db = await openDB(name, 1, { upgrade(d) { d.createObjectStore('book'); d.createObjectStore('ink') } })
   return {
-    async load() { const b = await db.get('book', 'book'); return b && parseBook(b) },
+    load: () => db.get('book', 'book'),
     async save(b) {
       await db.put('book', JSON.parse(JSON.stringify(b)), 'book')
       const keep = inkIds(b)

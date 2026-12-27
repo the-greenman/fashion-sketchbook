@@ -86,3 +86,30 @@ export function resampleOpen(l: Pt[], step: number): Pt[] { const r: Pt[] = [l[0
 export const flip = (l: Pt[]): Pt[] => l.map(mir).toReversed()
 /** The back hangs on the pins called in and hem, so an edge always has both. */
 function keepNames(h: Half): Half { if (['in', 'hem'].every((n) => h.pins.some((p) => p.id === n))) return h; const pins = h.pins.map((p) => ({ ...p })); if (!pins.some((p) => p.id === 'in')) pins[1].id = 'in'; if (!pins.some((p) => p.id === 'hem')) pins.at(-2)!.id = 'hem'; return { ...h, pins } }
+
+/** A strap too narrow for two pins has one, and moves as a whole. */
+const narrow = (h: Half) => { const at = (id: string) => h.pins.find((p) => p.id === id)?.p, a = at('in'), b = at('out'); return !!a && !!b && dist(a, b) < 0.07 }
+export interface Pin { id: string; half: 'right' | 'left'; /** where it is, as seen from the side you look at */ at: Pt; /** from behind, a pin the back shares with the front is sewn down */ free: boolean }
+/** The pins you can see on one side of a garment. */
+export function pinsOf(e: Edge, back: boolean): Pin[] {
+  return (['right', 'left'] as const).flatMap((half) => e[half].pins.flatMap(({ id, p }): Pin[] => {
+    const own = id === 'mid' || id === 'low'; if ((own && half === 'left') || (id === 'out' && narrow(e[half]))) return []
+    const q = back && own ? ownRun(e, id)[0] : p, m = half === 'left' ? -1 : 1; return [{ id, half, free: !back || own, at: [q[0] * m * (back ? -1 : 1), q[1]] }]
+  }))
+}
+/**
+ * A pin goes to where you put it, and what belongs to it goes along: both sides while they are alike, the other pin of a narrow strap, and the whole hem up and down.
+ * From behind only the neck and the hem move, and only up and down.
+ */
+export function movePin(e: Edge, half: 'right' | 'left', id: string, to: Pt, back: boolean): Edge {
+  if (back) return id === 'mid' || id === 'low' ? pullBack(e, id, to[1]) : e
+  const p: Pt = [half === 'left' ? -to[0] : to[0], to[1]]
+  const one = (h: Half) => {
+    const was = h.pins.find((q) => q.id === id)!.p; let n = pull(h, id, p)
+    if (id === 'in' && narrow(h)) { const o = h.pins.find((q) => q.id === 'out')!.p; n = pull(n, 'out', [o[0] + p[0] - was[0], o[1] + p[1] - was[1]]) }
+    if (id === 'hem') { const low = h.pins.at(-1)!.p; n = pull(n, 'low', [0, low[1] + p[1] - was[1]]) }
+    return n
+  }
+  if (e.right === e.left) { const r = one(e.right); return { ...e, right: r, left: r } }
+  return id === 'mid' || id === 'low' ? { ...e, right: one(e.right), left: one(e.left) } : { ...e, [half]: one(e[half]) }
+}
