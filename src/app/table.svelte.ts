@@ -50,7 +50,8 @@ export class Table {
 
   /** Fetch the figure, and open the notebook kept in this browser if there is one. */
   static async open(canvas: C, bodyUrl: string): Promise<Table> {
-    const body = await fetchBody(bodyUrl), ids = new WeakMap<C, string>(); let store = await idbStore().catch(() => undefined), book: Book | undefined, told = ''
+    const body = await fetchBody(bodyUrl), ids = new WeakMap<C, string>(); let store = await Promise.race([idbStore(), new Promise<undefined>((ok) => setTimeout(ok, 3000))]).catch(() => undefined), // some frames neither open a store nor refuse one
+      book: Book | undefined, told = ''
     try { const json = store && (await store.load()); if (json) book = await B.opened(json, async (id) => { const b = await store!.getInk(id), c = b ? await inkFrom(b) : sheet(); ids.set(c, id); return c }) }
     catch (e) { told = `${e instanceof Error ? e.message : 'The notebook could not be read.'} It is left as it is, and nothing is saved this time.`; store = undefined } // never write over what could not be read
     const t = new Table(canvas, body, book, store, ids); if (told) t.say(told); return t
