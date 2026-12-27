@@ -18,7 +18,7 @@ The sketchbook is built around the guide's four places (sketch, tracing, pattern
 2. Scissors on the mat, and paint on cloth (I21, I23). `src/core/separate.ts` and `line.ts` wait for them. They go in the roll after the tools that shape.
 3. A wardrobe across outfits, with shared garments (I18).
 4. Pen and fingers: moving and enlarging the sheet with two fingers, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
-5. The pattern sheet shows the garment's edge. Its cut pieces, parts and prints come after (I11, I12).
+5. The pattern sheet shows the garment's edge, and the sheet after it its cut pieces, to look at. Working on a piece, parts and prints come after (I11, I12).
 6. Layers that sit right: where an outer garment covers an inner one, the inner one is held close to the body there, so a top is tucked under a skirt and a skirt lies flat under a top. See *Cloth over cloth*.
 7. Pins put in and taken out with the Pins tool, and moved with the keys (P21).
 
@@ -55,7 +55,7 @@ What building it takes, once agreed:
 3a. The notebook page and the wardrobe beside the figure, both a shelf of tiles. The piles show the open outfit only.
 4. The walk-through check learns Back, and the phone layout needs room at the foot for two labels.
 
-Open: whether a garment drawn in one outfit should be offered to every other outfit at once (as mocked), or only when it is put in the wardrobe. Whether the notebook page should also be the first thing a new notebook shows, before any sketch. Where a sheet's pose and a photo sit, now that a sketch belongs to an outfit.
+Settled: a garment can be mixed and matched in any outfit once it is cut (owner, 2026-12-27). Open: Whether the notebook page should also be the first thing a new notebook shows, before any sketch. Where a sheet's pose and a photo sit, now that a sketch belongs to an outfit.
 
 ### Parts drawn on a sheet of their own
 
@@ -74,7 +74,13 @@ Painting straight onto the garment on the figure was liked in the screen before 
 
 ### The pieces of a pattern
 
-The screen before this one could show a pattern's cut pieces laid flat. The pattern sheet now shows the garment's edge instead. The pieces come back as a second way to look at the same sheet (I12).
+Built, to look at: a second sheet after the pattern, **Pieces**, in the piles. It lays every cut piece flat, by name and as large as its cloth (`core/pieces.ts` lays out what `tailor` already cut), with the figure beside it. It is an extra step: the way on from the pattern is still See it worn.
+
+Still a note, for when the pattern itself is worked on (owner, 2026-12-27: "work with the pattern itself eventually so that we can do different fabrics or different cuts"):
+
+- A cloth, dye or print for one piece. Today `made` belongs to the whole garment.
+- A cut of your own: a seam moved, a piece split, a dart taken out. Today the pieces are worked out from the edge every time, so there is nothing of your own to keep. That needs the pieces written down in saved work.
+- Seams shown: which edge is sewn to which, and the grain.
 
 ### Pins and curves
 

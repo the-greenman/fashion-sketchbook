@@ -1,0 +1,24 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import { pagePose, parseBody, snapshot } from '../src/adapters/figure-gltf.ts'
+import { area, type Pt } from '../src/core/geom.ts'
+import { Mould } from '../src/core/mould.ts'
+import { tailor } from '../src/core/pattern.ts'
+import { layOut } from '../src/core/pieces.ts'
+
+const glb = readFileSync('public/body.glb'), body = await parseBody(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length) as ArrayBuffer); pagePose(body); const mould = new Mould(snapshot(body))
+const both = (half: Pt[]): Pt[] => [...half, ...half.slice(1, -1).reverse().map(([x, y]): Pt => [-x, y])]
+const DRESS = both([[0, 1.504], [0.048, 1.548], [0.08, 1.69], [0.12, 1.679], [0.12, 1.548], [0.136, 1.45], [0.104, 1.264], [0.176, 0.981], [0.272, 0.567], [0, 0.501]])
+
+test('every cut piece of a dress lies flat on the table, whole, as large as it was cut, and none on another', () => {
+  const panels = tailor('dress', DRESS, mould).pattern!.panels.filter((p) => p.lines.length), { pieces, w, h } = layOut(panels)
+  expect(pieces.map((p) => p.name)).toEqual(panels.map((p) => p.name)); expect(pieces.length).toBeGreaterThan(5); expect(pieces.some((p) => /front/i.test(p.name)) && pieces.some((p) => /back/i.test(p.name))).toBe(true)
+  pieces.forEach((p, i) => {
+    expect(Math.abs(area(p.lines[0]))).toBeCloseTo(Math.abs(area(panels[i].lines[0])), 6)
+    for (const [x, y] of p.lines.flat()) { expect(x).toBeGreaterThanOrEqual(p.x - 1e-9); expect(x).toBeLessThanOrEqual(p.x + p.w + 1e-9); expect(y).toBeGreaterThanOrEqual(p.y - 1e-9); expect(y).toBeLessThanOrEqual(p.y + p.h + 1e-9) }
+    expect(p.x).toBeGreaterThan(0); expect(p.y).toBeGreaterThan(0); expect(p.x + p.w).toBeLessThan(w); expect(p.y + p.h).toBeLessThan(h)
+    for (const q of pieces.slice(i + 1)) expect(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y).toBe(true)
+  })
+  expect(w / h).toBeGreaterThan(0.4); expect(w / h).toBeLessThan(1.1)
+})
+test('nothing cut, nothing laid out', () => { expect(layOut([{ name: 'Gone', lines: [] }])).toEqual({ pieces: [], w: 0, h: 0 }) })

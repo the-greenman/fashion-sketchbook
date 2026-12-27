@@ -14,6 +14,7 @@ import { guessKind, type Kind } from '../core/kind.ts'
 import { Mould } from '../core/mould.ts'
 import { noPattern, tailor } from '../core/pattern.ts'
 import { silhouette, touched } from '../core/photo.ts'
+import { layOut, type Layout } from '../core/pieces.ts'
 import { formLines } from '../core/relief.ts'
 import { highlighted } from '../core/pick.ts'
 import { bend, poseKey, POSES, samePose, shift, straighten, type Pose } from '../core/pose.ts'
@@ -25,14 +26,15 @@ import { fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path
 import { Stage } from '../stage/stage.ts'
 
 /** Where you are. Sketch and tracing are on the wooden table, pattern and figure on the cutting mat. `pick` is tracing paper laid down, before a garment is chosen. */
-export type Place = 'sketch' | 'pick' | 'trace' | 'pattern' | 'figure'
+/** `pieces` is the pattern's second sheet: what was cut, laid flat. */
+export type Place = 'sketch' | 'pick' | 'trace' | 'pattern' | 'pieces' | 'figure'
 /** What is in hand. Pen, crayon and eraser make marks. Pins and edge change a garment's shape, and never make a mark. */
 export type Tool = 'pen' | 'crayon' | 'eraser' | 'pin' | 'edge'
 type Marks = 'pen' | 'crayon' | 'eraser'
-const HAS: Record<Place, Tool[]> = { sketch: ['pen', 'crayon', 'eraser'], pick: [], trace: ['pen', 'crayon', 'eraser', 'pin', 'edge'], pattern: ['pin', 'edge'], figure: [] }
+const HAS: Record<Place, Tool[]> = { sketch: ['pen', 'crayon', 'eraser'], pick: [], trace: ['pen', 'crayon', 'eraser', 'pin', 'edge'], pattern: ['pin', 'edge'], pieces: [], figure: [] }
 type C = HTMLCanvasElement; type Book = B.Book<C>; type Sheet = B.Sheet<C>; export type Garment = B.Garment<C>
 export interface View { x: number; y: number; w: number; h: number }
-const KINDS: Kind[] = ['top', 'skirt', 'dress', 'trousers'], FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern', 'figure']
+const KINDS: Kind[] = ['top', 'skirt', 'dress', 'trousers'], FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern', 'pieces', 'figure']
 
 /**
  * What is on the table: which sheet of the notebook is in front of you, the tool in hand, and the figure that wears what is cut. No markup.
@@ -84,7 +86,7 @@ export class Table {
   get edge() { const e = this.shape; return e && (this.side === 'front' ? frontOf(e) : flip(backOf(e))) }
   get pins() { const e = this.shape; return e ? pinsOf(e, this.side === 'back') : [] }
   /** which sheet in the piles is in front of you */
-  get here() { return this.place === 'figure' ? 'f' : this.place === 'pattern' ? 'c' + this.garment : this.place === 'trace' ? 't' + this.attempt : 'p' + this.sheet }
+  get here() { return this.place === 'figure' ? 'f' : this.place === 'pieces' ? 'q' + this.garment : this.place === 'pattern' ? 'c' + this.garment : this.place === 'trace' ? 't' + this.attempt : 'p' + this.sheet }
   say(t: string) { this.says = t; clearTimeout(this.job); this.job = window.setTimeout(() => (this.says = ''), 5000) }
   go(p: Place) {
     this.walking = false; this.live = []; this.fetching = false; if (p !== this.place) { this.past = []; this.undoable = 0 } if (p === 'sketch' || p === 'pick') this.wipe()
@@ -97,6 +99,7 @@ export class Table {
     if (k === 'f') return this.go('figure')
     if (k === 'p') return this.turn(x)
     if (k === 'c') return this.toPattern(x)
+    if (k === 'q') return this.toPattern(x, 'pieces')
     const g = this.garments.find((g) => g.tries.some((t) => t.id === x)); if (g) this.open(g.id, x)
   }
 
@@ -163,7 +166,7 @@ export class Table {
    * `reach` is how near a pin counts as on it, in the page's own units. A finger, once a pen has been seen, only moves pins.
    */
   down(p: Sample, stylus: boolean, reach = 30, draws = true) {
-    if (this.place === 'figure' || (!draws && this.tool !== 'pin' && this.place !== 'pick')) return; if (this.fetching) return this.fetch(p); this.line = [[p[0], p[1]]]; if (this.place === 'pick') { this.live = this.line; return }
+    if (this.place === 'figure' || this.place === 'pieces' || (!draws && this.tool !== 'pin' && this.place !== 'pick')) return; if (this.fetching) return this.fetch(p); this.line = [[p[0], p[1]]]; if (this.place === 'pick') { this.live = this.line; return }
     if (this.tool === 'pin') {
       const near = this.pins.filter((q) => q.free).map((q) => ({ q, d: Math.hypot(toInk(q.at)[0] - p[0], toInk(q.at)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0]
       if (near && near.d < reach * 2.5) this.held = `${near.q.half} ${near.q.id}`; else { this.line = []; this.say(this.side === 'back' ? 'From behind, only the pins at the neck and the hem move.' : 'Take a blue pin to move it.') }
@@ -217,7 +220,7 @@ export class Table {
     if (this.place === 'sketch') return this.inked(this.page.ink) ? { says: 'Trace a garment', go: () => this.go('pick') } : undefined
     if (this.place === 'pick') { if (!f) return; const l = f.outline.map(toInk), xs = l.map((p) => p[0]); return { says: f.kind === 'trousers' ? 'Trace these trousers' : `Trace this ${f.kind}`, go: () => this.pick(), at: [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...l.map((p) => p[1]))] } }
     if (this.place === 'trace' && g) return this.why ? { says: 'Cut the pattern', go: () => {}, no: this.why } : this.fresh ? { says: 'To its pattern', go: () => this.toPattern(g.id) } : { says: g.cut ? 'Cut it again' : 'Cut the pattern', go: () => this.cut() }
-    if (this.place === 'pattern' && g) return { says: 'See it worn', go: () => { if (!g.worn) this.put(B.edit(this.book, g.id, { worn: true })); this.go('figure') } } // a garment that was taken off is put back on: the step says worn
+    if ((this.place === 'pattern' || this.place === 'pieces') && g) return { says: 'See it worn', go: () => { if (!g.worn) this.put(B.edit(this.book, g.id, { worn: true })); this.go('figure') } } // a garment that was taken off is put back on: the step says worn
   }
   private marked = new WeakMap<C, boolean>()
   private inked(c: C) { let m = this.marked.get(c); if (m === undefined) { const s = sheet(c, 24, 36); m = s.getContext('2d')!.getImageData(0, 0, 24, 36).data.some((v, i) => i % 4 === 3 && v > 8); this.marked.set(c, m) } return m }
@@ -244,14 +247,18 @@ export class Table {
     try { this.mesh(book.garments.find((x) => x.id === g.id)!, 0) } catch { return this.say('No pattern fits this shape yet. Try a simpler edge.') }
     this.put(book); if (g.cut) this.say('Cut again. Its cloth, dye and print came along.'); this.toPattern(g.id)
   }
-  toPattern(g: string) { const x = this.garments.find((y) => y.id === g); if (!x?.cut) return; this.garment = g; this.sheet = x.sheet; this.side = 'front'; this.go('pattern') }
+  toPattern(g: string, sheet: 'pattern' | 'pieces' = 'pattern') { const x = this.garments.find((y) => y.id === g); if (!x?.cut) return; this.garment = g; this.sheet = x.sheet; this.side = 'front'; this.go(sheet) }
+  /** The pieces a garment's pattern is cut into, laid flat. Nothing if no pattern fits it. */
+  cutUp(g: Garment) { try { return layOut(this.mesh(g, 0).pattern?.panels ?? []) } catch { return undefined } }
+  /** the cut pieces of the garment in front of you, on their own sheet */
+  get pieces() { const g = this.now; return this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined }
   /** Back to the pattern before this one. The sheets stay as they are. */
   before() { this.put(B.swapCut(this.book, this.garment)); this.go('pattern') }
   private around(e: Edge, pad = 0.1): View { const l = [...frontOf(e), ...backOf(e)].map(toInk), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), k = pad * (toInk([1, 0])[0] - toInk([0, 0])[0]), x = Math.min(...xs) - k, y = Math.min(...ys) - k; return { x, y, w: Math.max(...xs) + k - x, h: Math.max(...ys) + k - y } }
 
   // --- the figure
   /** what the figure has on, from the skin out. While you are at a pattern, it wears that too. */
-  get worn() { return this.outfit.filter((g) => g.cut && (g.worn || (this.place === 'pattern' && g.id === this.garment))).sort((a, b) => a.layer - b.layer) }
+  get worn() { return this.outfit.filter((g) => g.cut && (g.worn || ((this.place === 'pattern' || this.place === 'pieces') && g.id === this.garment))).sort((a, b) => a.layer - b.layer) }
   get off() { return this.outfit.filter((g) => g.cut && !g.worn) }
   private mesh(g: Garment, layer: number) {
     const c = g.cut!, k = [g.id, layer, tag(c.edge), c.kind, c.sleeves].join(); let m = this.meshes.get(k)
@@ -295,8 +302,10 @@ export class Table {
     u.globalAlpha = 1; o.drawImage(this.stroke?.result ?? t.ink[this.side], 0, 0)
   }
   /** A small picture of a sheet for the piles: paper with its ink, a try with its edge, a pattern piece, or the figure as it is dressed. */
-  thumb(of: { ink?: C; edge?: Pt[]; dye?: string; paper?: string; worn?: Garment[]; pose?: Pose }) {
-    const c = sheet(undefined, 200, 300), g = c.getContext('2d')!; g.fillStyle = of.paper ?? '#fff'; g.fillRect(0, 0, 200, 300); g.save(); g.scale(200 / INK_W, 300 / INK_H)
+  thumb(of: { ink?: C; edge?: Pt[]; dye?: string; paper?: string; worn?: Garment[]; pose?: Pose; laid?: Layout }) {
+    const c = sheet(undefined, 200, 300), g = c.getContext('2d')!; g.fillStyle = of.paper ?? '#fff'; g.fillRect(0, 0, 200, 300)
+    if (of.laid?.w) { const l = of.laid, k = Math.min(184 / l.w, 284 / l.h); g.translate(100 - (l.w * k) / 2, 150 - (l.h * k) / 2); g.scale(k, k); g.fillStyle = of.dye!; g.strokeStyle = '#1c2547'; g.lineWidth = 3 / k; for (const p of l.pieces) for (const line of p.lines) { g.fill(path(line)); g.stroke(path(line)) } return c.toDataURL() }
+    g.save(); g.save(); g.scale(200 / INK_W, 300 / INK_H)
     for (const w of of.worn ?? []) { g.fillStyle = w.made.colour; g.fill(path(frontOf(w.cut!.edge).map(toInk))) }
     if (of.edge && of.dye) { g.fillStyle = of.dye; g.fill(path(of.edge.map(toInk))) } g.restore(); if (of.ink) g.drawImage(of.ink, 0, 0, 200, 300); g.scale(200 / INK_W, 300 / INK_H)
     if (!of.paper) { g.strokeStyle = '#8ba2e2'; g.lineWidth = 5; g.stroke(path(this.stance(of.pose).outline.map(toInk))); g.lineWidth = 3; for (const l of this.lines(of.pose)) g.stroke(path(l.map(toInk), false)) } if (of.edge) { g.strokeStyle = '#1c2547'; g.lineWidth = 9; g.stroke(path(of.edge.map(toInk))) } return c.toDataURL()
