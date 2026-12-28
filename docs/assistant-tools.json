@@ -1232,7 +1232,7 @@
           },
           "side": {
             "type": "string",
-            "description": "front, back, or round: on the front and on through to the back, so that the two meet at the side seams. Left out: the front",
+            "description": "front, back, or round: one after another all the way round, along the cloth, on the body and on each sleeve or leg at that height, as many as there is room for in whole ones. Left out: the front",
             "enum": [
               "front",
               "back",
@@ -1257,7 +1257,7 @@
           },
           "row": {
             "type": "number",
-            "description": "how many lie side by side, 1 to 24: a row right across makes a border"
+            "description": "how many lie side by side, 1 to 24: a row right across makes a border. Not for round, which fills the whole way by itself"
           }
         },
         "required": [
@@ -1283,7 +1283,7 @@
           },
           "side": {
             "type": "string",
-            "description": "front, back, or round: on the front and on through to the back, so that the two meet at the side seams. Left out: the front",
+            "description": "front, back, or round: one after another all the way round, along the cloth, on the body and on each sleeve or leg at that height, as many as there is room for in whole ones. Left out: the front",
             "enum": [
               "front",
               "back",
@@ -1308,7 +1308,7 @@
           },
           "row": {
             "type": "number",
-            "description": "how many lie side by side, 1 to 24: a row right across makes a border"
+            "description": "how many lie side by side, 1 to 24: a row right across makes a border. Not for round, which fills the whole way by itself"
           }
         },
         "required": [

@@ -4,6 +4,7 @@ import { createJoltSim, joltSimNow } from '../adapters/sim-jolt.ts'
 import { Books } from './books.svelte.ts'
 import { Records } from './records.svelte.ts'
 import { beside } from '../adapters/beside.ts'
+import { manyRound, roundOf } from '../core/round.ts'
 import { handsOn, TOPICS } from '../core/hands.ts'
 import { calledBy, handed, type Handed } from '../core/finished.ts'
 import { openSrs } from '../adapters/srs/open.ts'
@@ -43,7 +44,7 @@ import { mainColour } from '../core/smooth.ts'
 import { backTo, key, line, name as nameOf, short, step, there, up, type Place, type Stop } from '../core/trail.ts'
 import { covers, holdsOf, moved as shifted, seenFrom, sized, turned, type Placed } from '../core/placed.ts'
 import { nearest } from '../core/moved.ts'
-import { carried, fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
+import { carried, fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, ringed, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
 import { Stage } from '../stage/stage.ts'
 
 /** Where you are (`core/trail.ts`). The notebook, sketch and tracing are on the wooden table; pattern, pieces and the outfit's figure on the cutting mat. */
@@ -440,6 +441,13 @@ export class Table {
     for (const p of l.pieces) { const threads = [[], []] as { from: Pt[]; to: Pt[] }[][], k = panels.findIndex((q) => q.key === p.key)
       panel.forEach((of, t) => { if (of === k) threads[t < nF ? 0 : 1].push({ from: [0, 1, 2].map((i): Pt => { const v = tri[t * 3 + i]; return [m.uvs[v * 2] * INK_W, (1 - m.uvs[v * 2 + 1]) * INK_H] }), to: [0, 1, 2].map((i): Pt => [(p.off[0] + grain[(t * 3 + i) * 2] - p.x) * PAINT, (p.off[1] - grain[(t * 3 + i) * 2 + 1] - p.y) * PAINT]) }) })
       const i = threads[0].length ? 0 : 1; if (threads[i].length) on.set(p.key, carried(sides[i], Math.max(1, Math.round(p.w * PAINT)), Math.max(1, Math.round(p.h * PAINT)), threads[i])) }
+    const rings = g.placed.filter((p) => p.side === 'round'), way = rings.length ? roundOf(m) : undefined
+    if (way) for (const p of l.pieces) { const k = panels.findIndex((q) => q.key === p.key), c = on.get(p.key) ?? sheet(undefined, Math.max(1, Math.round(p.w * PAINT)), Math.max(1, Math.round(p.h * PAINT)))
+      for (const q of rings) { const print = this.printed(q.print); if (!print) continue; const threads: { from: Pt[]; to: Pt[] }[] = []
+        panel.forEach((of, t) => { if (of !== k) return; const long = way.girth(way.tube[t], q.at[1]), many = manyRound(long, q.wide), s = way.at(t), h = way.high(t); if (!long) return
+          threads.push({ from: [0, 1, 2].map((i): Pt => [(s[i] - q.at[0] / long) * many, 0.5 + (q.at[1] - h[i]) / q.wide]), to: [0, 1, 2].map((i): Pt => [(p.off[0] + grain[(t * 3 + i) * 2] - p.x) * PAINT, (p.off[1] - grain[(t * 3 + i) * 2 + 1] - p.y) * PAINT]) }) })
+        ringed(c, print, q.turn ?? 0, q.wide * PAINT, threads) }
+      on.set(p.key, c) }
     this.flats.set(g.placed, { of, on }); return on
   }
   /** the one that was tapped, by its id, and as it is while it is dragged */
@@ -499,10 +507,13 @@ export class Table {
     (e, pins) => this.ask({ do: 'move_edge', garment: this.garment, piece: e.piece, edge: e.edge, ...(pins && { pins: JSON.stringify(pins.map((p) => [p.at, ...p.by])) }), both_sides: this.now!.cut!.edge.left === this.now!.cut!.edge.right }),
     (text) => this.say(text), (at) => this.tapPiece(at))
 
+  private rings = new WeakMap<readonly Placed[], Placed[]>()
+  /** those that go round, by themselves: the same list for as long as the prints are the same, so that they are drawn once */
+  private ringsOf(all: readonly Placed[], rings: Placed[]) { let l = this.rings.get(all); if (!l) this.rings.set(all, (l = rings)); return l }
   /** A garment's paint as the figure's cloth takes it: one picture of the flat pieces, and where each panel of the sewn pattern lies in it. */
   private paintFor(g: Garment, mesh: GarmentMesh) {
-    const l = g.cut && mesh.pattern && g.paint && Object.keys(g.paint).length ? this.room.laid(g.cut) : undefined; if (!l) return
-    const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!; for (const p of l.pieces) { const c = g.paint![p.key]; if (c) k.drawImage(c, p.x * PAINT, p.y * PAINT, p.w * PAINT, p.h * PAINT) }
+    const rings = g.placed?.filter((p) => p.side === 'round') ?? [], on = rings.length ? this.onPieces({ ...g, placed: this.ringsOf(g.placed!, rings) }) : undefined, l = g.cut && mesh.pattern && (on || (g.paint && Object.keys(g.paint).length)) ? this.room.laid(g.cut) : undefined; if (!l) return
+    const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!; for (const p of l.pieces) for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(c, p.x * PAINT, p.y * PAINT, p.w * PAINT, p.h * PAINT)
     return { picture, boxes: mesh.pattern!.panels.map((q) => { const p = l.pieces.find((x) => x.key === q.key); return p && { x: (p.x * PAINT) / picture.width, y: (p.y * PAINT) / picture.height, w: (p.w * PAINT) / picture.width, h: (p.h * PAINT) / picture.height } }) }
   }
   /** Back to the pattern before this one. The sheets stay as they are. */

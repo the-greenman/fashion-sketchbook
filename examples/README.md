@@ -43,6 +43,7 @@ Any SRS tool can open it too, and then finds a sentence on every type and field 
 | `placed-print` | a picture put on once, at a place on the body | `lies_on`: a garment, `own_print`: a print |
 | `print` | a print made in this notebook, as a few SVG shapes in a square of 100 by 100 | |
 | `library-part` | what the notebook uses of the sketchbook's own library: cloths with weight and stretch, prints, sleeves, kinds. `shelf` and `key` together name one | |
+| `change` | who changed what about a garment or an outfit, when last, and how many times | `changed_garment` or `changed_outfit` |
 | `note` | what someone was after, asked or decided | the outfit, sketch or garment it is on |
 
 From a garment to its pieces: `garment.pattern` is the `instanceId` of a pattern, and its pieces are those whose `cut_from` is the same id, in the order of `place`.
@@ -54,8 +55,8 @@ Shortened, from the skirt:
 ```json
 {
   "name": "Skirt front",
-  "key": "hewhke1m/now/skirt.front",
-  "cut_from": "f38cd439-28dc-47ee-b4ae-87e63ab26145",
+  "key": "aw32j0zi/now/skirt.front",
+  "cut_from": "0331a7dc-58e6-438d-9c4b-7a186c6bce51",
   "piece": "skirt.front",
   "place": 0,
   "cloth": "wool", "colour": "#1b1b1f", "print": "none",
@@ -102,4 +103,4 @@ To draw a print all over: its square repeats `times` times over 40 cm of cloth, 
 - **Outlines come from the sewn mesh**, a point about every 2 to 3 cm. Necks and hems are a little angular, and a toothed hem comes out rough.
 - **Cut for the sketchbook's one figure**, about 1.75 m tall. There are no other sizes.
 - **Closures, facings, collars and waistbands** are not pieces yet. `pattern-makings` says what was chosen.
-- **A placed print is given on the body**: metres from the middle and up from the floor, seen from the front or the back. Where it falls on each piece is in the `piece-picture` records, as pixels, about 7 to a centimetre.
+- **A placed print is given on the body**: metres from the middle and up from the floor, seen from the front or the back. One that is put on `round` goes along the cloth all the way round the body and each sleeve or leg at that height, as many as fit in whole ones, so each is a little wider or narrower than it says; it has no `in_a_row`. Where it falls on each piece is in the `piece-picture` records, as pixels, about 7 to a centimetre.

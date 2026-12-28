@@ -83,6 +83,7 @@ function draw(k: G, p: Print, u: number, spots: Pt[]) {
 function placedOn(g: G, placed: readonly Placed[] | undefined, side: 'front' | 'back', own?: readonly Print[]) {
   const px = INK_W / PAGE.w
   for (const { p, over } of seenFrom(placed, side)) {
+    if (p.side === 'round') continue // it goes along the cloth: `ringed`
     const print = [...(own ?? []), ...PRINTS].find((q) => q.id === p.print); if (!print) continue; const w = p.wide * px, row = p.row ?? 1, [x, y] = toInk(p.at)
     g.save(); if (side === 'back' && !over) g.transform(-1, 0, 0, 1, INK_W, 0); g.translate(x, y); g.rotate(((p.turn ?? 0) * Math.PI) / 180); draw(g, print, w / 100, Array.from({ length: row }, (_, i): Pt => [(i - row / 2) * w, -w / 2])); g.restore()
   }
@@ -104,6 +105,17 @@ export function carried(page: HTMLCanvasElement, w: number, h: number, threads: 
     g.save(); g.clip(path(wide)); g.transform(...m); g.drawImage(page, x0, y0, W, H, x0, y0, W, H); g.restore()
   }
   return c
+}
+/** A picture said again all the way round, laid on a flat piece thread by thread. `from` says where a corner of a thread is in the ring: across in pictures, with 0 in the middle of one, and down in heights of one, with 0 at its top. */
+export function ringed(c: HTMLCanvasElement, p: Print, turn: number, size: number, threads: { from: Pt[]; to: Pt[] }[]) {
+  // The ring is drawn once, as a strip, and each thread takes its bit of that: colours that lie over each other would show at the edge of every thread if each drew its own.
+  const g = c.getContext('2d')!, spans = threads.map(({ from }) => Math.max(...from.map((q) => q[0])) - Math.min(...from.map((q) => q[0]))), many = Math.min(12, Math.ceil(Math.max(0, ...spans)) + 2), px = Math.max(32, Math.floor(Math.min(640, 4096 / many, size * 1.5))), strip = sheet(undefined, many * px, 2 * px), s = strip.getContext('2d')!
+  s.scale(px, px); for (let k = -1; k <= many + 1; k++) { s.save(); s.translate(k, 1); s.rotate((turn * Math.PI) / 180); draw(s, p, 0.01, [[-0.5, -0.5]]); s.restore() }
+  for (const { from, to } of threads) {
+    const ys = from.map((q) => q[1]), xs = from.map((q) => q[0]); if (Math.max(...ys) < -0.5 || Math.min(...ys) > 1.5) continue; const m = affine(from, to); if (!m) continue
+    const mid = [0, 1].map((i) => (to[0][i] + to[1][i] + to[2][i]) / 3), wide = to.map(([x, y]): Pt => { const d = Math.hypot(x - mid[0], y - mid[1]) || 1; return [x + ((x - mid[0]) / d) * 0.8, y + ((y - mid[1]) / d) * 0.8] })
+    g.save(); g.clip(path(wide)); g.transform(...m); g.drawImage(strip, Math.floor(Math.min(...xs)), -0.5, many, 2); g.restore()
+  }
 }
 const SURFACE: Record<Cloth['surface'], (g: G) => void> = {
   smooth: () => {},

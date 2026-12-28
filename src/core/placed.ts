@@ -4,7 +4,7 @@ import type { Pt } from './geom.ts'
  * A print put on a garment once, or some of them in a row, instead of all over. It lies on the garment and not on a piece: its place is a place on the
  * pattern's sheet, so it runs on over every seam, and stays where it is when the pattern is cut again.
  */
-export interface Placed { id: string; /** the id of a print: its one repeat is the picture */ print: string; /** `round`: on the front, and on through to the back, so that the two meet at the sides */ side: 'front' | 'back' | 'round'; /** its middle, in body metres as seen from the side it is on */ at: Pt; /** how wide one of them is, in metres */ wide: number; /** degrees, clockwise as it is seen. Left out, it stands straight. */ turn?: number; /** how many lie side by side. Left out, one. */ row?: number }
+export interface Placed { id: string; /** the id of a print: its one repeat is the picture */ print: string; /** `round`: one after another all the way round, body, arms and legs alike, in whole ones, so each may come out a little wider or narrower than `wide` */ side: 'front' | 'back' | 'round'; /** its middle, in body metres as seen from the side it is on */ at: Pt; /** how wide one of them is, in metres */ wide: number; /** degrees, clockwise as it is seen. Left out, it stands straight. */ turn?: number; /** how many lie side by side. Left out, one. Of those that go round there are as many as there is room for. */ row?: number }
 export const SIDES = ['front', 'back', 'round'] as const, MOST_PLACED = 12, LONGEST_ROW = 24, NARROWEST = 0.02, WIDEST = 1.2
 
 /** a place in the picture, from its middle, as a place on the sheet */
@@ -15,7 +15,7 @@ const into = (p: Placed, q: Pt): Pt => { const a = ((p.turn ?? 0) * Math.PI) / 1
 export const frameOf = (p: Placed): Pt[] => { const w = (p.wide * (p.row ?? 1)) / 2, h = p.wide / 2; return [out(p, -w, h), out(p, w, h), out(p, w, -h), out(p, -w, -h)] }
 /** Where its two pins are: the one at a corner says how large it is, the one above it which way up. `off` is how far above, in metres. */
 export const holdsOf = (p: Placed, off: number): { size: Pt; turn: Pt } => ({ size: frameOf(p)[2], turn: out(p, 0, p.wide / 2 + off) })
-export const covers = (p: Placed, q: Pt) => { const [x, y] = into(p, q); return Math.abs(x) <= (p.wide * (p.row ?? 1)) / 2 && Math.abs(y) <= p.wide / 2 }
+export const covers = (p: Placed, q: Pt) => { const [x, y] = into(p, q); return (p.side === 'round' || Math.abs(x) <= (p.wide * (p.row ?? 1)) / 2) && Math.abs(y) <= p.wide / 2 }
 
 const fine = (v: number) => Math.round(v * 1e4) / 1e4 + 0, held = (v: number, a: number, b: number) => fine(Math.max(a, Math.min(b, v)))
 export const moved = (p: Placed, by: Pt): Placed => ({ ...p, at: [held(p.at[0] + by[0], -0.9, 0.9), held(p.at[1] + by[1], 0, 2)] })
@@ -27,7 +27,7 @@ export const turned = (p: Placed, q: Pt): Placed => { const { turn: _, ...rest }
 export const seenFrom = (l: readonly Placed[] | undefined, side: 'front' | 'back'): { p: Placed; over: boolean }[] => (l ?? []).filter((p) => p.side === side || p.side === 'round').map((p) => ({ p, over: p.side === 'round' && side === 'back' }))
 
 /** Only what can be read, on a print that is there. */
-export const readPlaced = (l: unknown, known: (print: string) => boolean): Placed[] => (Array.isArray(l) ? l : []).filter((p) => p && typeof p.id === 'string' && known(p.print) && SIDES.includes(p.side) && Array.isArray(p.at) && p.at.length === 2 && p.at.every(Number.isFinite) && p.wide >= NARROWEST && p.wide <= WIDEST && (p.turn === undefined || Number.isFinite(p.turn)) && (p.row === undefined || (Number.isInteger(p.row) && p.row >= 1 && p.row <= LONGEST_ROW))).slice(0, MOST_PLACED)
+export const readPlaced = (l: unknown, known: (print: string) => boolean): Placed[] => (Array.isArray(l) ? l : []).filter((p) => p && typeof p.id === 'string' && known(p.print) && SIDES.includes(p.side) && Array.isArray(p.at) && p.at.length === 2 && p.at.every(Number.isFinite) && p.wide >= NARROWEST && p.wide <= WIDEST && (p.turn === undefined || Number.isFinite(p.turn)) && (p.row === undefined || (Number.isInteger(p.row) && p.row >= 1 && p.row <= LONGEST_ROW))).slice(0, MOST_PLACED).map((p) => { if (p.side !== 'round' || !p.row) return p; const { row: _, ...rest } = p; return rest })
 
 /** The flat change that takes three places to three others, as a canvas takes it. Nothing if the first three lie in a line. */
 export function affine(from: readonly Pt[], to: readonly Pt[]): [number, number, number, number, number, number] | undefined {
