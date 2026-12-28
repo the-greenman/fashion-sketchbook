@@ -371,10 +371,12 @@ export class Table {
       mesh.pattern?.panels.forEach((p, i) => { const m = madeOf(g.made, g.pieces, p.key), k = same(m); if (k === same(g.made)) return; if (!own.has(k)) own.set(k, { made: m, panels: [] }); own.get(k)!.panels.push(i) })
       this.stuffs.set(g.id, [g.made, ...[...own.values()].map((o) => o.made)]); return { front: c, back: c, ...stuff(g.made), own: [...own.values()].map((o) => ({ panels: o.panels, ...stuff(o.made) })) }
     }
+    // a cloth for each panel, where a piece has one of its own: it falls as that cloth, and does not only look like it
+    const falls = (g: Garment, mesh: GarmentMesh) => { const own = mesh.pattern?.panels.map((p) => clothOf(madeOf(g.made, g.pieces, p.key)).fabric); return own?.some((f) => f !== clothOf(g.made).fabric) ? own : undefined }
     if (!again && this.sim) { worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g, m), i) }); return }
     const mine = ++this.sewing; this.walker.reset(); this.walker.update(0); const sim = await createJoltSim(this.fig, this.walker.matrices()); if (mine !== this.sewing) return sim.dispose() // a later change is already being sewn
     sim.setAir(this.air); this.sim?.dispose(); this.sim = sim; this.stage.clear(); this.cloths.clear()
-    worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g, m), i); this.cloths.set(g.id, sim.addGarment(m, clothOf(g.made).fabric)) })
+    worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g, m), i); this.cloths.set(g.id, sim.addGarment(m, clothOf(g.made).fabric, falls(g, m))) })
     for (let k = 0; k < 20; k++) sim.step(1 / 60, this.walker.matrices())
   }
   layout(w: number, h: number, page: { x: number; y: number; h: number }) { this.stage.layout(w, h, page); if (!this.stage.handled) this.stage.home(0.35) }

@@ -2,7 +2,7 @@ import initJolt from 'jolt-physics/wasm-compat'
 import type JoltNS from 'jolt-physics/wasm-compat'
 import type { Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
-import { LEG_GAP, LEG_PADDING, type BoneMatrices, type ClothSim, type Fabric } from '../core/sim.ts'
+import { blend, LEG_GAP, LEG_PADDING, type BoneMatrices, type ClothSim, type Fabric } from '../core/sim.ts'
 
 type J = typeof JoltNS
 let loading: Promise<J> | undefined
@@ -59,23 +59,28 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
   const damp = (life: number) => 0.6 - 0.5 * life + 2 * (1 - air)
 
   return {
-    addGarment(g, fabric) {
+    addGarment(g, fabric, pieces) {
       if (g.fitted) { fitted.set(next, { g, out: g.positions.slice() }); return next++ }
       const s = new Jolt.SoftBodySharedSettings(), N = g.positions.length / 3
       const vert = new Jolt.SoftBodySharedSettingsVertex(), face = new Jolt.SoftBodySharedSettingsFace(0, 0, 0, 0)
-      const mass = lumped(g, fabric.weight)
+      const at = pieces && g.pattern ? blend(g, pieces) : undefined, mass = at ? at.mass : lumped(g, fabric.weight), life = at ? at.life : fabric.life
       const f3 = new Jolt.Float3(0, 0, 0)
       for (let i = 0; i < N; i++) { f3.x = g.positions[i * 3]; f3.y = g.positions[i * 3 + 1]; f3.z = g.positions[i * 3 + 2]; vert.mPosition = f3; vert.mInvMass = 1 / mass[i]; s.mVertices.push_back(vert) }
       for (const list of [g.front, g.back]) for (let t = 0; t < list.length; t += 3) {
         for (let k = 0; k < 3; k++) face.set_mVertex(k, list[t + k])
         s.AddFace(face)
       }
-      const a = new Jolt.SoftBodySharedSettingsVertexAttributes()
-      a.mCompliance = 1e-6 + fabric.stretch ** 2 * 4e-3; a.mShearCompliance = a.mCompliance * 4 + 2e-5
-      a.mBendCompliance = 10 ** (0.5 - 4 * fabric.stiffness)
-      a.mLRAType = Jolt.SoftBodySharedSettings_ELRAType_None
+      const set = (a: JoltNS.SoftBodySharedSettingsVertexAttributes, stretch: number, stiffness: number) => {
+        a.mCompliance = 1e-6 + stretch ** 2 * 4e-3; a.mShearCompliance = a.mCompliance * 4 + 2e-5
+        a.mBendCompliance = 10 ** (0.5 - 4 * stiffness)
+        a.mLRAType = Jolt.SoftBodySharedSettings_ELRAType_None
+      }
       // Distance bend, not dihedral: dihedral blew up within three seconds of walking on every garment tried.
-      s.CreateConstraints(a, 1, Jolt.SoftBodySharedSettings_EBendType_Distance)
+      if (at) { // a cloth for each point: Jolt gives each thread the mean of its two ends
+        const list = new Jolt.ArraySoftBodySharedSettingsVertexAttributes(); list.resize(N)
+        for (let i = 0; i < N; i++) set(list.at(i), at.stretch[i], at.stiffness[i])
+        s.CreateConstraints(list.data(), N, Jolt.SoftBodySharedSettings_EBendType_Distance); Jolt.destroy(list)
+      } else { const a = new Jolt.SoftBodySharedSettingsVertexAttributes(); set(a, fabric.stretch, fabric.stiffness); s.CreateConstraints(a, 1, Jolt.SoftBodySharedSettings_EBendType_Distance) }
       if (g.pattern) for (let i = 0; i < s.mEdgeConstraints.size(); i++) { const e = s.mEdgeConstraints.at(i), l = g.pattern.rest(e.get_mVertex(0), e.get_mVertex(1)); if (l) e.mRestLength = l }
 
       // held vertices follow the skin; everything else is free cloth
@@ -92,12 +97,12 @@ export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, subste
       s.Optimize()
       rvec.Set(0, 0, 0); quat.Set(0, 0, 0, 1)
       const cs = new Jolt.SoftBodyCreationSettings(s, rvec, quat, g.sleeves ? SLEEVED : CLOTH)
-      cs.mNumIterations = g.pattern ? 7 : 6; cs.mLinearDamping = damp(fabric.life); cs.mFriction = 0.3; cs.mVertexRadius = 0.006
+      cs.mNumIterations = g.pattern ? 7 : 6; cs.mLinearDamping = damp(life); cs.mFriction = 0.3; cs.mVertexRadius = 0.006
       cs.mUpdatePosition = false; cs.mAllowSleeping = false; cs.mMaxLinearVelocity = 12; cs.mFacesDoubleSided = true
       const body = bodies.CreateSoftBody(cs); bodies.AddBody(body.GetID(), Jolt.EActivation_Activate)
       const mp = Jolt.castObject(body.GetMotionProperties(), Jolt.SoftBodyMotionProperties), vs = mp.GetVertices()
       const base = Jolt.getPointer(vs.at(0).mPosition), stride = N > 1 ? Jolt.getPointer(vs.at(1).mPosition) - base : 0
-      garments.set(next, { body, mp, out: g.positions.slice(), base, stride, life: fabric.life })
+      garments.set(next, { body, mp, out: g.positions.slice(), base, stride, life })
       Jolt.destroy(cs)
       return next++
     },

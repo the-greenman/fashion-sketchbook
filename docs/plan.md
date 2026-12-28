@@ -34,7 +34,7 @@ Left of it:
 | What | Guide | Waits for |
 |---|---|---|
 | Layers that sit right: an inner garment is held close where an outer one covers it | I26 | Test A is back: build it for a tucked top first, acting only where cloth comes through; a full skirt under a top needs the owner's eye |
-| A piece's own cloth in the fall | I12, I19 | nothing: Test B says yes |
+| ~~A piece's own cloth in the fall~~ | I12, I19 | built 2026-12-28: a piece of another cloth falls as that cloth (weight, stretch and stiffness; how lively is still one number for the garment) |
 | Cuts of your own: a line across the pattern parts its pieces. Scissors on the mat use the same line. | I12, I23, P1 | nothing: Test C says yes, from the front |
 | Paint on cloth | I21, I23 | nothing: Test D says yes, with two changes |
 | Pins put in and taken out, and moved with the keys | P21 | nothing |
