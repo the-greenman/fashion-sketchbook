@@ -58,11 +58,11 @@ const openEdge = (s: SavedEdge): Edge => tautEdge({ right: s.right, left: s.left
 /** Write a book down. `inkId` says under which id a sheet's pixels are kept. */
 export async function saved<I>(b: Book<I>, inkId: (ink: I) => Promise<string>): Promise<SavedBook> {
   const cut = (g: Garment<I>, c?: Cut): SavedCut | undefined => c && { kind: c.kind, edge: packEdge(c.edge), from: c.from, fresh: g.tries.some((t) => t.id === c.from && t.edge === c.of), sleeves: c.sleeves, ...(c.sleeve && { sleeve: c.sleeve }), ...(c.makings && { makings: c.makings }), ...(c.seams?.length && { seams: c.seams }), ...(c.edging && { edging: c.edging }), ...(c.moves?.length && { moves: c.moves }), ...signature(c) }
-  const attempt = async (t: Try<I>): Promise<SavedTry> => ({ ...t, edge: packEdge(t.edge), ink: { front: await inkId(t.ink.front), back: await inkId(t.ink.back) } }), painted = async (p?: Record<string, I>) => p && Object.fromEntries(await Promise.all(Object.entries(p).map(async ([k, i]) => [k, await inkId(i)] as const))), garment = async ({ paint, ...g }: Garment<I>): Promise<SavedGarment> => ({ ...g, cut: cut(g as Garment<I>, g.cut), was: cut(g as Garment<I>, g.was), tries: await Promise.all(g.tries.map(attempt)), ...(paint && Object.keys(paint).length && { paint: await painted(paint) }) }), notes = kept(b)
+  const attempt = async (t: Try<I>): Promise<SavedTry> => { const [front, back] = await Promise.all([inkId(t.ink.front), inkId(t.ink.back)]); return { ...t, edge: packEdge(t.edge), ink: { front, back } } }, painted = async (p?: Record<string, I>) => p && Object.fromEntries(await Promise.all(Object.entries(p).map(async ([k, i]) => [k, await inkId(i)] as const))), garment = async ({ paint, ...g }: Garment<I>): Promise<SavedGarment> => ({ ...g, cut: cut(g as Garment<I>, g.cut), was: cut(g as Garment<I>, g.was), tries: await Promise.all(g.tries.map(attempt)), ...(paint && Object.keys(paint).length && { paint: await painted(paint) }) }), notes = kept(b)
   const basket = await Promise.all((b.basket ?? []).map(async (t) => (t.what === 'garment' ? { ...t, garment: await garment(t.garment) } : t.what === 'try' ? { ...t, try: await attempt(t.try) } : t)))
   return {
     version: VERSION,
-    sheets: await Promise.all(b.sheets.map(async (s) => ({ ...s, ink: await inkId(s.ink), lines: await inkId(s.lines) }))),
+    sheets: await Promise.all(b.sheets.map(async (s) => { const [ink, lines] = await Promise.all([inkId(s.ink), inkId(s.lines)]); return { ...s, ink, lines } })),
     outfits: b.outfits,
     garments: await Promise.all(b.garments.map(garment)),
     ...(basket.length && { basket }),

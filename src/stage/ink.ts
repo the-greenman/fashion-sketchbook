@@ -154,5 +154,9 @@ export const halfSize = (from: CanvasImageSource) => sheet(from, INK_W / 2, INK_
 export const fromHalf = ([x, y]: Pt): Pt => fromInk([x * 2, y * 2])
 
 /** A sheet's pixels as a file to keep, and back. */
-export const inkBlob = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The drawing could not be kept.'))), 'image/png'))
+/** A drawing as a file. `toBlob` waits until the page has nothing to do, a second for each drawing while a figure moves; a canvas off the screen does not wait. */
+export async function inkBlob(c: HTMLCanvasElement): Promise<Blob> {
+  if (typeof OffscreenCanvas === 'function' && 'convertToBlob' in OffscreenCanvas.prototype) try { const o = new OffscreenCanvas(c.width, c.height); o.getContext('2d')!.drawImage(c, 0, 0); return await o.convertToBlob({ type: 'image/png' }) } catch { /* the way below always works */ }
+  return new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The drawing could not be kept.'))), 'image/png'))
+}
 export async function inkFrom(b: Blob): Promise<HTMLCanvasElement> { const i = await createImageBitmap(b), c = sheet(i, i.width, i.height); i.close(); return c }

@@ -98,6 +98,7 @@ export class Table {
     if (book?.sheets.length) this.book = book; else { const s = (books?.list.length ?? 0) > 1 ? { ink: sheet(), lines: sheet() } : sampleSheet(); /* only the very first notebook shows how it is done */ this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
     this.session = new Session<C>(this.book, this.room.world, (b, was) => this.shown(b, was), 24 /* a pen stroke keeps a whole page of pixels: more steps than this runs a tablet out of room for drawings, and then nothing can be saved */); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
     requestAnimationFrame(this.frame)
+    for (const e of ['visibilitychange', 'pagehide']) addEventListener(e, () => { if (this.unsaved && (e === 'pagehide' || document.hidden)) void this.saveNow() }, true) // a tablet puts a page away without closing it, and may never come back to it
   }
   get sheets() { return this.book.sheets }
   get garments() { return this.book.garments }
@@ -230,7 +231,8 @@ export class Table {
   private ask(c: Command, undo: boolean | '' = true) { try { return this.run(c, 'you', undo !== '') } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
   private put(b: Book, by: Who = 'you', what: Command | string = 'by hand', at?: string) { this.session.put(b, by, what, at) }
   /** the session has a new book: show it, and write it down a moment later */
-  private shown(b: Book, was = this.book) { this.book = b; this.drawn++; this.stay(was); if (this.place === 'pattern' && !this.moving && this.now?.placed !== was.garments.find((g) => g.id === this.garment)?.placed) this.fit() /* a picture on a sleeve is out past the drawn edge */; if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
+  private shown(b: Book, was = this.book) { this.book = b; this.drawn++; this.stay(was); if (this.place === 'pattern' && !this.moving && this.now?.placed !== was.garments.find((g) => g.id === this.garment)?.placed) this.fit() /* a picture on a sleeve is out past the drawn edge */; if (!this.store) return; clearTimeout(this.timer); this.unsaved = true; this.timer = window.setTimeout(() => void this.saveNow(), 400) }
+  private unsaved = false
   /** If the sheet in front of you has gone into the basket, whoever threw it, you are at the nearest sheet above it that is still there. The way you came loses the sheets that are gone. */
   private stay(was: Book) { if (there(this.book, this.at) || !this.book.outfits.length) return; let to = up(was, this.at); while (to && !there(this.book, to)) to = up(was, to); this.trail = this.trail.filter((s) => there(this.book, s)); this.restore(to ?? { place: 'book' }) }
   /** What throwing away the sheet in front of you throws: the sketch, the try if the garment has another, else the garment, and at the figure the outfit. Nothing at the notebook, on tracing paper only laid down, or for the notebook's only outfit. */
@@ -263,7 +265,7 @@ export class Table {
   /** keep the whole pattern in sight */
   private fit() { const e = this.now?.cut?.edge; if (e && !inside(this.around(e, 0), this.view)) this.view = this.around(e) }
   private async write() {
-    const store = this.store!, inkId = async (c: C) => { let id = this.ids.get(c); if (!id) { id = B.newId(); await store.putInk(id, await inkBlob(c)); this.ids.set(c, id) } return id } /* named only once it is kept: a drawing that could not be kept is tried again at the next save */
+    const store = this.store!, going = new Map<C, Promise<string>>(), keep = async (c: C) => { const id = B.newId(); await store.putInk(id, await inkBlob(c)); this.ids.set(c, id); return id }, inkId = async (c: C) => { const id = this.ids.get(c); if (id) return id; let p = going.get(c); if (!p) going.set(c, (p = keep(c))); return p } /* named only once it is kept: a drawing that could not be kept is tried again at the next save */
     try { await store.save(await B.saved(this.book, inkId)) } catch (e) { this.say(`This could not be saved. It is here until you close the page. (${e instanceof Error ? e.message : e})`) }
   }
 
@@ -642,7 +644,7 @@ export class Table {
     this.busy = ''
   }
   /** Everything is on the disk when this is done, and not only soon. */
-  private async saveNow() { clearTimeout(this.timer); if (this.store) await (this.writing = this.writing.then(() => this.write())) }
+  private async saveNow() { clearTimeout(this.timer); this.unsaved = false; if (this.store) await (this.writing = this.writing.then(() => this.write())) }
   /** Open a notebook that comes as a file, beside this one. */
   async bring(file?: Blob) { if (!file || !this.books) return; this.busy = 'Reading the notebook'; try { await this.books.bring(file) } catch (e) { this.say(e instanceof Error ? e.message : 'This file could not be read.') } this.busy = '' }
   /** What is drawn on each cut piece of every garment and does not repeat, for whoever gets the notebook. A picture is called by what is in it, so the same one is the same file the next time. */
