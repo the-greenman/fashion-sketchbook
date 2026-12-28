@@ -6,6 +6,8 @@ It runs in a browser, on a tablet with a pen or on a computer. Nothing is sent a
 
 **State:** a prototype on code meant to last. The limits are in [docs/architecture.md](docs/architecture.md#known-limits), and what may come next is in [docs/plan.md](docs/plan.md).
 
+**Where it is going:** a demonstration of SRS, the Semantic Record System, with a notebook as a repository. None of that is in the app yet; the order of work is in the plan.
+
 ## Run it
 
 ```bash
@@ -42,6 +44,8 @@ Keys: P pen, C crayon, E eraser, M pins, R edge, T tracing paper, Ctrl/Cmd+Z und
 
 ## Credits
 
-Body from MakeHuman (CC0), as packaged in MPFB. Movement from Quaternius' Universal Animation Library (CC0). `npm run body` rebuilds `public/body.glb` from both. The bodice and sleeve pattern is FreeSewing's Bella (MIT). Physics: Jolt. 3D: three.js. Icons: Lucide. Type: Outfit (OFL).
+Body from MakeHuman (CC0), as packaged in MPFB. Movement from Quaternius' Universal Animation Library (CC0). `npm run body` rebuilds `public/body.glb` from both. The bodice and sleeve pattern is FreeSewing's Bella (MIT). Physics: Jolt. 3D: three.js. Icons: Lucide. Type: Outfit and Shantell Sans (OFL).
+
+What garments, shapes, cloths and poses there are is data, in [src/library](src/library). Every picture, texture and typeface is listed with its source in the style guide, under Assets.
 
 MIT licensed.

@@ -6,7 +6,19 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, at commit `0c03260`: 51 rules and parts are as the guide says, 34 partly, 5 not built, 2 wait for a test on the tablet. The five not built: only the page (I50), alike pin by pin (I51), two fingers undo (I4), tools on your other side (I7), a long list (P17).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 70 rules (its parts are not counted here): 32 are as the guide says, 28 partly, 6 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+
+## Where it is going
+
+The owner's direction, 2026-12-28. It replaces the order this plan had before.
+
+1. **The sketchbook becomes a demonstration of SRS**, with rich media and another way of working than text. It is this app, not a second one. A notebook is a repository, an outfit a container, and garments, sketches and patterns are records.
+2. **Designing is many drawings, not one.** Several angles, close-ups, many variations, on a board without an edge. Parts are then traced one by one, with the drawings moved about under the tracing paper.
+3. **The cut pattern is the centre of the work.** The library of parts is cut pieces, not shapes of pins.
+4. **Data and code are apart.** Garments are data, read by one library reader.
+5. **Architecture is written down and kept true** (B18), and every change to a screen goes through the guide first (B10), which lists its pictures too (S12).
+
+How each is meant to work is in [architecture](architecture.md#where-this-is-going). What a person sees of it is in the guide: I55 to I58.
 
 ## Where it stands
 
@@ -21,30 +33,70 @@ Built and on the screen:
 - **Cloth**: cloth, dye and print for a garment and for a piece; paint on the flat pieces; what goes over what.
 - **Out**: a picture and a 3D file; the notebook kept in the browser; an assistant through the relay, which can do every change that carries no drawing.
 
-Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 15. Kinds of garment are wholes in `core/kind.ts`: a new kind is one entry that names its makings, its shelves of shapes and whether it is cut.
+Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 15. What there is to make is data in `src/library`: a new kind of garment is one entry that names its blocks, its makings and its shelves of shapes.
 
 Checked only on a desktop browser with a mouse since the owner's last tablet test: the taut thread and its pins, the shapes drawer, sleeves, makings, slits, buttons and zips. The fix for "This could not be saved" on the iPad is not confirmed there.
 
 ## Next, in order
 
-The owner's standing rule: the guide first (B10), then the styleguide part, then the screen; interactions alike on every sheet and device (I53).
+Each stage leaves an app that works. Standing rule: the guide first (B10), then the style guide's part, then the screen; interactions alike on every sheet and device (I53).
 
-1. **Panel lines as real seams.** A panel line said on the slip lays a seam of one's own along its mark, so the pieces between take their own cloth. Uses what the scissors already do.
-2. **More than one piece for an edge**: waistbands, cuffs, collars, flounces. `tailor` takes one piece per sleeve today. This also unlocks the shirt cuff of the sleeve study.
-3. **Only the page, on every sheet (I50, I53)**: two fingers enlarge and move the sheet, Whole page brings the table back, a strip of the last colours stays by the tools, and on the mat the figure stays as a small inset.
-4. **Alike, pin by pin (I51)**: each pin has a twin and can be let go alone, and brought back.
-5. **A slit's own pin**: its height moved by a pin on the side of the thread (today it is fixed).
-6. **Sewn-on things with a shape**: a button that looks like one, zip teeth; and in the picture and 3D file sent out.
-7. **Paint on the figure itself (I49)**, with Test D's two changes.
-8. **Darts and pleats in the cloth**: an engine test first.
-9. **A sheet of its own for a sleeve**, arm held out; and the close-up on a cuff or collar. Tests first, on the trials page.
-10. Then the older road below: hands, keeping, the assistant's offers.
+### Stage 1. Data apart from code
+
+**Built** (2026-12-28). `src/library` and its one reader (B17); 224 results of the engine, the marks and the lists were the same before and after. The guide has the new rules and a list of its pictures.
+
+### Stage 2. The notebook is an SRS repository
+
+First, because every later stage adds something to keep, and it should be a type once and not a saved shape now and a type later.
+
+1. **The types**, as a package of our own: notebook, outfit, garment, drawing, tracing, pattern, and the relations between them. Written in the repository as data.
+2. **The adapter**: `adapters/store-srs`, which compares the book before and after a command and writes only what changed. Tested in Node against the same trials as `BookStore`.
+3. **Drawings as attached files**, named by their record.
+4. **In the browser**: the engine is fetched after the first screen is drawn, never before. Kept in the browser's own files. Until it has been seen to be as quick as today on the tablet (Test J), it runs beside the store there is.
+5. **Old notebooks** are read once and written across; the old copy is kept until the new one has been opened again.
+6. **Out and in**: a whole notebook as one `.srs` file, opened again here or by any SRS tool. This is stage *Keeping* of the older road.
+7. **Seen**: a quiet place to look at the records behind the sheet in front of you. A demonstration has to show what it demonstrates. Starts in the guide.
+
+Done when a notebook made today opens from SRS with nothing lost, `validate` finds no errors, and the walk-through passes at three sizes.
+
+### Stage 3. The board, and drawings under the tracing
+
+Tests H and I first, then the guide's I55 and I56 as far as they hold up.
+
+1. Drawings under a tracing that can be moved, turned and enlarged. This is the smaller half, works with the sketches there are, and is useful alone.
+2. An outfit's board in place of its row of sketches: many drawings, any size, with or without the figure.
+3. Only the page (I50) is built as part of this, since both are two fingers on a sheet.
+4. A sketch of today is a drawing on the board, lying on the figure.
+
+### Stage 4. The pattern is its pieces
+
+1. `Pattern`, `Piece`, `Edge` and `Seam` as plain values in the core, and `sew` fed from them.
+2. The four drafters write a `Pattern`. The same garments must come out as before: the comparison of stage 1 is run again.
+3. The blocks become entries of the library like any other, and the three exceptions in `tests/layers.test.ts` go.
+4. **More than one piece for an edge**: a cuff, a waistband, a collar, a flounce, each an entry in the library with the edge it asks for (I58).
+5. **Pieces changed by hand** on the mat, with the edge sewn to them shown to fit or not (I57). Test K first.
+6. Versions of a pattern, side by side.
+7. Panel lines as real seams, darts and pleats, a slit's own pin: what the older list had, now as changes to pieces.
+
+### Stage 5. The library is an SRS repository, and yours to add to
+
+1. The library written in SRS with the types of stages 2 and 4, and a build step that hands it to `readLibrary`. Tried 2026-12-28 for everything but pieces: it goes in and comes out the same.
+2. A part of your own put into the drawer (I58), and used in the next notebook.
+3. Pictures for the parts, listed under Assets (S12).
+
+### Stage 6. The assistant works on records
+
+It reads the notebook over SRS's own door, and changes it by the sketchbook's commands. Then the older plan for it: offers, a list of changes, undo.
+
+### Kept from the order before this one
+
+Not dropped, and to be fitted in where they touch a stage: alike pin by pin (I51); sewn-on things with a shape, and in the picture and 3D file; paint on the figure itself (I49), with Test D's two changes; a sheet of its own for a sleeve, which becomes a close-up on the board and a piece on the mat.
 
 Known rough edges, all small: a piece with a slit shows as two parts on the Pieces sheet; marks are thin on a small garment; a gathered seam ends 15 to 20% longer than asked; a puff is modest in soft cloth; the trials page (`trials.html`) was last built before kinds became wholes and may be behind; "See it worn" has no undo of its own; the basket cannot be emptied.
 
 ## Moving to another machine
 
-Everything needed is in the repository on `main` (also on the branch `ccr-f09cf976-7xvbi4`, the same commit). `npm install`, then `npm run dev`. Checks: `npx vitest run` (215 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument.
+Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`. Checks: `npx vitest run` (220 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
 
 What did **not** come along, because `lab/private` is git-ignored and lived only in the cloud session:
 
@@ -53,11 +105,11 @@ What did **not** come along, because `lab/private` is git-ignored and lived only
 - The built page folders that were uploaded as artifacts. They are rebuilt with `npx vite build`: the sketchbook is `dist/index.html` with the assets it names, the guide `dist/styleguide.html`, the trials `dist/trials.html`.
 - The relay key. It was never written into the repository and must not be: it is typed into the assistant's drawer.
 
-Standing rules for whoever works on it next are in [architecture](architecture.md) (B1 to B16) and the guide. In short: core is plain and tested; one door for changes (commands through `Session.run`); every UI part is in the styleguide before it is on a screen; saved work has one shape and a version; say of each thing whether it is to build, a test, or a note.
+Standing rules for whoever works on it next are in [architecture](architecture.md) (B1 to B18) and the guide. In short: core is plain and tested; one door for changes (commands through `Session.run`); every UI part is in the styleguide before it is on a screen; saved work has one shape and a version; say of each thing whether it is to build, a test, or a note.
 
-## To build: the road to a full build
+## The older road
 
-In this order. Each stage starts in the guide (B10), and ends with the walk-through passing at three sizes. A stage marked **waits** needs a test or an answer first.
+What was still open before the direction above. The stages above come first; what is here is taken up where it touches them. Each part starts in the guide (B10), and ends with the walk-through passing at three sizes. A stage marked **waits** needs a test or an answer first.
 
 ### 1. The notebook's shape, and the way about
 
@@ -106,6 +158,10 @@ Offers (changes shown in chalk and not done, taken or left as one step); the lis
 | D | Can paint put on the dressed figure stay on the cloth and show on the flat pieces? | One picture a garment in the layout of its pieces, tried in Node and on the real stage in a browser (`lab/private/exp-paint`) | **Yes, with two changes** (2026-12-28). Every triangle has one place on the sheet, to scale, in dresses, tops, skirts, sleeves and trousers. Paint stays on through hanging and walking. Change 1: a touch near a seam must also leave a dab on the piece sewn to it, or a stroke along a seam loses up to 8 mm on the far side. Change 2: the pen paints through a hanging arm, so something must stop it at the body. A picture at a millimetre a dot is 11 to 18 MB a garment in memory, about 115 kB saved. Not tried: a real tablet, the eraser, saving, the 3D file, paint after a pattern is cut again (pieces move on the sheet, so where each lay must be kept) |
 | E | Does an assistant get in with the code from the drawer? | A script that knows only the address, and does what an MCP client does: finds the sign-in, registers, gives the code, takes a token, calls | **Yes** (2026-12-28). A wrong code is turned away. Found on the way: the relay gives one code until its ten minutes end, so the drawer's "A new code" button was taken out; and the relay's sign-in page speaks of "your editor" and "the Agents panel", which are srs-web's words. Not tried with Claude Code itself |
 | F | Can a finger hold while the pen draws, on the real tablet? | The practice sheet in the guide | Made, waiting for the owner |
+| H | Are the board's strokes kept as lines or as pixels? | A board with 200 drawings on the tablet, both ways: moving about, pulling closer, the crayon, the eraser, picking a garment out of a drawing | To do. Lines stay sharp when pulled closer and are small to keep; the crayon, the eraser and picking a garment all work on pixels today |
+| I | Does moving a drawing under the tracing feel natural, beside moving the sheet itself with the same two fingers? | The trials page | To do |
+| J | Is SRS quick enough in the browser on the tablet? | The adapter behind the real app, with a notebook of 20 outfits, 60 garments and 280 drawings | **In Node, yes** (2026-12-28): a moved pin is kept in 1 ms, a drawing of 100 kB in 1 ms, the notebook opens in 4 ms and is written to one file in half a second. The engine is 10.8 MB, about 2.4 MB sent. Not tried in a browser |
+| K | Can a piece's edge be moved by hand and the garment still be sewn well? | In Node first: edges of a bodice and a sleeve moved by 5 to 30 mm | To do |
 | G | Is a full outfit (three garments, sleeves) fast enough on the tablet? | The sketchbook on an iPad | Waiting for the owner |
 
 Done, and their answers:
@@ -127,6 +183,9 @@ Work does not wait on these: each has the choice that will be built unless told 
 2. A sheet keeps its own pose and photo when sketches belong to outfits.
 3. A relay key for each person, until the sketchbook has an address of its own that the relay can know.
 4. The nose line on the blue figure stays out.
+5. **A neckline or a hem is a line, not a part.** It shapes the edge of pieces that are there; sleeves, collars, cuffs, waistbands and pockets are parts with pieces.
+6. **An assistant reads records directly and changes them only by commands**, so nothing gets in that the sketchbook would refuse.
+7. **SRS comes before the board and the pieces.** The other order would show the new way of designing sooner, and keep each new thing twice.
 
 ## Notes
 
@@ -139,7 +198,7 @@ Work does not wait on these: each has the choice that will be built unless told 
 ### The assistant: what else
 
 - The relay allows 30 seconds for an answer and 700 KB for one, and one open tab for a door. Pictures are small (200 by 300 for a sheet).
-- **Kept in SRS instead?** Not now (owner, 2026-12-28: "The notebook does not need to be SRS"). What fits later is a way out and in: outfits as containers, garments as records, "cut from" and "worn in" as relations, through `BookStore` or an export.
+- **Kept in SRS**: yes. This turns round an earlier answer of the same day ("The notebook does not need to be SRS"). See stage 2.
 - A script or a second engine can drive a notebook with no browser: a `Session` and `deskOf(session)`.
 
 ### The pattern engine: what else
@@ -184,7 +243,7 @@ Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 1. **Only the page (I50).** Pulling the page larger with two fingers slides the table away; a strip of the colours last used stays by the tools; Whole page brings the table back. The corner is not used: it already turns a sheet over. **Test**, liked; to build on every sheet alike (I53).
 2. **A cleaner thread (I34).** **Built** after the trial: the thread is one smooth curve held by its pins, a tap on the thread puts a pin in, and a pin's slip makes it a corner or takes it out. Still to build: a ring on pins that lie under one finger, and moving pins with the keys.
 3. **Makings (I52).** **Built** as far as the table in *Standard elements, by kind and by side* says: kept on the garment, offered by kind and side, marked on the sheet, and cut for an open front, a slit and a vent.
-4. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`core/detail.ts`), put on by the command `put_shape`. A kind of garment is one whole in `core/kind.ts`: its names, whether it can be cut, its makings and its shelves of shapes. Sleeves have a shelf too (nine, chosen on the pattern). **To build**: shelves for cuffs, collars and waists, which wait for more than one piece on an edge.
+4. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`src/library`), put on by the command `put_shape`. A kind of garment is one whole in `src/library/kinds.json`: its names, whether it can be cut, its makings and its shelves of shapes. Sleeves have a shelf too (nine, chosen on the pattern). **To build**: shelves for cuffs, collars and waists, which wait for more than one piece on an edge.
 5. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
 
 #### Sleeves in detail: the plan
@@ -214,7 +273,7 @@ What the pen is for on a tracing: the tracing is the garment drawn again on the 
 
 ### Standard elements, by kind and by side
 
-Each kind of garment has standard elements, and each element belongs to a side. They are the makings of rule I52, kept in `core/kind.ts`: one list, and each kind names its own. A new kind (a cloak, a jacket) is one more entry that names its elements, its shelves of shapes, and whether it is cut.
+Each kind of garment has standard elements, and each element belongs to a side. They are the makings of rule I52, kept in `src/library/makings.json`: one list, and each kind names its own. A new kind (a cloak, a jacket) is one more entry that names its elements, its shelves of shapes, and whether it is cut.
 
 Three steps for each element: **said** (kept on the garment, offered on the slip of its side), **marked** (a quiet mark on the sheet), **cut** (the cloth is cut for it, and the figure shows it). Between marked and cut there is **sewn on** (built 2026-12-28): every element that is marked and not cut shows on the figure as buttons and lines of stitching that move with the cloth (`trimsOf` in `core/making.ts`, drawn by the stage). So "no" in the Cut column below means sewn on, except *At the neck*, which is only said.
 
@@ -276,7 +335,7 @@ In the sketchbook (I28): a blank sheet of paper takes a pose from the poses draw
 
 ### The order of garments
 
-The outfit holds the order, from the skin out, and the usual place comes from the kind of garment (`src/core/kind.ts`). Putting a garment on takes off what it stands in for: a dress takes off a top and a skirt. That is right for a first guess and wrong for a shirt under a pinafore, so the outfit level needs both: the guess, and a list to change it in. Whether a top goes over a dress or under it depends on the top, so the guess matters less than being able to change it. To settle there: a jacket is a coat or a top today, and as a top it takes the other top off, which is wrong.
+The outfit holds the order, from the skin out, and the usual place comes from the kind of garment (`src/library/kinds.json`). Putting a garment on takes off what it stands in for: a dress takes off a top and a skirt. That is right for a first guess and wrong for a shirt under a pinafore, so the outfit level needs both: the guess, and a list to change it in. Whether a top goes over a dress or under it depends on the top, so the guess matters less than being able to change it. To settle there: a jacket is a coat or a top today, and as a top it takes the other top off, which is wrong.
 
 ### Garments snap into place
 

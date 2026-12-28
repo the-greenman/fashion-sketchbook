@@ -1,8 +1,9 @@
 <script lang="ts">
   import { CLOTHS, PLAIN } from '../core/cloth.ts'
   import { cutting } from '../stage/ink.ts'
+  import Scissors from '@lucide/svelte/icons/scissors'
   import Button from '../ui/Button.svelte'
-  import { PLACES, FLOW, HANDS, PARTS, SOURCES, STATES, STYLE, WAYS, WHO, type State } from './guide.ts'
+  import { ASSETS, PLACES, FLOW, HANDS, PARTS, SOURCES, STATES, STYLE, WAYS, WHO, type State } from './guide.ts'
   import Parts from './Parts.svelte'
   import Practice from './Practice.svelte'
   import { Review } from './review.svelte.ts'
@@ -28,7 +29,7 @@
     <table class="places"><caption>Four places on two tables</caption><tbody>{#each PLACES as p (p.id)}<tr><th scope="row">{p.name}</th><td>{p.is}</td></tr>{/each}</tbody></table>
   </header>
 
-  <nav class="sheet" aria-label="In this guide"><a href="#look">Look</a><a href="#parts">Parts</a><a href="#hands">Pen and fingers</a><a href="#way">Finding your way</a><a href="#flow">From a sketch to a garment</a><a href="#from">Research</a></nav>
+  <nav class="sheet" aria-label="In this guide"><a href="#look">Look</a><a href="#parts">Parts</a><a href="#hands">Pen and fingers</a><a href="#way">Finding your way</a><a href="#flow">From a sketch to a garment</a><a href="#assets">Assets</a><a href="#from">Research</a></nav>
 
   <section class="sheet" id="look">
     <h2>Look</h2>
@@ -72,6 +73,14 @@
     <RuleList rules={FLOW.filter((r) => !NAV.includes(r.id))} {review} />
   </section>
 
+  <section class="sheet" id="assets">
+    <h2>Assets</h2>
+    <p>Everything the sketchbook shows that is not code. A new picture, texture or typeface is entered here before it is used. What garments, shapes and cloths there are is another list: the library.</p>
+    <ul class="assets">{#each ASSETS as a (a.id)}<li>
+      <div class={['show', a.id === 'A15' && 'hand']} data-top={a.token === '--fibre' ? 'wood' : undefined}>{#if a.file?.endsWith('.webp')}<img src={import.meta.env.BASE_URL + a.file} alt="" />{:else if a.token === '--pinked'}<span class="pinked"></span>{:else if a.token}<span style:background={a.token === '--top' ? 'var(--top)' : `var(${a.token}), var(${a.token === '--pin-head' ? '--pin' : a.token === '--fibre' ? '--mat' : '--card'})`} class={{ pinhead: a.token === '--pin-head' }}></span>{:else if a.pkg?.startsWith('@font')}Aa{:else if a.pkg}<Scissors size={34} aria-hidden="true" />{:else}3D{/if}</div>
+      <div><h3><b>{a.id}</b> {a.name}</h3><p>{a.is}. {a.used}.</p><p class="small">{a.from}. {a.licence}.</p></div></li>{/each}</ul>
+  </section>
+
   <section class="sheet" id="from">
     <h2>Research</h2>
     <p>What other people learned about simple pen interfaces, and what we took from it.</p>
@@ -97,6 +106,8 @@
   nav.sheet { position: sticky; top: 0; z-index: 3; display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto } nav a { flex: none; min-height: 44px; display: grid; place-items: center; padding: 0 14px; border-radius: var(--corner); color: inherit; text-decoration: none } nav a:hover { background: var(--hover) }
   .tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.3 } .tokens span { display: block; height: 62px; margin-bottom: 6px; border-radius: var(--corner); border: 1px solid var(--line) }
   .type { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 32px; grid-auto-flow: dense } .type p { margin: 0 } .hand { font: 500 30px/1.3 var(--hand) } .print { font-size: 30px; line-height: 1.3 } @media (min-width: 620px) { .type { grid-template: auto auto / 1fr 1fr; grid-auto-flow: column } }
+  .assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px 28px; margin: 20px 0 0; padding: 0; list-style: none } .assets li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start } .assets h3 { margin: 0; font-size: 17px } .assets b { color: var(--soft); font-weight: 500 } .assets p { margin: 2px 0 0; font-size: 15px; line-height: 1.4 }
+  .show { display: grid; place-items: center; width: 84px; height: 96px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--corner); font: 500 34px/1 var(--print) } .show.hand { font-family: var(--hand) } .show img { width: 84px; height: 96px; object-fit: contain; background: var(--paper) } .show .pinked { width: 60px; height: 64px; background: var(--weave), var(--cloth); mask: var(--pinked) } .show span { width: 100%; height: 100% } .show .pinhead { width: 40px; height: 40px; border-radius: 50% }
   .scroll { overflow-x: auto } table { width: 100%; min-width: 640px; border-collapse: collapse; line-height: 1.35 } th, td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top } th { font-weight: 600 }
   article { padding: 14px 0; border-bottom: 1.5px dashed var(--line); scroll-margin-top: 80px } article h3 { margin: 0; font-size: 18px } article a { color: inherit } article p { margin: 4px 0 0; font-size: 16px }
   footer { position: sticky; bottom: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; border-radius: var(--round); background: var(--weave), var(--cloth); color: var(--cloth-ink); box-shadow: var(--lift) } footer > span { margin-right: auto; font-weight: 600 }

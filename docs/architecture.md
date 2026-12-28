@@ -2,6 +2,8 @@
 
 How the sketchbook is made, and the rules for building on it. What it does is in the [README](../README.md), how it should look and behave is the guide (`/styleguide.html`), and what comes next is the [plan](plan.md).
 
+This page says how things **are**. Where something is agreed and not built it is under *Where this is going*, and nowhere else. A change to a layer, a seam, a rule or the shape of saved work changes this page in the same commit (B18).
+
 ## The one idea
 
 The figure on the page *is* the 3D body, seen square on. Everything drawn is stored in the body's own coordinates (metres). So no step converts a drawing to 3D: a garment's edge is already where it is worn, and turning the figure is a camera move.
@@ -21,7 +23,8 @@ Nothing flows backwards: making never changes a sketch, and a pattern never chan
 
 | Layer | Holds | May import |
 |---|---|---|
-| `src/core` | The notebook and every decision about clothes: edges, patterns, seams, photo reading. Runs in Node, no browser. | itself |
+| `src/library` | What there is: kinds of garment, makings, shapes, sleeves, cloths, prints, poses and the pattern blocks. Data only, no code. | nothing |
+| `src/core` | The notebook and every decision about clothes: edges, patterns, seams, photo reading. Runs in Node, no browser. | itself, library |
 | `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files, an assistant's messages (MCP), the relay that carries them (`relay-*.ts`, copied from srs-web) | core |
 | `src/stage` | Drawing: three.js scene, ink canvases | core |
 | `src/ui` | Components and tokens. No knowledge of clothes. | itself |
@@ -33,6 +36,9 @@ Nothing flows backwards: making never changes a sketch, and a pattern never chan
 core ◄── adapters ◄──┐         │
   ▲                  ├── app state ◄── app markup
   └───── stage ◄─────┘
+  │
+  ▼
+library (data)
 ```
 
 ## Three seams
@@ -81,6 +87,8 @@ Each rule says how it is kept. "Test" means the build fails when it is broken; "
 | B14 | **One door for changes.** A change that carries no pixels is a command (`core/command.ts`): plain data naming its garment, checked and done there, refused in words. The screen and an assistant both go through `Session.run`, so neither can do what the other cannot. A command that changes nothing gives the same book back. Three changes carry pixels and stay outside: a pen stroke, a photo laid as a sheet, and tracing a garment from a sketch. | tests: `command.test.ts`, `desk.test.ts`; `layers.test.ts` holds the list of what the table still does by hand (it only gets shorter), checks that every command has a control on the screen, and that no file asks for one kind of garment by name |
 | B15 | **The pattern engine is behind `Cutter`.** Outside the engine's own files, nothing takes anything from them but types and `house`. | test: `layers.test.ts` |
 | B16 | **What an assistant can do is decided in the core.** Commands, the reading, the session and the desk import no screen. The screen adds pictures, and no tool that changes anything. A change to the tools shows as a change to `docs/assistant-tools.json`. | tests: `layers.test.ts`, `desk.test.ts` |
+| B17 | **A garment is data.** What kinds, makings, shapes, sleeves, cloths, prints and poses there are is said in `src/library` and nowhere else. `core/library.ts` is its only reader: it checks every entry once and refuses a wrong one in words that name it. Code may ask what an entry says (`cutFrom(kind, 'bodice')`), never what it is called. | tests: `layers.test.ts`, `library.test.ts`, which adds a kind as data alone and cuts it |
+| B18 | **This page is kept true.** A change to a layer, a seam, a rule or saved work changes it in the same commit. What is planned stands only under *Where this is going*. | review |
 
 Before a push: `npm test`, `npm run check`, `npm run build`, and `npm run look` against a preview, which walks all four places at three screen sizes.
 
@@ -110,9 +118,21 @@ Book
 | `Cut` | a pattern. Its edge starts as its try's and is refined apart from it | pixels |
 | `Sheet` | ink | what the ink shows |
 
-**Kinds of garment are wholes.** `core/kind.ts` holds one entry for each kind: how it is spoken of, whether a pattern can be cut for it, what it hangs from, the makings that fit it and the libraries of shapes that fit it. Nothing else may decide by kind (a test guards it). A new kind is one more entry. `core/detail.ts` holds the libraries themselves: a shape is a few pins without a size, and `putShape` fits it to an edge.
+**The library** (`src/library`) says what there is to make and to make it of. The notebook names its entries by id and never copies them.
 
-**Saved work** is `SavedBook`, version 15. Version 15 added `garment.makings` (what is said about its standard elements, by id) and `cut.makings` (the same, as that pattern was cut for them). Version 14 added `cut.sleeve`: the id of a sleeve from the library, to which both sleeves are cut instead of as drawn. Version 13 made the thread taut: a half's `runs` follow from its pins alone (`taut` in `core/edge.ts`), a pin may hold a `corner`, and pins beyond the named ones have ids `p1`, `p2`… An older notebook's drawn threads get the pins that hold their shape when it is opened (`tautEdge`). Version 12 added `garment.paint`: for each painted piece, by its key, the id of pixels that fill that piece's box as it lies flat (`paintPieces`; the stage lays them over the cloth through one picture of the flat pieces). Before it came version 11. Version 11 added `cut.seams`: seams of one's own, each a line in body metres as seen from the side it was drawn on (`addSeam`, `takeSeam`; commands `cut_seam`, `take_out_seam`). The engine lays each line on the sewn garment (`core/lay.ts`) and sews the pieces again with the lines in them (`sew(panels, h, cuts)`); a line it cannot lay is left out and `pattern.unlaid` says why. The kinds that can be cut are one list, `CUT` in `core/kind.ts`: the screen's choice, the first guess and the cutter contract all read it, and `tests/layers.test.ts` fails if a screen file lists kinds by hand. Version 10 added `basket`: what was thrown away, each with what it takes to put it back (`throwAway`, `takeOut`, `held` in `core/book.ts`; commands `throw_away` and `take_out`). A notebook of version 9 opens with an empty basket. Versions 5 to 8 still open: 5 is without `sleeves`, 6 without `pose` and `fit`, 7 without `pieces`. Up to 8 there were no outfits: a sheet had a name and a garment said `worn` and `layer`, and such a notebook opens as one outfit a sketch, wearing what was worn in that order.
+| File | An entry is | Read through |
+|---|---|---|
+| `kinds.json` | a kind of garment, whole: how it is spoken of, the blocks its pattern is cut from, its place among those offered, what it hangs from, how far its back opens, its makings and its shelves of shapes. In the order they are worn, from the skin out | `core/kind.ts` |
+| `makings.json` | a standard element (an opening, a slit), the side it belongs to, and its choices, the plain one first | `core/kind.ts` |
+| `necklines.json`, `hems.json` | a shape: a few pins without a size, which `putShape` fits to an edge | `core/detail.ts` |
+| `sleeves.json` | a sleeve said instead of drawn: a length and its widths | `core/detail.ts` |
+| `cloths.json`, `prints.json` | how a cloth falls and looks; which motif a print repeats | `core/cloth.ts` |
+| `poses.json` | how the figure can stand | `core/pose.ts` |
+| `blocks/*.json` | the bodice with its sleeve, and the trousers, drafted from FreeSewing by `scripts/build-block.ts` and `build-trouser-block.ts` | the engine |
+
+A new kind that is cut from blocks there are is one more entry in `kinds.json`. These are still code, and a new one means writing some: how each block is cut and laid round the body (`BLOCKS`), how a making is marked and cut (`making.ts`, `tailor`), how a motif and a surface are drawn (`stage/ink.ts`), and the first guess at what a drawing is (`guessKind`).
+
+**Saved work** is `SavedBook`, version 15. Version 15 added `garment.makings` (what is said about its standard elements, by id) and `cut.makings` (the same, as that pattern was cut for them). Version 14 added `cut.sleeve`: the id of a sleeve from the library, to which both sleeves are cut instead of as drawn. Version 13 made the thread taut: a half's `runs` follow from its pins alone (`taut` in `core/edge.ts`), a pin may hold a `corner`, and pins beyond the named ones have ids `p1`, `p2`… An older notebook's drawn threads get the pins that hold their shape when it is opened (`tautEdge`). Version 12 added `garment.paint`: for each painted piece, by its key, the id of pixels that fill that piece's box as it lies flat (`paintPieces`; the stage lays them over the cloth through one picture of the flat pieces). Before it came version 11. Version 11 added `cut.seams`: seams of one's own, each a line in body metres as seen from the side it was drawn on (`addSeam`, `takeSeam`; commands `cut_seam`, `take_out_seam`). The engine lays each line on the sewn garment (`core/lay.ts`) and sews the pieces again with the lines in them (`sew(panels, h, cuts)`); a line it cannot lay is left out and `pattern.unlaid` says why. The kinds that can be cut are one list, `CUT` in `core/kind.ts`, made from the library: the screen's choice, the first guess and the cutter contract all read it, and `tests/layers.test.ts` fails if a screen file lists kinds by hand. Version 10 added `basket`: what was thrown away, each with what it takes to put it back (`throwAway`, `takeOut`, `held` in `core/book.ts`; commands `throw_away` and `take_out`). A notebook of version 9 opens with an empty basket. Versions 5 to 8 still open: 5 is without `sleeves`, 6 without `pose` and `fit`, 7 without `pieces`. Up to 8 there were no outfits: a sheet had a name and a garment said `worn` and `layer`, and such a notebook opens as one outfit a sketch, wearing what was worn in that order.
 
 ```
 { version: 9,
@@ -164,19 +184,72 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 |---|---|---|
 | Cloth | Jolt Physics (WebAssembly), one kinematic hull per bone | writing a solver |
 | Seams from a drawing | body distance and bone direction, after Turquin and others, 2007 | server-side pattern models |
-| Patterns | FreeSewing's Bella bodice, drafted once for our figure by `scripts/build-block.ts` into `src/core/block.json`, and six gores of our own | drafting a bodice ourselves, or shipping the library |
+| Patterns | FreeSewing's Bella bodice, drafted once for our figure by `scripts/build-block.ts` into `src/library/blocks/bodice.json`, and six gores of our own | drafting a bodice ourselves, or shipping the library |
 | Volume where there is no pattern | one Poisson solve: its square root turns any strip into a tube | templates per garment type |
 | Meshing | Delaunator + Constrainautor | own triangulator |
 | Pen | perfect-freehand on a canvas | a whiteboard SDK |
 
+## Where this is going
+
+Agreed on 2026-12-28 and **not built**. The order is in the [plan](plan.md). When a part is built it moves up this page and leaves this section.
+
+### The notebook is an SRS repository
+
+SRS (the Semantic Record System) keeps typed records, the relations between them and the files that belong to them, and refuses what does not fit its type. The sketchbook becomes a demonstration of it with drawings, geometry and cloth in place of text.
+
+```
+the screen, an assistant ─> Session ─> Command ─> Book (a value, as now)
+                                                    │ what changed, before and after
+                                                    ▼
+                              adapters/store-srs ─> SRS engine (WebAssembly) ─> files in the browser, or one .srs file
+```
+
+| Sketchbook | SRS |
+|---|---|
+| Notebook | a repository |
+| Outfit | a container, headed by an outfit record whose ordered `wears` names garments |
+| Garment | a record, listed in every outfit that wears it: one garment, many places |
+| Drawing, tracing, pattern, piece | records under their garment or outfit |
+| Pins, notches, seams | typed values inside a record. Never JSON in a text field, and no list of lists: a point is `{x, y}` |
+| A thread's runs | not kept: they follow from the pins |
+| Pixels and strokes | attached files. The record says which file is which, since an attachment has no role of its own |
+| Traced from, cut from, drafted from | relations |
+| Who made it | `createdBy`: you, or the assistant |
+
+- **The `Book` stays.** SRS sits behind it as storage, in an adapter. Core, engine and screen do not know of it. Undo stays in the session, since SRS has none.
+- **One door for changes stays (B14).** An assistant that wrote records directly would pass by the checks a command makes. So the SRS door is for reading, until a command can stand behind each write.
+- **Ids**: the engine gives its own and did not keep one it was handed, so the notebook takes SRS ids for new things.
+- **Deleting**: the engine let a garment be deleted that an outfit still wore, which leaves the notebook with an error. Only the basket may delete.
+
+### The library is an SRS repository too
+
+The same types serve the library that comes with the sketchbook and the parts a person makes, so a part can move from a notebook into the library and back. The library is written in SRS, and a build step hands it to `readLibrary` as the plain shelves it reads now. So core stays plain, tests need no engine, and nothing waits for the engine before the first stroke. Parts in a notebook come through the same reader.
+
+### The cut pattern is the centre
+
+Today a pattern is an edge, and pieces are worked out from it every time. That turns round: **a pattern is its pieces and how they are sewn**, and the edge is how a first one is drafted.
+
+```
+Pattern   pieces[], seams[], draftedFrom (a tracing), before (the version it came from)
+Piece     key, name, edges[], darts[], grain, cutOnFold, wrap        wrap: trunk, arm, leg or free: which way the engine lays it round the body
+Edge      name (armhole, side, neck, hem …), points with corners, notches
+Seam      two edges by name, and how they meet: matched, eased or gathered
+Part      pieces and seams, and the edge it asks for: a sleeve asks for an armhole, a collar for a neck
+```
+
+`sew` in `core/sew.ts` already joins pieces only by the names of their stitches, so it can stay. What `bodice`, `skirt`, `trouserPanels` and `sleevePanel` do becomes a draft: it writes a `Pattern`, and what sews it does not know who wrote it. Laying a flat piece round the body stays code, chosen by `wrap`.
+
+### Drawings leave the figure
+
+*The one idea* above holds from the tracing on, and no longer for sketches. A drawing lies on a board in the board's own measure, at any angle and any size. **Where it lies on the body is said by the tracing**: `under: [{ drawing, move, turn, scale }]`. A tracing may have several drawings under it. Tracing paper, edges, patterns and figure stay in the body's metres (B9).
+
 ## Known limits
 
-- The notebook is kept in the browser it was drawn in, and nowhere else. A sheet or a garment cannot be thrown away yet, and there is one notebook.
+- The notebook is kept in the browser it was drawn in, and nowhere else, and there is one notebook.
 - One figure, standing straight. Dresses, tops, skirts and trousers have a pattern, and only what has a pattern can be cut and worn. No coats, and no gathers, pleats or thickness anywhere.
-- Trousers need a gap drawn between the legs. They fit loosely, because the cloth has to clear legs the solver pads by 30%; wide legs in limp cloth bunch at the hem; hems are level and the hips are cut from the block (FreeSewing's Titan, `src/core/trouser-block.json`, drafted by `scripts/build-trouser-block.ts`), whatever was drawn. Nothing drawn for the back is read.
+- Trousers need a gap drawn between the legs. They fit loosely, because the cloth has to clear legs the solver pads by 30%; wide legs in limp cloth bunch at the hem; hems are level and the hips are cut from the block (FreeSewing's Titan, `src/library/blocks/trousers.json`, drafted by `scripts/build-trouser-block.ts`), whatever was drawn. Nothing drawn for the back is read.
 - Sleeves are read only round an arm that hangs with a gap to the body. They cannot be puffed, cuffed or off the shoulder, a loose cuff can sit astride the wrist while walking, and a long-sleeved dress takes about twice the time of a sleeveless one to work out.
 - Garments do not push each other. The outer one is drawn in front where the two are within five centimetres, so a wide skirt can still show through a top that hangs over it.
-- A garment belongs to the outfit it was traced from. There is no wardrobe across outfits.
 - A pin can be pulled past its neighbour, which tangles the thread. Undo puts it back.
 - On a phone the pins of a small top crowd, so a line is hard to begin between them.
 - The house cutter refuses little: a shape far too small for its kind is still cut, into something odd.
