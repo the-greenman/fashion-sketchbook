@@ -89,6 +89,7 @@ Each rule says how it is kept. "Test" means the build fails when it is broken; "
 | B16 | **What an assistant can do is decided in the core.** Commands, the reading, the session and the desk import no screen. The screen adds pictures, and no tool that changes anything. A change to the tools shows as a change to `docs/assistant-tools.json`. | tests: `layers.test.ts`, `desk.test.ts` |
 | B17 | **A garment is data.** What kinds, makings, shapes, sleeves, cloths, prints and poses there are is said in `src/library` and nowhere else. `core/library.ts` is its only reader: it checks every entry once and refuses a wrong one in words that name it. Code may ask what an entry says (`cutFrom(kind, 'bodice')`), never what it is called. | tests: `layers.test.ts`, `library.test.ts`, which adds a kind as data alone and cuts it |
 | B18 | **This page is kept true.** A change to a layer, a seam, a rule or saved work changes it in the same commit. What is planned stands only under *Where this is going*. | review |
+| B19 | **An iPad with a pen and a finger comes first.** Every part is made for it and tried on it; a desktop with a mouse must work as well. Nothing depends on hovering, on a keyboard or on a right click. What is heavy (sewing, reading a photo, opening the store) does not hold up the pen, and memory is counted, since Safari closes a page that takes too much. | the walk-through at the iPad's two sizes; a stage is finished when its test on the iPad is |
 
 Before a push: `npm test`, `npm run check`, `npm run build`, and `npm run look` against a preview, which walks all four places at three screen sizes.
 
@@ -264,6 +265,18 @@ Spot   sheet, side, and one of:
 - **An offer is commands not yet run** (B14). They are applied to a copy of the `Book`, which is what the figure tries on; taking the offer runs them through `Session` as one step. If the book has changed under it, the offer is worked out again or refused, never forced.
 - **Nothing is pushed.** An assistant sees focus and marks when it asks. So the question is put to it where you talk to it, and "this" is looked up.
 - **What an assistant makes is data** (B17). A sawtooth is an entry for an edge: one tooth, repeated along it. Water is an entry for a print: one repeat, made of lines and flat shapes from a closed list. Never code, and never a picture file from outside. Both are read by `readLibrary`, which refuses a wrong one in words the assistant can act on.
+
+### From paper
+
+```
+photo ─> the page, flat ─> its figures ─> each known by its printed lines ─> a drawing on the board, with its pose ─> under the tracing
+```
+
+- **The page first.** `core/photo.ts` looks for areas of colour in the whole picture. On eight of nine real photos the table became one area as large as the picture, and what touched it was lost with it. So the page's four edges come first, then the slant is taken out, and only then is anything looked for.
+- **The printed figure is the key.** A notebook repeats its figures. Each is an entry in the library: its lines, where its joints are, and its pose. Finding which one lies under a drawing, and where, gives the joints that are set by hand with dots today. The lines are pale blue, so they can be told from pencil and crayon, but the drawing covers part of them.
+- **What is lifted is the drawing, not the garment.** Which part is the dress is said by tracing (I56), so hair and shoes do no harm.
+- **Kept**: the photo as it was taken, and the drawing cut from it, each an attached file; `derived-from` joins them.
+- **In the browser only.** A photo of a notebook is not sent anywhere.
 
 ### Drawings leave the figure
 

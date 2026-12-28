@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 72 rules (its parts are not counted here): 32 are as the guide says, 29 partly, 7 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 74 rules (its parts are not counted here): 32 are as the guide says, 31 partly, 7 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -17,9 +17,11 @@ The owner's direction, 2026-12-28. It replaces the order this plan had before.
 3. **The cut pattern is the centre of the work.** The library of parts is cut pieces, not shapes of pins.
 4. **Data and code are apart.** Garments are data, read by one library reader.
 5. **You and an assistant can point at the same thing**, and help comes as an offer you take or leave.
-6. **Architecture is written down and kept true** (B18), and every change to a screen goes through the guide first (B10), which lists its pictures too (S12).
+6. **Paper is a way in.** Draw in a notebook, take a photo, go on here.
+7. **An iPad with a pen and a finger is what it is made for** (B19).
+8. **Architecture is written down and kept true** (B18), and every change to a screen goes through the guide first (B10), which lists its pictures too (S12).
 
-How each is meant to work is in [architecture](architecture.md#where-this-is-going). What a person sees of it is in the guide: I55 to I60.
+How each is meant to work is in [architecture](architecture.md#where-this-is-going). What a person sees of it is in the guide: I55 to I62.
 
 ## Where it stands
 
@@ -40,7 +42,7 @@ Checked only on a desktop browser with a mouse since the owner's last tablet tes
 
 ## Next, in order
 
-Each stage leaves an app that works. Standing rule: the guide first (B10), then the style guide's part, then the screen; interactions alike on every sheet and device (I53).
+Each stage leaves an app that works. Standing rule: the guide first (B10), then the style guide's part, then the screen; interactions alike on every sheet and device (I53). A stage is finished when it has been tried on the iPad with pen and finger (B19); until the owner has done so, it is written here as built and not tried.
 
 ### Stage 1. Data apart from code
 
@@ -82,7 +84,33 @@ Tests H and I first, then the guide's I55 and I56 as far as they hold up.
 3. Only the page (I50) is built as part of this, since both are two fingers on a sheet.
 4. A sketch of today is a drawing on the board, lying on the figure.
 
-### Stage 5. The pattern is its pieces
+### Stage 5. From paper
+
+The first idea of the sketchbook, never tried on real pages until 2026-12-28: work on paper, take a photo, go on here. The guide has it as I61 and I62. It comes after the board, because that is where a page of drawings belongs.
+
+**What nine photos of the owner's notebook showed** (Pixel 7, by hand, on a table; put through the app as it is):
+
+| | Today |
+|---|---|
+| Speed | a photo is open and read in about a third of a second on a desktop |
+| Garments found | most, with their colours. Missed: a full blue dress, most likely joined to the table through the fold of the book |
+| Taken for drawings | the table (8 of 9), fingers, the edge of the next page |
+| Hair, hats, hands | part of the garment when they touch it |
+| The figure | always straight, stood by hand; on the paper nearly every one has a hand on the hip, a turned body or a leg out |
+| Two figures to a page | one can be lifted at a time |
+| Edges | smeared sideways by several millimetres, where colour is let run past the outline |
+
+1. **Find the page** and lay it flat: its edges, the slant, the light. Everything off the page is gone. Repairs most of the table above by itself.
+2. **Each figure its own drawing** on the board, the whole page kept beside them.
+3. **The edges**: a drawing is shown as drawn; colour runs past the outline only on the cloth.
+4. **Knowing the printed figure** (Test M): the notebook's figures entered once, then found again under a drawing.
+5. **The same figures to draw on here** (I62): poses half turned and from behind, as pale lines.
+6. **Traced in its pose**: the trace on the straight figure, the drawing moved or bent under it. A figure half turned or from behind gives a garment only in part, and says so.
+7. **Taking the photo from here**: the iPad's camera opened from the drawer. Until then, a photo from the library works.
+
+The nine photos are private. They stay in `input/`, which git ignores, and a test that uses them is skipped where they are not. For the repository a page is needed that may be shown to anyone.
+
+### Stage 6. The pattern is its pieces
 
 1. `Pattern`, `Piece`, `Edge` and `Seam` as plain values in the core, and `sew` fed from them.
 2. The four drafters write a `Pattern`. The same garments must come out as before: the comparison of stage 1 is run again.
@@ -92,13 +120,13 @@ Tests H and I first, then the guide's I55 and I56 as far as they hold up.
 6. Versions of a pattern, side by side.
 7. Panel lines as real seams, darts and pleats, a slit's own pin: what the older list had, now as changes to pieces.
 
-### Stage 6. The library is an SRS repository, and yours to add to
+### Stage 7. The library is an SRS repository, and yours to add to
 
-1. The library written in SRS with the types of stages 2 and 5, and a build step that hands it to `readLibrary`. Tried 2026-12-28 for everything but pieces: it goes in and comes out the same.
+1. The library written in SRS with the types of stages 2 and 6, and a build step that hands it to `readLibrary`. Tried 2026-12-28 for everything but pieces: it goes in and comes out the same.
 2. A part of your own put into the drawer (I58), and used in the next notebook.
 3. Pictures for the parts, listed under Assets (S12).
 
-### Stage 7. The assistant works on records
+### Stage 8. The assistant works on records
 
 It reads the notebook over SRS's own door, and changes it by the sketchbook's commands. Pointing and offers are there since stage 3; what is left of the older plan is a list of changes on the screen, and undo for the assistant.
 
@@ -119,7 +147,7 @@ What did **not** come along, because `lab/private` is git-ignored and lived only
 - The built page folders that were uploaded as artifacts. They are rebuilt with `npx vite build`: the sketchbook is `dist/index.html` with the assets it names, the guide `dist/styleguide.html`, the trials `dist/trials.html`.
 - The relay key. It was never written into the repository and must not be: it is typed into the assistant's drawer.
 
-Standing rules for whoever works on it next are in [architecture](architecture.md) (B1 to B18) and the guide. In short: core is plain and tested; one door for changes (commands through `Session.run`); every UI part is in the styleguide before it is on a screen; saved work has one shape and a version; say of each thing whether it is to build, a test, or a note.
+Standing rules for whoever works on it next are in [architecture](architecture.md) (B1 to B19) and the guide. In short: core is plain and tested; one door for changes (commands through `Session.run`); every UI part is in the styleguide before it is on a screen; saved work has one shape and a version; say of each thing whether it is to build, a test, or a note.
 
 ## The older road
 
@@ -177,6 +205,8 @@ Offers (changes shown in chalk and not done, taken or left as one step); the lis
 | J | Is SRS quick enough in the browser on the tablet? | The adapter behind the real app, with a notebook of 20 outfits, 60 garments and 280 drawings | **In Node, yes** (2026-12-28): a moved pin is kept in 1 ms, a drawing of 100 kB in 1 ms, the notebook opens in 4 ms and is written to one file in half a second. The engine is 10.8 MB, about 2.4 MB sent. Not tried in a browser |
 | K | Can a piece's edge be moved by hand and the garment still be sewn well? | In Node first: edges of a bodice and a sleeve moved by 5 to 30 mm | To do |
 | L | Is a chalk in the roll the right way to point, or is choosing a thing enough? | The trials page: ten things to point out, with the chalk and by choosing | To do |
+| M | Can a printed figure be known again under a drawing? | The nine photos: ten or more figures whose joints are first set by hand, then found by the machine | To do |
+| N | Do two fingers, the pen and a resting hand get along on the iPad, for the board? | With Test I, on the same trials page | To do |
 | G | Is a full outfit (three garments, sleeves) fast enough on the tablet? | The sketchbook on an iPad | Waiting for the owner |
 
 Done, and their answers:
@@ -203,6 +233,7 @@ Work does not wait on these: each has the choice that will be built unless told 
 7. **SRS comes before the board and the pieces.** The other order would show the new way of designing sooner, and keep each new thing twice.
 8. **Chalk is not kept.** Marks go when the page closes. A remark worth keeping would be a note in the notebook, which SRS has, and is not planned yet.
 9. **An assistant sees what is in front of you whenever its door is open**, and the drawer says so. There is no separate switch.
+10. **A photo comes in as a drawing, and the garment is found by tracing it.** Today the garment is cut out of the photo at once.
 
 ## Notes
 

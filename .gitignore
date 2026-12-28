@@ -3,3 +3,6 @@ dist
 lab/private
 *.log
 out
+
+# notebook photos to try the import on: private, never committed
+/input/

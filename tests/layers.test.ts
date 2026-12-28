@@ -94,7 +94,7 @@ test('B17: nothing asks whether a garment is one kind by name', () => {
 
 test('B17: the library is data and nothing else, and has one reader', () => {
   const files = readdirSync('src/library', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => f.name); expect(files.length).toBeGreaterThan(8); expect(files.filter((f) => !f.endsWith('.json'))).toEqual([])
-  // the blocks are read by the part of the engine that cuts them, until pieces are entries like any other (docs/plan.md, stage 5)
+  // the blocks are read by the part of the engine that cuts them, until pieces are entries like any other (docs/plan.md, stage 6)
   const wrong = ['core', 'adapters', 'stage', 'ui', 'app'].flatMap((l) => read(l).flatMap(({ f, s }) => [...s.matchAll(/from\s+['"]([^'"]*library\/[^'"]+)['"]/g)].map((m) => `${f} reads ${m[1].replace(/.*library\//, '')}`))).filter((x) => !x.startsWith('library.ts reads '))
   expect(wrong.sort()).toEqual(['pattern.ts reads blocks/bodice.json', 'sleeve.ts reads blocks/bodice.json', 'trousers.ts reads blocks/trousers.json']) // this list may only get shorter
 })
