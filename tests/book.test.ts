@@ -67,12 +67,12 @@ test('what cannot be read is refused in plain words, and a notebook from before 
 })
 /** Every key a written book has, as paths. If this list changes, the shape of saved work changed: raise VERSION in book.ts and teach `opened` the shape before (rule B7). */
 test('B7: the shape of saved work is the one this version stands for', async () => {
-  const o = outfit(), c = B.cutPattern(o.book, o.top, o.first), b = B.edit(c, o.top, { cut: { ...c.garments.find((g) => g.id === o.top)!.cut!, sleeves: false } }), posed = B.dressPiece(B.edit(B.poseSheet(b, o.sheet, POSE), o.top, { fit: FIT }), o.top, 'sleeve', { cloth: 'satin', colour: '#ff0000', print: 'dot' }), down = await B.saved(posed, async (ink) => ink), keys = new Set<string>()
+  const o = outfit(), c = B.cutPattern(o.book, o.top, o.first), b = B.edit(c, o.top, { cut: { ...c.garments.find((g) => g.id === o.top)!.cut!, sleeves: false } }), posed = B.addSeam(B.dressPiece(B.edit(B.poseSheet(b, o.sheet, POSE), o.top, { fit: FIT }), o.top, 'sleeve', { cloth: 'satin', colour: '#ff0000', print: 'dot' }), o.top, 'front', [[-0.2, 1.4], [0.2, 1.4]]).book, down = await B.saved(posed, async (ink) => ink), keys = new Set<string>()
   const walk = (v: unknown, at: string) => { if (Array.isArray(v)) v.forEach((x) => walk(x, at + '[]')); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { keys.add(`${at}.${k}`); walk(x, `${at}.${k}`) } }
   walk(JSON.parse(JSON.stringify(down)), 'book'); const edge = (at: string) => ['', '.back', '.left', '.right', '.right.pins', '.right.pins[].id', '.right.pins[].p', '.right.runs'].map((k) => at + k)
-  expect(B.VERSION).toBe(10); expect([...keys].sort()).toEqual([
+  expect(B.VERSION).toBe(11); expect([...keys].sort()).toEqual([
     'book.version', 'book.outfits', ...['id', 'name', 'sheets', 'wears'].map((k) => 'book.outfits[].' + k), 'book.sheets', ...['id', 'ink', 'lines', 'pose', ...Object.keys(POSE).map((k) => 'pose.' + k)].map((k) => 'book.sheets[].' + k),
-    'book.garments', ...['id', 'name', 'kind', 'sheet', 'made', 'made.cloth', 'made.colour', 'made.print', 'made.sketch', 'pieces', 'pieces.sleeve', 'pieces.sleeve.cloth', 'pieces.sleeve.colour', 'pieces.sleeve.print', 'tries', 'tries[].id', 'tries[].n', 'tries[].ink', 'tries[].ink.front', 'tries[].ink.back', 'cut', 'cut.kind', 'cut.from', 'cut.fresh', 'cut.sleeves', 'fit', 'fit.arm_l', 'fit.arm_r', 'fit.legs'].map((k) => 'book.garments[].' + k),
+    'book.garments', ...['id', 'name', 'kind', 'sheet', 'made', 'made.cloth', 'made.colour', 'made.print', 'made.sketch', 'pieces', 'pieces.sleeve', 'pieces.sleeve.cloth', 'pieces.sleeve.colour', 'pieces.sleeve.print', 'tries', 'tries[].id', 'tries[].n', 'tries[].ink', 'tries[].ink.front', 'tries[].ink.back', 'cut', 'cut.kind', 'cut.from', 'cut.fresh', 'cut.sleeves', 'cut.seams', 'cut.seams[].id', 'cut.seams[].side', 'cut.seams[].line', 'fit', 'fit.arm_l', 'fit.arm_r', 'fit.legs'].map((k) => 'book.garments[].' + k),
     ...edge('book.garments[].tries[].edge'), ...edge('book.garments[].cut.edge'),
   ].sort())
 })
@@ -135,4 +135,11 @@ test('the basket is written down with the notebook, and its sketches are not giv
   expect([...B.inkIds(down)].sort()).toEqual([...pixels].sort()); expect(back.outfits.length).toBe(1); expect(back.basket!.map((t) => t.what)).toEqual(['sketch', 'garment', 'try'])
   expect(B.takeOut(B.takeOut(B.takeOut(back, extra.id), o.skirt), two.id)).toEqual((await B.opened(JSON.parse(JSON.stringify(await B.saved(extra.book, async (x) => x))), async (id) => id))!)
   const gone = (await B.opened({ ...down, basket: [{ id: 'x', name: 'n', at: 0, what: 'garment' }, 7, ...down.basket] }, async (id) => id))!; expect(gone.basket!.length).toBe(3) // what cannot be read is left out
+})
+
+test('I48: a seam of your own is kept with the pattern, through saving and cutting again, and taken out by its id', async () => {
+  const o = outfit(), cut = B.cutPattern(o.book, o.top, o.first), a = B.addSeam(cut, o.top, 'back', [[-0.2, 1.4], [0.2, 1.4]]), top = (b: B.Book<string>) => b.garments.find((g) => g.id === o.top)!
+  expect(top(a.book).cut!.seams).toEqual([{ id: a.id, side: 'back', line: [[-0.2, 1.4], [0.2, 1.4]] }]); expect(top(a.book).cut!.edge).toBe(top(cut).cut!.edge); expect(B.addSeam(o.book, o.top, 'front', []).book).toBe(o.book) // no pattern, no seam
+  const back = (await B.opened(JSON.parse(JSON.stringify(await B.saved(a.book, async (x) => x))), async (x) => x))!; expect(top(back).cut!.seams).toEqual(top(a.book).cut!.seams)
+  expect(top(B.cutPattern(a.book, o.top, o.first)).cut!.seams).toEqual(top(a.book).cut!.seams); expect(B.takeSeam(a.book, o.top, 'none')).toBe(a.book); expect('seams' in top(B.takeSeam(a.book, o.top, a.id)).cut!).toBe(false)
 })

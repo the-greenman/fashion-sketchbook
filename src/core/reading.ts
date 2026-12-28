@@ -29,7 +29,7 @@ export function garment(b: Book, id: string, w: World) {
     id: g.id, name: g.name, kind: g.kind, outfit: B.outfitOf(b, g.sheet)?.id ?? null, wornIn: B.wornIn(b, g.id).map((o) => o.id), made: what(g.made),
     tracings: g.tries.map((t, i) => ({ id: t.id, number: t.n, newest: i === g.tries.length - 1, pins: pins(t.edge) })),
     pattern: g.cut ? {
-      cutFrom: g.cut.from, tracingChangedSince: !g.tries.some((t) => B.fresh(g, t)), sleeves: g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no', patternBefore: !!g.was, pins: pins(g.cut.edge),
+      cutFrom: g.cut.from, tracingChangedSince: !g.tries.some((t) => B.fresh(g, t)), sleeves: g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no', patternBefore: !!g.was, pins: pins(g.cut.edge), seams: (g.cut.seams ?? []).map((s) => ({ id: s.id, side: s.side, from: s.line[0].map(mm), to: s.line.at(-1)!.map(mm), ...(w.lays(g, s) && { notSewn: w.lays(g, s) }) })),
       pieces: w.pieces(g).map((p) => ({ key: p.key, both: twins(p.key), name: p.name, ...(p.wide && { wide: mm(p.wide), tall: mm(p.tall!) }), made: what(madeOf(g.made, g.pieces, p.key)), own: g.pieces?.[p.key] ?? g.pieces?.[twins(p.key)] ?? null })),
     } : null,
   }

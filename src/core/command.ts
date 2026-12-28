@@ -11,7 +11,7 @@ import { HUNG } from './kind.ts'
 export interface Command { do: string; [key: string]: unknown }
 export type Who = 'you' | 'assistant'
 /** What a command cannot work out from the book: what a garment's pattern is cut into, and whether a pattern can be cut for it at all. */
-export interface World { pieces(g: Garment): { key: string; name: string; /** its size as cut, in metres */ wide?: number; tall?: number }[]; fits(g: Garment): boolean }
+export interface World { pieces(g: Garment): { key: string; name: string; /** its size as cut, in metres */ wide?: number; tall?: number }[]; fits(g: Garment): boolean; /** why a seam of one's own cannot be cut into a garment's pattern. Nothing if it can. */ lays(g: Garment, seam: B.Seam): string | undefined }
 /** A change that was not made, in words a person or an assistant can read. */
 export class Refused extends Error {}
 
@@ -69,6 +69,11 @@ export const COMMANDS: Record<string, Spec> = {
     run: (b, x) => { const next = B.throwAway(b, x.what, x.id); if (next === b) no(x.what === 'try' && b.garments.some((g) => g.tries.some((t) => t.id === x.id)) ? 'That is the garment’s only tracing. Throw the garment away instead.' : `There is no ${x.what === 'try' ? 'tracing' : x.what} ${x.id}. The outline lists them.`); return next } },
   take_out: { says: 'Take something out of the basket again: it is back where it was.', needs: { id: { is: 'text', says: 'the id of the thing, as the basket lists it' } },
     run: (b, x) => { if (!b.basket?.some((t) => t.id === x.id)) no(`The basket has no ${x.id}. The outline lists what is in it.`); const why = B.held(b, x.id); if (why) no(why); return B.takeOut(b, x.id) } },
+  cut_seam: { says: 'Cut a seam of your own into a garment’s pattern: a line from edge to edge of the cloth, as seen from one side. The pieces it crosses are cut in two along it, and each part can have a cloth of its own. The edge of the garment does not move.', needs: { garment: GARMENT, side: { is: 'text', says: 'the side the line is drawn on', one: ['front', 'back'] }, line: { is: 'text', says: 'the points of the line as "x,y x,y": metres from the middle of the body as seen from that side, and metres above the floor' } },
+    run: (b, x, w) => { const g = garment(b, x.garment); cutOf(g); const line = String(x.line).trim().split(/\s+/).map((p): [number, number] => { const [px, py] = p.split(',').map(Number); return [px, py] }); if (line.length < 2 || line.length > 400 || line.some((p) => !p.every(Number.isFinite) || Math.abs(p[0]) > 0.9 || p[1] < 0 || p[1] > 2)) no('A line is two or more points on the page, written "x,y x,y": x within 0.9 of the middle and y between 0 and 2.')
+      const made = B.addSeam(b, g.id, x.side ?? 'front', line), why = w.lays(g, made.book.garments.find((q) => q.id === g.id)!.cut!.seams!.at(-1)!); if (why) no(why); return made.book } },
+  take_out_seam: { says: 'Take a seam of your own out of a pattern again. The read of a garment lists its seams.', needs: { garment: GARMENT, seam: { is: 'text', says: 'the id of the seam' } },
+    run: (b, x) => { const next = B.takeSeam(b, garment(b, x.garment).id, x.seam); if (next === b) no(`That pattern has no seam ${x.seam}.`); return next } },
   rename: { says: 'Give a garment another name.', needs: { garment: GARMENT, name: { is: 'text', says: 'its new name' } },
     run: (b, x) => { const name = String(x.name).trim().slice(0, 40); if (!name) no('A name has at least one letter.'); return B.edit(b, garment(b, x.garment).id, { name }) } },
 }

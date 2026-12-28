@@ -10,22 +10,93 @@ export interface Panel { /** what it is called in saved work: the same however t
 export interface Sewn { pos: number[]; tri: number[]; /** flat place of each corner of each triangle */ flat: Pt[]; panel: number[]; panels: Panel[]; seams: [number, number][] }
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
-export function sew(panels: Panel[], h: number): Sewn {
-  const parent: number[] = [], P: V3[] = [], find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]))), ids = new Map<string, number>(), tri: number[] = [], flat: Pt[] = [], panel: number[] = [], seams: [number, number][] = []
+/** One piece of a seam line on one flat piece. It runs from rim to rim, and every point of it becomes a point of the cloth, so they lie a thread apart. `hand` is 1 if what is left of the line as it was drawn is left of it on the flat too. */
+export interface FlatCut { seam: string; panel: number; line: Pt[]; hand: 1 | -1 }
+/** A line that cannot be laid into the pieces. */
+export class CannotCut extends Error {}
+
+const cross = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+const lerpP = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+/** The rim of a flat piece as `sew` walks it: its runs end to end, points that fall together made one. */
+export function rimOf(pc: Panel): { pts: Pt[]; tags: string[][] } {
+  const pts: Pt[] = [], tags: string[][] = []; for (const r of pc.runs) r.pts.forEach((p, i) => { const last = pts.length - 1; if (last >= 0 && dist(pts[last], p) < 1e-6) { if (r.ids) tags[last].push(r.ids[i]); return } pts.push(p); tags.push(r.ids ? [r.ids[i]] : []) })
+  if (dist(pts[0], pts.at(-1)!) < 1e-6) { tags[0].push(...tags.pop()!); pts.pop() }
+  return { pts, tags }
+}
+/** The place on a closed line nearest to `q`: which stretch, how far along it, how far away. */
+export function nearestOn(rim: Pt[], q: Pt) {
+  let best = { i: 0, t: 0, d: Infinity, at: rim[0] }
+  for (let i = 0; i < rim.length; i++) { const a = rim[i], b = rim[(i + 1) % rim.length], ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * ex + (q[1] - a[1]) * ey) / (ex * ex + ey * ey || 1))), at: Pt = [a[0] + ex * t, a[1] + ey * t], d = dist(at, q); if (d < best.d) best = { i, t, d, at } }
+  return best
+}
+const stem = (id: string) => id.replace(/\d+$/, '')
+/** n+1 points evenly along an open line, its two ends kept as they are (the same arrays). */
+export function evenKeep(l: Pt[], n: number): Pt[] { const at = [0]; for (let i = 1; i < l.length; i++) at.push(at[i - 1] + dist(l[i - 1], l[i])); const L = at.at(-1)!; return Array.from({ length: n + 1 }, (_, k) => { if (!k) return l[0]; if (k === n) return l.at(-1)!; const d = (k / n) * L; let i = 0; while (i < l.length - 2 && at[i + 1] < d) i++; return lerpP(l[i], l[i + 1], (d - at[i]) / (at[i + 1] - at[i] || 1)) }) }
+
+/**
+ * Fill flat pieces with threads and sew them at the stitches they share.
+ * `cuts` are seam lines of one's own, laid into the pieces before they are filled: a piece a line crosses comes out as parts (`key/seam.a`, `key/seam.b`) that share their points along the line, so the cloth is still one.
+ */
+export function sew(panels: Panel[], h: number, cuts: FlatCut[] = [], { ON_RIM = 5e-4, SNAP = 2e-3, SAME = 3e-3 } = {}): Sewn {
+  const rims = panels.map(rimOf)
+  // --- every end of a line is a point of the rim: a stitch that is there already if one is near, or else a new one, with its twin on the piece it is sewn to
+  interface Mark { t: number; at: Pt; tags: string[]; fresh: boolean }
+  const marks = new Map<string, Mark[]>(), of = (p: number, i: number) => { const k = `${p}:${i}`; let l = marks.get(k); if (!l) marks.set(k, (l = [])); return l }
+  // which stretches of rim carry the same two stitches: they are sewn to each other
+  const sewnTo = new Map<string, { p: number; i: number; x: string; y: string }[]>()
+  rims.forEach((r, p) => r.pts.forEach((_, i) => { const j = (i + 1) % r.pts.length; for (const x of r.tags[i]) for (const y of r.tags[j]) if (x !== y && stem(x) === stem(y)) { const k = [x, y].sort().join('|'); sewnTo.set(k, [...(sewnTo.get(k) ?? []), { p, i, x, y }]) } }))
+  let fresh = 0
+  const pin = (p: number, q: Pt): Pt => {
+    const r = rims[p], n = r.pts.length, near = nearestOn(r.pts, q); if (near.d > ON_RIM) throw new CannotCut(`an end of the line is ${(near.d * 1000).toFixed(2)} mm off the rim of ${panels[p].key}`)
+    const i = near.i, j = (i + 1) % n, len = dist(r.pts[i], r.pts[j]), got = of(p, i).find((m) => Math.abs(m.t - near.t) * len < SAME); if (got) { return got.at }
+    // the two ends of this stretch may have been taken already by a line that came to the stretch next to it
+    const pair = [...sewnTo.entries()].filter(([, l]) => l.some((s) => s.p === p && s.i === i))
+    if (near.t * len < SNAP || (1 - near.t) * len < SNAP) { const start = near.t * len < SNAP, at = r.pts[start ? i : j]; of(p, i).push({ t: start ? 0 : 1, at, tags: [], fresh: false })
+      for (const [, l] of pair) for (const s of l) if (s.p !== p || s.i !== i) { const me = l.find((m) => m.p === p && m.i === i)!, same = (r.tags[i].includes(s.x)) === (rims[s.p].tags[s.i].includes(s.x)), k = (rims[s.p].pts.length), t2 = same ? (start ? 0 : 1) : start ? 1 : 0; void me; of(s.p, s.i).push({ t: t2, at: rims[s.p].pts[t2 ? (s.i + 1) % k : s.i], tags: [], fresh: false }) }
+      return at }
+    const at = lerpP(r.pts[i], r.pts[j], near.t), m: Mark = { t: near.t, at, tags: [], fresh: true }; of(p, i).push(m)
+    for (const [, l] of pair) { const me = l.find((s) => s.p === p && s.i === i)!, id = `${stem(me.x)}${9_000_000 + fresh++}`; m.tags.push(id)
+      for (const s of l) if (s.p !== p || s.i !== i) { const R = rims[s.p], k = R.pts.length, same = r.tags[i].includes(s.x) === R.tags[s.i].includes(s.x), t2 = same ? near.t : 1 - near.t; of(s.p, s.i).push({ t: t2, at: lerpP(R.pts[s.i], R.pts[(s.i + 1) % k], t2), tags: [id], fresh: true }) } }
+    return at
+  }
+  const lines = cuts.map((c) => { const l = c.line.slice(); l[0] = pin(c.panel, l[0]); l[l.length - 1] = pin(c.panel, l.at(-1)!); return { ...c, line: l } })
+  for (const [k, l] of marks) { const [p, i] = k.split(':').map(Number), r = rims[p]; (r as { add?: Map<number, Mark[]> }).add ??= new Map(); (r as { add?: Map<number, Mark[]> }).add!.set(i, l.filter((m) => m.fresh).sort((a, b) => a.t - b.t)) }
+
+  const parent: number[] = [], P: V3[] = [], find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]))), ids = new Map<string, number>(), tri: number[] = [], flat: Pt[] = [], panel: number[] = [], seams: [number, number][] = [], out: Panel[] = []
   panels.forEach((pc, pi) => {
-    const pts: Pt[] = [], tags: string[][] = []; for (const r of pc.runs) r.pts.forEach((p, i) => { const last = pts.length - 1; if (last >= 0 && dist(pts[last], p) < 1e-6) { if (r.ids) tags[last].push(r.ids[i]); return } pts.push(p); tags.push(r.ids ? [r.ids[i]] : []) })
-    if (dist(pts[0], pts.at(-1)!) < 1e-6) { tags[0].push(...tags.pop()!); pts.pop() }
+    const r = rims[pi], add = (r as { add?: Map<number, Mark[]> }).add, pts: Pt[] = [], tags: string[][] = []; r.pts.forEach((p, i) => { pts.push(p); tags.push(r.tags[i]); for (const m of add?.get(i) ?? []) { pts.push(m.at); tags.push(m.tags) } })
     const nb = pts.length, rim = pts.slice(), xs = rim.map((p) => p[0]), ys = rim.map((p) => p[1]); if (area(rim) < 0) throw new Error(pc.name + ' runs the wrong way')
-    for (let y = Math.min(...ys), row = 0; y < Math.max(...ys); y += h * 0.866, row++) for (let x = Math.floor(Math.min(...xs) / h) * h + (row % 2) * h * 0.5; x < Math.max(...xs); x += h) if (inside(rim, x, y) && rim.every((p) => dist(p, [x, y]) > h * 0.6)) pts.push([x, y])
-    const X = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); for (let i = 0; i < nb; i++) for (let j = i + 2; j < nb; j++) { if (!i && j === nb - 1) continue; const [a, b, c, d] = [rim[i], rim[i + 1], rim[j], rim[(j + 1) % nb]]; if (X(a, b, c) * X(a, b, d) < 0 && X(c, d, a) * X(c, d, b) < 0) throw new Error(`${pc.name} crosses itself at ${a} (${tags[i]}) and ${c} (${tags[j]})`) }
-    const del = Delaunator.from(pts); new Constrainautor(del, rim.map((_, i) => [i, (i + 1) % nb]) as [number, number][])
+    // --- the lines: points a thread apart, their ends on the rim
+    const mine = lines.filter((c) => c.panel === pi), held: [number, number][] = rim.map((_, i) => [i, (i + 1) % nb]), walks: { seam: string; hand: 1 | -1; v: number[] }[] = []
+    for (const c of mine) { const a = rim.indexOf(c.line[0]), b = rim.indexOf(c.line.at(-1)!); if (a < 0 || b < 0) throw new CannotCut('an end of the line was lost on ' + pc.key); if (a === b) throw new CannotCut(`both ends of the line come to one stitch of ${pc.key}`)
+      const l = c.line, v = [a]; for (let i = 1; i + 1 < l.length; i++) { v.push(pts.length); pts.push(l[i]) } v.push(b)
+      for (let i = 0; i + 1 < v.length; i++) held.push([v[i], v[i + 1]]); walks.push({ seam: c.seam, hand: c.hand, v }) }
+    const fixed = pts.slice()
+    for (let y = Math.min(...ys), row = 0; y < Math.max(...ys); y += h * 0.866, row++) for (let x = Math.floor(Math.min(...xs) / h) * h + (row % 2) * h * 0.5; x < Math.max(...xs); x += h) if (inside(rim, x, y) && fixed.every((p) => dist(p, [x, y]) > h * 0.6)) pts.push([x, y])
+    for (let i = 0; i < nb; i++) for (let j = i + 2; j < nb; j++) { if (!i && j === nb - 1) continue; const [a, b, c, d] = [rim[i], rim[i + 1], rim[j], rim[(j + 1) % nb]]; if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) throw new Error(`${pc.name} crosses itself at ${a} (${tags[i]}) and ${c} (${tags[j]})`) }
+    const del = Delaunator.from(pts); try { new Constrainautor(del, held) } catch (e) { throw new CannotCut(`the line cannot be laid on ${pc.key}: ${(e as Error).message}`) }
+    const T: [number, number, number][] = []
+    for (let t = 0; t < del.triangles.length; t += 3) { const [a, b, c] = del.triangles.slice(t, t + 3); if (!inside(rim, (pts[a][0] + pts[b][0] + pts[c][0]) / 3, (pts[a][1] + pts[b][1] + pts[c][1]) / 3)) continue; if (Math.abs(area([pts[a], pts[b], pts[c]])) < 1e-9) continue; T.push([a, b, c]) }
+    // --- which side of each line every triangle is on: flood from the line, never across it
+    const ek = (a: number, b: number) => (a < b ? a * pts.length + b : b * pts.length + a), across = new Map<number, number[]>(); T.forEach((t, k) => { for (let i = 0; i < 3; i++) { const e = ek(t[i], t[(i + 1) % 3]); across.set(e, [...(across.get(e) ?? []), k]) } })
+    const suffix = T.map(() => ''), seamsHere = [...new Set(walks.map((w) => w.seam))].sort()
+    for (const seam of seamsHere) {
+      const ws = walks.filter((w) => w.seam === seam), wall = new Set(ws.flatMap((w) => w.v.slice(1).map((b, i) => ek(w.v[i], b)))), g = T.map((_, i) => i), top = (i: number): number => (g[i] === i ? i : (g[i] = top(g[i])))
+      for (const [e, l] of across) if (!wall.has(e) && l.length === 2) g[top(l[0])] = top(l[1])
+      const vote = new Map<number, Set<string>>()
+      for (const w of ws) for (let i = 0; i + 1 < w.v.length; i++) for (const k of across.get(ek(w.v[i], w.v[i + 1])) ?? []) { const third = T[k].find((x) => x !== w.v[i] && x !== w.v[i + 1])!, left = cross(pts[w.v[i]], pts[w.v[i + 1]], pts[third]) > 0, side = left === w.hand > 0 ? 'a' : 'b'; const s = vote.get(top(k)) ?? new Set(); s.add(side); vote.set(top(k), s) }
+      T.forEach((_, k) => { const s = vote.get(top(k)); if (!s) throw new CannotCut(`part of ${pc.key} is on neither side of ${seam}`); if (s.size > 1) throw new CannotCut(`${seam} does not part ${pc.key}: its two sides meet`); suffix[k] += `/${seam}.${[...s][0]}` })
+    }
+    const slot = new Map<string, number>(); const parts = [...new Set(suffix)].sort(); parts.forEach((s, n) => { slot.set(s, out.length); out.push(s ? { ...pc, key: pc.key + s, name: `${pc.name}, part ${n + 1}` } : pc) })
+    if (!T.length) out.push(pc)
     const base = P.length; pts.forEach((p, i) => { P.push(pc.place(p)); parent.push(base + i); for (const id of tags[i] ?? []) { const o = ids.get(id); if (o === undefined) ids.set(id, base + i); else parent[find(base + i)] = find(o) } })
-    for (let i = 0; i < nb; i++) { const j = (i + 1) % nb; if (tags[i].some((x) => tags[j].some((y) => x.replace(/\d+$/, '') === y.replace(/\d+$/, '')))) seams.push([base + i, base + j]) }
-    for (let t = 0; t < del.triangles.length; t += 3) { let [a, b, c] = del.triangles.slice(t, t + 3); if (!inside(rim, (pts[a][0] + pts[b][0] + pts[c][0]) / 3, (pts[a][1] + pts[b][1] + pts[c][1]) / 3)) continue; const s = area([pts[a], pts[b], pts[c]]); if (Math.abs(s) < 1e-9) continue; if (s < 0 !== !!pc.turned) [b, c] = [c, b]; tri.push(base + a, base + b, base + c); flat.push(pts[a], pts[b], pts[c]); panel.push(pi) }
+    for (let i = 0; i < nb; i++) { const j = (i + 1) % nb; if (tags[i].some((x) => tags[j].some((y) => stem(x) === stem(y)))) seams.push([base + i, base + j]) }
+    for (const w of walks) for (let i = 0; i + 1 < w.v.length; i++) seams.push([base + w.v[i], base + w.v[i + 1]]) // a seam of one's own is stitched like any other
+    T.forEach(([a, b, c], k) => { const s = area([pts[a], pts[b], pts[c]]); if (s < 0 !== !!pc.turned) [b, c] = [c, b]; tri.push(base + a, base + b, base + c); flat.push(pts[a], pts[b], pts[c]); panel.push(slot.get(suffix[k])!) })
   })
   const to = new Map<number, number>(), sum: number[][] = []; const id = (i: number) => { const r = find(i); let k = to.get(r); if (k === undefined) { k = to.size; to.set(r, k); sum.push([0, 0, 0, 0]) } return k }
   P.forEach((p, i) => { const s = sum[id(i)]; p.forEach((v, k) => (s[k] += v)); s[3]++ })
-  return { pos: sum.flatMap((s) => [s[0] / s[3], s[1] / s[3], s[2] / s[3]]), tri: tri.map(id), flat, panel, panels, seams: seams.map(([a, b]) => [id(a), id(b)]) }
+  return { pos: sum.flatMap((s) => [s[0] / s[3], s[1] / s[3], s[2] / s[3]]), tri: tri.map(id), flat, panel, panels: out, seams: seams.map(([a, b]) => [id(a), id(b)]) }
 }
 
 /** Cut along a line drawn across the sewn garment: `f` > 0 stays. New points land on the line, so the edge is as smooth as the line is. */

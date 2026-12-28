@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
+import { CUT, KINDS } from '../src/core/kind.ts'
 
 /** Who may import whom. Each layer lists the folders it may use, and the packages it owns. */
 const MAY: Record<string, { from: string[]; packages: RegExp }> = {
@@ -38,12 +39,12 @@ test('B6: the notebook is never changed in place', () => {
   const table = readFileSync('src/app/table.svelte.ts', 'utf8'); expect(table.match(/this\.(book|sheets|garments)\.\w+\s*=[^=]|this\.(sheets|garments)\s*=[^=]/)?.[0]).toBeUndefined()
 })
 test('B11: every core module is used by a test of its own, unless it only describes a shape', () => {
-  const tests = readdirSync('tests').map((f) => readFileSync(`tests/${f}`, 'utf8')).join(), SHAPES = ['brush.ts'], SEWN_WITH_PATTERN = ['sew.ts'] // this list may only get shorter
-  expect(read('core').filter(({ f }) => f.endsWith('.ts') && !tests.includes(`src/core/${f}`)).map(({ f }) => f)).toEqual([...SHAPES, ...SEWN_WITH_PATTERN].sort())
+  const tests = readdirSync('tests').map((f) => readFileSync(`tests/${f}`, 'utf8')).join(), SHAPES = ['brush.ts'] // this list may only get shorter
+  expect(read('core').filter(({ f }) => f.endsWith('.ts') && !tests.includes(`src/core/${f}`)).map(({ f }) => f)).toEqual(SHAPES)
 })
 
 /** The pattern engine: the files that know blocks, gores, sleeves and seams. */
-const ENGINE = ['pattern', 'sew', 'sleeve', 'trousers', 'leg', 'mould', 'garment']
+const ENGINE = ['pattern', 'sew', 'lay', 'sleeve', 'trousers', 'leg', 'mould', 'garment']
 test('B15: the pattern engine is reached only through a Cutter', () => {
   const wrong: string[] = []
   for (const layer of Object.keys(MAY)) for (const { f, s } of read(layer)) {
@@ -58,4 +59,13 @@ test('B15: the pattern engine is reached only through a Cutter', () => {
 test('B16: what an assistant can do is decided in the core, with no screen', () => {
   for (const f of ['command', 'reading', 'session', 'desk', 'cutter']) expect(readFileSync(`src/core/${f}.ts`, 'utf8').match(/from\s+['"]\.\.\/(app|stage|adapters|ui)\//)?.[1], f).toBeUndefined()
   expect(readFileSync('src/app/desk.ts', 'utf8')).not.toMatch(/forms\(|COMMANDS|apply\(/) // the screen adds pictures, and no tool that changes anything
+})
+
+/** One list of what can be cut (asked for by the owner on 2026-12-28): a kind of garment cannot be added without the choices on the screen following. */
+test('the kinds of garment are listed once, in core/kind.ts: no screen or stage file keeps a list of its own', () => {
+  const ids = KINDS.map((k) => k.id), wrong: string[] = []
+  for (const layer of ['app', 'ui', 'stage', 'adapters']) for (const { f, s } of read(layer)) { if (['guide.ts', 'Parts.svelte', 'Way.svelte', 'styleguide.ts', 'Styleguide.svelte', 'Practice.svelte'].includes(f)) continue // the guide's own pictures are not the sketchbook
+    s.split('\n').forEach((line, i) => { for (const m of line.matchAll(/\[[^\][]*\]/g)) if (ids.filter((id) => m[0].includes(`'${id}'`)).length > 1) wrong.push(`${layer}/${f}:${i + 1} lists kinds by hand: ${m[0].slice(0, 80)}`) }) }
+  expect(wrong).toEqual([])
+  for (const k of CUT) expect(ids).toContain(k)
 })

@@ -400,6 +400,59 @@
       }
     },
     {
+      "name": "cut_seam",
+      "description": "Cut a seam of your own into a garment’s pattern: a line from edge to edge of the cloth, as seen from one side. The pieces it crosses are cut in two along it, and each part can have a cloth of its own. The edge of the garment does not move.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "side": {
+            "type": "string",
+            "description": "the side the line is drawn on",
+            "enum": [
+              "front",
+              "back"
+            ]
+          },
+          "line": {
+            "type": "string",
+            "description": "the points of the line as \"x,y x,y\": metres from the middle of the body as seen from that side, and metres above the floor"
+          }
+        },
+        "required": [
+          "garment",
+          "side",
+          "line"
+        ]
+      }
+    },
+    {
+      "name": "take_out_seam",
+      "description": "Take a seam of your own out of a pattern again. The read of a garment lists its seams.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "seam": {
+            "type": "string",
+            "description": "the id of the seam"
+          }
+        },
+        "required": [
+          "garment",
+          "seam"
+        ]
+      }
+    },
+    {
       "name": "rename",
       "description": "Give a garment another name.",
       "inputSchema": {

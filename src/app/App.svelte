@@ -6,6 +6,7 @@
   import Standing from '@lucide/svelte/icons/person-standing'
   import Basket from '@lucide/svelte/icons/trash-2'
   import Pin from '@lucide/svelte/icons/pin'
+  import Scissors from '@lucide/svelte/icons/scissors'
   import Spline from '@lucide/svelte/icons/spline'
   import Undo from '@lucide/svelte/icons/undo-2'
   import { onMount, untrack } from 'svelte'
@@ -13,7 +14,7 @@
   import { frontOf } from '../core/edge.ts'
   import { PAGE } from '../core/figure.ts'
   import type { Pt } from '../core/geom.ts'
-  import { HUNG, type Kind } from '../core/kind.ts'
+  import { CUT, HUNG, kindName, kindSaid, topOf } from '../core/kind.ts'
   import { cutting, INK_H, INK_W, toInk } from '../stage/ink.ts'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
@@ -46,7 +47,7 @@
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
   let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'door' | 'basket' | ''>(''), more = $state(false), photo = $state.raw<PhotoImport>()
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
-  const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'Drag a blue pin, and the thread comes along as far as the next pins. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } }, KIND: { id: Kind; name: string }[] = [{ id: 'top', name: 'Top' }, { id: 'skirt', name: 'Skirt' }, { id: 'dress', name: 'Dress' }]
+  const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'Drag a blue pin, and the thread comes along as far as the next pins. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
   /** Turn the sheet over, as you would to look through it from behind. */
   function turnOver() { const to = t!.side === 'front' ? 'back' : 'front', still = matchMedia('(prefers-reduced-motion: reduce)').matches; if (still) return t!.look(to); void leaf.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 130).finished.then(() => { t!.look(to); leaf.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 160) }) }
   /** Everything has its spot (I37): what is left in the middle goes to the sheet, and on the mat to the sheet and the figure. */
@@ -69,7 +70,7 @@
   /** A tap on the figure goes to that garment's pattern. A drag turns the figure, which the stage does itself. */
   let from: [number, number] | undefined
   function tapped(e: PointerEvent) { const f = from; from = undefined; if (!f || !t?.mat || Math.hypot(e.clientX - f[0], e.clientY - f[1]) > 6) return; const r = stageEl.getBoundingClientRect(); t.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2) }
-  function keys(e: KeyboardEvent) { if (!t || photo || e.target instanceof HTMLInputElement) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
+  function keys(e: KeyboardEvent) { if (!t || photo || e.target instanceof HTMLInputElement) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
   /** units of the page in one pixel of the screen */
   const units = $derived((t?.view.w ?? INK_W) / rect.w)
   const piles = $derived.by(() => { if (!t) return []; void t.drawn; const s = t
@@ -109,11 +110,12 @@
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true" style:display={s.place === 'pieces' ? 'none' : undefined}>{#each s.forms as l, i (i)}<path class="body form" d={d(l.map(toInk), false)} />{/each}<g transform={back ? `translate(${INK_W}) scale(-1 1)` : undefined}><path class="body" d={d(s.croquis.map(toInk))} /></g>{#if back}<path class="body spine" d="M{INK_W / 2} 300V690" />{/if}</svg>
       <canvas bind:this={under} width={INK_W} height={INK_H} hidden={cutting}></canvas><canvas bind:this={over} width={INK_W} height={INK_H} hidden={cutting} aria-label="Your drawing"></canvas>
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true">
-        {#if s.edge && (s.place === 'trace' || s.place === 'pattern')}{#if s.place === 'pattern'}<path class="cloth" d={d(s.edge.map(toInk))} style:fill={g?.made.colour} />{/if}<Thread line={s.edge.map(toInk)} pins={s.pins.map((p) => ({ at: toInk(p.at), free: p.free }))} u={units} hand={s.marks ? 'rest' : (s.tool as 'pin' | 'edge')} />{/if}
+        {#if s.edge && (s.place === 'trace' || s.place === 'pattern')}{#if s.place === 'pattern'}<path class="cloth" d={d(s.edge.map(toInk))} style:fill={g?.made.colour} />{/if}<Thread line={s.edge.map(toInk)} pins={s.pins.map((p) => ({ at: toInk(p.at), free: p.free }))} u={units} hand={s.tool === 'pin' || s.tool === 'edge' ? s.tool : 'rest'} />{/if}
+        {#each s.seams as x (x.id)}<path class={{ stitch: true, loose: !!x.why, picked: x.picked }} d={d(x.line, false)} />{/each}
         {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} /><path class="found" d={d(s.found.outline.map(toInk))} />{/if}
         {#if s.live.length > 2}<path class={s.place === 'pick' ? 'wide' : 'redrawn'} d={d(s.live, false)} />{/if}
       </svg>
-      <div class="tag"><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? (s.found ? `${s.found.kind === 'trousers' ? 'Trousers' : `A ${s.found.kind}`}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : ''}`}</Tag></div>
+      <div class="tag"><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? (s.found ? `${kindSaid(s.found.kind).a}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : s.tool === 'scissors' ? ' · cutting a seam' : ''}`}</Tag></div>
       {#if s.place === 'trace' || s.place === 'pattern'}<button class="corner" aria-label="Turn over to the {s.side === 'front' ? 'back' : 'front'}" onpointerdown={(e) => e.stopPropagation()} onclick={turnOver}><span>{s.side === 'front' ? 'Back' : 'Front'}</span></button>{/if}
       {#if s.next?.at}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on there" style="left:{((n.at![0] - v.x) / v.w) * 100}%;top:{((n.at![1] - v.y) / v.h) * 100}%" onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
       <!-- the foot of the sheet: the way back on the left, pointing left, and the way on beside it, pointing right -->
@@ -149,14 +151,16 @@
         <Card title={TOOLS[s.tool].name} dot={s.tool === 'pen' || s.tool === 'crayon' ? s.color : undefined} bind:rolled>
           {#if s.marks}<Nib color={s.color} size={s.size[s.tool as 'pen']} scale={rect.w / INK_W} crayon={s.tool === 'crayon'} rubs={s.tool === 'eraser'} onsize={(x) => (s.size = { ...s.size, [s.tool]: x })} />
             {#if s.tool !== 'eraser'}<Paints colors={CRAYONS} color={s.color} fetching={s.fetching} onpick={(c) => (s.color = c)} onfetch={() => (s.fetching = !s.fetching)} />{/if}
-          {:else}<p class="does">{TOOLS[s.tool].does}</p>{#if s.side === 'back'}<p class="does">From behind, only the {g && HUNG.includes(g.kind) ? 'waist' : 'neck'} and the hem are free. Crosses are sewn to the front.</p>{/if}{/if}
+          {:else if s.tool === 'scissors'}<p class="does">{TOOLS[s.tool].does}</p>{#if s.seam}{const x = $derived(s.seams.find((q) => q.picked))}{#if x?.why}<p>This seam is not sewn. {x.why}</p>{/if}<Button onclick={() => s.takeSeam()}>Take this seam out</Button>{:else if s.seams.some((q) => q.why)}<p>A dotted seam is not sewn: the edge has changed under it. Tap it to see why.</p>{/if}
+          {:else}<p class="does">{TOOLS[s.tool].does}</p>{#if s.side === 'back'}<p class="does">From behind, only the {topOf(g?.kind ?? 'dress')} and the hem are free. Crosses are sewn to the front.</p>{/if}{/if}
         </Card>
       {/if}
       {#if s.place === 'trace' && g && tr}
         <Card yours title={tr.n > 1 ? `${g.name}, try ${tr.n}` : g.name}>
           <Button onclick={() => s.again()}>Try again on a new sheet</Button>
+          {#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}
           {#if s.why}<p class="does">{s.why}</p>{/if}
-          <Fold name="More" bind:open={more}><Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}{@render toss()}</Fold>
+          <Fold name="More" bind:open={more}><Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{@render toss()}</Fold>
         </Card>
       {:else if s.pieces && g}
         {#if s.chosen}{const mine = $derived(s.pieces.pieces.filter((p) => twins(p.key) === s.piece))}
@@ -177,7 +181,8 @@
         <Card yours title="{g.name}, pattern" bind:rolled>
           <p>Cut from {s.cutFrom > 1 ? `try ${s.cutFrom}` : 'its first sheet'}. The figure wears every change.</p>
           {@render stuff(g.made, (x) => s.dress(x))}
-          <Fold name="More" bind:open={more}>{#if !HUNG.includes(g.kind)}<Segments flat label="Sleeves" options={[{ id: 'drawn', name: 'As drawn' }, { id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'None' }]} value={g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no'} onpick={(k) => s.sleeved(k === 'drawn' ? undefined : k === 'yes')} />{/if}{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{@render toss()}</Fold>
+          {#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}
+          <Fold name="More" bind:open={more}>{#if !HUNG.includes(g.kind)}<Segments flat label="Sleeves" options={[{ id: 'drawn', name: 'As drawn' }, { id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'None' }]} value={g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no'} onpick={(k) => s.sleeved(k === 'drawn' ? undefined : k === 'yes')} />{/if}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{@render toss()}</Fold>
         </Card>
       {:else if s.place === 'figure'}
         <Card title="{s.onTable.name}, worn" bind:rolled>
@@ -218,7 +223,7 @@
   h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%) }
   main { position: relative; height: 100%; overflow: hidden; background: var(--top); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
   .stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none } .page { position: absolute; touch-action: none; cursor: crosshair } .page > :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none } .page > svg { overflow: visible } .pattern > svg { overflow: hidden }
-  svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke } .body { stroke: var(--guide); stroke-width: 1.5 } .form { stroke-width: 1.2; opacity: .8 } .spine { stroke-dasharray: 3 6 } svg .glow { fill: var(--glow) } .found { stroke: var(--seam); stroke-width: 2.2; stroke-dasharray: 9 4 } .wide { stroke: var(--glow); stroke-width: 42 } .redrawn { stroke: var(--seam); stroke-width: 3.2 } svg .cloth { opacity: .8 }
+  svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke } .body { stroke: var(--guide); stroke-width: 1.5 } .form { stroke-width: 1.2; opacity: .8 } .spine { stroke-dasharray: 3 6 } svg .glow { fill: var(--glow) } .found { stroke: var(--seam); stroke-width: 2.2; stroke-dasharray: 9 4 } .wide { stroke: var(--glow); stroke-width: 42 } .redrawn { stroke: var(--seam); stroke-width: 3.2 } .stitch { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 7 4 } .stitch.loose { stroke-dasharray: 1.5 6; opacity: .7 } .stitch.picked { stroke: var(--pin); stroke-width: 3.2 } svg .cloth { opacity: .8 }
   .book { position: absolute; translate: -50% 0; width: min(460px, calc(100% - 24px)); box-sizing: border-box; padding: 44px 18px 18px; border-radius: 2px; background: var(--grain), var(--paper); color: var(--ink); box-shadow: var(--lift); display: grid; gap: 14px } .book .head { position: absolute; inset: 0 0 auto; display: grid; justify-items: center; translate: 0 -40% }
   .trail { position: absolute; left: 290px; right: 290px; top: 8px; display: flex; justify-content: center; pointer-events: none } .trail > :global(*) { pointer-events: auto } .tall .trail { left: 84px; right: 296px }
   .wayback { position: absolute; translate: 0 -50%; z-index: 1 }

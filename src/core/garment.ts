@@ -36,6 +36,8 @@ export interface Pattern {
   /** length of the thread between two vertices as it was cut; without it the solver would take the shape it is given for the shape at rest */
   rest: (a: number, b: number) => number | undefined
   panels: { key: string; name: string; lines: Pt[][] }[]
+  /** seams of one's own that could not be laid on the pieces, by id, and why */
+  unlaid?: Record<string, string>
 }
 
 const SKIN = 0.014 // metres of air between skin and cloth

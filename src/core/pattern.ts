@@ -1,10 +1,12 @@
 import { dist, even, inside, length, resample, smooth, type Pt } from './geom.ts'
 import { toUV, type Figure, type V3 } from './figure.ts'
 import type { GarmentMesh } from './garment.ts'
-import type { Kind } from './kind.ts'
+import { CUT, KINDS, rank, type Kind } from './kind.ts'
 import type { Cutter } from './cutter.ts'
 import { along, Mould, type Ring } from './mould.ts'
-import { evenCut, lerp, outlinesOf, sew, threads, trim, type Panel, type Run, type Sewn } from './sew.ts'
+import { CannotCut, evenCut, lerp, outlinesOf, sew, threads, trim, type FlatCut, type Panel, type Run, type Sewn } from './sew.ts'
+import { CannotLay, layLine } from './lay.ts'
+import type { Seam } from './book.ts'
 import { sleevePanel, sleevesOf, type Sleeve, type Stitches } from './sleeve.ts'
 import { lowerOf, trousers } from './trousers.ts'
 import { forked } from './leg.ts'
@@ -16,10 +18,9 @@ import block from './block.json'
  * as long as it was on the table, and the wobble of a pencil line never gets into the cloth. Cloth drawn down an arm becomes a
  * sleeve set into the block's armhole: see `sleeve.ts`.
  */
-const CUT: readonly Kind[] = ['dress', 'top', 'skirt', 'trousers']
 /** Why a garment is sewn along its drawn edge and not from a pattern; nothing if it can have one. */
 export function noPattern(p: { kind: Kind; outlines: Pt[][]; angle?: number; edges?: unknown[]; /** seen in the pose it was drawn in */ bare?: boolean }, fig: Figure): string | undefined {
-  if (!CUT.includes(p.kind)) return 'There are patterns for dresses, tops, skirts and trousers so far.'
+  if (!CUT.includes(p.kind)) return `There are patterns for ${CUT.map((k) => KINDS[rank(k)].many.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')} so far.`
   if (p.angle) return 'Only a drawing seen from the front can become a pattern so far.'
   if (p.outlines.length > 1) return 'Only a garment drawn in one piece can become a pattern so far.'
   if (p.edges?.length) return 'Its seams were changed by hand, so it keeps them.'
@@ -131,19 +132,27 @@ function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look
 /** The house cutter: this engine, for one figure. The only thing of the engine that the rest of the sketchbook may hold. */
 export function house(fig: Figure): Cutter {
   const m = new Mould(fig)
-  return { refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: (o) => tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves }) }
+  return { refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: (o) => tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, seams: o.seams }) }
 }
 
-export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined } = {}): GarmentMesh {
-  if (kind === 'trousers') { const g = trousers(outline, m.fig, { layer, spacing }); if (!g) throw new Error('No pattern fits this drawing.'); return g }
+export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined, seams = [] as Seam[] } = {}): GarmentMesh {
+  if (kind === 'trousers') { const g = trousers(outline, m.fig, { layer, spacing }); if (!g) throw new Error('No pattern fits this drawing.'); if (seams.length) g.pattern!.unlaid = Object.fromEntries(seams.map((s) => [s.id, 'Trousers cannot be cut with the scissors.'])); return g }
   const { waistY } = block, off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }
   const worn = kind === 'skirt' || sleeves === false ? undefined : sleevesOf(outline, m, sleeves), arms = worn?.sleeves ?? [], sleeved = { on: [1, -1].map((s) => arms.some((a) => a.arm.s === s)), shelf: worn?.shelf ?? 0 }; if (arms.length) outline = worn!.body
   const top = bodice(m, spacing * 0.9, off, arms.map((a) => a.arm.s)), upper = kind === 'skirt' ? [] : top.panels, n = upper.length
   const from = n ? waistY : clamp(bandOf(outline), 0.75, waistY + 0.08), d = read(outline, m, from, waistY, sleeved, spacing), e = behind ? read(arms.length ? sleevesOf(behind, m, sleeves).body : behind, m, from, waistY, sleeved, spacing) : d, full = !n || d.bottom < waistY - 0.06 // shortcut: a top that ends at the waist is cut straight across
-  let s = sew([...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, from, look) : []), ...arms.map((a) => { const hole = top.armhole(a.arm.s); return sleevePanel(a, hole.front, hole.back, m, spacing, off) })], spacing); const P = s.pos
-  s = trim(s, (v, p) => { const x = P[v * 3], y = P[v * 3 + 1]; if (s.panels[p].arm) return 0.1; const f = p < n && y > waistY + (full ? 0.03 : -1) ? Math.min(behind ? (s.panels[p].side === 'back' ? e : d).top(x, y, false) : d.top(x, y, s.panels[p].side === 'back'), full ? 9 : y - d.bottom) : y < from - 0.1 ? y - lerp((behind ? e.hem : d.hemBack)(x), d.hem(x), step(-0.12, 0.12, P[v * 3 + 2])) : 0.1; return d.open && s.panels[p].side === 'front' ? Math.min(f, d.open(x, y)) : f }, spacing)
-  evenCut(s, waistY + 0.03); if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) throw new Error('No pattern fits this drawing.')
-  return toMesh(s, m.fig, from, d, !n, arms)
+  const panels = [...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, from, look) : []), ...arms.map((a) => { const hole = top.armhole(a.arm.s); return sleevePanel(a, hole.front, hole.back, m, spacing, off) })]
+  const finish = (s: Sewn) => { const P = s.pos
+  s = trim(s, (v, p) => { const x = P[v * 3], y = P[v * 3 + 1]; if (s.panels[p].arm) return 0.1; const f = s.panels[p].key.startsWith('bodice') && y > waistY + (full ? 0.03 : -1) ? Math.min(behind ? (s.panels[p].side === 'back' ? e : d).top(x, y, false) : d.top(x, y, s.panels[p].side === 'back'), full ? 9 : y - d.bottom) : y < from - 0.1 ? y - lerp((behind ? e.hem : d.hemBack)(x), d.hem(x), step(-0.12, 0.12, P[v * 3 + 2])) : 0.1; return d.open && s.panels[p].side === 'front' ? Math.min(f, d.open(x, y)) : f }, spacing)
+  evenCut(s, waistY + 0.03); if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) throw new Error('No pattern fits this drawing.'); return s }
+  const plain = finish(sew(panels, spacing)); if (!seams.length) return toMesh(plain, m.fig, from, d, !n, arms)
+  // seams of one's own: each line is laid on the garment as it stands, seen from the side it was drawn on, and the pieces are sewn again with the lines in them. A line that cannot be laid is left out, and why is kept.
+  const unlaid: Record<string, string> = {}, why = (e: unknown) => { if (e instanceof CannotLay) return e.message; if (e instanceof CannotCut) return 'That line cannot be cut here. Draw it a little to one side.'; throw e }
+  const X = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), crossing = (l: Pt[], k: Pt[]) => l.some((a, i) => i > 0 && k.some((c, j) => j > 0 && X(l[i - 1], a, k[j - 1]) * X(l[i - 1], a, c) <= 0 && X(k[j - 1], c, l[i - 1]) * X(k[j - 1], c, a) <= 0))
+  let cuts: FlatCut[] = [], s = plain
+  for (const seam of seams) { const back = seam.side === 'back'; try { const mine = layLine(plain, back ? seam.line.map(([x, y]): Pt => [-x, y]) : seam.line, seam.id, { h: spacing, back }).cuts; if (mine.some((a) => cuts.some((b) => a.panel === b.panel && crossing(a.line, b.line)))) { unlaid[seam.id] = 'That line crosses another seam of your own. Two of them cannot cross.'; continue }
+      const more = [...cuts, ...mine], next = finish(sew(panels, spacing, more)); cuts = more; s = next } catch (e) { unlaid[seam.id] = why(e) } }
+  const g = toMesh(s, m.fig, from, d, !n, arms); if (Object.keys(unlaid).length) g.pattern!.unlaid = unlaid; return g
 }
 /** The height a skirt hangs from: its drawn top edge, near the middle. */
 function bandOf(outline: Pt[]) { const y = resample(outline, 0.01).filter((p) => Math.abs(p[0]) < 0.096).map((p) => p[1]), mid = (Math.max(...y) + Math.min(...y)) / 2, up = y.filter((v) => v > mid).sort((a, b) => a - b); return up[up.length >> 1] }

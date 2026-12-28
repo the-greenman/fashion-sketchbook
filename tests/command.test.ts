@@ -7,7 +7,7 @@ import type { Pt } from '../src/core/geom.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
 const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]]), 'skirt'), TOP = pinned(both([[0, 1.5], [0.05, 1.53], [0.075, 1.6], [0.08, 1.69], [0.13, 1.679], [0.125, 1.56], [0.143, 1.47], [0.112, 1.36], [0, 1.352]]), 'top')
-const WORLD: World = { pieces: () => [{ key: 'bodice.front', name: 'Front' }, { key: 'sleeve.l', name: 'Sleeve' }, { key: 'sleeve.r', name: 'Sleeve' }], fits: () => true }
+const WORLD: World = { pieces: () => [{ key: 'bodice.front', name: 'Front' }, { key: 'sleeve.l', name: 'Sleeve' }, { key: 'sleeve.r', name: 'Sleeve' }], fits: () => true, lays: () => undefined }
 function outfit() {
   const a = B.addSheet(B.emptyBook<string>(), 'sketch', 'lines'), s = B.addGarment(a.book, a.id, 'skirt', SKIRT, PLAIN, 'f', 'b'), t = B.addGarment(s.book, a.id, 'top', TOP, PLAIN, 'f', 'b')
   return { book: t.book, sheet: a.id, outfit: a.outfit, skirt: s.id, top: t.id }
@@ -63,4 +63,11 @@ test('I47: throwing away and taking out are commands, refused in words when they
   expect(away.garments.some((g) => g.id === o.top)).toBe(false); expect(away.basket![0].id).toBe(o.top); expect(apply(away, { do: 'take_out', id: o.top }, WORLD)).toEqual(o.book)
   expect(why(o.book, { do: 'throw_away', what: 'try', id: o.book.garments[0].tries[0].id })).toContain('only tracing'); expect(why(o.book, { do: 'throw_away', what: 'outfit', id: 'x' })).toContain('no outfit x'); expect(why(o.book, { do: 'take_out', id: o.top })).toContain('basket has no')
   const both = apply(apply(o.book, { do: 'throw_away', what: 'sketch', id: o.sheet }, WORLD), { do: 'throw_away', what: 'outfit', id: o.outfit }, WORLD); expect(why(both, { do: 'take_out', id: o.sheet })).toContain('Take that out first')
+})
+
+test('I48: cutting a seam and taking it out are commands, and a line that cannot be laid is refused with the reason', () => {
+  const o = outfit(), cut = B.cutPattern(o.book, o.top, o.book.garments.find((g) => g.id === o.top)!.tries[0].id), did = apply(cut, { do: 'cut_seam', garment: o.top, side: 'front', line: '-0.2,1.4 0.2,1.4' }, WORLD), seam = did.garments.find((g) => g.id === o.top)!.cut!.seams![0]
+  expect(seam.line).toEqual([[-0.2, 1.4], [0.2, 1.4]]); expect(apply(did, { do: 'take_out_seam', garment: o.top, seam: seam.id }, WORLD)).toEqual(cut)
+  expect(why(cut, { do: 'cut_seam', garment: o.top, side: 'front', line: '-0.2,1.4 0.2,1.4' }, { ...WORLD, lays: () => 'The line stops in the middle.' })).toBe('The line stops in the middle.')
+  expect(why(cut, { do: 'cut_seam', garment: o.top, side: 'front', line: 'here to there' })).toContain('x,y'); expect(why(o.book, { do: 'cut_seam', garment: o.top, side: 'front', line: '0,1 0.1,1' })).not.toBe('done'); expect(why(did, { do: 'take_out_seam', garment: o.top, seam: 'x' })).toContain('no seam')
 })

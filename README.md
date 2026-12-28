@@ -31,6 +31,7 @@ A notebook holds outfits. Open one and there are four places, on two tables, and
 - Making never changes a sketch, and nothing goes back from a pattern to a sketch.
 - A garment is one thing: change it and it changes in every outfit that wears it.
 - Undo takes back the last change to the sheet in front of you, wherever you have been since.
+- On a pattern, the scissors cut a seam of your own: draw a line from edge to edge, and the pieces it crosses are two, each with its own cloth, dye or print. Tap a seam to take it out.
 - Throw away, on the slip of a sketch, a try, a garment or an outfit, puts it in the basket, a drawer. Tap it there and it is back where it was. Undo takes a throw back too.
 - **In and out**, the drawer under the slips: add a photo of a notebook page (tap the garments, stand the blue figure under the drawing, lift them onto a new sheet), save a picture, save a 3D model (GLB).
 - **Assistant**, the drawer below it: open the door and an assistant (an MCP client) can read the notebook and do the changes it is asked to, by the same steps as you. It needs the address and the code the drawer shows. Shut the door and it is out. Its tools are listed in [docs/assistant-tools.json](docs/assistant-tools.json).
