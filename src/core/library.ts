@@ -11,7 +11,7 @@ import poses from '../library/poses.json'
 /**
  * The library: what garments, shapes, cloths, prints and poses there are. It is data, kept in `src/library`, and this file is its only reader.
  * `readLibrary` checks it once and refuses it in words that name the entry, so nothing after it has to ask whether an entry is whole.
- * An entry may only name what is there: a making, a shelf of shapes, a block the engine has, a motif the stage can draw.
+ * An entry may only name what is there: a making, a shelf of shapes, a block the engine has.
  */
 export type Side = 'front' | 'back'
 /** A standard element of a garment that is said and not drawn, such as how it opens. The plain choice comes first. It is offered, and marked, on its side. */
@@ -38,15 +38,37 @@ export interface SleeveStyle { id: string; name: string; length: number; width: 
 /** What cloth is: how it falls and how its surface looks. It has no colour and no print. */
 export const SURFACES = ['smooth', 'twill', 'knit', 'wool'] as const
 export interface Cloth { id: string; name: string; fabric: Fabric; surface: (typeof SURFACES)[number]; shine?: true; /** share of light it lets through */ sheer?: number }
-/** What is printed on it: one repeat. It has no cloth and no ground colour. */
-export const MOTIFS = ['none', 'stripe', 'check', 'dot', 'tulip'] as const
-export interface Print { id: string; name: string; motif: (typeof MOTIFS)[number] }
+/**
+ * What is printed on it: one square repeat, drawn with flat shapes and lines. It has no cloth and no ground colour.
+ * A place in the repeat is x to the right and y down, 0 to 100. What runs over an edge comes in again at the other side, so nothing has to be cut to fit.
+ * A colour is `dark` or `light`, which are a shade and a tint of whatever the cloth is dyed, or #rrggbb.
+ */
+export type PrintMark = { /** where it lies: once for each place. A path may leave it out, and lies as it is written */ at?: readonly (readonly [number, number])[]; fill?: string; line?: string; /** how wide the line is */ width?: number } & ({ shape: 'dot'; r: number } | { shape: 'box'; w: number; h: number } | { shape: 'path'; /** M L H V C Q Z, all in capitals, as in an SVG path */ d: string })
+export interface Print { id: string; name: string; /** how many repeats go across `ACROSS` metres of cloth */ times: number; marks: readonly PrintMark[] }
+export const ACROSS = 0.4
 /** How the figure can stand on a page. The angles are explained in `pose.ts`. */
 export const LEANS = ['hips', 'back', 'shoulders', 'arm_l', 'fore_l', 'arm_r', 'fore_r', 'thigh_l', 'calf_l', 'thigh_r', 'calf_r'] as const
 export interface Stand { id: string; name: string; /** none is the straight figure */ pose?: Record<(typeof LEANS)[number], number> }
 export interface Library { kinds: readonly KindOf[]; makings: readonly Making[]; necklines: readonly Shape[]; hems: readonly Shape[]; sleeves: readonly SleeveStyle[]; cloths: readonly Cloth[]; prints: readonly Print[]; poses: readonly Stand[] }
 
 type Row = Record<string, unknown>
+const count = (v: unknown, a = -Infinity, b = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b
+/** Read how large a print is and what is drawn in it, or say in words what is wrong. The library is read with this, and a print somebody makes. */
+export function readPrint(x: { times?: unknown; marks?: unknown }, no: (why: string) => never): Pick<Print, 'times' | 'marks'> {
+  const times = x.times; if (!count(times, 1, 16) || times % 1) return no('how many times it repeats across 40 cm of cloth is a whole number from 1 to 16.')
+  const l = x.marks; if (!Array.isArray(l)) return no('its marks are a list.'); if (l.length > 80) no('it has at most 80 marks. One mark can lie in many places.')
+  const colour = (v: unknown) => v === 'dark' || v === 'light' || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)), has: Record<string, string[]> = { dot: ['r'], box: ['w', 'h'], path: ['d'] }
+  const marks = l.map((m: Row, i): PrintMark => {
+    const bad = (why: string): never => no(`mark ${i + 1}: ${why}`), own = m && typeof m === 'object' ? has[m.shape as string] : undefined; if (!own) return bad('its shape is dot, box or path.')
+    const odd = Object.keys(m).find((k) => !['shape', 'at', 'fill', 'line', 'width', ...own].includes(k)); if (odd) bad(`a ${m.shape} has nothing called ${odd}.`)
+    for (const k of own) if (k === 'd' ? typeof m.d !== 'string' || m.d.length > 4000 || !/^\s*M[\sMLHVCQZ\d.,-]*$/.test(m.d) || (m.d.match(/-?\d*\.?\d+/g) ?? []).some((n) => !count(+n, -100, 200)) : !count(m[k], 0.1, 100)) bad(k === 'd' ? 'a path is written with M L H V C Q Z in capitals, begins with M, and stays within -100 and 200.' : `its ${k} is a number from 0.1 to 100, in hundredths of the repeat.`)
+    if (m.at === undefined ? m.shape !== 'path' : !Array.isArray(m.at) || !m.at.length || !m.at.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => count(v, -100, 200)))) bad('where it lies is a list of places [x, y], in hundredths of the repeat.')
+    if (m.fill === undefined && m.line === undefined) bad('it needs a fill, a line or both.'); for (const k of ['fill', 'line']) if (m[k] !== undefined && !colour(m[k])) bad(`its ${k} is dark, light or #rrggbb.`); if (m.line !== undefined ? !count(m.width, 0.1, 50) : m.width !== undefined) bad('a line has a width from 0.1 to 50, and only a line has one.')
+    return m as unknown as PrintMark
+  })
+  if (marks.reduce((n, m) => n + (m.at?.length ?? 1), 0) * times ** 2 > 20000) no('that is too much to draw. Fewer marks, or fewer repeats.')
+  return { times, marks }
+}
 /** Read a library, or refuse it in words that say which entry is wrong and why. */
 export function readLibrary(raw: { [K in keyof Library]: unknown }): Library {
   const list = (shelf: keyof Library): Row[] => {
@@ -94,7 +116,7 @@ export function readLibrary(raw: { [K in keyof Library]: unknown }): Library {
     if (!flag(x.shine) || (x.sheer !== undefined && !num(x.sheer, 0, 1))) no('shine is true or left out, and sheer is from 0 to 1.')
     return x as unknown as Cloth
   })
-  const prints = each('prints', ['motif'], (x, no) => (MOTIFS.includes(x.motif as Print['motif']) ? (x as unknown as Print) : no(`its motif is one of ${MOTIFS.join(', ')}.`)))
+  const prints = each('prints', ['times', 'marks'], (x, no): Print => ({ id: x.id as string, name: x.name as string, ...readPrint(x, no) }))
   const poses = each('poses', ['pose'], (x, no) => { const p = x.pose as Row | undefined; if (p && (Object.keys(p).length !== LEANS.length || !LEANS.every((k) => num(p[k], -180, 180)))) no(`a pose says, in degrees, ${LEANS.join(', ')}.`); return x as unknown as Stand })
   return { kinds, makings, necklines: edge('necklines'), hems: edge('hems'), sleeves, cloths, prints, poses }
 }

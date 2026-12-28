@@ -36,6 +36,7 @@ A notebook holds outfits. Open one and there are four places, on two tables, and
 - On the sheet of pieces, the pen, crayon and eraser paint the cloth, and the figure wears the paint.
 - On a pattern, the scissors cut a seam of your own: draw a line from edge to edge, and the pieces it crosses are two, each with its own cloth, dye or print. Tap a seam to take it out.
 - Throw away, on the slip of a sketch, a try, a garment or an outfit, puts it in the basket, a drawer. Tap it there and it is back where it was. Undo takes a throw back too.
+- **Prints**: choose Print on a garment or a piece. A print can be made your own, with a name and a size, and an assistant can draw a new one, such as waves.
 - **Notes**, a fold on the slip of an outfit, a sketch, a garment or a piece: write what you are after, ask a question, or keep what was decided. Tap a pin first and the note is about that pin. An assistant reads them, and answers under them with its name.
 - **In and out**, the drawer under the slips: add a photo of a notebook page (tap the garments, stand the blue figure under the drawing, lift them onto a new sheet), save a picture, save a 3D model (GLB), save the whole notebook (`.srs`).
 - **Records**, the last drawer: what the sheet in front of you is in SRS, who made it, and what it came from. Tap a name to go on to that record.

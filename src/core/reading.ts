@@ -22,10 +22,12 @@ export function outline(b: Book) {
     outfits: b.outfits.map((o) => ({ id: o.id, name: o.name, sketches: o.sheets, garments: B.own(b, o.id).map((g) => g.id), worn: B.worn(b, o.id).toReversed().map((g) => g.id), notes: [...notes(b, 'outfit', o.id), ...o.sheets.flatMap((s) => notes(b, 'sketch', s).map((n) => ({ ...n, sketch: s })))] })),
     garments: b.garments.map((g) => ({ id: g.id, name: g.name, kind: g.kind, outfit: B.outfitOf(b, g.sheet)?.id ?? null, made: what(g.made), tracings: g.tries.length, pattern: !!g.cut, wornIn: B.wornIn(b, g.id).map((o) => o.id), notes: notesOn(b, 'garment', g.id).length })),
     basket: (b.basket ?? []).map((t) => ({ id: t.id, what: t.what, name: t.name, ...(B.held(b, t.id) && { held: B.held(b, t.id) }) })),
-    choices: { cloths: CLOTHS.map((c) => c.id), prints: PRINTS.map((p) => p.id), colours: 'any, as #rrggbb' },
+    choices: { cloths: CLOTHS.map((c) => c.id), prints: PRINTS.map((p) => p.id), ownPrints: (b.prints ?? []).map((p) => ({ id: p.id, name: p.name })), colours: 'any, as #rrggbb' },
     howToRead: ['An outfit lists the garments traced from its own sketches, and what its figure wears, from the outermost in.', 'A garment with a pattern can be worn in any outfit. It is one garment: change it and it changes in each.', 'Read one garment for its pins and the pieces of its pattern.'],
   }
 }
+/** One print as it is drawn, in the form `new_print` takes. */
+export const print = (b: Book, id: string) => { const own = b.prints?.find((p) => p.id === id), p = own ?? PRINTS.find((q) => q.id === id); return p && { id: p.id, name: p.name, own: !!own, times: p.times, marks: p.marks, ...(own && { printedOn: B.printedWith(b, id) }) } }
 /** One garment in full: its tracings and its pattern with their pins, and what each piece of the pattern is made of. */
 export function garment(b: Book, id: string, w: World) {
   const g = b.garments.find((x) => x.id === id); if (!g) return undefined; const home = B.outfitOf(b, g.sheet)

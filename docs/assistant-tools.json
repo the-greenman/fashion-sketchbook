@@ -29,6 +29,23 @@
       }
     },
     {
+      "name": "read_print",
+      "description": "How one print is drawn: its size and its marks, in the form new_print takes. Read one or two before you make one.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "print": {
+            "type": "string",
+            "description": "the id of the print"
+          }
+        },
+        "required": [
+          "print"
+        ]
+      }
+    },
+    {
       "name": "changes",
       "description": "What has changed in the notebook, and who changed it: you or the person. Nothing is told to you unasked.",
       "inputSchema": {
@@ -82,14 +99,7 @@
           },
           "print": {
             "type": "string",
-            "description": "what is printed on it",
-            "enum": [
-              "none",
-              "stripe",
-              "check",
-              "dot",
-              "tulip"
-            ]
+            "description": "what is printed on it: none, stripe, check, dot, tulip, or the id of a print of the notebook’s own"
           }
         },
         "required": [
@@ -130,14 +140,7 @@
           },
           "print": {
             "type": "string",
-            "description": "what is printed on it",
-            "enum": [
-              "none",
-              "stripe",
-              "check",
-              "dot",
-              "tulip"
-            ]
+            "description": "what is printed on it: none, stripe, check, dot, tulip, or the id of a print of the notebook’s own"
           }
         },
         "required": [
@@ -1047,6 +1050,79 @@
         },
         "required": [
           "note"
+        ]
+      }
+    },
+    {
+      "name": "new_print",
+      "description": "Make a print of the notebook’s own: one square repeat, drawn with flat shapes and lines. Any garment or piece can then be printed with it, by its id. read_print shows how an existing one is drawn.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "what to call it"
+          },
+          "times": {
+            "type": "number",
+            "description": "how many repeats go across 40 cm of cloth, 1 to 16. 1 is a repeat of 40 cm, 8 one of 5 cm"
+          },
+          "marks": {
+            "type": "string",
+            "description": "what is drawn in the repeat, as a JSON list, the lowest first. A place is x to the right and y down, 0 to 100, and what runs over an edge comes in again at the other side. Each mark is {\"shape\":\"dot\",\"r\":8,\"at\":[[50,50]],\"fill\":\"light\"}, {\"shape\":\"box\",\"w\":20,\"h\":100,\"at\":[[0,0]],\"fill\":\"dark\"} or {\"shape\":\"path\",\"d\":\"M0 50 C25 20 25 20 50 50 C75 80 75 80 100 50\",\"line\":\"#2b6cb0\",\"width\":4}. \"at\" is every place it lies in; a path may leave it out. A mark has a fill, a line with a width, or both. A colour is dark or light, a shade or a tint of the dye, or #rrggbb"
+          }
+        },
+        "required": [
+          "name",
+          "times",
+          "marks"
+        ]
+      }
+    },
+    {
+      "name": "change_print",
+      "description": "Change a print of the notebook’s own: its name, how large it is, or what is drawn. Everything printed with it changes too.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "print": {
+            "type": "string",
+            "description": "the id of the print"
+          },
+          "name": {
+            "type": "string",
+            "description": "its new name"
+          },
+          "times": {
+            "type": "number",
+            "description": "how many repeats go across 40 cm of cloth, 1 to 16. 1 is a repeat of 40 cm, 8 one of 5 cm"
+          },
+          "marks": {
+            "type": "string",
+            "description": "what is drawn in the repeat, as a JSON list, the lowest first. A place is x to the right and y down, 0 to 100, and what runs over an edge comes in again at the other side. Each mark is {\"shape\":\"dot\",\"r\":8,\"at\":[[50,50]],\"fill\":\"light\"}, {\"shape\":\"box\",\"w\":20,\"h\":100,\"at\":[[0,0]],\"fill\":\"dark\"} or {\"shape\":\"path\",\"d\":\"M0 50 C25 20 25 20 50 50 C75 80 75 80 100 50\",\"line\":\"#2b6cb0\",\"width\":4}. \"at\" is every place it lies in; a path may leave it out. A mark has a fill, a line with a width, or both. A colour is dark or light, a shade or a tint of the dye, or #rrggbb"
+          }
+        },
+        "required": [
+          "print"
+        ]
+      }
+    },
+    {
+      "name": "take_out_print",
+      "description": "Take a print of the notebook’s own away. Only one that nothing is printed with.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "print": {
+            "type": "string",
+            "description": "the id of the print"
+          }
+        },
+        "required": [
+          "print"
         ]
       }
     },

@@ -55,7 +55,7 @@ test('what cannot be done is refused in words, and nothing is changed', () => {
 })
 test('every command is a form an assistant can fill in', () => {
   const f = forms(); expect(f.map((x) => x.name)).toEqual(Object.keys(COMMANDS)); expect(JSON.parse(JSON.stringify(f))).toEqual(f)
-  for (const x of f) { expect(x.name).toMatch(/^[a-z_]+$/); expect(x.description.length).toBeGreaterThan(20); if (!/_(outfit|note)$/.test(x.name) && !['throw_away', 'take_out', 'pose_sheet', 'new_sketch'].includes(x.name)) expect(x.inputSchema.required).toContain('garment'); for (const p of Object.values(x.inputSchema.properties)) expect(p.description.length).toBeGreaterThan(5) }
+  for (const x of f) { expect(x.name).toMatch(/^[a-z_]+$/); expect(x.description.length).toBeGreaterThan(20); if (!/_(outfit|note|print)$/.test(x.name) && !['throw_away', 'take_out', 'pose_sheet', 'new_sketch'].includes(x.name)) expect(x.inputSchema.required).toContain('garment'); for (const p of Object.values(x.inputSchema.properties)) expect(p.description.length).toBeGreaterThan(5) }
   expect(f.find((x) => x.name === 'dress')!.inputSchema.properties.cloth.enum).toContain('satin'); expect(f.find((x) => x.name === 'dress')!.inputSchema.required).toEqual(['garment'])
 })
 

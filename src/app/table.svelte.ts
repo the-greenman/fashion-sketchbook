@@ -9,7 +9,7 @@ import { idbStore } from '../adapters/store-idb.ts'
 import { Walker } from '../adapters/walker.ts'
 import * as B from '../core/book.ts'
 import { strokeShape, type Brush, type Sample } from '../core/brush.ts'
-import { clothOf, madeOf, PLAIN, twins, type Made, type PieceMade } from '../core/cloth.ts'
+import { clothOf, madeOf, PLAIN, twins, type Made, type PieceMade, type Print } from '../core/cloth.ts'
 import { moves, Refused, type Command, type Who } from '../core/command.ts'
 import { Workroom } from '../core/cutter.ts'
 import { deskOf } from '../core/desk.ts'
@@ -197,6 +197,7 @@ export class Table {
     const was = this.book; if (!this.session.run(c, by, undo ? this.here : undefined)) return false; const now = this.book
     if (this.mat) void this.sew(moves(was, now))
     if (by === 'assistant' && (c.do === 'write_note' || c.do === 'answer_note')) { const n = now.notes!.at(-1)!; this.say(`The assistant ${n.to ? 'answered a note' : 'laid a note'} on ${this.called(n)}: ${n.text.length > 90 ? n.text.slice(0, 89) + '…' : n.text}`, n.to ?? n.id) }
+    else if (by === 'assistant' && c.do === 'new_print') this.say(`The assistant made a print, ${now.prints!.at(-1)!.name}. It lies with the prints.`)
     else if (by === 'assistant') this.say(`The assistant changed ${now.garments.find((g) => g.id === c.garment)?.name ?? 'the notebook'}. Undo takes it back.`)
     return true
   }
@@ -500,6 +501,12 @@ export class Table {
   /** Give the chosen piece something of its own, or with nothing given make it as its garment again. */
   dressPiece(m?: PieceMade) { this.ask(m ? { do: 'dress_piece', garment: this.garment, piece: this.piece, ...m } : { do: 'piece_as_garment', garment: this.garment, piece: this.piece }) }
   dress(m: PieceMade) { this.ask({ do: 'dress', garment: this.garment, ...m }) }
+  /** the prints this notebook has of its own, and whether anything is printed with each */
+  get prints() { return (this.book.prints ?? []).map((p) => ({ ...p, used: B.printedWith(this.book, p.id).length > 0 })) }
+  /** A print of your own that starts as one there is. What gave it away is printed with it from now on. */
+  ownPrint(p: Print, put: (m: PieceMade) => void) { if (this.ask({ do: 'new_print', name: `${p.name} ${(this.book.prints?.length ?? 0) + 1}`, times: p.times, marks: JSON.stringify(p.marks) })) put({ print: this.book.prints!.at(-1)!.id }) }
+  changePrint(print: string, more: { name?: string; times?: number }) { if (more.name === undefined || more.name.trim()) this.ask({ do: 'change_print', print, ...more }) }
+  takePrint(print: string) { if (this.ask({ do: 'take_out_print', print })) this.say('The print is gone. Undo brings it back.') }
   wear(g: Garment, on: boolean) { if (this.ask({ do: 'wear', garment: g.id, on, outfit: this.onTable.id }) && !on && this.garment === g.id && this.place === 'figure') this.garment = '' }
   /** The order of what is worn, counted from the outermost. */
   relayer(from: number, to: number) { const g = this.worn.toReversed()[from]; if (g) this.ask({ do: 'layer', garment: g.id, to, outfit: this.onTable.id }) }
@@ -507,7 +514,7 @@ export class Table {
   tap(x: number, y: number) { const g = this.stage.pick(x, y)?.piece; if (g) this.toPattern(g) }
   setAir(v: number) { this.air = v; this.sim?.setAir(v) }
   private async sew(again = true) {
-    const worn = this.worn, stuff = (m: Made) => { const { shine, sheer } = clothOf(m); return { tile: tile(m), shine, sheer } }, same = (m: Made) => [m.cloth, m.colour, m.print].join()
+    const worn = this.worn, stuff = (m: Made) => { const { shine, sheer } = clothOf(m); return { tile: tile(m, this.book.prints), shine, sheer } }, same = (m: Made) => [m.cloth, m.colour, m.print].join()
     const skin = (g: Garment, mesh: GarmentMesh) => { // the garment's cloth, and one more for each cloth its pieces have of their own
       const c = look({}, g.made, 'glass'), own = new Map<string, { made: Made; panels: number[] }>()
       mesh.pattern?.panels.forEach((p, i) => { const m = madeOf(g.made, g.pieces, p.key), k = same(m); if (k === same(g.made)) return; if (!own.has(k)) own.set(k, { made: m, panels: [] }); own.get(k)!.panels.push(i) })
@@ -588,7 +595,7 @@ export class Table {
   /** The figure and what it wears, for any 3D program. */
   async model(): Promise<Blob> {
     if (!this.wearing.length) throw new Error('Nothing is cut yet. Cut a pattern first.'); if (!this.mat) await this.sew()
-    const { toGlb } = await import('../adapters/export-glb.ts'); return toGlb(this.stage.outfit((g, _, k) => look({}, this.stuffs.get(g)![k], 'cloth')))
+    const { toGlb } = await import('../adapters/export-glb.ts'); return toGlb(this.stage.outfit((g, _, k) => look({}, this.stuffs.get(g)![k], 'cloth', this.book.prints)))
   }
 }
 const inside = (a: View, b: View) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h

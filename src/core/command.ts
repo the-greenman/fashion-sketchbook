@@ -1,5 +1,6 @@
 import * as B from './book.ts'
 import { CLOTHS, PRINTS, twins, type PieceMade } from './cloth.ts'
+import { readPrint } from './library.ts'
 import { putShape, SHAPES, shelf } from './detail.ts'
 import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
 import { even, type Pt } from './geom.ts'
@@ -43,9 +44,10 @@ const edgeOf = (b: Book, x: Record<string, never>, w: World) => { const g = garm
 const MADE: Record<string, Need> = {
   cloth: { is: 'text', says: 'how it falls and how its surface looks', one: CLOTHS.map((c) => c.id), may: true },
   colour: { is: 'text', says: 'the dye, as #rrggbb', may: true },
-  print: { is: 'text', says: 'what is printed on it', one: PRINTS.map((p) => p.id), may: true },
+  print: { is: 'text', says: `what is printed on it: ${PRINTS.map((p) => p.id).join(', ')}, or the id of a print of the notebook’s own`, may: true },
 }
-const made = (x: PieceMade): PieceMade => {
+const made = (b: Book, x: PieceMade): PieceMade => {
+  if (x.print && ![...PRINTS, ...(b.prints ?? [])].some((p) => p.id === x.print)) no(`There is no print ${x.print}. There are: ${[...PRINTS, ...(b.prints ?? [])].map((p) => p.id).join(', ')}.`)
   const m: PieceMade = { ...(x.cloth && { cloth: x.cloth }), ...(x.colour && { colour: x.colour.toLowerCase() }), ...(x.print && { print: x.print }) }
   if (!Object.keys(m).length) no('Say at least one of cloth, colour and print.'); if (m.colour && !/^#[0-9a-f]{6}$/.test(m.colour)) no('A colour is written #rrggbb.'); return m
 }
@@ -58,11 +60,17 @@ const note = (b: Book, id: string) => b.notes?.find((n) => n.id === id) ?? no(`T
 /** nobody's words are put in another's mouth */
 const own = (b: Book, id: string, by: Who) => { const n = note(b, id); return (n.by ?? 'you') === by ? n : no(by === 'assistant' ? 'The person wrote that note. Answer it, or write one of your own.' : 'The assistant wrote that note. Answer it, or write one of your own.') }
 
+const PRINT: Need = { is: 'text', says: 'the id of the print' }, TIMES: Need = { is: 'number', says: 'how many repeats go across 40 cm of cloth, 1 to 16. 1 is a repeat of 40 cm, 8 one of 5 cm' }
+const MARKS: Need = { is: 'text', says: 'what is drawn in the repeat, as a JSON list, the lowest first. A place is x to the right and y down, 0 to 100, and what runs over an edge comes in again at the other side. Each mark is {"shape":"dot","r":8,"at":[[50,50]],"fill":"light"}, {"shape":"box","w":20,"h":100,"at":[[0,0]],"fill":"dark"} or {"shape":"path","d":"M0 50 C25 20 25 20 50 50 C75 80 75 80 100 50","line":"#2b6cb0","width":4}. "at" is every place it lies in; a path may leave it out. A mark has a fill, a line with a width, or both. A colour is dark or light, a shade or a tint of the dye, or #rrggbb' }
+const ownPrint = (b: Book, id: string) => b.prints?.find((p) => p.id === id) ?? no(PRINTS.some((p) => p.id === id) ? 'That print belongs to the library and stays as it is. Make a new one like it.' : `There is no print ${id}. The outline lists them.`)
+const named = (v: unknown) => String(v).trim().slice(0, 40) || no('A name has at least one letter.')
+const drawn = (times: unknown, marks: unknown) => { let l: unknown; try { l = JSON.parse(String(marks)) } catch { no('The marks are not a JSON list.') } const p = readPrint({ times, marks: l }, (why) => no(why.charAt(0).toUpperCase() + why.slice(1))); return p.marks.length ? p : no('A print has at least one mark.') }
+
 export const COMMANDS: Record<string, Spec> = {
   dress: { says: 'Make a whole garment of another cloth, dye or print. Pieces that have their own keep it.', needs: { garment: GARMENT, ...MADE },
-    run: (b, x) => { const g = garment(b, x.garment); return B.edit(b, g.id, { made: { ...g.made, ...made(x) } }) } },
+    run: (b, x) => { const g = garment(b, x.garment); return B.edit(b, g.id, { made: { ...g.made, ...made(b, x) } }) } },
   dress_piece: { says: 'Give one piece of a pattern a cloth, dye or print of its own. A key without .l or .r is the piece and its twin.', needs: { garment: GARMENT, piece: { is: 'text', says: 'the key of the piece' }, ...MADE },
-    run: (b, x, w) => { const g = garment(b, x.garment); return B.dressPiece(b, g.id, piece(g, x.piece, w), made(x)) } },
+    run: (b, x, w) => { const g = garment(b, x.garment); return B.dressPiece(b, g.id, piece(g, x.piece, w), made(b, x)) } },
   piece_as_garment: { says: 'Take away what a piece has of its own, so that it is made as its garment again.', needs: { garment: GARMENT, piece: { is: 'text', says: 'the key of the piece' } },
     run: (b, x, w) => { const g = garment(b, x.garment); return B.dressPiece(b, g.id, piece(g, x.piece, w)) } },
   wear: { says: 'Put a garment on the figure of an outfit, or take it off. Any outfit may wear any garment that has a pattern: it is the same garment in each.', needs: { garment: GARMENT, on: { is: 'yes-no', says: 'true to put it on, false to take it off' }, outfit: OUTFIT },
@@ -142,6 +150,12 @@ export const COMMANDS: Record<string, Spec> = {
     run: (b, x, _, by) => { const n = by === 'you' ? note(b, x.note) : own(b, x.note, by); if (n.to) no('An answer is an answer.'); return changeNote(b, n.id, { kind: x.kind as NoteKind | 'plain' }) } },
   take_out_note: { says: 'Take a note away, with the answers to it. An assistant takes away its own notes only.', needs: { note: NOTE },
     run: (b, x, _, by) => { const n = by === 'you' ? note(b, x.note) : own(b, x.note, by); if (by === 'assistant' && b.notes!.some((q) => q.to === n.id && q.by !== 'assistant')) no('The person has answered that note, so it stays.'); return takeNote(b, n.id) } },
+  new_print: { says: 'Make a print of the notebook’s own: one square repeat, drawn with flat shapes and lines. Any garment or piece can then be printed with it, by its id. read_print shows how an existing one is drawn.', needs: { name: { is: 'text', says: 'what to call it' }, times: TIMES, marks: MARKS },
+    run: (b, x) => B.addPrint(b, { id: B.newId(), name: named(x.name), ...drawn(x.times, x.marks) }) },
+  change_print: { says: 'Change a print of the notebook’s own: its name, how large it is, or what is drawn. Everything printed with it changes too.', needs: { print: PRINT, name: { is: 'text', says: 'its new name', may: true }, times: { ...TIMES, may: true }, marks: { ...MARKS, may: true } },
+    run: (b, x) => { const p = ownPrint(b, x.print); return B.changePrint(b, p.id, { ...(x.name !== undefined && { name: named(x.name) }), ...((x.times !== undefined || x.marks !== undefined) && drawn(x.times ?? p.times, x.marks ?? JSON.stringify(p.marks))) }) } },
+  take_out_print: { says: 'Take a print of the notebook’s own away. Only one that nothing is printed with.', needs: { print: PRINT },
+    run: (b, x) => { const p = ownPrint(b, x.print), on = B.printedWith(b, p.id); if (on.length) no(`${p.name} is printed on ${on.join(', ')}. Give ${on.length > 1 ? 'them' : 'it'} another print first.`); return B.takePrint(b, p.id) } },
   rename: { says: 'Give a garment another name.', needs: { garment: GARMENT, name: { is: 'text', says: 'its new name' } },
     run: (b, x) => { const name = String(x.name).trim().slice(0, 40); if (!name) no('A name has at least one letter.'); return B.edit(b, garment(b, x.garment).id, { name }) } },
 }
@@ -157,8 +171,8 @@ export function apply<I>(b: B.Book<I>, c: Command, w: World, /** who asks: a not
   }
   const next = spec.run(b as Book, given as Record<string, never>, w, by); return (alike(b as Book, next) ? b : next) as B.Book<I>
 }
-/** A command that leaves every garment, outfit and note as it was has changed nothing, and gives the same book back. Pixels are not looked at: no command changes them. */
-const alike = (a: Book, b: Book) => a === b || ((a.notes === b.notes || JSON.stringify(a.notes) === JSON.stringify(b.notes)) && (a.basket?.length ?? 0) === (b.basket?.length ?? 0) && a.sheets.length === b.sheets.length && a.sheets.every((s, i) => s === b.sheets[i] || (s.id === b.sheets[i].id && s.ink === b.sheets[i].ink && s.lines === b.sheets[i].lines && samePose(s.pose, b.sheets[i].pose))) && (a.outfits === b.outfits || JSON.stringify(a.outfits) === JSON.stringify(b.outfits)) && a.garments.length === b.garments.length && a.garments.every((g, i) => g === b.garments[i] || shape(g) === shape(b.garments[i])))
+/** A command that leaves every garment, outfit, note and print as it was has changed nothing, and gives the same book back. Pixels are not looked at: no command changes them. */
+const alike = (a: Book, b: Book) => a === b || ((['notes', 'prints'] as const).every((k) => a[k] === b[k] || JSON.stringify(a[k]) === JSON.stringify(b[k])) && (a.basket?.length ?? 0) === (b.basket?.length ?? 0) && a.sheets.length === b.sheets.length && a.sheets.every((s, i) => s === b.sheets[i] || (s.id === b.sheets[i].id && s.ink === b.sheets[i].ink && s.lines === b.sheets[i].lines && samePose(s.pose, b.sheets[i].pose))) && (a.outfits === b.outfits || JSON.stringify(a.outfits) === JSON.stringify(b.outfits)) && a.garments.length === b.garments.length && a.garments.every((g, i) => g === b.garments[i] || shape(g) === shape(b.garments[i])))
 /** a garment as written, and whether each of its edges has its two sides alike, which writing does not show */
 const shape = (g: Garment) => JSON.stringify(g, (k, v) => (k === 'ink' ? undefined : v)) + [...g.tries.map((t) => t.edge), g.cut?.edge, g.was?.edge].map((e) => +(e?.left === e?.right)).join('')
 

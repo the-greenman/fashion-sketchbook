@@ -27,7 +27,7 @@ const J = JSON.stringify, OURS = 'org.greenman.sketchbook'
 /** values as text, the same whatever order their names come in */
 const textOf = (v: unknown) => J(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
 /** told to any assistant that opens the repository, whatever tool it comes with */
-const GUIDE = 'A fashion sketchbook. The notebook record lists what there is, in order. Each outfit is a container: its sketches, the garments traced from them with their tracings and patterns, and what else its figure wears. A garment is one record, however many outfits wear it. Notes lie under what they are about: read those of the kind aim before saying anything about the work. Lengths are metres on the body. Drawings are attached pictures. Cloths, prints, kinds and sleeves are named by their id in the sketchbook’s own library.'
+const GUIDE = 'A fashion sketchbook. The notebook record lists what there is, in order. Each outfit is a container: its sketches, the garments traced from them with their tracings and patterns, and what else its figure wears. A garment is one record, however many outfits wear it. Notes lie under what they are about: read those of the kind aim before saying anything about the work. Lengths are metres on the body. Drawings are attached pictures. Cloths, prints, kinds and sleeves are named by their id in the sketchbook’s own library, and a print may also be a print record here, by its key.'
 /** the fields that name a picture’s file */
 const PICTURES = ['ink', 'lines', 'front', 'back']
 const filesOf = (v: Values) => [...PICTURES.flatMap((k) => (typeof v[k] === 'string' ? [v[k] as string] : [])), ...((v.paint as { ink: string }[] | undefined) ?? []).map((p) => p.ink)]
@@ -74,7 +74,7 @@ export async function srsStore(engine: Engine, types: string, files: Files, /** 
     get title() { return called?.() ?? String(top?.values.name ?? 'Notebook') },
     async load() {
       if (!top) return undefined
-      const b = book(top.values, (id) => { const r = found.get(id); if (!r) throw new Error('This notebook is damaged: something in it is missing.'); return r.values }, (f) => inkOf.get(f) ?? '', (v) => ais.has(v), [...found.values()].filter((r) => r.type === 'note').map((r) => r.values))
+      const b = book(top.values, (id) => { const r = found.get(id); if (!r) throw new Error('This notebook is damaged: something in it is missing.'); return r.values }, (f) => inkOf.get(f) ?? '', (v) => ais.has(v), (type) => [...found.values()].filter((r) => r.type === type).map((r) => r.values))
       // what is there already is known by its values, so the next save writes only what changes
       for (const [id, r] of found) known.set(name(r.type, String(r.values.key ?? 'notebook')), { id, text: textOf(r.values) })
       const names = new Map([...known].map(([n, r]) => [r.id, n])); for (const r of plain(repo.list_relations('{}'))) { const a = names.get(r.sourceInstanceId), z = names.get(r.targetInstanceId); if (r.relationType === 'derived-from' && a && z) ties.set(`${a} < ${z}`, r.relationId) }

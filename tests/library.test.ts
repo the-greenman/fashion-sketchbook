@@ -22,7 +22,7 @@ test('an entry that is wrong is refused in words that name it', () => {
   expect(but('hems', 'curved', { pins: [[0.6]] })).toThrow('hems, curved: each pin')
   expect(but('sleeves', 'bell', { width: [[0.5, 1], [0.2, 1]] })).toThrow('sleeves, bell: its width')
   expect(but('cloths', 'denim', { fabric: { weight: 0.4, stretch: 3, stiffness: 0, life: 0 } })).toThrow('cloths, denim: its fabric')
-  expect(but('prints', 'dot', { motif: 'paisley' })).toThrow('prints, dot: its motif')
+  expect(but('prints', 'dot', { marks: [{ shape: 'star' }] })).toThrow('prints, dot: mark 1: its shape')
   expect(but('poses', 'hand', { pose: { hips: 1 } })).toThrow('poses, hand: a pose says')
   expect(but('makings', 'slit', { id: 'vent' })).toThrow('makings, vent: there are two of them')
   expect(() => readLibrary({ ...raw(), cloths: undefined })).toThrow('The library has no cloths.')

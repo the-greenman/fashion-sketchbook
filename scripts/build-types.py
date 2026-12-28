@@ -2,7 +2,7 @@
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.1.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.2.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -72,6 +72,14 @@ field('note_kind',en('aim','question','decision'),'What it turned out to be. aim
 field('about_outfit',ref('outfit'),'The outfit it is laid on.'); field('about_sketch',ref('sketch'),'The sketch it is laid on.'); field('about_garment',ref('garment'),'The garment it is laid on.')
 field('half',en('left','right'),'Which half of the edge the pin is on.'); field('answer_to',S,'The key of the note it answers. Left out, it stands by itself.')
 typ('note','Words laid on a thing in the notebook, by the person or an assistant: createdBy says which. It is on one outfit, sketch or garment. On a garment it may be on one piece, or on one pin.','name key text written note_kind? about_outfit? about_sketch? about_garment? piece? pin_id? half? side? answer_to?')
+T='2026-12-28T18:00:00Z' # since 1.2.0
+field('across',N,'From the left of the repeat, 0 to 100.'); field('down',N,'From the top of the repeat, 0 to 100.'); typ('place-in-repeat','A place in one square repeat of a print, in hundredths of it.','across down')
+field('shape',en('dot','box','path'),'What is drawn: a dot, a box, or a path.'); field('at',many('place-in-repeat'),'Where it lies, once for each place: the middle of a dot, the top left corner of a box, or what a path is moved by.')
+field('radius',N,'How large a dot is, in hundredths of the repeat.'); field('wide',N,'How wide a box is, in hundredths of the repeat.'); field('high',N,'How high a box is, in hundredths of the repeat.'); field('path',S,'The path, as in SVG, with the commands M L H V C Q Z.')
+field('fill',S,'The colour inside: dark or light, a shade or a tint of the dye, or #rrggbb.'); field('stroke',S,'The colour of the line, said as fill is.'); field('stroke_width',N,'How wide the line is, in hundredths of the repeat.')
+typ('print-mark','One thing drawn in a repeat. What runs over an edge comes in again at the other side.','shape at? radius? wide? high? path? fill? stroke? stroke_width?')
+field('times',I,'How many repeats go across 40 cm of cloth.'); field('marks',many('print-mark'),'What is drawn, the lowest first.')
+typ('print','A print made in this notebook: one square repeat. Garments and pieces name it by its key.','name key place times marks')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))

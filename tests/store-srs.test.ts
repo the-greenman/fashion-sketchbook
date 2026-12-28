@@ -25,6 +25,7 @@ function full() {
   k = B.signed(B.addOutfit(k, 'Its idea').book, k) // an assistant's
   k = addNote(k, 'n1', { what: 'outfit', id: k.outfits[0].id }, 'Like walking out of the sea.\nHeavy at the hem.', { kind: 'aim' }); k = addNote(k, 'n2', { what: 'garment', id: d.id, pin: { half: 'left', id: 'hem', side: 'front' } }, 'Does it drag?', { kind: 'question' }); k = addNote(k, 'n3', { what: 'sketch', id: a.id }, 'From the beach.'); k = addNote(k, 'n4', { what: 'garment', id: d.id, piece: 'skirt.front' }, 'Satin here')
   const asked = k; k = B.signed(addNote(k, 'n5', { what: 'garment', id: d.id }, 'A little.', { to: 'n2' }), asked)
+  k = B.edit(B.addPrint(B.addPrint(k, { id: 'sea', name: 'Sea', times: 4, marks: [{ shape: 'path', d: 'M0 50 Q25 30 50 50', line: '#2b6cb0', width: 4 }, { shape: 'path', d: 'M0 0L9 0L9 9Z', at: [[10, 10], [50.5, 60]], fill: 'dark' }] }), { id: 'rain', name: 'Rain', times: 2, by: 'assistant', marks: [{ shape: 'dot', r: 3, at: [[50, 50]], fill: 'light' }, { shape: 'box', w: 2, h: 20, at: [[0, 0]], fill: 'dark', line: 'light', width: 0.5 }] }), s.id, { made: { ...PLAIN, print: 'sea' } })
   return { book: k, dress: d.id, skirt: s.id, sheet: a.id }
 }
 const J = (x: unknown) => JSON.parse(JSON.stringify(x))
@@ -76,7 +77,7 @@ describe.runIf(existsSync(wasm))('a notebook kept in SRS', () => {
     expect(store.count).toBe(d.all.size ? [...d.all.keys()].filter((p) => p.startsWith('records/')).length : 0); expect(store.card('garment', 'zz')).toBeUndefined(); expect(store.card('zz')).toBeUndefined()
   })
   test('a notebook kept with the types from before notes takes the new ones, and then holds notes', async () => {
-    const d = disk(), f = full(), { notes: _, ...bare } = f.book, old = await srsStore(engine, readFileSync('tests/notebook-1.0.0.srspkg.json', 'utf8'), d.files); await put(old, bare)
+    const d = disk(), f = full(), { notes: _, prints: __, ...bare } = B.edit(f.book, f.skirt, { made: PLAIN }), old = await srsStore(engine, readFileSync('tests/notebook-1.0.0.srspkg.json', 'utf8'), d.files); await put(old, bare)
     const store = await srsStore(engine, types, d.files); await store.load(); const down = await put(store, f.book); expect(down.notes).toHaveLength(5); expect(store.faults()).toEqual([]); const again = await srsStore(engine, types, d.files); expect(J(await again.load())).toEqual(down); expect(again.faults()).toEqual([])
     d.last.put = []; await put(again, changeNote(f.book, 'n4', { text: 'Silk here' })); expect(d.last.put.filter((p) => p.startsWith('records/'))).toEqual([expect.stringMatching(/note/)])
   })

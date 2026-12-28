@@ -1,7 +1,7 @@
 [
-  {"id": "none", "name": "No print", "motif": "none"},
-  {"id": "stripe", "name": "Stripes", "motif": "stripe"},
-  {"id": "check", "name": "Check", "motif": "check"},
-  {"id": "dot", "name": "Dots", "motif": "dot"},
-  {"id": "tulip", "name": "Tulips", "motif": "tulip"}
+  {"id": "none", "name": "No print", "times": 1, "marks": []},
+  {"id": "stripe", "name": "Stripes", "times": 8, "marks": [{"shape": "box", "w": 28.125, "h": 100, "at": [[0, 0]], "fill": "dark"}]},
+  {"id": "check", "name": "Check", "times": 8, "marks": [{"shape": "box", "w": 34.375, "h": 100, "at": [[0, 0]], "fill": "dark"}, {"shape": "box", "w": 100, "h": 34.375, "at": [[0, 0]], "fill": "dark"}]},
+  {"id": "dot", "name": "Dots", "times": 4, "marks": [{"shape": "dot", "r": 8.59375, "at": [[0, 25], [50, 25], [25, 75], [75, 75]], "fill": "light"}]},
+  {"id": "tulip", "name": "Tulips", "times": 2, "marks": [{"shape": "path", "d": "M8.5938 22.6562 Q7.8125 7.0312 13.2812 14.8438 Q17.9688 3.125 21.0938 14.8438 Q26.5625 7.0312 25.7812 22.6562 Q17.1875 30.4688 8.5938 22.6562Z", "at": [[0, 0], [50, 0], [25, 50], [75, 50]], "fill": "#e1332f"}, {"shape": "path", "d": "M17.1875 26.5625 V36.7188 M17.1875 33.5938 Q23.4375 32.8125 25.7812 28.125", "at": [[0, 0], [50, 0], [25, 50], [75, 50]], "line": "#14532d", "width": 2.34375}]}
 ]

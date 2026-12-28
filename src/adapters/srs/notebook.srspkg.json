@@ -53,6 +53,20 @@
     },
     {
       "definitionType": "field",
+      "id": "133c4462-8b57-5da8-baa1-58fa689756f8",
+      "name": "down",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "14329f5a-a036-5223-9602-925b639801a9",
+      "name": "radius",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "15b7a763-d394-5941-a1dd-b49d728e1704",
       "name": "pieces",
       "namespace": "org.greenman.sketchbook",
@@ -174,6 +188,13 @@
       "definitionType": "field",
       "id": "3c628ea5-9180-5346-934d-168cf27eb24e",
       "name": "turn_fore_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "4192e4a3-48a9-5d1a-b89a-325247996a2c",
+      "name": "place-in-repeat",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -304,6 +325,13 @@
       "version": 1
     },
     {
+      "definitionType": "type",
+      "id": "72120f1f-88e8-589e-b326-1873cbe98c85",
+      "name": "print-mark",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "field",
       "id": "74bb32b7-7e61-5a0c-945a-dd6ec427d672",
       "name": "garments",
@@ -328,6 +356,13 @@
       "definitionType": "field",
       "id": "790b6cbc-bcf0-54e8-a8d1-1beb6b32c1bc",
       "name": "corner",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "7a047797-77e6-59bc-940c-bc3d520800ea",
+      "name": "stroke_width",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -361,6 +396,13 @@
     },
     {
       "definitionType": "field",
+      "id": "823b99f1-a478-5ee9-bb4d-1fff7d0747b3",
+      "name": "across",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "83ee3ee6-0083-550f-b99c-4df19f07d255",
       "name": "key",
       "namespace": "org.greenman.sketchbook",
@@ -384,6 +426,13 @@
       "definitionType": "field",
       "id": "87f95677-9a4d-5059-a9e3-445d1f4152c2",
       "name": "turn_arm_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "89a651b2-99a8-574a-8989-4ace9a6a2ea8",
+      "name": "fill",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -416,6 +465,13 @@
       "version": 1
     },
     {
+      "definitionType": "field",
+      "id": "95257258-f81c-5df1-ab41-7e1c2e1f1049",
+      "name": "shape",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "type",
       "id": "9729856a-974f-5482-841a-78721b744b2b",
       "name": "piece-paint",
@@ -426,6 +482,13 @@
       "definitionType": "field",
       "id": "97c0b6e0-4a31-5007-b2c9-90cd57e92621",
       "name": "colour",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "98576685-c85f-5bf8-aa08-4583ce648892",
+      "name": "marks",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -529,8 +592,22 @@
     },
     {
       "definitionType": "field",
+      "id": "b9401578-0c40-5fcc-aa02-23e1f3e36483",
+      "name": "times",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "bfc63510-1311-543c-abb2-5f4e11068599",
       "name": "turn_thigh_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "c0e6fd17-0dd3-5386-84fc-f4872d38a65b",
+      "name": "path",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -592,6 +669,13 @@
     },
     {
       "definitionType": "field",
+      "id": "deea8b69-39e9-59ff-9a59-5f324004a4b5",
+      "name": "wide",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "e0bec3e3-f7c0-5664-bb11-a04c52783859",
       "name": "wears",
       "namespace": "org.greenman.sketchbook",
@@ -601,6 +685,13 @@
       "definitionType": "field",
       "id": "e354634d-b7b5-5cf8-bd12-3315a438250a",
       "name": "tracing_unchanged",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "e40d776b-abff-5718-8c39-be9244b88a4b",
+      "name": "at",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -622,6 +713,20 @@
       "definitionType": "type",
       "id": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
       "name": "pattern",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "e60e1c58-3c50-5896-97cd-3e5babebadfc",
+      "name": "high",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "e95fb6f7-788c-5641-a8fc-3736466814b6",
+      "name": "stroke",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -775,6 +880,34 @@
       },
       "id": "0fcc1de4-4913-5038-82a1-cffa244684e0",
       "name": "worn_in",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "From the top of the repeat, 0 to 100."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "From the top of the repeat, 0 to 100.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "133c4462-8b57-5da8-baa1-58fa689756f8",
+      "name": "down",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How large a dot is, in hundredths of the repeat."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "How large a dot is, in hundredths of the repeat.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "14329f5a-a036-5223-9602-925b639801a9",
+      "name": "radius",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1343,6 +1476,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How wide the line is, in hundredths of the repeat."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "How wide the line is, in hundredths of the repeat.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "7a047797-77e6-59bc-940c-bc3d520800ea",
+      "name": "stroke_width",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The document id of the attached picture of everything drawn."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1391,6 +1538,20 @@
       },
       "id": "817a075b-bd69-59e8-8519-acb862e1b086",
       "name": "makings",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "From the left of the repeat, 0 to 100."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "From the left of the repeat, 0 to 100.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "823b99f1-a478-5ee9-bb4d-1fff7d0747b3",
+      "name": "across",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1452,6 +1613,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The colour inside: dark or light, a shade or a tint of the dye, or #rrggbb."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "The colour inside: dark or light, a shade or a tint of the dye, or #rrggbb.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "89a651b2-99a8-574a-8989-4ace9a6a2ea8",
+      "name": "fill",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The key of the outfit it belongs to."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1494,6 +1669,26 @@
     },
     {
       "aiGuidance": {
+        "purpose": "What is drawn: a dot, a box, or a path."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "What is drawn: a dot, a box, or a path.",
+      "fieldType": {
+        "allowedValues": [
+          "dot",
+          "box",
+          "path"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "95257258-f81c-5df1-ab41-7e1c2e1f1049",
+      "name": "shape",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The dye, as #rrggbb."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1503,6 +1698,26 @@
       },
       "id": "97c0b6e0-4a31-5007-b2c9-90cd57e92621",
       "name": "colour",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What is drawn, the lowest first."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "What is drawn, the lowest first.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "72120f1f-88e8-589e-b326-1873cbe98c85",
+          "typeVersion": 1
+        }
+      },
+      "id": "98576685-c85f-5bf8-aa08-4583ce648892",
+      "name": "marks",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1702,6 +1917,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How many repeats go across 40 cm of cloth."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "How many repeats go across 40 cm of cloth.",
+      "fieldType": {
+        "datatype": "integer"
+      },
+      "id": "b9401578-0c40-5fcc-aa02-23e1f3e36483",
+      "name": "times",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "How far the left thigh is turned from the straight figure, in degrees."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1711,6 +1940,20 @@
       },
       "id": "bfc63510-1311-543c-abb2-5f4e11068599",
       "name": "turn_thigh_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The path, as in SVG, with the commands M L H V C Q Z."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "The path, as in SVG, with the commands M L H V C Q Z.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "c0e6fd17-0dd3-5386-84fc-f4872d38a65b",
+      "name": "path",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1835,6 +2078,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How wide a box is, in hundredths of the repeat."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "How wide a box is, in hundredths of the repeat.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "deea8b69-39e9-59ff-9a59-5f324004a4b5",
+      "name": "wide",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "What its figure has on, from the skin out."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1869,6 +2126,26 @@
     },
     {
       "aiGuidance": {
+        "purpose": "Where it lies, once for each place: the middle of a dot, the top left corner of a box, or what a path is moved by."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "Where it lies, once for each place: the middle of a dot, the top left corner of a box, or what a path is moved by.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "4192e4a3-48a9-5d1a-b89a-325247996a2c",
+          "typeVersion": 1
+        }
+      },
+      "id": "e40d776b-abff-5718-8c39-be9244b88a4b",
+      "name": "at",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The key of the tracing it was cut from. That tracing may be in the basket."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1878,6 +2155,34 @@
       },
       "id": "e5360e0f-9918-5ce8-b2b9-ae2929508d23",
       "name": "traced_from",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How high a box is, in hundredths of the repeat."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "How high a box is, in hundredths of the repeat.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "e60e1c58-3c50-5896-97cd-3e5babebadfc",
+      "name": "high",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The colour of the line, said as fill is."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "The colour of the line, said as fill is.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "e95fb6f7-788c-5641-a8fc-3736466814b6",
+      "name": "stroke",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1957,8 +2262,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.1.0",
-  "publishedAt": "2026-12-28T12:00:00Z",
+  "packageVersion": "1.2.0",
+  "publishedAt": "2026-12-28T18:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -2056,6 +2361,30 @@
     {
       "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
       "aiGuidance": {
+        "purpose": "A place in one square repeat of a print, in hundredths of it."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "A place in one square repeat of a print, in hundredths of it.",
+      "fields": [
+        {
+          "fieldId": "823b99f1-a478-5ee9-bb4d-1fff7d0747b3",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "133c4462-8b57-5da8-baa1-58fa689756f8",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "id": "4192e4a3-48a9-5d1a-b89a-325247996a2c",
+      "name": "place-in-repeat",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
         "purpose": "A place on the body, seen from the front or the back."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -2109,6 +2438,46 @@
       "id": "4df89444-1b17-57e2-8115-e63e8dba61b0",
       "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "outfit",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A print made in this notebook: one square repeat. Garments and pieces name it by its key."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "A print made in this notebook: one square repeat. Garments and pieces name it by its key.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "0318e0ee-9451-5ded-a692-5755cfac3ba4",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "b9401578-0c40-5fcc-aa02-23e1f3e36483",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "98576685-c85f-5bf8-aa08-4583ce648892",
+          "order": 4,
+          "required": true
+        }
+      ],
+      "id": "5fbca765-be2f-51f9-9ccb-53c179ac9659",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "print",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2213,6 +2582,65 @@
       ],
       "id": "7156bd77-d13e-5073-9f12-f3cac4fd4724",
       "name": "pin",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "One thing drawn in a repeat. What runs over an edge comes in again at the other side."
+      },
+      "createdAt": "2026-12-28T18:00:00Z",
+      "description": "One thing drawn in a repeat. What runs over an edge comes in again at the other side.",
+      "fields": [
+        {
+          "fieldId": "95257258-f81c-5df1-ab41-7e1c2e1f1049",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "e40d776b-abff-5718-8c39-be9244b88a4b",
+          "order": 1,
+          "required": false
+        },
+        {
+          "fieldId": "14329f5a-a036-5223-9602-925b639801a9",
+          "order": 2,
+          "required": false
+        },
+        {
+          "fieldId": "deea8b69-39e9-59ff-9a59-5f324004a4b5",
+          "order": 3,
+          "required": false
+        },
+        {
+          "fieldId": "e60e1c58-3c50-5896-97cd-3e5babebadfc",
+          "order": 4,
+          "required": false
+        },
+        {
+          "fieldId": "c0e6fd17-0dd3-5386-84fc-f4872d38a65b",
+          "order": 5,
+          "required": false
+        },
+        {
+          "fieldId": "89a651b2-99a8-574a-8989-4ace9a6a2ea8",
+          "order": 6,
+          "required": false
+        },
+        {
+          "fieldId": "e95fb6f7-788c-5641-a8fc-3736466814b6",
+          "order": 7,
+          "required": false
+        },
+        {
+          "fieldId": "7a047797-77e6-59bc-940c-bc3d520800ea",
+          "order": 8,
+          "required": false
+        }
+      ],
+      "id": "72120f1f-88e8-589e-b326-1873cbe98c85",
+      "name": "print-mark",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

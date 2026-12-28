@@ -16,6 +16,7 @@
   import { frontOf } from '../core/edge.ts'
   import { PAGE } from '../core/figure.ts'
   import type { Pt } from '../core/geom.ts'
+  import { ACROSS } from '../core/library.ts'
   import { CUT, HUNG, kindName, kindSaid, topOf, type Kind } from '../core/kind.ts'
   import { cutting, INK_H, INK_W, toInk } from '../stage/ink.ts'
   import Bar from '../ui/Bar.svelte'
@@ -56,6 +57,8 @@
   const onCloth = (e: PointerEvent): Pt => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform((e.currentTarget as SVGSVGElement).getScreenCTM()!.inverse()); return [q.x, q.y] }
   const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'The thread runs smoothly from pin to pin. Drag a pin to move it. Tap the thread to put a pin in. Tap a pin to make it a corner or take it out. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
   const NOTES = [{ id: 'plain', name: 'A note' }, { id: 'aim', name: 'What I am after' }, { id: 'question', name: 'A question' }, { id: 'decision', name: 'Decided' }] as const
+  /** how large one repeat of a print can be, by how many go across the 40 cm a cloth repeats in. The `big` ones are offered; another is there while it is the one chosen. */
+  const SIZES = Array.from({ length: 16 }, (_, i) => ({ id: `${i + 1}`, name: `${Math.round((ACROSS * 1000) / (i + 1)) / 10} cm`, big: [1, 2, 4, 8, 16].includes(i + 1) }))
   /** Turn the sheet over, as you would to look through it from behind. */
   function turnOver() { const to = t!.side === 'front' ? 'back' : 'front', still = matchMedia('(prefers-reduced-motion: reduce)').matches; if (still) return t!.look(to); void leaf.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 130).finished.then(() => { t!.look(to); leaf.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 160) }) }
   /** Everything has its spot (I37): what is left in the middle goes to the sheet, and on the mat to the sheet and the figure. */
@@ -93,7 +96,7 @@
   /** the outfits of the notebook and the garments of the wardrobe, each with its picture */
   const outfits = $derived.by(() => { if (!t || t.place !== 'book') return []; void t.drawn; const s = t; return s.outfits.map((o) => ({ id: o.id, name: o.name, image: s.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) })) })
   const wardrobe = $derived.by(() => { if (!t || t.place !== 'figure') return []; void t.drawn; const s = t; return s.wardrobe.map((w) => ({ ...w, image: s.thumb({ edge: frontOf(w.garment.cut!.edge), dye: w.garment.made.colour }) })) })
-  const seenCut = new Map<string, string>(), swatch = (m: Made, x: Partial<Made>) => { const y = { ...m, ...x }, k = [y.cloth, y.colour, y.print].join(); if (!seenCut.has(k)) seenCut.set(k, cutting(y).toDataURL()); return seenCut.get(k)! }
+  const seenCut = new Map<string, string>(), swatch = (m: Made, x: Partial<Made>) => { const y = { ...m, ...x }, own = t?.book.prints, p = own?.find((q) => q.id === y.print), k = [y.cloth, y.colour, y.print, p ? JSON.stringify([p.times, p.marks]) : ''].join(); if (!seenCut.has(k)) seenCut.set(k, cutting(y, own).toDataURL()); return seenCut.get(k)! }
   async function usePhoto(file?: Blob) { if (!file || !t) return; try { photo = new PhotoImport(await createImageBitmap(file), t.still.joints) } catch { t.say('That picture could not be read. A JPEG or PNG works best.') } }
 </script>
 
@@ -118,7 +121,12 @@
     <Segments flat label="What it is made of" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(k) => (part = k as typeof part)} />
     {#if part === 'colour'}<div class="colours">{#each CRAYONS as [name, c] (c)}<Swatch small {name} image={swatch(m, { colour: c })} on={m.colour === c} onclick={() => pick({ colour: c })} />{/each}</div>
     {:else if part === 'cloth'}<div class="cloths">{#each CLOTHS as c (c.id)}<Swatch name={c.name} image={swatch(m, { cloth: c.id })} on={m.cloth === c.id} onclick={() => pick({ cloth: c.id })} />{/each}</div>
-    {:else}<div class="cloths">{#each PRINTS as p (p.id)}<Swatch name={p.name} image={swatch(m, { print: p.id })} on={m.print === p.id} onclick={() => pick({ print: p.id })} />{/each}</div>{/if}
+    {:else}<div class="cloths">{#each [...PRINTS, ...(t?.prints ?? [])] as p (p.id)}<Swatch name={p.name} image={swatch(m, { print: p.id })} on={m.print === p.id} onclick={() => pick({ print: p.id })} />{/each}</div>
+      <!-- the print that is chosen: one of your own has a name and a size, and one of the library can become one -->
+      {const mine = $derived(t?.prints.find((p) => p.id === m.print))}{const lent = $derived(PRINTS.find((p) => p.id === m.print && p.marks.length))}
+      {#if mine}<Field label="The print’s name" value={mine.name} onset={(v) => t!.changePrint(mine.id, { name: v })} /><Segments flat label="One repeat is" options={SIZES.filter((s) => s.big || s.id === `${mine.times}`)} value={`${mine.times}`} onpick={(k) => t!.changePrint(mine.id, { times: +k })} />
+      {:else if lent}<Button onclick={() => t!.ownPrint(lent, pick)}>Make it a print of my own</Button>{/if}
+      {#each t?.prints.filter((p) => !p.used) ?? [] as p (p.id)}<Button onclick={() => t!.takePrint(p.id)}>Take {p.name} away</Button>{/each}{/if}
   {/snippet}
   {#if t}{const s = $derived(t)}{const g = $derived(t.now)}{const tr = $derived(t.tr)}{const v = $derived(t.view)}{const box = $derived(`left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`)}{const thin = $derived(s.place === 'pick' || s.place === 'trace')}{const back = $derived(s.place !== 'sketch' && s.place !== 'pick' && s.side === 'back')}{const cutting = $derived(s.place === 'pattern' || s.place === 'pieces')}
     <div class="leaf page under" hidden={!thin} style={box}></div>

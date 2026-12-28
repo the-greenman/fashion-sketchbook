@@ -1,5 +1,5 @@
-import { LIBRARY } from './library.ts'
-export type { Cloth, Print } from './library.ts'
+import { LIBRARY, type Print } from './library.ts'
+export type { Cloth, Print, PrintMark } from './library.ts'
 
 /** What a garment is made of. Three choices that know nothing of each other, and how much of the sketch is seen over them, 0..1. */
 export interface Made {
@@ -19,5 +19,7 @@ export const twins = (key: string) => key.replace(/\.[lr](?=\/|$)/, '')
 export const madeOf = (made: Made, pieces: Record<string, PieceMade> | undefined, key: string): Made => ({ ...made, ...pieces?.[twins(key)], ...pieces?.[key] })
 export const CLOTHS = LIBRARY.cloths, PRINTS = LIBRARY.prints
 const find = <T extends { id: string }>(l: readonly T[], id: string) => { const x = l.find((i) => i.id === id); if (!x) throw new Error(`No such cloth or print: ${id}`); return x }
-export const clothOf = (m: Made) => find(CLOTHS, m.cloth), printOf = (m: Made) => find(PRINTS, m.print)
+export const clothOf = (m: Made) => find(CLOTHS, m.cloth)
+/** The print of something made: one of the library, or of those the notebook has of its own. One that is nowhere is no print. */
+export const printOf = (m: Made, own: readonly Print[] = []): Print => own.find((p) => p.id === m.print) ?? PRINTS.find((p) => p.id === m.print) ?? find(PRINTS, PLAIN.print)
 export const PLAIN: Made = { cloth: 'cotton', colour: '#ffffff', print: 'none', sketch: 0 }
