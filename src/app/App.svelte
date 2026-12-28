@@ -1,5 +1,6 @@
 <script lang="ts">
   import Camera from '@lucide/svelte/icons/camera'
+  import DoorOpen from '@lucide/svelte/icons/door-open'
   import Eraser from '@lucide/svelte/icons/eraser'
   import Pen from '@lucide/svelte/icons/pen-line'
   import Standing from '@lucide/svelte/icons/person-standing'
@@ -18,6 +19,7 @@
   import Card from '../ui/Card.svelte'
   import Crayon from '../ui/Crayon.svelte'
   import Drawers from '../ui/Drawers.svelte'
+  import Field from '../ui/Field.svelte'
   import Fold from '../ui/Fold.svelte'
   import Next from '../ui/Next.svelte'
   import Nib from '../ui/Nib.svelte'
@@ -40,7 +42,7 @@
   import Thread from './Thread.svelte'
   /** The one screen: a sheet in the middle, tools on one side, slips on the other, piles and pads at the near edge. Which sheet it is decides the rest. */
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
-  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | ''>(''), more = $state(false), photo = $state.raw<PhotoImport>()
+  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'door' | ''>(''), more = $state(false), photo = $state.raw<PhotoImport>()
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
   const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'Drag a blue pin, and the thread comes along as far as the next pins. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } }, KIND: { id: Kind; name: string }[] = [{ id: 'top', name: 'Top' }, { id: 'skirt', name: 'Skirt' }, { id: 'dress', name: 'Dress' }]
   /** Turn the sheet over, as you would to look through it from behind. */
@@ -162,8 +164,14 @@
           {#if s.walking}<Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(x) => s.setAir(x / 100)} />{/if}
         </Card>
       {/if}
-      <div class="chest"><Drawers label="The notebook" drawers={[...(s.place === 'sketch' ? [{ id: 'poses' as const, name: 'Poses', icon: Standing, holds: s.poses.find((p) => p.on)?.name ?? 'From a photo' }] : []), { id: 'files' as const, name: 'In and out', icon: Camera, holds: 'Photo, picture, 3D' }]} bind:open={drawer}>{#snippet children(id)}
-        {#if id === 'poses'}<Shelf label="Poses" across={4}>{#each s.poses as p (p.id)}<Tile tall name={p.name} image={p.image} on={p.on} onclick={() => s.setPose(p.id)} />{/each}</Shelf><p>How the figure stands on this sheet. Choose it before you draw: a drawing belongs to the pose it was drawn in. A garment you trace is laid on the straight figure.</p>{:else}
+      <div class="chest"><Drawers label="The notebook" drawers={[...(s.place === 'sketch' ? [{ id: 'poses' as const, name: 'Poses', icon: Standing, holds: s.poses.find((p) => p.on)?.name ?? 'From a photo' }] : []), { id: 'files' as const, name: 'In and out', icon: Camera, holds: 'Photo, picture, 3D' }, { id: 'door' as const, name: 'Assistant', icon: DoorOpen, holds: s.door.front }]} bind:open={drawer}>{#snippet children(id)}
+        {#if id === 'poses'}<Shelf label="Poses" across={4}>{#each s.poses as p (p.id)}<Tile tall name={p.name} image={p.image} on={p.on} onclick={() => s.setPose(p.id)} />{/each}</Shelf><p>How the figure stands on this sheet. Choose it before you draw: a drawing belongs to the pose it was drawn in. A garment you trace is laid on the straight figure.</p>
+        {:else if id === 'door'}{const d = $derived(s.door)}<p role="status">{d.says}</p>
+          {#if d.status === 'online' && d.code}<Field label="Code, good for ten minutes" value={d.code} fixed /><Field label="Address for the assistant" value={d.address} fixed /><div class="row"><Button onclick={() => d.copy()}>Copy it</Button><Button onclick={() => void d.pair()}>A new code</Button></div>{/if}
+          {#if d.elsewhere}<Button onclick={() => void d.here()}>Use this tab</Button>{/if}
+          {#if d.isOpen}<Button onclick={() => d.shut()}>Shut the door</Button><p>It does what it is asked, by the same steps as you. A slip says what it changed, and Undo takes it back. It cannot draw.</p>
+          {:else}<Field label="Relay key, if this page needs one" bind:value={d.key} secret /><Button onclick={() => void d.open()}>Open the door</Button><p>A relay passes the assistant’s messages to this page and keeps none of them. The key stays in this browser.</p>{/if}
+        {:else}
         <label class="file"><input type="file" accept="image/*" onchange={(e) => { void usePhoto(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /><span>Add a photo of your notebook</span></label>
         <Button onclick={() => s.out('png')}>Save a picture</Button><Button onclick={() => s.out('glb')}>Save a 3D model</Button><p>{s.kept ? 'Your sheets are kept in this browser.' : 'Your sheets cannot be kept here. They last until you close the page.'}</p>{/if}{/snippet}</Drawers></div>
     </div>

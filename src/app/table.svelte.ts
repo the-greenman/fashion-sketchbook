@@ -9,6 +9,7 @@ import { clothOf, madeOf, PLAIN, twins, type Made, type PieceMade } from '../cor
 import { apply, moves, Refused, type Command, type Who, type World } from '../core/command.ts'
 import { mcp } from '../adapters/mcp.ts'
 import { deskOf } from './desk.ts'
+import { Door } from './door.svelte.ts'
 import { backOf, flip, frontOf, lay, movePin, pinned, pinsOf, type Edge } from '../core/edge.ts'
 import type { Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
@@ -120,9 +121,11 @@ export class Table {
     const was = this.book, now = apply(was, c, this.world); if (now === was) return; this.change(now, () => void this.sew(), by, c); if (this.mat) void this.sew(moves(was, now))
     if (by === 'assistant') this.say(`The assistant changed ${now.garments.find((g) => g.id === c.garment)?.name ?? 'the notebook'}. Undo takes it back.`)
   }
-  private door?: ReturnType<typeof mcp>
+  private desk?: ReturnType<typeof mcp>
   /** Where an assistant's messages are answered: the notebook read, and changed by the same commands as from the screen. */
-  get assistant() { return (this.door ??= mcp(deskOf(this))) }
+  get assistant() { return (this.desk ??= mcp(deskOf(this))) }
+  /** The door an assistant comes in by, shut until you open it. */
+  readonly door = new Door(() => this.assistant)
   /** The same from the screen: a refusal is said, not thrown. True if it was done. */
   private ask(c: Command) { try { this.run(c); return true } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
   private put(b: Book, by: Who = 'you', what: Command | string = 'by hand') { this.book = b; this.drawn++; this.log = [...this.log.slice(-199), { revision: ++this.revision, by, what }]; if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }

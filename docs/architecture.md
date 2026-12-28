@@ -22,7 +22,7 @@ Nothing flows backwards: making never changes a sketch, and a pattern never chan
 | Layer | Holds | May import |
 |---|---|---|
 | `src/core` | The notebook and every decision about clothes: edges, patterns, seams, photo reading. Runs in Node, no browser. | itself |
-| `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files, an assistant's messages (MCP) | core |
+| `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files, an assistant's messages (MCP), the relay that carries them (`relay-*.ts`, copied from srs-web) | core |
 | `src/stage` | Drawing: three.js scene, ink canvases | core |
 | `src/ui` | Components and tokens. No knowledge of clothes. | itself |
 | `src/app` | State classes (`*.svelte.ts`): what is on the table, no markup. Components (`*.svelte`): markup, no decisions. The guide. | all |
@@ -107,6 +107,8 @@ reading   outline(book), garment(book, id, world)           the notebook as plai
 ```
 
 An assistant reaches these through `Desk` (`app/desk.ts`: four reads and the commands as tools) and `mcp` (`adapters/mcp.ts`), which answers one MCP message with one reply and keeps nothing in between. `?desk` in the address puts that door on `window.desk`, to try by hand.
+
+From outside, an assistant comes through a relay (`relay.semanticops.com`, or `VITE_RELAY`). `Door` (`app/door.svelte.ts`) opens a channel there and answers what comes down it with the same `mcp` door; the relay keeps no messages, and the door is open only while the page is. A page whose address the relay does not know needs a relay key. The key is typed into the Assistant drawer, kept in that browser's own storage, and sent to the relay and nowhere else: it is never in this repository.
 
 - Pixels are PNG files named by the ids, in the store's second box. `inkIds` lists those a book needs; the store throws the rest away.
 - `BookStore` (`core/store.ts`) is four calls: `load`, `save`, `getInk`, `putInk`. IndexedDB fills it today (`adapters/store-idb.ts`); a Worker with R2 can fill it tomorrow without any other file changing.

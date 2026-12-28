@@ -116,17 +116,19 @@ Open: when the guess is offered: once, when the pattern is first cut, or wheneve
 
 ### An assistant at the table
 
-Built, without a way in from outside (owner, 2026-12-28: "in memory data structure that will allow agentic assistance"): commands as plain data in core, and the screen's own changes through them; a revision and a log of who changed what; the notebook as plain data to read; and a door that answers an assistant's MCP messages (thirteen tools: four reads, nine commands). Tried by hand in a browser: an assistant's side read the notebook, cut a pattern, dyed pieces, moved the hem, was refused in words, and Undo took its change back.
+Built (owner, 2026-12-28: "in memory data structure that will allow agentic assistance"; "Our notebook can use the relay"; "We can copy the Mcp server code"): commands as plain data in core, and the screen's own changes through them; a revision and a log of who changed what; the notebook as plain data to read; a door that answers an assistant's MCP messages (thirteen tools: four reads, nine commands); the relay's client, copied from srs-web; and an Assistant drawer that opens the door and gives an address and a code.
+
+Tried over the real relay from a page on this machine: a caller outside the browser read the notebook, cut a pattern, dyed a piece and the garment, was refused in words, and got a picture of the screen. The door came back by itself when the page was opened again, and shut when told to.
 
 Left:
 
-- **The way in.** The relay at `relay.semanticops.com` answered a page it does not know with `key_required`, and registering asks for a name, an email and the terms: the owner's to do. srs-web sends no key, so its addresses must be known to the relay. Until the notebook's address is known there, or it has a key and a way to send it, no assistant can reach an open notebook. The relay's own code is public (`the-greenman/browser-executor-relay`) and could run beside the sketchbook on Cloudflare instead.
-- **The relay's client** is four files in srs-web. Copying them into this open repository, or sharing them as a package, is the owner's call.
-- A drawer on the screen to connect an assistant. It needs the two above.
+- **Signing in with the code** has not been tried with a real assistant: the test used the channel's direct address.
+- **A key for everyone?** A page the relay does not know needs a relay key, which each person registers for. For the sketchbook on its own address, the relay could know that address instead.
 - A pin dragged by hand and a pen stroke are logged as "by hand", not as commands.
 - Offers (a list of commands shown and not done), for guesses nobody asked for.
 - The log is not saved, and nothing on the screen shows it.
 - Pictures for the assistant are small (200 by 300 for a sheet).
+- The relay allows 30 seconds for an answer and 700 KB for one.
 
 The plan as it was written:
 

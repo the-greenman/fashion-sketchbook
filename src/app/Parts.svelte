@@ -12,6 +12,7 @@
   import Card from '../ui/Card.svelte'
   import Crayon from '../ui/Crayon.svelte'
   import Drawers from '../ui/Drawers.svelte'
+  import Field from '../ui/Field.svelte'
   import Fold from '../ui/Fold.svelte'
   import Next from '../ui/Next.svelte'
   import Nib from '../ui/Nib.svelte'
@@ -48,6 +49,7 @@
   /** Trims, drawn as cuttings. */
   const trim = (d: string) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 60"><rect width="96" height="60" fill="#fff"/><g fill="none" stroke="#535c80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`)
   const TRIMS = [{ name: 'Ruffle', src: trim('<path d="M4 18H92M4 18Q2 34 8 44Q14 50 20 44Q26 36 32 44Q38 50 44 44Q50 36 56 44Q62 50 68 44Q74 36 80 44Q88 50 92 42V18M20 18Q18 30 20 42M44 18Q46 30 44 42M68 18Q66 30 68 42"/>') }, { name: 'Pleats', src: trim('<path d="M6 14H90M12 14V48L24 44V14M34 14V48L46 44V14M56 14V48L68 44V14M78 14V48L90 44V14"/>') }, { name: 'Tie', src: trim('<path d="M48 26Q30 8 18 16T48 28Q66 8 78 16T48 28M46 30Q40 44 30 52M50 30Q56 44 66 52"/>') }, { name: 'Lace', src: trim('<path d="M4 14H92M4 14V30A11 11 0 0 0 26 30A11 11 0 0 0 48 30A11 11 0 0 0 70 30A11 11 0 0 0 92 30V14"/><circle cx="15" cy="26" r="3"/><circle cx="37" cy="26" r="3"/><circle cx="59" cy="26" r="3"/><circle cx="81" cy="26" r="3"/>') }]
+  let written = $state('a key')
   let tool = $state('Pen'), sizes = $state<Record<string, number>>({ Pen: 5, Crayon: 22, Eraser: 30 }), color = $state<string>(CRAYONS[3][1]), fetching = $state(false), held = $state(false), done = $state(3), undone = $state(1), drawer = $state<(typeof CHEST)[number]['id'] | ''>('wardrobe')
   const SKIRT: Pt[] = ((h: Pt[]) => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])])([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]])
   const BOX = ((l: Pt[]) => { const xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), x = Math.min(...xs) - 40, y = Math.min(...ys) - 40; return `${x} ${y} ${Math.max(...xs) + 40 - x} ${Math.max(...ys) + 80 - y}` })(SKIRT.map(toInk))
@@ -85,6 +87,7 @@
       {:else if p.id === 'P14'}<div class="cuts">{#each cloths.slice(0, 4) as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}{#each CRAYONS.slice(3, 7) as [name, c] (c)}<Swatch {name} color={c} on={cut === name} onclick={() => (cut = name)} />{/each}{#each TRIMS as m (m.name)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div>
       {:else if p.id === 'P15'}{@render chart6()}
       {:else if p.id === 'P16'}<div class="wide slip"><Slider label="Wind" min={0} max={100} value={size} onchange={(v) => (size = v)} /></div>
+      {:else if p.id === 'P27'}<div class="wide slip"><Field label="A code for the assistant" value="K7M2Q-9XWT4" fixed /><Field label="Relay key" bind:value={written} secret /></div>
       {:else if p.id === 'P17'}<div class="wide slip"><Pick label="This is" options={[{ id: 'top', name: 'Top' }, { id: 'skirt', name: 'Skirt' }]} value={kind} onpick={(k) => (kind = k)} /></div>
       {:else if p.id === 'P18'}<div class="wide">{@render sheets()}</div>
       {:else if p.id === 'P24'}<div class="shelf"><Rail label="Example shelves" options={[{ id: 'all', name: 'All' }, { id: 'hats', name: 'Hats' }]} value={shelf} onpick={(x) => (shelf = x)} />{#if shelf === 'all'}{@render sheets()}{:else}<p>Draw a hat, or add a photo of one, and it hangs here.</p>{/if}</div>
