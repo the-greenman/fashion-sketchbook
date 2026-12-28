@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { pagePose, parseBody, snapshot } from '../src/adapters/figure-gltf.ts'
-import { finished, stretch } from '../src/core/finished.ts'
+import { calledBy, finished, stretch } from '../src/core/finished.ts'
 import { nearest } from '../src/core/moved.ts'
 import { house } from '../src/core/pattern.ts'
 import type { Order } from '../src/core/cutter.ts'
@@ -23,6 +23,7 @@ test('the waist of a dress is sewn to its skirt, and the waist of a skirt and a 
   expect(edge(pieces(ORDERS.dress), 'skirt.back', 'waist')[0].to.map((t) => t.piece)).toContain('bodice.back'); expect(edge(pieces(ORDERS.dress), 'bodice.front', 'waist')[0].to.every((t) => t.piece.startsWith('skirt.'))).toBe(true)
   expect(edge(pieces(ORDERS.skirt), 'skirt.back', 'waist')[0].to).toEqual([]); expect(edge(pieces(ORDERS.top), 'bodice.front', 'waist').every((e) => !e.to.length)).toBe(true)
 })
+test('a file is called by what is in it', () => { const a = new Uint8Array([1, 2, 3]); expect(calledBy(a)).toBe(calledBy(a.slice())); expect(calledBy(a)).not.toBe(calledBy(new Uint8Array([1, 3, 2]))); expect(calledBy(a)).toMatch(/^[0-9a-f]{24}$/) })
 test('a sleeve is sewn into its armhole and has a free cuff', () => {
   const l = pieces({ ...ORDERS.top, sleeve: { length: 0.8, width: [[0, 1.1], [1, 1.5]] } }); expect(edge(l, 'sleeve.r', 'armhole-front')[0].to).toEqual([{ piece: 'bodice.front', edge: 'armhole.r' }]); expect(edge(l, 'sleeve.r', 'cuff')[0].to).toEqual([])
 })

@@ -39,6 +39,7 @@ Any SRS tool can open it too, and then finds a sentence on every type and field 
 | `garment` | name, kind, and `made_of`: cloth, colour (`#rrggbb`), print | `pattern` |
 | `pattern` | the drawn outline the pieces were worked out from. A reader of cut pieces does not need it | |
 | **`cut-piece`** | one finished piece of flat cloth | `cut_from`: its pattern |
+| `piece-picture` | what is drawn on one cut piece, as a see-through PNG in its place on the flat cloth | `picture_of`: a cut piece |
 | `placed-print` | a picture put on once, at a place on the body | `lies_on`: a garment, `own_print`: a print |
 | `print` | a print made in this notebook, as a few SVG shapes in a square of 100 by 100 | |
 | `library-part` | what the notebook uses of the sketchbook's own library: cloths with weight and stretch, prints, sleeves, kinds. `shelf` and `key` together name one | |
@@ -53,8 +54,8 @@ Shortened, from the skirt:
 ```json
 {
   "name": "Skirt front",
-  "key": "vhkbb7oj/now/skirt.front",
-  "cut_from": "e8f9da04-634b-4529-9d20-7a1943d93bce",
+  "key": "hewhke1m/now/skirt.front",
+  "cut_from": "f38cd439-28dc-47ee-b4ae-87e63ab26145",
   "piece": "skirt.front",
   "place": 0,
   "cloth": "wool", "colour": "#1b1b1f", "print": "none",
@@ -80,10 +81,25 @@ Shortened, from the skirt:
 - **Of two edges sewn together the longer is eased in**, so compare `edge_long`, added up over the stretches, before you call it a mistake.
 - **A dart** is two edges of one piece, sewn to each other, that meet at its tip. Its cloth is left out of the outline; whoever folds it closes the gap with cloth.
 
+## What is drawn on a piece
+
+A plain piece is its `colour`, with its `print` all over if it has one. What was put on once or painted is a picture:
+
+```json
+{ "picture_of": "<instanceId of the cut-piece>", "piece_picture": "<documentId>",
+  "flat_right": -0.08636, "flat_up": 0.00102, "picture_wide": 0.1727, "picture_tall": 0.7541 }
+```
+
+`flat_right` and `flat_up` are where its **top left** corner lies on the piece, in the same metres as the outline. Cut it off at the outline. Pieces with nothing drawn on them have no such record.
+
+The PNG is under `source-documents/`. Beside each lies a file of the same name with `.meta.json` after it, which holds its `documentId`. The drawings of the notebook, such as the sketch, are found in the same way.
+
+To draw a print all over: its square repeats `times` times over 40 cm of cloth, and its `marks` are laid down in order. A colour of `dark` or `light` is a shade or a tint of the dye.
+
 ## What to know before relying on it
 
 - **They follow from the pattern**, and are written down when the notebook is saved as a file. The sketchbook does not read them back: a piece changed in the file is not changed in the sketchbook.
 - **Outlines come from the sewn mesh**, a point about every 2 to 3 cm. Necks and hems are a little angular, and a toothed hem comes out rough.
 - **Cut for the sketchbook's one figure**, about 1.75 m tall. There are no other sizes.
 - **Closures, facings, collars and waistbands** are not pieces yet. `pattern-makings` says what was chosen.
-- **A placed print is given on the body, not on the piece**: metres from the middle and up from the floor, seen from the front or the back. Where that falls on each piece is not in the file.
+- **A placed print is given on the body**: metres from the middle and up from the floor, seen from the front or the back. Where it falls on each piece is in the `piece-picture` records, as pixels, about 7 to a centimetre.

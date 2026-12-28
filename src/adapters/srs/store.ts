@@ -19,7 +19,7 @@ export const isPicture = (path: string) => /^source-documents\/.*\.png$/.test(pa
 /** What the engine makes again by itself. */
 const passing = (path: string) => path.startsWith('.srs/cache/')
 
-export interface SrsStore extends BookStore { /** `handed` comes along when a notebook is to be given to others */ save(book: SavedBook, handed?: Handed): Promise<void>; /** what the notebook is called in the repository */ readonly title: string; /** the whole notebook as one `.srs` file, drawings and all, and with what a reader without the sketchbook needs: the finished pieces and what is used of the library */ archive(handed?: Handed): Promise<Uint8Array>; /** what SRS finds wrong with it: nothing, if all is well */ faults(): string[]; /** how many records there are */ readonly count: number; /** a record to look at, by its id, or by its type and the notebook’s own id for it */ card(id: string): Card | undefined; card(type: string, key: string): Card | undefined }
+export interface SrsStore extends BookStore { /** `handed` comes along when a notebook is to be given to others */ save(book: SavedBook, handed?: Handed): Promise<void>; /** what the notebook is called in the repository */ readonly title: string; /** the whole notebook as one `.srs` file, drawings and all, and with what a reader without the sketchbook needs: the finished pieces and what is used of the library */ archive(handed?: Handed, /** the pictures it names */ pictures?: ReadonlyMap<string, Blob>): Promise<Uint8Array>; /** what SRS finds wrong with it: nothing, if all is well */ faults(): string[]; /** how many records there are */ readonly count: number; /** a record to look at, by its id, or by its type and the notebook’s own id for it */ card(id: string): Card | undefined; card(type: string, key: string): Card | undefined }
 
 const plain = (x: unknown): any => (x instanceof Map ? Object.fromEntries([...x].map(([k, v]) => [k, plain(v)])) : Array.isArray(x) ? x.map(plain) : x)
 const same = (a?: Uint8Array, b?: Uint8Array) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i])
@@ -28,9 +28,9 @@ const J = JSON.stringify, OURS = 'org.greenman.sketchbook'
 /** values as text, the same whatever order their names come in */
 const textOf = (v: unknown) => J(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
 /** told to any assistant that opens the repository, whatever tool it comes with */
-const GUIDE = 'A fashion sketchbook. The notebook record lists what there is, in order. Each outfit is a container: its sketches, the garments traced from them with their tracings and patterns, and what else its figure wears. A garment is one record, however many outfits wear it. Notes lie under what they are about: read those of the kind aim before saying anything about the work. Lengths are metres on the body. Drawings are attached pictures. Cloths, prints, kinds and sleeves are named by their id in the sketchbook’s own library, and a print may also be a print record here, by its key. Those a notebook uses are also here as library-part records. A cut-piece is a finished piece of a pattern, with its outline, its edges and what each is sewn to: with those a pattern can be drawn at full size and sewn without the sketchbook.'
+const GUIDE = 'A fashion sketchbook. The notebook record lists what there is, in order. Each outfit is a container: its sketches, the garments traced from them with their tracings and patterns, and what else its figure wears. A garment is one record, however many outfits wear it. Notes lie under what they are about: read those of the kind aim before saying anything about the work. Lengths are metres on the body. Drawings are attached pictures. Cloths, prints, kinds and sleeves are named by their id in the sketchbook’s own library, and a print may also be a print record here, by its key. Those a notebook uses are also here as library-part records. A piece-picture is what is drawn on one of them. A cut-piece is a finished piece of a pattern, with its outline, its edges and what each is sewn to: with those a pattern can be drawn at full size and sewn without the sketchbook.'
 /** the fields that name a picture’s file */
-const PICTURES = ['ink', 'lines', 'front', 'back']
+const PICTURES = ['ink', 'lines', 'front', 'back', 'piece_picture']
 const filesOf = (v: Values) => [...PICTURES.flatMap((k) => (typeof v[k] === 'string' ? [v[k] as string] : [])), ...((v.paint as { ink: string }[] | undefined) ?? []).map((p) => p.ink)]
 
 /** A notebook kept as an SRS repository: one record for each sketch, tracing, pattern, garment and outfit, and a container for each outfit. Only what changed is written. */
@@ -88,7 +88,7 @@ export async function srsStore(engine: Engine, types: string, files: Files, /** 
     async save(saved, h) {
       const b = JSON.parse(J(saved)) as SavedBook, own = records(b, store.title), all = h ? [...own, ...along(h)] : own, stay = new Set(all.map((r) => name(r.type, r.key)))
       // what was handed over before is left as it was then, for as long as its pattern is there: the same piece is the same record in the next file
-      if (!h) for (const n of known.keys()) if (HANDED.some((t) => n.startsWith(`${t} `)) && (!n.startsWith('cut-piece ') || stay.has(name('pattern', n.split(' ')[1].split('/').slice(0, 2).join('/'))))) stay.add(n)
+      if (!h) for (const n of known.keys()) if (HANDED.some((t) => n.startsWith(`${t} `)) && (n.startsWith('library-part ') || stay.has(name('pattern', n.split(' ')[1].split('/').slice(0, 2).join('/'))))) stay.add(n)
       last = b; staying = stay
       const id = (type: Type, key: string) => { const r = known.get(name(type, key)); if (!r) throw new Error(`The ${type} ${key} is not in the notebook.`); return r.id }
       const links = { to: id, file: (i: string) => { const f = inks.get(i); if (!f) throw new Error('A drawing has not been kept yet.'); return f.id } }
@@ -122,7 +122,8 @@ export async function srsStore(engine: Engine, types: string, files: Files, /** 
       const a = plain(repo.add_attachment(J({ fileName: `${i}.png`, title: i, contentType: 'image/png' }), new Uint8Array(await png.arrayBuffer())))
       ink(i, { id: a.documentId, path: `source-documents/${a.contentPath}` }); await write()
     },
-    async archive(h) {
+    async archive(h, drawn) {
+      for (const [i, png] of drawn ?? []) await store.putInk(i, png)
       if (h && last) await store.save(last, h)
       const whole = { ...disk }; for (const p of pictures) { const b = await files.read(p); if (b) whole[p] = b }
       const r = engine.load_tree(whole); try { return r.export_archive() } finally { r.free() }

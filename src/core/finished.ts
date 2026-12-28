@@ -45,7 +45,7 @@ export function finished(p: Pattern): Finished[] {
 }
 
 /** What goes along with a notebook that is handed over, so that whoever gets it needs neither our cutter nor our library. `pieces` is by garment; `parts` is what the notebook names of the library. */
-export interface Handed { pieces: Record<string, (Finished & { made: Pick<Made, 'cloth' | 'colour' | 'print'> })[]>; parts: { cloths: Cloth[]; prints: Print[]; sleeves: { id: string; name: string }[]; kinds: { id: string; name: string }[] } }
+export interface Handed { /** what is drawn on a piece and does not repeat. `ink` names the picture; `at` is where its top left corner lies on the flat piece */ pictures?: { garment: string; piece: string; name: string; ink: string; at: Pt; wide: number; tall: number }[]; pieces: Record<string, (Finished & { made: Pick<Made, 'cloth' | 'colour' | 'print'> })[]>; parts: { cloths: Cloth[]; prints: Print[]; sleeves: { id: string; name: string }[]; kinds: { id: string; name: string }[] } }
 /** `cut` gives the pattern of a garment, or nothing where none fits. */
 export function handed(b: Pick<Book<unknown>, 'garments' | 'basket'>, cut: (garment: string) => Pattern | undefined): Handed {
   const all = [...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))], pieces: Handed['pieces'] = {}
@@ -53,3 +53,5 @@ export function handed(b: Pick<Book<unknown>, 'garments' | 'basket'>, cut: (garm
   const made = all.flatMap((g) => [g.made, ...Object.values(g.pieces ?? {})]), named = <T extends { id: string }>(l: readonly T[], ids: (string | undefined)[]) => l.filter((x) => ids.includes(x.id)), name = ({ id, name }: { id: string; name: string }) => ({ id, name })
   return { pieces, parts: { cloths: named(LIBRARY.cloths, made.map((m) => m.cloth)), prints: named(LIBRARY.prints, [...made.map((m) => m.print), ...all.flatMap((g) => (g.placed ?? []).map((p) => p.print))]).filter((p) => p.marks.length), sleeves: named(LIBRARY.sleeves, all.flatMap((g) => [g.cut?.sleeve, g.was?.sleeve])).map(name), kinds: named(LIBRARY.kinds, all.map((g) => g.kind)).map(name) } }
 }
+/** A name that follows from what is in a file. The browser's own hashes are not there on a page without https, as a tablet on the home network has it, and nothing here has to be kept from anyone. */
+export function calledBy(bytes: Uint8Array): string { let a = 0x811c9dc5, b = 0x9e3779b9; for (const v of bytes) { a = Math.imul(a ^ v, 0x01000193); b = Math.imul(b ^ v, 0x85ebca6b); b ^= b >>> 13 } return [a, b, bytes.length].map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('') }

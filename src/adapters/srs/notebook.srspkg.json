@@ -221,6 +221,13 @@
     },
     {
       "definitionType": "field",
+      "id": "36a941f5-9ba5-52e8-a965-21f45abe7314",
+      "name": "piece_picture",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "36b88ba8-1a5d-5e50-ae59-36cd2432afbe",
       "name": "turn_back",
       "namespace": "org.greenman.sketchbook",
@@ -536,6 +543,13 @@
     },
     {
       "definitionType": "field",
+      "id": "823619fb-9e4a-58bc-92e4-90ec462e47fc",
+      "name": "picture_tall",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "823b99f1-a478-5ee9-bb4d-1fff7d0747b3",
       "name": "across",
       "namespace": "org.greenman.sketchbook",
@@ -802,6 +816,13 @@
     },
     {
       "definitionType": "field",
+      "id": "be32de93-9b7d-576d-aafb-d474ad19d50e",
+      "name": "picture_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "bfc63510-1311-543c-abb2-5f4e11068599",
       "name": "turn_thigh_l",
       "namespace": "org.greenman.sketchbook",
@@ -839,6 +860,13 @@
       "definitionType": "field",
       "id": "cd300551-80a9-5fe3-9d48-33c64d217fd1",
       "name": "about_garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "d259de8a-7622-5eb5-bfc4-8efc963a8140",
+      "name": "picture_wide",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -993,6 +1021,13 @@
       "definitionType": "field",
       "id": "e96fb5ba-522a-5b69-927c-16a8a6caeff4",
       "name": "turned_by",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "ecb4ca2b-ba67-5e31-ab44-e858a0f81d49",
+      "name": "cut-piece",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1501,6 +1536,20 @@
       },
       "id": "35320ef5-8424-5c73-9979-e4b582c3f13a",
       "name": "pin_id",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The document id of the attached picture: PNG, see-through where nothing is drawn."
+      },
+      "createdAt": "2026-12-29T01:00:00Z",
+      "description": "The document id of the attached picture: PNG, see-through where nothing is drawn.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "36a941f5-9ba5-52e8-a965-21f45abe7314",
+      "name": "piece_picture",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2087,6 +2136,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How tall it is on the cloth, in metres."
+      },
+      "createdAt": "2026-12-29T01:00:00Z",
+      "description": "How tall it is on the cloth, in metres.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "823619fb-9e4a-58bc-92e4-90ec462e47fc",
+      "name": "picture_tall",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "From the left of the repeat, 0 to 100."
       },
       "createdAt": "2026-12-28T18:00:00Z",
@@ -2625,6 +2688,25 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The piece it lies on."
+      },
+      "createdAt": "2026-12-29T01:00:00Z",
+      "description": "The piece it lies on.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "ecb4ca2b-ba67-5e31-ab44-e858a0f81d49",
+          "typeVersion": 1
+        }
+      },
+      "id": "be32de93-9b7d-576d-aafb-d474ad19d50e",
+      "name": "picture_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "How far the left thigh is turned from the straight figure, in degrees."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -2714,6 +2796,20 @@
       },
       "id": "cd300551-80a9-5fe3-9d48-33c64d217fd1",
       "name": "about_garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How wide it is on the cloth, in metres."
+      },
+      "createdAt": "2026-12-29T01:00:00Z",
+      "description": "How wide it is on the cloth, in metres.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "d259de8a-7622-5eb5-bfc4-8efc963a8140",
+      "name": "picture_wide",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3138,8 +3234,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.7.0",
-  "publishedAt": "2026-12-29T00:00:00Z",
+  "packageVersion": "1.8.0",
+  "publishedAt": "2026-12-29T01:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -4515,6 +4611,61 @@
       ],
       "id": "f2e90e48-3ffd-5439-8aaf-0c3794394777",
       "name": "flat-point",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "What is drawn on one cut piece and does not repeat, as it lies on the flat cloth: prints put on once, and paint over them. The dye and a print all over are not in it. flat_right and flat_up are where its top left corner lies on the piece. It reaches a little over the outline: cut it off there. Written when the notebook is saved as a file."
+      },
+      "createdAt": "2026-12-29T01:00:00Z",
+      "description": "What is drawn on one cut piece and does not repeat, as it lies on the flat cloth: prints put on once, and paint over them. The dye and a print all over are not in it. flat_right and flat_up are where its top left corner lies on the piece. It reaches a little over the outline: cut it off there. Written when the notebook is saved as a file.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "be32de93-9b7d-576d-aafb-d474ad19d50e",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "36a941f5-9ba5-52e8-a965-21f45abe7314",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "f2f1cd34-517b-513b-b0f0-d8f6487506df",
+          "order": 4,
+          "required": true
+        },
+        {
+          "fieldId": "ee1db084-eb69-5a23-bca0-89da021ffbef",
+          "order": 5,
+          "required": true
+        },
+        {
+          "fieldId": "d259de8a-7622-5eb5-bfc4-8efc963a8140",
+          "order": 6,
+          "required": true
+        },
+        {
+          "fieldId": "823619fb-9e4a-58bc-92e4-90ec462e47fc",
+          "order": 7,
+          "required": true
+        }
+      ],
+      "id": "f30cd588-b12f-56bf-90ce-ee0413fe1155",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "piece-picture",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

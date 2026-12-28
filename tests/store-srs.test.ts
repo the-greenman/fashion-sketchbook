@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { isPicture, srsStore, unpack, type Engine, type Files } from '../src/adapters/srs/store.ts'
 import * as B from '../src/core/book.ts'
+import type { SavedBook } from '../src/core/book.ts'
 import { PLAIN } from '../src/core/cloth.ts'
 import { pinned, pull } from '../src/core/edge.ts'
 import { addNote, changeNote } from '../src/core/note.ts'
@@ -87,8 +88,8 @@ describe.runIf(existsSync(wasm))('a notebook kept in SRS', () => {
     await put(store, B.throwAway(f.book, 'garment', f.skirt)); expect(store.faults()).toEqual([])
   })
   test('the example for other readers opens, is sound, and has pieces that name each other', async () => {
-    const d = disk(); await d.files.write(unpack(engine, new Uint8Array(readFileSync('examples/flame-outfit.srs'))), []); const s = await srsStore(engine, types, d.files), b = (await s.load())!; expect(s.faults()).toEqual([]); expect(b.garments.map((g) => g.name).sort()).toEqual(['Bell top', 'Flame skirt'])
-    const l = [...d.all].filter(([p]) => p.startsWith('records/')).map(([, x]) => JSON.parse(new TextDecoder().decode(x))).filter((r) => r.typeName === 'cut-piece').map((r) => r.fieldValues); expect(l).toHaveLength(10)
+    const d = disk(); await d.files.write(unpack(engine, new Uint8Array(readFileSync('examples/flame-outfit.srs'))), []); const s = await srsStore(engine, types, d.files), b = (await s.load()) as SavedBook; expect(s.faults()).toEqual([]); expect(b.garments.map((g) => g.name).sort()).toEqual(['Bell top', 'Flame skirt'])
+    const l = [...d.all].filter(([p]) => p.startsWith('records/')).map(([, x]) => JSON.parse(new TextDecoder().decode(x))).filter((r) => r.typeName === 'cut-piece').map((r) => r.fieldValues); expect(l).toHaveLength(10); expect([...d.all].filter(([p, x]) => p.startsWith('records/') && new TextDecoder().decode(x).includes('"piece-picture"')).length).toBe(8)
     for (const p of l) for (const e of p.cut_edges) for (const t of e.sewn_to ?? []) expect(l.some((q) => q.cut_from === p.cut_from && q.piece === t.sewn_piece && q.cut_edges.some((x: any) => x.piece_edge === t.sewn_edge))).toBe(true)
   })
   test('shows a record as it is written, and the way from a pattern to its tracing, its sketch and back', async () => {

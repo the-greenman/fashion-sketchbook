@@ -6,7 +6,7 @@
 
 It needs only Python, and nothing of the sketchbook: a .srs file is a zip of JSON records, and all it uses is in them.
 README.md beside it says what the records hold."""
-import argparse, json, math, os, re, zipfile
+import argparse, base64, json, math, os, re, zipfile
 from html import escape
 
 OURS = 'org.greenman.sketchbook'
@@ -14,15 +14,17 @@ OURS = 'org.greenman.sketchbook'
 # ---- the file ----------------------------------------------------------------------------------------------------
 
 def read(path):
-    """Every sketchbook record in the file: {type name: {record id: its fields}}"""
-    out = {}
+    """Every sketchbook record in the file: {type name: {record id: its fields}}, and the attached pictures by their document id"""
+    out, pictures = {}, {}
     with zipfile.ZipFile(path) as z:
         for name in z.namelist():
             if name.startswith('records/') and name.endswith('.json'):
                 r = json.loads(z.read(name))
                 if r.get('typeNamespace') == OURS:
                     out.setdefault(r['typeName'], {})[r['instanceId']] = r['fieldValues']
-    return out
+            elif name.startswith('source-documents/') and name.endswith('.png.meta.json'):
+                pictures[json.loads(z.read(name))['documentId']] = z.read(name[:-len('.meta.json')])
+    return out, pictures
 
 # ---- geometry: points are (right, up) in metres --------------------------------------------------------------------
 
@@ -149,7 +151,7 @@ class Piece:
         pts = [p for l in self.cut for p in l]
         self.box = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
         x0, y0, x1, y1 = self.box
-        self.w, self.h = x1 - x0, y1 - y0
+        self.w, self.h, self.rings = x1 - x0, y1 - y0, rings
         self.mid = roomiest(self.sew[-len(rings):], y0, y1) or ((x0 + x1) / 2, (y0 + y1) / 2)
         self.grain = [(self.mid[0], self.mid[1] - 0.05), (self.mid[0], self.mid[1] + 0.05)]
 
@@ -159,13 +161,13 @@ def parts(v):
     whole = [r for r in rings if not any(o is not r and inside(o, r[0]) for o in rings)]
     return [[w] + [r for r in rings if r not in whole and inside(w, r[0])] for w in whole]
 
-def pairs(pieces):
-    """A left piece that is its right one turned over is cut from the same paper."""
+def pairs(pieces, pictured):
+    """A left piece that is its right one turned over is cut from the same paper, unless something is drawn on it that has to be seen."""
     twin = lambda k: re.sub(r'\.r(?=/|-|$)', '.l', k)
     by, gone = {p.id: p for p in pieces}, set()
     for p in pieces:
         q = by.get(twin(p.id))
-        if q and q is not p and len(p.cut) == len(q.cut):
+        if q and q is not p and len(p.cut) == len(q.cut) and not (pictured and (p.v.get('picture') or q.v.get('picture'))):
             turned = [[(p.box[0] + p.box[2] - x, y) for x, y in l] for l in p.cut]
             dx, dy = q.box[0] - p.box[0], q.box[1] - p.box[1]
             if all(off(m, (x - dx, y - dy)) < 0.002 for l, m in zip(q.cut, turned) for x, y in l):
@@ -188,13 +190,18 @@ def words(p, title, cloth):
 
 # ---- the formats: all lengths are written in millimetres ------------------------------------------------------------
 
-def svg(pieces, size, title, cloths, note):
+def svg(pieces, size, title, cloths, note, pictures):
     mm = lambda p, l: ' '.join(f'{(p.x + a) * 1000:.2f},{(p.y - b) * 1000:.2f}' for a, b in l)
     w, h = (v * 1000 for v in size)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.1f}mm" height="{h:.1f}mm" viewBox="0 0 {w:.1f} {h:.1f}">', f'<title>{escape(title)}</title><desc>{escape(note)}</desc>',
            '<style>polyline{fill:none;stroke:#000;stroke-width:.5}.sew{stroke-dasharray:4 2;stroke-width:.3}.grain{stroke-width:.3}text{font:6px sans-serif}</style>']
     for p in pieces:
         out.append(f'<g id="{escape(p.id)}" data-piece="{escape(p.key)}" data-times="{p.times}">')
+        d = p.v.get('picture')
+        if d and d['piece_picture'] in pictures:
+            clip = ' '.join('M' + mm(p, l) + 'Z' for l in p.rings)
+            out += [f'<clipPath id="in-{escape(p.id)}"><path clip-rule="evenodd" d="{clip}"/></clipPath>',
+                    f'<image clip-path="url(#in-{escape(p.id)})" x="{(p.x + d["flat_right"]) * 1000:.2f}" y="{(p.y - d["flat_up"]) * 1000:.2f}" width="{d["picture_wide"] * 1000:.2f}" height="{d["picture_tall"] * 1000:.2f}" preserveAspectRatio="none" href="data:image/png;base64,{base64.b64encode(pictures[d["piece_picture"]]).decode()}"/>']
         for kind, lines in (('cut', p.cut), ('sew', p.sew), ('notch', p.notch), ('grain', [p.grain])):
             out += [f'<polyline class="{kind}" points="{mm(p, l)}"/>' for l in lines]
         x, y = (p.x + p.mid[0]) * 1000 + 3, (p.y - p.mid[1]) * 1000
@@ -263,25 +270,27 @@ def main():
     a = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     a.add_argument('file'); a.add_argument('--garment', help='only this one, by its name'); a.add_argument('--out', default='.')
     a.add_argument('--seam', type=float, default=1, help='cm of cloth to spare at a seam (1)'); a.add_argument('--free', type=float, default=1, help='cm to spare at a free edge: a neck, a hem, a cuff (1)')
+    a.add_argument('--plain', action='store_true', help='leave out what is drawn on the cloth')
     a.add_argument('--wide', type=float, default=140, help='how wide the paper or cloth is, in cm (140)')
     x = a.parse_args()
-    all_ = read(x.file)
+    all_, pictures = read(x.file)
+    drawn = {v['picture_of']: v for v in all_.get('piece-picture', {}).values()}
     if not all_.get('cut-piece'):
         raise SystemExit('There are no cut pieces in this file. Save the notebook again with a newer sketchbook.')
     cloth = {p['key']: p['name'] for p in all_.get('library-part', {}).values() if p['shelf'] == 'cloth'}
     os.makedirs(x.out, exist_ok=True)
     found = False
     for g in all_['garment'].values():
-        mine = sorted((p for p in all_['cut-piece'].values() if p['cut_from'] == g.get('pattern')), key=lambda p: p['place'])
+        mine = sorted((dict(p, picture=drawn.get(i)) for i, p in all_['cut-piece'].items() if p['cut_from'] == g.get('pattern')), key=lambda p: p['place'])
         if not mine or (x.garment and x.garment != g['name']):
             continue
         found = True
-        pieces = pairs([Piece(p, mine, x.seam / 100, x.free / 100, rings, n + 1 if len(l) > 1 else 0) for p in mine for l in [parts(p)] for n, rings in enumerate(l)])
+        pieces = pairs([Piece(p, mine, x.seam / 100, x.free / 100, rings, n + 1 if len(l) > 1 else 0) for p in mine for l in [parts(p)] for n, rings in enumerate(l)], not x.plain)
         size = laid(pieces, max(x.wide / 100, max(p.w for p in pieces) + 0.06))
         cloths = {p.id: f"{cloth.get(p.v['cloth'], p.v['cloth'])}, {p.v['colour']}" for p in pieces}
         stem = os.path.join(x.out, re.sub(r'[^\w-]+', '-', g['name']).strip('-').lower() or 'garment')
         note = f'Seams have {x.seam:g} cm to spare and free edges {x.free:g} cm. Whole line: cut. Dashed: sew.'
-        with open(stem + '.svg', 'w', encoding='utf-8') as f: f.write(svg(pieces, size, g['name'], cloths, note))
+        with open(stem + '.svg', 'w', encoding='utf-8') as f: f.write(svg(pieces, size, g['name'], cloths, note, {} if x.plain else pictures))
         with open(stem + '.dxf', 'w', encoding='ascii') as f: f.write(dxf(pieces, size, g['name'], cloths))
         with open(stem + '.pdf', 'wb') as f: f.write(pdf(pieces, size, g['name'], cloths))
         print(f"{g['name']}: {len(pieces)} pieces to draw, {sum(p.times for p in pieces)} to cut, on {size[0] * 100:.0f} by {size[1] * 100:.0f} cm")

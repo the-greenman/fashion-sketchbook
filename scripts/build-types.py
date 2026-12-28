@@ -2,7 +2,7 @@
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.7.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.8.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -109,6 +109,9 @@ field('cut_from',ref('pattern'),'The pattern it is a piece of.'); field('outline
 typ('cut-piece','One finished piece of a pattern: cut it once, out of flat cloth. Two that end in .l and .r are a pair, each with a record of its own. It follows from the pattern, and is written down when the notebook is saved as a file, as it was then: to change it, change the pattern.','name key cut_from piece place cloth colour print outlines cut_edges')
 field('shelf',en('cloth','print','sleeve','kind'),'What it is, and so which fields name it by its key: cloth, print, sleeve or kind.'); field('surface',en('smooth','twill','knit','wool'),'How the cloth looks close up.'); field('weight',N,'How heavy the cloth is, in kilograms for a square metre.'); field('stretch',N,'How far the cloth gives, from 0 for not at all to 1.'); field('stiffness',N,'How stiff the cloth is, from 0 for limp to 1.'); field('see_through',N,'The share of light the cloth lets through, from 0 to 1. Left out, none.'); field('shiny',B,'The cloth shines.')
 typ('library-part','Something from the sketchbook’s own library that this notebook uses, so that its key says something to a reader without the library. It is written down when the notebook is saved as a file.','name key shelf surface? weight? stretch? stiffness? see_through? shiny? times? marks?')
+T='2026-12-29T01:00:00Z' # since 1.8.0
+field('picture_of',ref('cut-piece'),'The piece it lies on.'); field('piece_picture',S,'The document id of the attached picture: PNG, see-through where nothing is drawn.'); field('picture_wide',N,'How wide it is on the cloth, in metres.'); field('picture_tall',N,'How tall it is on the cloth, in metres.')
+typ('piece-picture','What is drawn on one cut piece and does not repeat, as it lies on the flat cloth: prints put on once, and paint over them. The dye and a print all over are not in it. flat_right and flat_up are where its top left corner lies on the piece. It reaches a little over the outline: cut it off there. Written when the notebook is saved as a file.','name key picture_of piece_picture flat_right flat_up picture_wide picture_tall')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))

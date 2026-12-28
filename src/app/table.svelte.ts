@@ -4,7 +4,7 @@ import { createJoltSim, joltSimNow } from '../adapters/sim-jolt.ts'
 import { Books } from './books.svelte.ts'
 import { Records } from './records.svelte.ts'
 import { beside } from '../adapters/beside.ts'
-import { handed } from '../core/finished.ts'
+import { calledBy, handed, type Handed } from '../core/finished.ts'
 import { openSrs } from '../adapters/srs/open.ts'
 import { idbStore } from '../adapters/store-idb.ts'
 import { Walker } from '../adapters/walker.ts'
@@ -645,10 +645,21 @@ export class Table {
   private async saveNow() { clearTimeout(this.timer); if (this.store) await (this.writing = this.writing.then(() => this.write())) }
   /** Open a notebook that comes as a file, beside this one. */
   async bring(file?: Blob) { if (!file || !this.books) return; this.busy = 'Reading the notebook'; try { await this.books.bring(file) } catch (e) { this.say(e instanceof Error ? e.message : 'This file could not be read.') } this.busy = '' }
+  /** What is drawn on each cut piece of every garment and does not repeat, for whoever gets the notebook. A picture is called by what is in it, so the same one is the same file the next time. */
+  private async drawnOn() {
+    const list: NonNullable<Handed['pictures']> = [], png = new Map<string, Blob>()
+    for (const g of this.garments) { if (!g.cut || !(g.placed?.length || g.paint)) continue; const l = this.room.laid(g.cut), on = this.onPieces(g)
+      for (const p of l?.pieces ?? []) { const a = on?.get(p.key), b = g.paint?.[p.key]; if (!a && !b) continue; const c = sheet(undefined, Math.max(1, Math.round(p.w * PAINT)), Math.max(1, Math.round(p.h * PAINT))), k = c.getContext('2d')!; for (const x of [a, b]) if (x) k.drawImage(x, 0, 0, c.width, c.height)
+        if (!k.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v)) continue
+        const blob = await inkBlob(c), ink = `piece-${calledBy(new Uint8Array(await blob.arrayBuffer()))}`
+        png.set(ink, blob); list.push({ garment: g.id, piece: p.key, name: p.name, ink, at: [p.x - p.off[0], p.off[1] - p.y], wide: p.w, tall: p.h }) } }
+    return { list, png }
+  }
   /** The whole notebook as one file, which any SRS tool can open. */
   async takeAlong() {
     if (!this.store) return; this.busy = 'Packing the notebook'
-    try { await this.saveNow(); const s = await this.store.level(); await saveFile(`${s.title}.srs`, new Blob([(await s.archive(handed(this.book, (id) => { const c = this.garments.find((g) => g.id === id)?.cut; try { return c && this.room.made(c).pattern } catch { return undefined /* no pattern fits: it goes along without pieces */ } }))) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
+    try { await this.saveNow(); const s = await this.store.level(); const { list, png } = await this.drawnOn(), along = handed(this.book, (id) => { const c = this.garments.find((g) => g.id === id)?.cut; try { return c && this.room.made(c).pattern } catch { return undefined /* no pattern fits: it goes along without pieces */ } })
+      await saveFile(`${s.title}.srs`, new Blob([(await s.archive({ ...along, pictures: list }, png)) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
     this.busy = ''
   }
   /** the records the notebook is written down as. None where nothing can be kept. */

@@ -11,7 +11,7 @@ import type { Print } from '../../core/library.ts'
  * A notebook as records, and records as a notebook. Plain data on both sides: no engine and no files.
  * The types are in `notebook.srspkg.json`. A record points at another by the id SRS gave it, and at a picture by the id of its attached file; both are asked for, so this need not know them.
  */
-export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'pattern-makings' | 'moved-edge' | 'placed-print' | 'cut-piece' | 'library-part' | 'notebook'
+export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'pattern-makings' | 'moved-edge' | 'placed-print' | 'cut-piece' | 'library-part' | 'piece-picture' | 'notebook'
 export type Values = Record<string, unknown>
 export interface Links { /** the id of a record that comes earlier in the list */ to(type: Type, key: string): string; /** the id of a picture's file */ file(ink: string): string }
 /** `key` names it among its type. `values` is asked for once everything it points at has an id. */
@@ -25,7 +25,7 @@ const some = (name: string, l: unknown[] | undefined) => (l?.length ? { [name]: 
 const marks = (p: Print) => p.marks.map((m) => ({ shape: m.shape, ...(m.at && { at: m.at.map(([across, down]) => ({ across, down })) }), ...(m.shape === 'dot' ? { radius: m.r } : m.shape === 'box' ? { wide: m.w, high: m.h } : { path: m.d }), ...(m.fill && { fill: m.fill }), ...(m.line && { stroke: m.line, stroke_width: m.width }) }))
 
 /** The types written only when a notebook is handed over. The sketchbook does not read them back. */
-export const HANDED: readonly Type[] = ['cut-piece', 'library-part']
+export const HANDED: readonly Type[] = ['cut-piece', 'library-part', 'piece-picture']
 /** What goes along for a reader without the sketchbook, each after what it points at. */
 export function along(h: Handed): Rec[] {
   const flat = (l: Pt[]) => l.map(([x, y]) => ({ flat_right: +x.toFixed(5), flat_up: +y.toFixed(5) })), part = (shelf: string, x: { id: string; name: string }, more: Values = {}): Rec => ({ type: 'library-part', key: `${shelf}/${x.id}`, ai: false, values: () => ({ name: x.name, key: x.id, shelf, ...more }) })
@@ -35,6 +35,7 @@ export function along(h: Handed): Rec[] {
     ...Object.entries(h.pieces).flatMap(([g, l]) => l.map((p, place): Rec => ({ type: 'cut-piece', key: `${g}/now/${p.key}`, ai: false, values: (to) => ({
       name: p.name, key: `${g}/now/${p.key}`, cut_from: to.to('pattern', `${g}/now`), piece: p.key, place, ...p.made, outlines: p.outlines.map((o) => ({ outline_points: flat(o) })),
       cut_edges: p.edges.map((e) => ({ piece_edge: e.edge, edge_line: flat(e.line), edge_long: +e.long.toFixed(5), ...some('sewn_to', e.to.map((t) => ({ sewn_piece: t.piece, sewn_edge: t.edge }))) })) }) }))),
+    ...(h.pictures ?? []).filter((p) => h.pieces[p.garment]?.some((q) => q.key === p.piece)).map((p): Rec => { const key = `${p.garment}/now/${p.piece}`; return { type: 'piece-picture', key, ai: false, values: (to) => ({ name: `Drawn on ${p.name}`, key, picture_of: to.to('cut-piece', key), piece_picture: to.file(p.ink), flat_right: +p.at[0].toFixed(5), flat_up: +p.at[1].toFixed(5), picture_wide: p.wide, picture_tall: p.tall }) } }),
   ]
 }
 
