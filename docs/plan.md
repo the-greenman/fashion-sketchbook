@@ -144,6 +144,29 @@ Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 5. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`core/detail.ts`), put on by the command `put_shape`. A kind of garment is one whole in `core/kind.ts`: its names, whether it can be cut, its makings and its shelves of shapes. **To build**: shelves for sleeves, cuffs, collars and waists. Sleeves wait for the study in `lab/private/experiments/sleeves`.
 4. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
 
+#### Sleeves in detail: the plan
+
+A study (an agent's, in `lab/private/experiments/sleeves`, with its report, script and picture) ran 15 sleeves through the real pattern engine and cloth solver, standing, in cotton. **Gathering works**: a longer edge is already sewn to a shorter one, because seams are joined by the names of their stitches.
+
+| Sleeve family | Where it stands |
+|---|---|
+| Lengths, flared, bell | Can be cut today from two numbers the sleeve already has |
+| Puff, bishop, gathered cuff | Ran in the study. Needs one fix: a seam's thread takes the shorter of its two lengths, not the mean |
+| Shirt cuff | Ran as a closed band. Needs the engine to take more than one piece for an arm. Placket and buttons not tried |
+| Half-circle flounce | An extra piece, no gathering. Not run |
+
+Known limits from the study: a gathered seam ends 15 to 20% longer than asked, and the cause is not found; folds are coarse, about 5 cm wide; a puff sags in soft cloth; walking in a gathered sleeve was not run; an arm held out ran once and stretched the armhole seam.
+
+Order of work, smallest first. All **To build**; nothing here is in the sketchbook yet.
+
+1. A shelf of sleeve lengths and flares in the Shapes drawer (I54), for kinds that have sleeves.
+2. The thread fix, then puff and bishop on the same shelf.
+3. More than one piece for an arm: bands, cuffs, flounces.
+4. A sheet of its own for the sleeve in the garment's pile: the arm held out, with thread and pins. The figure lifts that arm only while that sheet is in front. **Test first**, on the trials page.
+5. Close-up: two fingers enlarge the sheet (I50); a tap on a cuff or collar brings the figure close, and the way back steps out. **Test first.**
+
+Open for the owner: on a tablet the figure slides off when the page is enlarged, so a close-up of the sheet and a close-up of the figure cannot be seen together; and whether both sleeves are one sheet until parted (I51).
+
 What the pen is for on a tracing: the tracing is the garment drawn again on the straight figure, front and back, with only its own lines. The pen there is for what a thread cannot hold: seams, panels, pockets, trims, where a print sits. With a taut thread the pen no longer has to carry the outline as well.
 
 ### Pins and curves
