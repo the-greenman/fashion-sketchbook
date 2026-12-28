@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 79 rules (its parts are not counted here): 33 are as the guide says, 34 partly, 8 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 80 rules (its parts are not counted here): 33 are as the guide says, 35 partly, 8 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -31,13 +31,13 @@ Built and on the screen:
 - **The notebook**: open at its outfits; the four places (sketch, tracing, pattern, figure) and the Pieces sheet; the way you came, the way back, the sheets that could come next; the wardrobe, from which any outfit wears any cut garment; the basket for what is thrown away; undo that stays with its sheet.
 - **Getting a drawing in**: sketching on a posed figure with pen, crayon and eraser; a photo lifted onto a sheet; a garment picked out of a sketch and traced.
 - **The edge**: a taut thread held by pins. Pins are moved, put in, made corners and taken out; a stretch is drawn again with the Edge tool; both sides alike or let go.
-- **Shapes from a drawer**: eight necklines and five hems put on the garment's own edge; nine sleeves (lengths, flares, puff, bishop) chosen on the pattern, both alike.
+- **Shapes from a drawer**: eight necklines and five hems put on the garment's own edge; nine sleeves (lengths, flares, puff, bishop) chosen on the pattern, both alike. Five ways to cut a hem: sawtooth, scallop, wave, shark tooth, tabs.
 - **Standard elements** (makings): each kind of garment has its own, by side. Said on the slip, marked on the sheet, kept on the garment. Cut into the cloth: an open front, a slit, a vent. Sewn on to the figure: buttons, zips, flies, bands, darts, pleats, panel lines.
 - **Patterns**: dresses, tops, skirts and trousers, with sleeves; seams of your own cut with the scissors; gathering (a seam is as long as its shorter side).
 - **Cloth**: cloth, dye and print for a garment and for a piece; paint on the flat pieces; what goes over what.
 - **Out**: a picture and a 3D file; the notebook kept in the browser; an assistant through the relay, which can do every change that carries no drawing.
 
-Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 18. What there is to make is data in `src/library`: a new kind of garment is one entry that names its blocks, its makings and its shelves of shapes.
+Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 19. What there is to make is data in `src/library`: a new kind of garment is one entry that names its blocks, its makings and its shelves of shapes.
 
 Checked only on a desktop browser with a mouse since the owner's last tablet test: the taut thread and its pins, the shapes drawer, sleeves, makings, slits, buttons and zips. The fix for "This could not be saved" on the iPad is not confirmed there.
 
@@ -83,7 +83,7 @@ From the owner, 2026-12-28, learned from working with agents: both must be able 
 5. **Offers**: commands in chalk, tried on by the figure, taken or left. This takes the place of the offers in *The assistant* further down.
 6. **Edges and prints made as data**.
    1. A print as one repeat of flat shapes and lines (I67). **Built** (2026-12-28): the five prints of the library are data, a notebook has prints of its own, and an assistant can make one (`new_print`, `change_print`, `read_print`). Tried with a print of water made through the assistant's tools by a script, not by a real assistant. Left: drawing the square by hand, and a print of your own in the next notebook (stage 7).
-   2. An edge finish (sawtooth, scallop, wave) as one repeat along an edge. To do.
+   2. An edge finish (sawtooth, scallop, wave) as one repeat along an edge. **Built** for hems (I68): five in the library, one of its own by an assistant (`edge_hem`), a record of its own in SRS. Left: sleeves, necklines and seams, and drawing the repeat by hand.
 7. **What an assistant needs to judge**: how a garment hangs, told in words and numbers (where it strains, where it stands off the body, which seams do not fit), beside the pictures it can already ask for. Without it, "is this going to work?" gets a guess.
 
 Every later stage adds what can be pointed at: a drawing on the board, a piece's edge.
@@ -317,6 +317,7 @@ Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 2. **A cleaner thread (I34).** **Built** after the trial, which is off the page again: the thread is one smooth curve held by its pins, a tap on the thread puts a pin in, and a pin's slip makes it a corner or takes it out. Still to build: a ring on pins that lie under one finger, and moving pins with the keys.
 3. **Makings (I52).** **Built**, and its trial is off the page too, as far as the table in *Standard elements, by kind and by side* says: kept on the garment, offered by kind and side, marked on the sheet, and cut for an open front, a slit and a vent.
 4. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`src/library`), put on by the command `put_shape`. A kind of garment is one whole in `src/library/kinds.json`: its names, whether it can be cut, its makings and its shelves of shapes. Sleeves have a shelf too (nine, chosen on the pattern). **To build**: shelves for cuffs, collars and waists, which wait for more than one piece on an edge.
+   **Asked of the owner, 2026-12-28**: *What the front has* (on the slip) and *Shapes* (in the drawer) say things about the same neck and the same hem in two places: a collar here and a neckline there, a turned hem here and a sawtooth there. Underneath they are rightly two (one says what is there, the other moves the pins). Proposed: one place, by part of the garment (neck, front, waist, sleeves, hem), each with its shape, how it is cut and what is put on it. The guide first (I54 and the rule for makings), once agreed.
 5. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
 
 #### Sleeves in detail: the plan

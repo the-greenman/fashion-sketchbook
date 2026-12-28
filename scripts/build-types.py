@@ -2,7 +2,7 @@
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.2.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.3.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -80,6 +80,11 @@ field('fill',S,'The colour inside: dark or light, a shade or a tint of the dye, 
 typ('print-mark','One thing drawn in a repeat. What runs over an edge comes in again at the other side.','shape at? radius? wide? high? path? fill? stroke? stroke_width?')
 field('times',I,'How many repeats go across 40 cm of cloth.'); field('marks',many('print-mark'),'What is drawn, the lowest first.')
 typ('print','A print made in this notebook: one square repeat. Garments and pieces name it by its key.','name key place times marks')
+T='2026-12-28T21:00:00Z' # since 1.3.0
+typ('place-along-edge','A place in one repeat of a cut edge: across in hundredths of its width, down in hundredths of its depth.','across down')
+field('cuts_hem_of',ref('pattern'),'The pattern whose hem is cut so.'); field('repeat_wide',N,'How wide one repeat is, in metres of cloth. On the garment it comes out a little wider or narrower, so that a whole number goes round.'); field('repeat_deep',N,'How deep it is cut, in metres of cloth.')
+field('repeat_line',many('place-along-edge'),'One repeat, straight from each place to the next, from 0 to 100 across and never back. 100 down is the hem as it was drawn.')
+typ('edging','How the hem of one pattern is cut: one repeat, said again all along it. A hem without one is plain.','name key cuts_hem_of repeat_wide repeat_deep repeat_line')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))

@@ -1,7 +1,7 @@
 import * as B from './book.ts'
 import { CLOTHS, PRINTS, twins, type PieceMade } from './cloth.ts'
-import { readPrint } from './library.ts'
-import { putShape, SHAPES, shelf } from './detail.ts'
+import { readEdging, readPrint, type Edging } from './library.ts'
+import { EDGES, putShape, SHAPES, shelf } from './detail.ts'
 import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
 import { even, type Pt } from './geom.ts'
 import { addNote, changeNote, NOTE_KINDS, takeNote, type About, type NoteKind } from './note.ts'
@@ -101,9 +101,21 @@ export const COMMANDS: Record<string, Spec> = {
     run: (b, x, w) => {
       const where = x.where as Where, lib = shelf(where), g = garment(b, x.garment), known = () => lib.shapes.find((q) => q.id === x.shape) ?? no(`There is no ${lib.one} called ${x.shape}. The ${lib.name.toLowerCase()} are: ${lib.shapes.map((q) => q.id).join(', ')}.`)
       if (!(kindSaid(g.kind).shapes as readonly Where[]).includes(where)) no(`${kindSaid(g.kind).a} has no ${lib.one} to shape.`)
+      if (where === 'edge') return no('A hem is cut with edge_hem.')
       if (where !== 'sleeve') { const e = edgeOf(b, x, w); return e.put(putShape(e.was, where, SHAPES[where].shapes.find((q) => q.id === known().id)!)) }
       if (x.on !== 'pattern') no('Sleeves are chosen on the pattern. Cut the pattern first.')
       const { sleeve: _, ...was } = cutOf(g), cut = x.shape === 'drawn' ? { ...was, sleeves: undefined } : { ...was, sleeve: known().id, sleeves: true }; if (!w.fits({ ...g, cut })) no('No pattern fits that sleeve on this garment.'); return B.edit(b, g.id, { cut })
+    } },
+  edge_hem: { says: 'Cut the hem of a pattern into teeth, scallops, waves or a shape of your own: one repeat, said again all along it. The tips reach down to the hem as it was drawn. Give an edge of the library, a line of your own, or only a new width or depth for the edge it has. The number of repeats is made whole, so a repeat may come out a little wider or narrower.', needs: { garment: GARMENT, edge: { is: 'text', says: `plain, or an edge of the library: ${EDGES.map((e) => e.id).join(', ')}. Left out: the edge it has`, may: true }, name: { is: 'text', says: 'what to call it, for an edge of your own', may: true }, wide: { is: 'number', says: 'how wide one repeat is, in metres of cloth: 0.015 to 0.4', may: true }, deep: { is: 'number', says: 'how deep it is cut, in metres of cloth: 0.005 to 0.2', may: true }, line: { is: 'text', says: 'one repeat as a JSON list of places [along, down], both 0 to 100, straight from each to the next: from 0 to 100 along and never back, 100 down at its deepest, ending as far down as it began. A sawtooth is [[0,0],[50,100],[100,0]]', may: true } },
+    run: (b, x, w) => {
+      const g = garment(b, x.garment), { edging: had, ...plain } = cutOf(g); if (!(kindSaid(g.kind).shapes as readonly Where[]).includes('edge')) no(`${kindSaid(g.kind).a} has no hem to cut.`)
+      if (x.edge === 'plain') return had ? B.edit(b, g.id, { cut: plain }) : b
+      const lib = x.edge === undefined ? undefined : (EDGES.find((e) => e.id === x.edge) ?? no(`There is no edge called ${x.edge}. There are: plain, ${EDGES.map((e) => e.id).join(', ')}.`)), from = lib ?? had
+      let line: unknown = from?.line; if (x.line !== undefined) try { line = JSON.parse(String(x.line)) } catch { no('The line is not a JSON list.') }
+      if (!line) no('Its hem is plain. Give an edge of the library, or a line of your own.')
+      const read = readEdging({ wide: x.wide ?? from?.wide ?? 0.05, deep: x.deep ?? from?.deep ?? 0.04, line }, (why) => no(why.charAt(0).toUpperCase() + why.slice(1))), edging: Edging = { name: x.name === undefined ? (x.line === undefined ? from!.name : 'An edge of its own') : named(x.name), ...read }
+      const same = had && JSON.stringify([had.name, had.wide, had.deep, had.line]) === JSON.stringify([edging.name, edging.wide, edging.deep, edging.line]); if (same) return b
+      const cut = { ...plain, edging }; if (!w.fits({ ...g, cut })) no('No pattern fits with a hem cut that deep.'); return B.edit(b, g.id, { cut })
     } },
   redraw_edge: { says: 'Draw a stretch of a garment’s edge again. The line starts and ends on the edge, and only the stretch between is replaced. From behind, only the top edge or the hem, right across.', needs: { garment: GARMENT, ...EDGE, line: LINE },
     run: (b, x, w) => { const e = edgeOf(b, x, w), back = x.side === 'back', edge = lay(e.was, even(points(x.line), 160).map(([px, py]): Pt => [back ? -px : px, py]), back) ?? no(back ? `From behind, draw the ${topOf(e.g.kind)} or the hem again, right across.` : 'Start and end on the thread, and that stretch is replaced.'); return e.put(edge) } },

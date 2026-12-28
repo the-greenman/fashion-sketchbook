@@ -3,6 +3,7 @@ import kinds from '../library/kinds.json'
 import makings from '../library/makings.json'
 import necklines from '../library/necklines.json'
 import hems from '../library/hems.json'
+import edges from '../library/edges.json'
 import sleeves from '../library/sleeves.json'
 import cloths from '../library/cloths.json'
 import prints from '../library/prints.json'
@@ -16,8 +17,8 @@ import poses from '../library/poses.json'
 export type Side = 'front' | 'back'
 /** A standard element of a garment that is said and not drawn, such as how it opens. The plain choice comes first. It is offered, and marked, on its side. */
 export interface Making { id: string; name: string; side: Side | 'all'; choices: readonly { id: string; name: string }[] }
-/** What a shelf of shapes can be put on: a stretch of the edge, or the sleeves. */
-export const WHERES = ['neck', 'hem', 'sleeve'] as const
+/** What a shelf of shapes can be put on: a stretch of the edge, the sleeves, or the cut edge of the hem. */
+export const WHERES = ['neck', 'hem', 'sleeve', 'edge'] as const
 export type Where = (typeof WHERES)[number]
 /** The pattern blocks the engine can cut. A kind of garment names the ones it is made of. */
 export const BLOCKS = ['bodice', 'skirt', 'trousers'] as const
@@ -46,10 +47,15 @@ export interface Cloth { id: string; name: string; fabric: Fabric; surface: (typ
 export type PrintMark = { /** where it lies: once for each place. A path may leave it out, and lies as it is written */ at?: readonly (readonly [number, number])[]; fill?: string; line?: string; /** how wide the line is */ width?: number } & ({ shape: 'dot'; r: number } | { shape: 'box'; w: number; h: number } | { shape: 'path'; /** M L H V C Q Z, all in capitals, as in an SVG path */ d: string })
 export interface Print { id: string; name: string; /** how many repeats go across `ACROSS` metres of cloth */ times: number; marks: readonly PrintMark[] }
 export const ACROSS = 0.4
+/**
+ * How a hem is cut: one repeat, said again and again along it. `wide` is how long one repeat is and `deep` how far its tips reach, in metres of cloth.
+ * `line` goes from one end of the repeat to the other: how far along, and how far down, both 0 to 100. The tips reach down to the hem as it was drawn.
+ */
+export interface Edging { name: string; wide: number; deep: number; line: readonly (readonly [number, number])[] }
 /** How the figure can stand on a page. The angles are explained in `pose.ts`. */
 export const LEANS = ['hips', 'back', 'shoulders', 'arm_l', 'fore_l', 'arm_r', 'fore_r', 'thigh_l', 'calf_l', 'thigh_r', 'calf_r'] as const
 export interface Stand { id: string; name: string; /** none is the straight figure */ pose?: Record<(typeof LEANS)[number], number> }
-export interface Library { kinds: readonly KindOf[]; makings: readonly Making[]; necklines: readonly Shape[]; hems: readonly Shape[]; sleeves: readonly SleeveStyle[]; cloths: readonly Cloth[]; prints: readonly Print[]; poses: readonly Stand[] }
+export interface Library { kinds: readonly KindOf[]; makings: readonly Making[]; necklines: readonly Shape[]; hems: readonly Shape[]; edges: readonly (Edging & { id: string })[]; sleeves: readonly SleeveStyle[]; cloths: readonly Cloth[]; prints: readonly Print[]; poses: readonly Stand[] }
 
 type Row = Record<string, unknown>
 const count = (v: unknown, a = -Infinity, b = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b
@@ -68,6 +74,15 @@ export function readPrint(x: { times?: unknown; marks?: unknown }, no: (why: str
   })
   if (marks.reduce((n, m) => n + (m.at?.length ?? 1), 0) * times ** 2 > 20000) no('that is too much to draw. Fewer marks, or fewer repeats.')
   return { times, marks }
+}
+/** Read an edge, or say in words what is wrong. The library is read with this, and an edge somebody makes. */
+export function readEdging(x: { wide?: unknown; deep?: unknown; line?: unknown }, no: (why: string) => never): Omit<Edging, 'name'> {
+  const { wide, deep, line: l } = x; if (!count(wide, 0.015, 0.4)) return no('one repeat is 0.015 to 0.4 metres wide.'); if (!count(deep, 0.005, 0.2)) return no('it is 0.005 to 0.2 metres deep.')
+  if (!Array.isArray(l) || l.length < 3 || l.length > 40 || !l.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => count(v, 0, 100)))) return no('its line is a list of 3 to 40 places [along, down], each from 0 to 100.')
+  const line = l as [number, number][]; if (line[0][0] !== 0 || line.at(-1)![0] !== 100 || line[0][1] !== line.at(-1)![1]) no('its line goes from 0 to 100 along, and ends as far down as it began, so that the repeats join.')
+  if (line.some((p, i) => i && p[0] < line[i - 1][0])) no('its line never goes back on itself: each place is as far along as the one before it, or further.'); if (Math.max(...line.map((p) => p[1])) !== 100) no('its deepest place is 100 down.')
+  if ((wide / line.length) < 0.003) no('that is too fine to cut. Fewer places, or a wider repeat.')
+  return { wide, deep, line }
 }
 /** Read a library, or refuse it in words that say which entry is wrong and why. */
 export function readLibrary(raw: { [K in keyof Library]: unknown }): Library {
@@ -104,6 +119,7 @@ export function readLibrary(raw: { [K in keyof Library]: unknown }): Library {
     if (!all(x.pins, (p) => Array.isArray(p) && p.length >= 2 && p.length <= 3 && num(p[0], 0, 1) && num(p[1]) && (p[2] === undefined || p[2] === 1))) no('each pin is how far out it is, 0 to 1, how far down, and 1 if it is a corner.')
     return x as unknown as Shape
   })
+  const edges = each('edges', ['wide', 'deep', 'line'], (x, no) => ({ id: x.id as string, name: x.name as string, ...readEdging(x, no) }))
   const sleeves = each('sleeves', ['length', 'width', 'head', 'drawnIn'], (x, no) => {
     if (!num(x.length, 0.05, 1.2)) no('its length is a share of shoulder to wrist.')
     const w = x.width; if (!all(w, (p) => Array.isArray(p) && p.length === 2 && num(p[0], 0, 1) && num(p[1], 0.5, 10)) || w.length < 2 || (w as number[][]).some((p, i, l) => i && p[0] <= l[i - 1][0])) no('its width is said at two or more places, from the shoulder down.')
@@ -118,7 +134,7 @@ export function readLibrary(raw: { [K in keyof Library]: unknown }): Library {
   })
   const prints = each('prints', ['times', 'marks'], (x, no): Print => ({ id: x.id as string, name: x.name as string, ...readPrint(x, no) }))
   const poses = each('poses', ['pose'], (x, no) => { const p = x.pose as Row | undefined; if (p && (Object.keys(p).length !== LEANS.length || !LEANS.every((k) => num(p[k], -180, 180)))) no(`a pose says, in degrees, ${LEANS.join(', ')}.`); return x as unknown as Stand })
-  return { kinds, makings, necklines: edge('necklines'), hems: edge('hems'), sleeves, cloths, prints, poses }
+  return { kinds, makings, necklines: edge('necklines'), hems: edge('hems'), edges, sleeves, cloths, prints, poses }
 }
 /** The library that comes with the sketchbook. */
-export const LIBRARY = readLibrary({ kinds, makings, necklines, hems, sleeves, cloths, prints, poses })
+export const LIBRARY = readLibrary({ kinds, makings, necklines, hems, edges, sleeves, cloths, prints, poses })

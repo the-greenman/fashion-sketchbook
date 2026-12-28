@@ -213,6 +213,13 @@
       "version": 1
     },
     {
+      "definitionType": "field",
+      "id": "4c0b1d6c-c1d7-504a-a4a0-1a0a16021573",
+      "name": "cuts_hem_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "type",
       "id": "4d342163-9444-5f21-b9cf-76b8d20a17c3",
       "name": "point",
@@ -381,6 +388,20 @@
       "version": 1
     },
     {
+      "definitionType": "field",
+      "id": "7cb9d5c0-2a56-5050-8082-31f60680e7e2",
+      "name": "repeat_line",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "7f2a31d0-4f49-59e2-80fa-cf2998ba254f",
+      "name": "place-along-edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "type",
       "id": "801092ea-4fab-5b0e-90f4-04975be9e10c",
       "name": "sketch",
@@ -454,6 +475,13 @@
       "definitionType": "field",
       "id": "9243848a-e590-5643-82fe-20b4b5a07a68",
       "name": "turn_hips",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "940c6c57-1102-5ec9-bcdd-ad2ae29ba385",
+      "name": "repeat_deep",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -594,6 +622,13 @@
       "definitionType": "field",
       "id": "b9401578-0c40-5fcc-aa02-23e1f3e36483",
       "name": "times",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "be2c6bee-adbe-5dbc-b623-b53714982d6a",
+      "name": "repeat_wide",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1203,6 +1238,25 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The pattern whose hem is cut so."
+      },
+      "createdAt": "2026-12-28T21:00:00Z",
+      "description": "The pattern whose hem is cut so.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+          "typeVersion": 1
+        }
+      },
+      "id": "4c0b1d6c-c1d7-504a-a4a0-1a0a16021573",
+      "name": "cuts_hem_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The cloth, by its id in the library."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1523,6 +1577,26 @@
     },
     {
       "aiGuidance": {
+        "purpose": "One repeat, straight from each place to the next, from 0 to 100 across and never back. 100 down is the hem as it was drawn."
+      },
+      "createdAt": "2026-12-28T21:00:00Z",
+      "description": "One repeat, straight from each place to the next, from 0 to 100 across and never back. 100 down is the hem as it was drawn.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "7f2a31d0-4f49-59e2-80fa-cf2998ba254f",
+          "typeVersion": 1
+        }
+      },
+      "id": "7cb9d5c0-2a56-5050-8082-31f60680e7e2",
+      "name": "repeat_line",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "What was said of its standard elements. One left out is plain."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1664,6 +1738,20 @@
       },
       "id": "9243848a-e590-5643-82fe-20b4b5a07a68",
       "name": "turn_hips",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How deep it is cut, in metres of cloth."
+      },
+      "createdAt": "2026-12-28T21:00:00Z",
+      "description": "How deep it is cut, in metres of cloth.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "940c6c57-1102-5ec9-bcdd-ad2ae29ba385",
+      "name": "repeat_deep",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1926,6 +2014,20 @@
       },
       "id": "b9401578-0c40-5fcc-aa02-23e1f3e36483",
       "name": "times",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How wide one repeat is, in metres of cloth. On the garment it comes out a little wider or narrower, so that a whole number goes round."
+      },
+      "createdAt": "2026-12-28T21:00:00Z",
+      "description": "How wide one repeat is, in metres of cloth. On the garment it comes out a little wider or narrower, so that a whole number goes round.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "be2c6bee-adbe-5dbc-b623-b53714982d6a",
+      "name": "repeat_wide",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2262,8 +2364,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.2.0",
-  "publishedAt": "2026-12-28T18:00:00Z",
+  "packageVersion": "1.3.0",
+  "publishedAt": "2026-12-28T21:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -2641,6 +2743,30 @@
       ],
       "id": "72120f1f-88e8-589e-b326-1873cbe98c85",
       "name": "print-mark",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A place in one repeat of a cut edge: across in hundredths of its width, down in hundredths of its depth."
+      },
+      "createdAt": "2026-12-28T21:00:00Z",
+      "description": "A place in one repeat of a cut edge: across in hundredths of its width, down in hundredths of its depth.",
+      "fields": [
+        {
+          "fieldId": "823b99f1-a478-5ee9-bb4d-1fff7d0747b3",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "133c4462-8b57-5da8-baa1-58fa689756f8",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "id": "7f2a31d0-4f49-59e2-80fa-cf2998ba254f",
+      "name": "place-along-edge",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3150,6 +3276,51 @@
       "id": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
       "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "pattern",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "How the hem of one pattern is cut: one repeat, said again all along it. A hem without one is plain."
+      },
+      "createdAt": "2026-12-28T21:00:00Z",
+      "description": "How the hem of one pattern is cut: one repeat, said again all along it. A hem without one is plain.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "4c0b1d6c-c1d7-504a-a4a0-1a0a16021573",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "be2c6bee-adbe-5dbc-b623-b53714982d6a",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "940c6c57-1102-5ec9-bcdd-ad2ae29ba385",
+          "order": 4,
+          "required": true
+        },
+        {
+          "fieldId": "7cb9d5c0-2a56-5050-8082-31f60680e7e2",
+          "order": 5,
+          "required": true
+        }
+      ],
+      "id": "e81d3d7e-1aef-5642-adb1-aca36f64659c",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "edging",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

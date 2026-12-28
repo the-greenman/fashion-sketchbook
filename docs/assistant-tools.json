@@ -577,6 +577,43 @@
       }
     },
     {
+      "name": "edge_hem",
+      "description": "Cut the hem of a pattern into teeth, scallops, waves or a shape of your own: one repeat, said again all along it. The tips reach down to the hem as it was drawn. Give an edge of the library, a line of your own, or only a new width or depth for the edge it has. The number of repeats is made whole, so a repeat may come out a little wider or narrower.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "edge": {
+            "type": "string",
+            "description": "plain, or an edge of the library: sawtooth, scallop, wave, rake, tabs. Left out: the edge it has"
+          },
+          "name": {
+            "type": "string",
+            "description": "what to call it, for an edge of your own"
+          },
+          "wide": {
+            "type": "number",
+            "description": "how wide one repeat is, in metres of cloth: 0.015 to 0.4"
+          },
+          "deep": {
+            "type": "number",
+            "description": "how deep it is cut, in metres of cloth: 0.005 to 0.2"
+          },
+          "line": {
+            "type": "string",
+            "description": "one repeat as a JSON list of places [along, down], both 0 to 100, straight from each to the next: from 0 to 100 along and never back, 100 down at its deepest, ending as far down as it began. A sawtooth is [[0,0],[50,100],[100,0]]"
+          }
+        },
+        "required": [
+          "garment"
+        ]
+      }
+    },
+    {
       "name": "redraw_edge",
       "description": "Draw a stretch of a garment’s edge again. The line starts and ends on the edge, and only the stretch between is replaced. From behind, only the top edge or the hem, right across.",
       "inputSchema": {

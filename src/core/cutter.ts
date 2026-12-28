@@ -6,6 +6,7 @@ import type { Pt } from './geom.ts'
 import { SLEEVES } from './detail.ts'
 import type { Kind } from './kind.ts'
 import type { SleeveCut } from './sleeve.ts'
+import type { Edging } from './library.ts'
 import { layOut } from './pieces.ts'
 
 /**
@@ -13,7 +14,7 @@ import { layOut } from './pieces.ts'
  * Another engine (a richer one, or one on a server) fills this interface and passes `tests/cutter-contract.ts`; nothing else changes.
  */
 /** What is asked for: a shape seen from the front, and from behind where the back differs. Body metres. Never a colour or a cloth. */
-export interface Order { kind: Kind; front: Pt[]; back?: Pt[]; /** left out: cloth drawn down an arm is a sleeve */ sleeves?: boolean; /** sleeves cut to a style instead of as drawn */ sleeve?: SleeveCut; /** what is said about the garment's standard elements (`kind.ts`): the engine cuts those it can, and leaves the others to be marked */ made?: Record<string, string>; /** how many garments are worn under it */ layer?: number; /** seams of one's own to cut into the pieces. One that cannot be laid is left out, and `pattern.unlaid` says why. */ seams?: Seam[] }
+export interface Order { kind: Kind; front: Pt[]; back?: Pt[]; /** left out: cloth drawn down an arm is a sleeve */ sleeves?: boolean; /** sleeves cut to a style instead of as drawn */ sleeve?: SleeveCut; /** what is said about the garment's standard elements (`kind.ts`): the engine cuts those it can, and leaves the others to be marked */ made?: Record<string, string>; /** how many garments are worn under it */ layer?: number; /** seams of one's own to cut into the pieces. One that cannot be laid is left out, and `pattern.unlaid` says why. */ seams?: Seam[]; /** how the hem is cut; left out, it is plain */ edging?: Edging }
 export interface Cutter {
   /** Why this shape cannot be cut, in words for a person. Nothing if it can be tried. */
   refuses(order: Order): string | undefined
@@ -21,8 +22,8 @@ export interface Cutter {
   cut(order: Order): GarmentMesh
 }
 /** A cut pattern as an order. */
-export const orderOf = (c: Pattern, layer = 0): Order => ({ kind: c.kind, front: frontOf(c.edge), back: Object.keys(c.edge.back).length ? backOf(c.edge) : undefined, sleeves: c.sleeves, sleeve: SLEEVES.find((s) => s.id === c.sleeve), made: c.makings, layer, seams: c.seams })
-type Pattern = Pick<Cut, 'kind' | 'edge' | 'sleeves' | 'sleeve' | 'makings' | 'seams'>
+export const orderOf = (c: Pattern, layer = 0): Order => ({ kind: c.kind, front: frontOf(c.edge), back: Object.keys(c.edge.back).length ? backOf(c.edge) : undefined, sleeves: c.sleeves, sleeve: SLEEVES.find((s) => s.id === c.sleeve), made: c.makings, layer, seams: c.seams, edging: c.edging })
+type Pattern = Pick<Cut, 'kind' | 'edge' | 'sleeves' | 'sleeve' | 'makings' | 'seams' | 'edging'>
 
 /** A cutter with a memory: a pattern whose edge has not changed is not cut again. It also answers what a command asks of the world. */
 export class Workroom {

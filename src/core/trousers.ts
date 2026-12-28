@@ -2,6 +2,8 @@ import { toUV, type Figure, type V3 } from './figure.ts'
 import type { GarmentMesh } from './garment.ts'
 import { dist, even, length, type Pt } from './geom.ts'
 import { forked, Legs, type DrawnLeg, type Forked, type HalfRing } from './leg.ts'
+import { edged, raised } from './edging.ts'
+import type { Edging } from './library.ts'
 import { along } from './mould.ts'
 import { LEG_PADDING } from './sim.ts'
 import { evenCut, lerp, outlinesOf, sew, threads, trim, type Panel, type Run, type Sewn } from './sew.ts'
@@ -97,13 +99,15 @@ export function trouserPanels(d: Forked, { skin, solid }: Lower, h: number, ease
 }
 
 /** Cut and sewn, standing round the body and ready to hang. Nothing if the drawing has no two legs. */
-export function trousers(outline: Pt[], fig: Figure, { layer = 0, spacing = 0.028 } = {}): GarmentMesh | undefined {
-  const lower = lowerOf(fig), d = forked(outline, lower.skin); if (!d) return
+export function trousers(outline: Pt[], fig: Figure, { layer = 0, spacing = 0.028, edging = undefined as Edging | undefined } = {}): GarmentMesh | undefined {
+  const lower = lowerOf(fig), read = forked(outline, lower.skin); if (!read) return
+  const d = { ...read, legs: read.legs.map((l) => ({ ...l, end: l.end + raised(edging) })) }
   const { waistY } = block, ease = 0.008 + layer * 0.007, band = clamp(d.waist, d.fork + 0.06, waistY)
   let s = sew(trouserPanels(d, lower, spacing, ease), spacing)
   // a waist drawn below the natural one is cut there
   if (band < waistY - 0.02) { const P = s.pos; s = trim(s, (v) => band - P[v * 3 + 1], spacing); evenCut(s, d.fork) }
   if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) return
+  if (edging) s = edged(s, edging, d.fork)
   return toMesh(s, fig, d, band)
 }
 

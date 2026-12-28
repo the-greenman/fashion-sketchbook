@@ -1,6 +1,7 @@
 import * as B from './book.ts'
 import { CLOTHS, madeOf, PRINTS, twins } from './cloth.ts'
 import type { World } from './command.ts'
+import { EDGES } from './detail.ts'
 import { pinsOf, type Edge } from './edge.ts'
 import { answersTo, notesOn, type Note } from './note.ts'
 
@@ -22,7 +23,7 @@ export function outline(b: Book) {
     outfits: b.outfits.map((o) => ({ id: o.id, name: o.name, sketches: o.sheets, garments: B.own(b, o.id).map((g) => g.id), worn: B.worn(b, o.id).toReversed().map((g) => g.id), notes: [...notes(b, 'outfit', o.id), ...o.sheets.flatMap((s) => notes(b, 'sketch', s).map((n) => ({ ...n, sketch: s })))] })),
     garments: b.garments.map((g) => ({ id: g.id, name: g.name, kind: g.kind, outfit: B.outfitOf(b, g.sheet)?.id ?? null, made: what(g.made), tracings: g.tries.length, pattern: !!g.cut, wornIn: B.wornIn(b, g.id).map((o) => o.id), notes: notesOn(b, 'garment', g.id).length })),
     basket: (b.basket ?? []).map((t) => ({ id: t.id, what: t.what, name: t.name, ...(B.held(b, t.id) && { held: B.held(b, t.id) }) })),
-    choices: { cloths: CLOTHS.map((c) => c.id), prints: PRINTS.map((p) => p.id), ownPrints: (b.prints ?? []).map((p) => ({ id: p.id, name: p.name })), colours: 'any, as #rrggbb' },
+    choices: { cloths: CLOTHS.map((c) => c.id), prints: PRINTS.map((p) => p.id), ownPrints: (b.prints ?? []).map((p) => ({ id: p.id, name: p.name })), edges: EDGES.map((e) => e.id), colours: 'any, as #rrggbb' },
     howToRead: ['An outfit lists the garments traced from its own sketches, and what its figure wears, from the outermost in.', 'A garment with a pattern can be worn in any outfit. It is one garment: change it and it changes in each.', 'Read one garment for its pins and the pieces of its pattern.'],
   }
 }
@@ -35,7 +36,7 @@ export function garment(b: Book, id: string, w: World) {
     id: g.id, name: g.name, kind: g.kind, outfit: home?.id ?? null, wornIn: B.wornIn(b, g.id).map((o) => o.id), made: what(g.made), notes: notes(b, 'garment', g.id), notesOnOutfit: home ? notes(b, 'outfit', home.id) : [],
     tracings: g.tries.map((t, i) => ({ id: t.id, number: t.n, newest: i === g.tries.length - 1, pins: pins(t.edge) })),
     pattern: g.cut ? {
-      cutFrom: g.cut.from, tracingChangedSince: !g.tries.some((t) => B.fresh(g, t)), sleeves: g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no', patternBefore: !!g.was, pins: pins(g.cut.edge), seams: (g.cut.seams ?? []).map((s) => ({ id: s.id, side: s.side, from: s.line[0].map(mm), to: s.line.at(-1)!.map(mm), ...(w.lays(g, s) && { notSewn: w.lays(g, s) }) })),
+      cutFrom: g.cut.from, tracingChangedSince: !g.tries.some((t) => B.fresh(g, t)), sleeves: g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no', patternBefore: !!g.was, hem: g.cut.edging ? { name: g.cut.edging.name, wide: g.cut.edging.wide, deep: g.cut.edging.deep, line: g.cut.edging.line } : 'plain', pins: pins(g.cut.edge), seams: (g.cut.seams ?? []).map((s) => ({ id: s.id, side: s.side, from: s.line[0].map(mm), to: s.line.at(-1)!.map(mm), ...(w.lays(g, s) && { notSewn: w.lays(g, s) }) })),
       pieces: w.pieces(g).map((p) => ({ key: p.key, both: twins(p.key), name: p.name, ...(p.wide && { wide: mm(p.wide), tall: mm(p.tall!) }), made: what(madeOf(g.made, g.pieces, p.key)), own: g.pieces?.[p.key] ?? g.pieces?.[twins(p.key)] ?? null })),
     } : null,
   }
