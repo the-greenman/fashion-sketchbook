@@ -239,6 +239,30 @@ Part      pieces and seams, and the edge it asks for: a sleeve asks for an armho
 
 `sew` in `core/sew.ts` already joins pieces only by the names of their stitches, so it can stay. What `bodice`, `skirt`, `trouserPanels` and `sleevePanel` do becomes a draft: it writes a `Pattern`, and what sews it does not know who wrote it. Laying a flat piece round the body stays code, chosen by `wrap`.
 
+### Pointing at the same thing
+
+You and an assistant share what is looked at (I59) and what is offered (I60). Three things, kept apart because they last for different times:
+
+| | What | Set by | Lasts |
+|---|---|---|---|
+| **Focus** | the sheet in front, the side up, what is chosen | the screen, by itself. An assistant has one too: what it last read or marked | the moment |
+| **Mark** | a `Spot`, a few words, who made it | chalk, or an assistant's `point` | until rubbed off, or the page is closed |
+| **Offer** | a mark with the commands that would carry it out | an assistant | until taken or left |
+
+All three rest on one value in the core, an address for anything that can be pointed at:
+
+```
+Spot   sheet, side, and one of:
+       pin · stretch (from, to along an edge) · seam · piece · place (x, y in the sheet's own measure) · area · control (a part of the screen, by its name in the guide)
+```
+
+- **One address, both ways.** The screen turns a tap into a `Spot` and a `Spot` into a ring of chalk. The desk turns the same `Spot` into words, with what is there: a pin with its place and neighbours, an edge with its length and the edge it is sewn to.
+- **A Spot names things by id**, so it still holds when they move. If the thing has gone, the mark says so and is not moved to something else.
+- **In SRS** focus is *attention*: live, one for each actor, never saved, and already readable by any agent over MCP (`attention_list`). It reaches a container, a record and a field. A pin or a place is finer than that, so the sketchbook keeps the rest of the `Spot` and tells it through its own tools. Whether SRS's attention should carry a finer part is a finding to take back to SRS.
+- **An offer is commands not yet run** (B14). They are applied to a copy of the `Book`, which is what the figure tries on; taking the offer runs them through `Session` as one step. If the book has changed under it, the offer is worked out again or refused, never forced.
+- **Nothing is pushed.** An assistant sees focus and marks when it asks. So the question is put to it where you talk to it, and "this" is looked up.
+- **What an assistant makes is data** (B17). A sawtooth is an entry for an edge: one tooth, repeated along it. Water is an entry for a print: one repeat, made of lines and flat shapes from a closed list. Never code, and never a picture file from outside. Both are read by `readLibrary`, which refuses a wrong one in words the assistant can act on.
+
 ### Drawings leave the figure
 
 *The one idea* above holds from the tracing on, and no longer for sketches. A drawing lies on a board in the board's own measure, at any angle and any size. **Where it lies on the body is said by the tracing**: `under: [{ drawing, move, turn, scale }]`. A tracing may have several drawings under it. Tracing paper, edges, patterns and figure stay in the body's metres (B9).

@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 70 rules (its parts are not counted here): 32 are as the guide says, 28 partly, 6 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 72 rules (its parts are not counted here): 32 are as the guide says, 28 partly, 8 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), pointing together (I59), offers in chalk (I60). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -16,9 +16,10 @@ The owner's direction, 2026-12-28. It replaces the order this plan had before.
 2. **Designing is many drawings, not one.** Several angles, close-ups, many variations, on a board without an edge. Parts are then traced one by one, with the drawings moved about under the tracing paper.
 3. **The cut pattern is the centre of the work.** The library of parts is cut pieces, not shapes of pins.
 4. **Data and code are apart.** Garments are data, read by one library reader.
-5. **Architecture is written down and kept true** (B18), and every change to a screen goes through the guide first (B10), which lists its pictures too (S12).
+5. **You and an assistant can point at the same thing**, and help comes as an offer you take or leave.
+6. **Architecture is written down and kept true** (B18), and every change to a screen goes through the guide first (B10), which lists its pictures too (S12).
 
-How each is meant to work is in [architecture](architecture.md#where-this-is-going). What a person sees of it is in the guide: I55 to I58.
+How each is meant to work is in [architecture](architecture.md#where-this-is-going). What a person sees of it is in the guide: I55 to I60.
 
 ## Where it stands
 
@@ -59,7 +60,20 @@ First, because every later stage adds something to keep, and it should be a type
 
 Done when a notebook made today opens from SRS with nothing lost, `validate` finds no errors, and the walk-through passes at three sizes.
 
-### Stage 3. The board, and drawings under the tracing
+### Stage 3. Pointing at the same thing
+
+From the owner, 2026-12-28, learned from working with agents: both must be able to point. "Is this going to work?" "Help me design a detailed sawtooth edge for this cut." "Make a repeating pattern of water for this fabric." And the other way: "this pin could be adjusted to make the flow work." The guide has it as I59 and I60. Items 1 and 2 do not need SRS and may be built before stage 2 is finished.
+
+1. **What is in front of you, told to an assistant**: the `Spot`, the focus, and a tool `looking_at`. Nothing new on the screen but a word in the Assistant drawer that it can see this. Enough for "is this going to work?".
+2. **An assistant points**: a tool `point`, and the ring of chalk with its words. The mark in the piles when it is on another sheet.
+3. **You point**: the chalk in the roll. Test L first.
+4. **Offers**: commands in chalk, tried on by the figure, taken or left. This takes the place of the offers in *The assistant* further down.
+5. **Edges and prints made as data**: an edge finish (sawtooth, scallop, wave) as one repeat along an edge, and a print as one repeat of lines and shapes. Prints today name a motif that code draws, so this also finishes stage 1 for prints. With it, an assistant can offer a new one.
+6. **What an assistant needs to judge**: how a garment hangs, told in words and numbers (where it strains, where it stands off the body, which seams do not fit), beside the pictures it can already ask for. Without it, "is this going to work?" gets a guess.
+
+Every later stage adds what can be pointed at: a drawing on the board, a piece's edge.
+
+### Stage 4. The board, and drawings under the tracing
 
 Tests H and I first, then the guide's I55 and I56 as far as they hold up.
 
@@ -68,7 +82,7 @@ Tests H and I first, then the guide's I55 and I56 as far as they hold up.
 3. Only the page (I50) is built as part of this, since both are two fingers on a sheet.
 4. A sketch of today is a drawing on the board, lying on the figure.
 
-### Stage 4. The pattern is its pieces
+### Stage 5. The pattern is its pieces
 
 1. `Pattern`, `Piece`, `Edge` and `Seam` as plain values in the core, and `sew` fed from them.
 2. The four drafters write a `Pattern`. The same garments must come out as before: the comparison of stage 1 is run again.
@@ -78,15 +92,15 @@ Tests H and I first, then the guide's I55 and I56 as far as they hold up.
 6. Versions of a pattern, side by side.
 7. Panel lines as real seams, darts and pleats, a slit's own pin: what the older list had, now as changes to pieces.
 
-### Stage 5. The library is an SRS repository, and yours to add to
+### Stage 6. The library is an SRS repository, and yours to add to
 
-1. The library written in SRS with the types of stages 2 and 4, and a build step that hands it to `readLibrary`. Tried 2026-12-28 for everything but pieces: it goes in and comes out the same.
+1. The library written in SRS with the types of stages 2 and 5, and a build step that hands it to `readLibrary`. Tried 2026-12-28 for everything but pieces: it goes in and comes out the same.
 2. A part of your own put into the drawer (I58), and used in the next notebook.
 3. Pictures for the parts, listed under Assets (S12).
 
-### Stage 6. The assistant works on records
+### Stage 7. The assistant works on records
 
-It reads the notebook over SRS's own door, and changes it by the sketchbook's commands. Then the older plan for it: offers, a list of changes, undo.
+It reads the notebook over SRS's own door, and changes it by the sketchbook's commands. Pointing and offers are there since stage 3; what is left of the older plan is a list of changes on the screen, and undo for the assistant.
 
 ### Kept from the order before this one
 
@@ -162,6 +176,7 @@ Offers (changes shown in chalk and not done, taken or left as one step); the lis
 | I | Does moving a drawing under the tracing feel natural, beside moving the sheet itself with the same two fingers? | The trials page | To do |
 | J | Is SRS quick enough in the browser on the tablet? | The adapter behind the real app, with a notebook of 20 outfits, 60 garments and 280 drawings | **In Node, yes** (2026-12-28): a moved pin is kept in 1 ms, a drawing of 100 kB in 1 ms, the notebook opens in 4 ms and is written to one file in half a second. The engine is 10.8 MB, about 2.4 MB sent. Not tried in a browser |
 | K | Can a piece's edge be moved by hand and the garment still be sewn well? | In Node first: edges of a bodice and a sleeve moved by 5 to 30 mm | To do |
+| L | Is a chalk in the roll the right way to point, or is choosing a thing enough? | The trials page: ten things to point out, with the chalk and by choosing | To do |
 | G | Is a full outfit (three garments, sleeves) fast enough on the tablet? | The sketchbook on an iPad | Waiting for the owner |
 
 Done, and their answers:
@@ -186,6 +201,8 @@ Work does not wait on these: each has the choice that will be built unless told 
 5. **A neckline or a hem is a line, not a part.** It shapes the edge of pieces that are there; sleeves, collars, cuffs, waistbands and pockets are parts with pieces.
 6. **An assistant reads records directly and changes them only by commands**, so nothing gets in that the sketchbook would refuse.
 7. **SRS comes before the board and the pieces.** The other order would show the new way of designing sooner, and keep each new thing twice.
+8. **Chalk is not kept.** Marks go when the page closes. A remark worth keeping would be a note in the notebook, which SRS has, and is not planned yet.
+9. **An assistant sees what is in front of you whenever its door is open**, and the drawer says so. There is no separate switch.
 
 ## Notes
 
