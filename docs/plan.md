@@ -114,6 +114,52 @@ Either guess is **offered, not done**: chalk lines and colours on the pattern sh
 
 Open: when the guess is offered: once, when the pattern is first cut, or whenever asked for on the Pieces sheet.
 
+### An assistant at the table
+
+A plan, not agreed work: nothing of it is built (owner, 2026-12-28: "in memory data structure that will allow agentic assistance. SRS rust has an in browser Mcp server that we connect with via the semanticops relay").
+
+**How srs-web does it**, read from `srs-web/src/lib/mcp` and `srs-rust/crates/srs-mcp-core`. The page holds its document in memory and answers the assistant itself: one function, `handle(text) → text`, takes an MCP message and gives the reply. A relay passes messages between the assistant and the open tab and knows nothing of what they mean. The relay's four client files (505 lines) import only each other, so they would serve a page that is not SRS. What that page must bring is its own tools, its own checks, a count of changes, and what the assistant is told first.
+
+**What the notebook has, and what it lacks.** The book is already a value and every change is a function that returns a new book (B6). Four things are missing:
+
+```
+Notebook, in memory
+├─ book        Book        the value, as now
+├─ revision    number      goes up with every change
+├─ log[]       Entry       { revision, by: you | assistant, command, was: Book }    undo is an entry's `was`
+└─ offers[]    Offer       { id, by, says, commands[] }                             shown, not done; taken or left
+Command = { do: 'dress-piece', garment, piece, colour }     plain data, with its target spelled out
+```
+
+1. **Commands.** A change is a method on the screen's state today, and some read what is on screen (`this.now`, the chosen piece). An assistant has no screen. So every change becomes a command: a name, its target and values as plain data. One table in core says for each what it needs, checks it against the book and refuses in words, and applies it. The screen fills in the target from what is in front of you and runs the same command. Changes that carry pixels (a pen stroke) stay yours alone.
+2. **The log.** Each command done is kept with who did it and the book before it. Undo walks the log. The assistant asks what changed since a revision, and you see what it did. This is also *A garment's own history*.
+3. **The reading.** The book holds pixels, and what the screen works out is kept nowhere. The assistant reads plain data: sheets, outfits, garments, tries, patterns, what each is made of; a pattern's pieces by key, name and size; the figure's own measures in metres, so that a number for a pin means something. And small pictures: a sheet, a tracing, the flat pieces, the dressed figure front and back.
+4. **Offers.** A list of commands under one title, shown in chalk and not done. Take it and it is done as one undo step; leave it and it is gone. The same thing carries *Guessing from the drawing*: the guess is an offer, whoever makes it.
+
+What is on screen (the place, the tool, the chosen piece) stays out of the notebook, as now.
+
+**The door to the assistant** is two adapters: one that answers MCP messages from the command table and the reading, and the relay's client files. From srs-web's own lessons (srs-rust ADR-037, srs-web ADR-028 and 031): few tools (about a dozen), every read through one `read` tool, refusals as words the assistant can read, a `changes` tool since nothing is pushed to it, a first text that says where to start, and anything that waits for a person returns at once and is confirmed on screen.
+
+**Kept in SRS instead?** The notebook could be an SRS repository in the page, and the SRS tools would then serve it as they are. Not now: those tools know records and relations, not how to cut a pattern; an edge and its pixels are not what SRS holds well; and the sketchbook is to stand alone. What fits later is a way out and in: outfits as containers, garments as records, "cut from" and "worn in" as relations, through `BookStore` or an export.
+
+In order:
+
+1. The guide: what an assistant may do. It reads, it offers, it never touches a sketch, and what it does can always be undone and seen.
+2. Commands in core, and the screen through them. No change to what is seen.
+3. The log and the revision.
+4. The reading.
+5. Offers, on the screen.
+6. A **Test**: a page that answers one made-up tool through the relay, to learn whether the relay takes a page that is not srs-web.
+7. The two adapters, and a drawer to connect an assistant.
+
+Steps 2 to 5 are worth having without any assistant: a history, and a place for guesses.
+
+Open:
+
+- May the sketchbook use the relay at `relay.semanticops.com`, and may other people's copies of an open sketchbook? If not, the sketchbook runs its own relay beside it on Cloudflare.
+- Does an assistant only offer, or may it also do what can be undone? Planned: it offers, unless you say otherwise for a session.
+- The relay's limits as its README gives them (not checked here): 700 KiB a message, 30 seconds a call, one open tab a channel. Pictures must be small.
+
 ### Pins and curves
 
 Pins can be moved, not yet put in or taken out. Handles that bend a curve are left out on purpose (I34): drawing a stretch again does that job. If drawing again proves too touchy on a tablet, handles could be something a pin shows only when asked.
