@@ -5,14 +5,16 @@ import type { GarmentMesh } from '../core/garment.ts'
 import { blend, LEG_GAP, LEG_PADDING, type BoneMatrices, type ClothSim, type Fabric } from '../core/sim.ts'
 
 type J = typeof JoltNS
-let loading: Promise<J> | undefined
+let loading: Promise<J> | undefined, here: J | undefined
 
 /** Who meets whom: the trunk and legs stop all cloth; the arms stop only cloth that has sleeves. */
 const BODY = 0, CLOTH = 1, ARM = 2, SLEEVED = 3
 
 /** ClothSim on Jolt's XPBD soft bodies. The figure is one kinematic convex hull per bone. */
-export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, substeps = 2): Promise<ClothSim> {
-  const Jolt = await (loading ??= initJolt() as unknown as Promise<J>)
+export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, substeps = 2): Promise<ClothSim> { here = await (loading ??= initJolt() as unknown as Promise<J>); return built(here, fig, pageBones, substeps) }
+/** One more of them, at once. Nothing while the solver is still being fetched, which the first `createJoltSim` sees to. */
+export const joltSimNow = (fig: Figure, pageBones: BoneMatrices, substeps = 2): ClothSim | undefined => here && built(here, fig, pageBones, substeps)
+function built(Jolt: J, fig: Figure, pageBones: BoneMatrices, substeps: number): ClothSim {
   const settings = new Jolt.JoltSettings()
   const pairs = new Jolt.ObjectLayerPairFilterTable(4); pairs.EnableCollision(BODY, CLOTH); pairs.EnableCollision(BODY, SLEEVED); pairs.EnableCollision(ARM, SLEEVED)
   const bp = new Jolt.BroadPhaseLayerInterfaceTable(4, 2)

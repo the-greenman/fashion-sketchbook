@@ -84,7 +84,9 @@ From the owner, 2026-12-28, learned from working with agents: both must be able 
 6. **Edges and prints made as data**.
    1. A print as one repeat of flat shapes and lines (I67). **Built** (2026-12-28): the five prints of the library are data, a notebook has prints of its own, and an assistant can make one (`new_print`, `change_print`, `read_print`). Tried with a print of water made through the assistant's tools by a script, not by a real assistant. Left: drawing the square by hand, and a print of your own in the next notebook (stage 7).
    2. An edge finish (sawtooth, scallop, wave) as one repeat along an edge. **Built** for hems (I68): five in the library, one of its own by an assistant (`edge_hem`), a record of its own in SRS. Left: sleeves, necklines and seams, and drawing the repeat by hand.
-7. **What an assistant needs to judge**: how a garment hangs, told in words and numbers (where it strains, where it stands off the body, which seams do not fit), beside the pictures it can already ask for. Without it, "is this going to work?" gets a guess.
+7. **What an assistant needs to judge**: how a garment hangs, told in words and numbers (where it strains, where it stands off the body, which seams do not fit), beside the pictures it can already ask for. Without it, "is this going to work?" gets a guess. **Built** (2026-12-28): the tool `try_on` (`core/hang.ts`) hangs one garment by itself and measures it. Left: over other garments, walking, whether a strap stays up (the solver's arms stop no cloth without sleeves), and pictures of the figure beside the numbers. Not yet tried with a real assistant.
+
+   Found on the way: the front of the bodice was drafted 40 cm from shoulder to waist, and a tape on the figure says 43. Corrected to 42.6. Also: on the walking figure every point of a bodice is held within 1.5 to 3 cm of where it was put, so what you see there does not show whether a top fits. `try_on` does.
 
 Every later stage adds what can be pointed at: a drawing on the board, a piece's edge.
 
@@ -422,6 +424,7 @@ The first fill is one plain cloth, so it loses the drawing's details: ruffles, p
 
 ### Patterns, what is left
 
+- The lower edge of a short top is bumpy where its darts end (seen 2026-12-28, older than that). It would show on a pattern to sew from.
 - Sleeves are cut, from the sleeve FreeSewing drafts with the bodice. Trousers are cut too, from FreeSewing's trouser block above the fork and as drawn below it; they fit loosely. Coats have no pattern yet.
 - The pattern laid over the drawing, and pulled into shape by hand. Today only the fullness can be changed.
 - The waist is always at the figure's waist, and the drawn hem is used for the back as well.

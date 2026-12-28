@@ -1,6 +1,6 @@
 import { fetchBody, figureIn, pagePose, snapshot, type Body } from '../adapters/figure-gltf.ts'
 import { saveFile } from '../adapters/save-file.ts'
-import { createJoltSim } from '../adapters/sim-jolt.ts'
+import { createJoltSim, joltSimNow } from '../adapters/sim-jolt.ts'
 import { Books } from './books.svelte.ts'
 import { Records } from './records.svelte.ts'
 import { beside } from '../adapters/beside.ts'
@@ -34,6 +34,7 @@ import { formLines } from '../core/relief.ts'
 import { highlighted } from '../core/pick.ts'
 import { bend, poseKey, POSES, samePose, shift, straighten, type Pose } from '../core/pose.ts'
 import { jointsOf, type Joints } from '../core/register.ts'
+import { hang } from '../core/hang.ts'
 import type { ClothSim } from '../core/sim.ts'
 import { mainColour } from '../core/smooth.ts'
 import { backTo, key, name as nameOf, step, there, up, type Place, type Stop } from '../core/trail.ts'
@@ -69,7 +70,7 @@ export class Table {
   view = $state.raw<View>(FULL); walking = $state(false); air = $state(0); says = $state(''); fetching = $state(false); busy = $state(''); drawn = $state(0); live = $state.raw<Pt[]>([])
   readonly fig: Figure; readonly body: Pt[]; /** the notebook is kept in this browser */ readonly kept: boolean
   /** what was chosen under tracing paper, step by step: taken back there, and forgotten when the paper is lifted */ private picks: (() => void)[] = []; private stroke?: Stroke; private line: Pt[] = []; private held?: string; private glow = sheet()
-  private stage: Stage; private canvas: C; private walker: Walker; private room: Workroom; private sim?: ClothSim; private cloths = new Map<string, number>(); /** what each worn garment is made of: its own cloth first, then each that a piece has of its own, as the figure was given them */ private stuffs = new Map<string, Made[]>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
+  private stage: Stage; private canvas: C; private walker: Walker; /** its bones as it stands, whatever it does later */ private standing: Float32Array; private room: Workroom; private sim?: ClothSim; private cloths = new Map<string, number>(); /** what each worn garment is made of: its own cloth first, then each that a piece has of its own, as the figure was given them */ private stuffs = new Map<string, Made[]>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
   /** the shelf this notebook was taken from. None where nothing can be kept. */ readonly books?: Books
   private store?: Kept; private ids: WeakMap<C, string>; private timer = 0; private writing = Promise.resolve()
   private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints; fig: Figure }>(); private inner = new Map<string, Pt[][]>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
@@ -87,7 +88,7 @@ export class Table {
   constructor(canvas: C, bodyIn: Body, book?: Book, store?: Kept, ids = new WeakMap<C, string>(), books?: Books) {
     this.books = books; if (books) books.leave = async () => { await this.saveNow(); const o = this.store && this.outfits[0]; return o && this.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) }
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
-    this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig), { blank: () => sheet(), drawnOn: (ink) => this.inked(ink as C) }); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
+    this.walker = new Walker(bodyIn); this.walker.update(0); this.standing = this.walker.matrices().slice(); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig), { blank: () => sheet(), drawnOn: (ink) => this.inked(ink as C) }); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
     if (book?.sheets.length) this.book = book; else { const s = (books?.list.length ?? 0) > 1 ? { ink: sheet(), lines: sheet() } : sampleSheet(); /* only the very first notebook shows how it is done */ this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
     this.session = new Session<C>(this.book, this.room.world, (b, was) => this.shown(b, was), 24 /* a pen stroke keeps a whole page of pixels: more steps than this runs a tablet out of room for drawings, and then nothing can be saved */); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
     requestAnimationFrame(this.frame)
@@ -214,7 +215,7 @@ export class Table {
   }
   private desk?: ReturnType<typeof mcp>
   /** Where an assistant's messages are answered: the notebook read, and changed by the same commands as from the screen. */
-  get assistant() { return (this.desk ??= mcp(deskOf(this.session as Session<unknown>, { eyes: eyesOf(this), focus: () => this.focus, run: (c, by) => this.run(c, by) }))) }
+  get assistant() { return (this.desk ??= mcp(deskOf(this.session as Session<unknown>, { eyes: eyesOf(this), focus: () => this.focus, tryOn: (g) => this.tryOn(g as Garment), run: (c, by) => this.run(c, by) }))) }
   /** The door an assistant comes in by, shut until you open it. */
   readonly door = new Door(() => this.assistant)
   /** The same from the screen: a refusal is said, not thrown. True if it was done. */
@@ -524,6 +525,10 @@ export class Table {
   /** A tap on the figure: the garment under it. */
   tap(x: number, y: number) { const g = this.stage.pick(x, y)?.piece; if (g) this.toPattern(g) }
   setAir(v: number) { this.air = v; this.sim?.setAir(v) }
+  /** a cloth for each panel, where a piece has one of its own: it falls as that cloth, and does not only look like it */
+  private falls(g: Garment, mesh: GarmentMesh) { const own = mesh.pattern?.panels.map((p) => clothOf(madeOf(g.made, g.pieces, p.key)).fabric); return own?.some((f) => f !== clothOf(g.made).fabric) ? own : undefined }
+  /** Hang a garment by itself in a solver of its own, whatever the figure is doing, and measure it. */
+  private tryOn(g: Garment) { const sim = joltSimNow(this.fig, this.standing); if (!sim) throw new Error('The figure is not ready yet. Try again in a moment.'); try { const m = this.mesh(g, 0); return hang(sim, m, clothOf(g.made).fabric, this.falls(g, m), this.standing, this.fig) } finally { sim.dispose() } }
   private async sew(again = true) {
     const worn = this.worn, stuff = (m: Made) => { const { shine, sheer } = clothOf(m); return { tile: tile(m, this.book.prints), shine, sheer } }, same = (m: Made) => [m.cloth, m.colour, m.print].join()
     const skin = (g: Garment, mesh: GarmentMesh) => { // the garment's cloth, and one more for each cloth its pieces have of their own
@@ -531,12 +536,10 @@ export class Table {
       mesh.pattern?.panels.forEach((p, i) => { const m = madeOf(g.made, g.pieces, p.key), k = same(m); if (k === same(g.made)) return; if (!own.has(k)) own.set(k, { made: m, panels: [] }); own.get(k)!.panels.push(i) })
       this.stuffs.set(g.id, [g.made, ...[...own.values()].map((o) => o.made)]); return { front: c, back: c, ...stuff(g.made), own: [...own.values()].map((o) => ({ panels: o.panels, ...stuff(o.made) })), paint: this.paintFor(g, mesh) }
     }
-    // a cloth for each panel, where a piece has one of its own: it falls as that cloth, and does not only look like it
-    const falls = (g: Garment, mesh: GarmentMesh) => { const own = mesh.pattern?.panels.map((p) => clothOf(madeOf(g.made, g.pieces, p.key)).fabric); return own?.some((f) => f !== clothOf(g.made).fabric) ? own : undefined }
     if (!again && this.sim) { worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g, m), i) }); return }
     const mine = ++this.sewing; this.walker.reset(); this.walker.update(0); const sim = await createJoltSim(this.fig, this.walker.matrices()); if (mine !== this.sewing) return sim.dispose() // a later change is already being sewn
     sim.setAir(this.air); this.sim?.dispose(); this.sim = sim; this.stage.clear(); this.cloths.clear()
-    worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g, m), i); this.cloths.set(g.id, sim.addGarment(m, clothOf(g.made).fabric, falls(g, m))) })
+    worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g, m), i); this.cloths.set(g.id, sim.addGarment(m, clothOf(g.made).fabric, this.falls(g, m))) })
     for (let k = 0; k < 20; k++) sim.step(1 / 60, this.walker.matrices())
   }
   layout(w: number, h: number, page: { x: number; y: number; h: number }) { this.stage.layout(w, h, page); if (!this.stage.handled) this.stage.home(0.35) }

@@ -1,6 +1,8 @@
 import { forms } from './command.ts'
 import { told, type Focus } from './focus.ts'
-import { garment, outline, print } from './reading.ts'
+import type { Garment } from './book.ts'
+import type { Fitting } from './hang.ts'
+import { fitting, garment, outline, print } from './reading.ts'
 import type { Session } from './session.ts'
 
 /**
@@ -32,20 +34,25 @@ const READS: Tool[] = [
   { name: 'changes', description: 'What has changed in the notebook, and who changed it: you or the person. Nothing is told to you unasked.', inputSchema: form({ since: { type: 'number', description: 'the last revision you saw; left out, the last twenty changes' } }) },
 ]
 
+/** Offered where there is a figure to hang cloth on. */
+const FITTING: Tool = { name: 'try_on', description: 'How a garment hangs on the figure, measured with a tape: what stands out in words, then at each height the body, the cloth as cut and the cloth as hung; where each piece is pulled; how the hem hangs; and seams whose two edges differ. Call it before you say whether something will work, and after you changed a pattern. It changes nothing and takes a second or two.', inputSchema: form({ garment: { type: 'string', description: 'the id of the garment. It must have a pattern' } }, ['garment']) }
+const TRIES = '\nBefore you say whether a garment will work, call try_on, and say which of its numbers you went by. What it notices is not always a fault: read what the person is after first. It cannot tell how a garment looks.'
+
 /** Offered where there is a screen, since only a screen knows what is in front of a person. */
 const LOOKING: Tool = { name: 'looking_at', description: 'What the person has in front of them: which sheet, which side of it, and the pin, piece or seam they have chosen, under the names a command takes. Call this first when they say this, here or it. Nothing chosen: ask, or take them to mean the whole sheet.', inputSchema: form({}) }
 const POINTS = '\nWhen the person says this, here or it, call looking_at: it tells which sheet is in front of them and what they have chosen on it. When they ask what you think, answer in words, or with a note on the pin or piece you mean, and change nothing else.'
 
 /** A session's desk: the reads, every command, what is in front of the person if there is a screen, and a look if there are eyes. `run` is how a command is done: the session's own way, or the screen's, which also redraws. */
-export function deskOf(s: Session<unknown>, { eyes, focus, run = (c, by) => s.run(c, by) }: { eyes?: Eyes; /** what the person is at now */ focus?: () => Focus; run?: Session<unknown>['run'] } = {}): Desk {
+export function deskOf(s: Session<unknown>, { eyes, focus, tryOn, run = (c, by) => s.run(c, by) }: { eyes?: Eyes; /** hang a garment that has a pattern, and measure it */ tryOn?: (g: Garment<unknown>) => Fitting; /** what the person is at now */ focus?: () => Focus; run?: Session<unknown>['run'] } = {}): Desk {
   return {
-    name: 'Fashion sketchbook', version: '1', says: focus ? SAYS + POINTS : SAYS, tools: () => [...READS, ...(focus ? [LOOKING] : []), ...(eyes ? [eyes.tool] : []), ...forms()],
+    name: 'Fashion sketchbook', version: '1', says: SAYS + (focus ? POINTS : '') + (tryOn ? TRIES : ''), tools: () => [...READS, ...(focus ? [LOOKING] : []), ...(tryOn ? [FITTING] : []), ...(eyes ? [eyes.tool] : []), ...forms()],
     call(name, x) {
       if (name === 'read_notebook') return text({ revision: s.revision, ...outline(s.book) })
       if (name === 'read_garment') { const g = garment(s.book, String(x.garment), s.world); if (!g) throw new Error(`There is no garment ${String(x.garment)}. read_notebook lists them.`); return text({ revision: s.revision, ...g }) }
       if (name === 'read_print') { const p = print(s.book, String(x.print)); if (!p) throw new Error(`There is no print ${String(x.print)}. read_notebook lists them.`); return text({ revision: s.revision, ...p }) }
       if (name === 'changes') return text({ revision: s.revision, changes: s.since(typeof x.since === 'number' ? x.since : undefined) })
       if (focus && name === LOOKING.name) return text({ revision: s.revision, ...told(s.book, focus(), s.world) })
+      if (tryOn && name === FITTING.name) { const g = s.book.garments.find((q) => q.id === x.garment); if (!g) throw new Error(`There is no garment ${String(x.garment)}. read_notebook lists them.`); if (!g.cut) throw new Error(`${g.name} has no pattern. Cut one first.`); return text({ revision: s.revision, garment: g.id, name: g.name, ...fitting(tryOn(g)) }) }
       if (eyes && name === eyes.tool.name) return eyes.look(x)
       const done = run({ do: name, ...x }, 'assistant'); return text({ done, revision: s.revision, ...(!done && { note: 'It was already so.' }) })
     },

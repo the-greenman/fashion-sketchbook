@@ -15,7 +15,7 @@ import { ORDERS } from './cutter-contract.ts'
 const glb = readFileSync('public/body.glb'), body = await parseBody(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length) as ArrayBuffer); pagePose(body); const fig = snapshot(body)
 function open() {
   const a = B.addSheet(B.emptyBook<unknown>(), 'ink', 'lines'), d = B.addGarment(a.book, a.id, 'dress', pinned(ORDERS.dress.front, 'dress'), PLAIN, 'f', 'b'), seen: number[] = []
-  const session = new Session(d.book, new Workroom(house(fig)).world, () => seen.push(session.revision)), at: { now: Focus } = { now: { at: { place: 'book' } } }, desk = deskOf(session, { focus: () => at.now }); let n = 0
+  const session = new Session(d.book, new Workroom(house(fig)).world, () => seen.push(session.revision)), at: { now: Focus } = { now: { at: { place: 'book' } } }, desk = deskOf(session, { focus: () => at.now, tryOn: () => { throw new Error('No solver here.') } }); let n = 0
   const door = mcp(desk), call = (name: string, args: object = {}) => { const r = JSON.parse(door.handle(JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }))!).result; let t = r.content[0].text; try { t = JSON.parse(t) } catch { /* words */ } return { t, failed: !!r.isError } }
   return { at, session, desk, call, dress: d.id, seen }
 }

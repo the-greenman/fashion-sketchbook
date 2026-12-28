@@ -3,6 +3,7 @@ import { CLOTHS, madeOf, PRINTS, twins } from './cloth.ts'
 import type { World } from './command.ts'
 import { EDGES } from './detail.ts'
 import { pinsOf, type Edge } from './edge.ts'
+import { noticed, type Fitting } from './hang.ts'
 import { answersTo, notesOn, type Note } from './note.ts'
 
 /**
@@ -39,5 +40,15 @@ export function garment(b: Book, id: string, w: World) {
       cutFrom: g.cut.from, tracingChangedSince: !g.tries.some((t) => B.fresh(g, t)), sleeves: g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no', patternBefore: !!g.was, hem: g.cut.edging ? { name: g.cut.edging.name, wide: g.cut.edging.wide, deep: g.cut.edging.deep, line: g.cut.edging.line } : 'plain', pins: pins(g.cut.edge), seams: (g.cut.seams ?? []).map((s) => ({ id: s.id, side: s.side, from: s.line[0].map(mm), to: s.line.at(-1)!.map(mm), ...(w.lays(g, s) && { notSewn: w.lays(g, s) }) })),
       pieces: w.pieces(g).map((p) => ({ key: p.key, both: twins(p.key), name: p.name, ...(p.wide && { wide: mm(p.wide), tall: mm(p.tall!) }), made: what(madeOf(g.made, g.pieces, p.key)), own: g.pieces?.[p.key] ?? g.pieces?.[twins(p.key)] ?? null })),
     } : null,
+  }
+}
+/** A fitting, rounded, with what stands out in it first. */
+export const fitting = (f: Fitting) => {
+  const pull = (p: { by: number; y: number }) => (p.by < 0.02 ? 0 : { by: Math.round(p.by * 100) / 100, y: mm(p.y) })
+  return {
+    noticed: noticed(f), round: f.levels.map((l) => ({ at: l.at, y: mm(l.y), ...(l.half && { half: l.half }), body: mm(l.body), clothAsCut: mm(l.cut), clothAsHung: mm(l.hung), ...(l.open && { open: true }) })),
+    hem: Object.fromEntries(Object.entries(f.hem).filter(([, v]) => Number.isFinite(v)).map(([k, v]) => [k, mm(v)])), hemAsCut: mm(f.hemCut), ...(f.slipped !== undefined && { slippedDown: mm(f.slipped) }),
+    pieces: f.pieces.map((p) => ({ key: p.key, pulledAcross: pull(p.across), pulledDown: pull(p.down) })), seams: f.seams.map((s) => ({ between: [s.a, s.b], edges: s.long.map(mm) })),
+    howItWasMeasured: 'Alone, on the bare figure, standing still, in the cloth it is made of. Lengths in metres. Pulled 0.05 is a twentieth longer than cut. Open: the cloth does not go all the way round there, so compare nothing. The legs of the figure are taken a little thicker than they are. What hangs from the shoulders is kept from falling off, so this cannot tell whether a strap or a wide neck stays up, and a pull of less than a tenth near the shoulders may come from that.',
   }
 }
