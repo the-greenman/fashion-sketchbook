@@ -33,7 +33,7 @@ The guide's *Finding your way* (rules I39 to I45, I15, I18; parts P11, P18, P25,
 
 | What | Guide | Waits for |
 |---|---|---|
-| Layers that sit right: an inner garment is held close where an outer one covers it | I27 | Test A |
+| Layers that sit right: an inner garment is held close where an outer one covers it | I26 | Test A |
 | A piece's own cloth in the fall | I12, I19 | Test B |
 | Cuts of your own: a line across the pattern parts its pieces. Scissors on the mat use the same line. | I12, I23, P1 | Test C |
 | Paint on cloth | I21, I23 | Test D |
@@ -61,7 +61,7 @@ Offers (changes shown in chalk and not done, taken or left as one step); the lis
 | B | Can one garment fall as two cloths? | A denim bodice on a chiffon skirt, in a copy of the solver's adapter | TEST_B |
 | C | Can a line drawn on the figure be laid onto the flat pieces? | Lines across a skirt, a bodice and a sleeve, there and back | TEST_C |
 | D | Can paint put on the dressed figure stay on the cloth and show on the flat pieces? | One picture a garment in the layout of its pieces | TEST_D |
-| E | Does an assistant get in with the code from the drawer? | A real MCP client: add the address, sign in with the code | Not tried. The door was tried through the channel's own address |
+| E | Does an assistant get in with the code from the drawer? | A script that knows only the address, and does what an MCP client does: finds the sign-in, registers, gives the code, takes a token, calls | **Yes** (2026-12-28). A wrong code is turned away. Found on the way: the relay gives one code until its ten minutes end, so the drawer's "A new code" button was taken out; and the relay's sign-in page speaks of "your editor" and "the Agents panel", which are srs-web's words. Not tried with Claude Code itself |
 | F | Can a finger hold while the pen draws, on the real tablet? | The practice sheet in the guide | Made, waiting for the owner |
 | G | Is a full outfit (three garments, sleeves) fast enough on the tablet? | The sketchbook on an iPad | Waiting for the owner |
 
