@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 82 rules (its parts are not counted here): 33 are as the guide says, 39 partly, 6 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), alike pin by pin (I51), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 83 rules (its parts are not counted here): 33 are as the guide says, 40 partly, 6 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), alike pin by pin (I51), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -299,7 +299,7 @@ Work does not wait on these: each has the choice that will be built unless told 
 |---|---|
 | A print can only repeat, so seams were cut to place a picture | placed pictures: stage 3, item 6.3 |
 | No notes, so nothing says why it is flames | ask an assistant, in what its tools tell it, to leave a note of what is wanted and why when it designs something (I64). **Built**, not yet tried with a real assistant |
-| New colours, cuts and sleeves lie on records that say you made them | checked, and so: only who made a record is saved (`createdBy`); who changed it later is in the session's list, which is not saved. To keep with the record: who changed what, and when. A published type gets no new fields, so this is a record of its own beside it |
+| New colours, cuts and sleeves lie on records that say you made them | **Built** (I71, `core/hands.ts`): a tally of who changed what of a garment, a sketch or an outfit, when last and how often. It is saved, stands under More, an assistant reads it with the garment, and in SRS it is a `change` record beside the thing |
 | Prints are paths already, patterns are named points in metres | both stay as they are. As SVG a pattern would lose which pin is the waist and what is sewn to what |
 | Pen and crayon are pixels, which an assistant can neither read nor change | strokes as data: points, tool, colour, pressure. The crayon, the eraser and picking a garment out of a sketch work on pixels, so Test H comes first |
 | A print or a pattern can only be seen by something that knows clothes | an SVG picture saved beside each, as an export and never as the source. That srs-web shows attached pictures is work in that repository |

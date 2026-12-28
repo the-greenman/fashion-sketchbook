@@ -4,6 +4,7 @@ import { createJoltSim, joltSimNow } from '../adapters/sim-jolt.ts'
 import { Books } from './books.svelte.ts'
 import { Records } from './records.svelte.ts'
 import { beside } from '../adapters/beside.ts'
+import { handsOn, TOPICS } from '../core/hands.ts'
 import { calledBy, handed, type Handed } from '../core/finished.ts'
 import { openSrs } from '../adapters/srs/open.ts'
 import { idbStore } from '../adapters/store-idb.ts'
@@ -521,6 +522,11 @@ export class Table {
   private get pinned_() { return new Set(notesOn(this.book, 'garment', this.garment).flatMap((n) => (n.about.pin?.side === this.side ? [`${n.about.pin.half} ${n.about.pin.id}`] : []))) }
   /** the pieces that have a note on them, by the key they share with their twin */
   get piecesNoted() { return new Set(notesOn(this.book, 'garment', this.garment).flatMap((n) => n.about.piece ?? [])) }
+  /** Who changed what of the thing in front of you, the last first. Nothing where only you have. */
+  get hands() {
+    const p = this.place, l = handsOn(this.book, p === 'sketch' ? this.sheet : p === 'figure' ? this.onTable.id : this.garment); if (p === 'book' || p === 'pick' || !l.some((h) => h.by)) return []
+    return l.slice(0, 6).map((h) => `${h.by ? 'The assistant' : 'You'} changed ${TOPICS[h.topic]}, ${new Date(h.when).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`)
+  }
   /** The notes on what is in front of you, and what a new one could be laid on: the most exact first. */
   get notes() {
     const p = this.place, g = this.now, o = this.onTable, on = (what: Note['about']['what'], id: string, where?: string) => notesOn(this.book, what, id).map((n) => ({ n, where })), clothes = p === 'trace' || p === 'pattern' || p === 'pieces', pin = this.pin

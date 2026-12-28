@@ -113,7 +113,7 @@
   <!-- the way back: it names where it goes, in full where there is room -->
   {#snippet wayBack(short: boolean)}{#if t?.wayBack}{const b = $derived(t.wayBack)}<Next back onclick={b.go}>{#if short}<span aria-label={b.says}>Go back</span>{:else}{b.says}{/if}</Next>{/if}{/snippet}
   <!-- throwing away the sheet in front of you: on its slip, never among the tools -->
-  {#snippet toss()}{#if t?.throwable}<Button onclick={() => t!.throwAway()}>{t.throwable.says}</Button>{/if}{/snippet}
+  {#snippet toss()}{#each t?.hands ?? [] as h (h)}<p>{h}</p>{/each}{#if t?.throwable}<Button onclick={() => t!.throwAway()}>{t.throwable.says}</Button>{/if}{/snippet}
   <!-- the notes on what is in front of you: the same fold on every slip that is about a thing -->
   {#snippet notes()}{#if t}{const l = $derived(t.notes)}<Fold name={l.items.length ? `Notes (${l.items.length})` : 'Notes'} bind:open={t.noting}><Notes items={l.items} abouts={l.abouts} kinds={NOTES} bind:about={noteOn} bind:draft bind:open={() => t!.noted, (id) => (id ? t!.toNote(id) : (t!.noted = ''))} onwrite={(x, on) => t!.writeNote(x, on)} onanswer={(id, x) => t!.answerNote(id, x)} onagain={(id, x) => t!.changeNote(id, x)} onkind={(id, k) => t!.callNote(id, k)} ontake={(id) => t!.takeNote(id)} /></Fold>{/if}{/snippet}
   <!-- the nib in hand and its colours: the same on paper and on cloth. Only paper has colours to fetch from. -->

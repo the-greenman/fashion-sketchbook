@@ -4,6 +4,7 @@ import type { World } from './command.ts'
 import { EDGES } from './detail.ts'
 import { pinsOf, type Edge } from './edge.ts'
 import { noticed, type Fitting } from './hang.ts'
+import { handsOn, TOPICS } from './hands.ts'
 import { answersTo, notesOn, type Note } from './note.ts'
 
 /**
@@ -16,6 +17,8 @@ const what = (m: { cloth: string; colour: string; print: string }) => ({ cloth: 
 const pins = (e: Edge) => ({ alike: e.left === e.right, front: pinsOf(e, false).map((p) => ({ pin: p.id, half: p.half, x: mm(p.at[0]), y: mm(p.at[1]) })), back: pinsOf(e, true).filter((p) => p.free).map((p) => ({ pin: p.id, half: p.half, x: mm(p.at[0]), y: mm(p.at[1]) })) })
 
 const who = (n: Note) => ({ by: n.by === 'assistant' ? 'assistant' : 'the person', written: new Date(n.when).toISOString() })
+/** Who changed what of a thing since it was made, the last first. */
+export const hands = (b: Book, id: string) => handsOn(b, id).map((h) => ({ what: TOPICS[h.topic], by: h.by ?? 'the person', last: new Date(h.when).toISOString(), times: h.times }))
 /** The notes on a thing, what is wanted first, each with who wrote it and what was answered. */
 export const notes = (b: Book, what: Note['about']['what'], id: string) => notesOn(b, what, id).map((n) => ({ id: n.id, kind: n.kind ?? 'note', text: n.text, ...(n.about.piece && { piece: n.about.piece }), ...(n.about.pin && { pin: n.about.pin.id, half: n.about.pin.half, side: n.about.pin.side }), ...who(n), answers: answersTo(b, n.id).map((a) => ({ id: a.id, text: a.text, ...who(a) })) }))
 /** Everything there is, briefly: where to start. */
@@ -34,7 +37,7 @@ export const print = (b: Book, id: string) => { const own = b.prints?.find((p) =
 export function garment(b: Book, id: string, w: World) {
   const g = b.garments.find((x) => x.id === id); if (!g) return undefined; const home = B.outfitOf(b, g.sheet), { edges, unmoved } = w.edges(g), fine = (v: number) => Math.round(v * 1000) / 1000
   return {
-    id: g.id, name: g.name, kind: g.kind, outfit: home?.id ?? null, wornIn: B.wornIn(b, g.id).map((o) => o.id), made: what(g.made), ...(g.placed && { placedPrints: g.placed.map((p) => ({ id: p.id, print: p.print, side: p.side, x: mm(p.at[0]), y: mm(p.at[1]), wide: mm(p.wide), turn: p.turn ?? 0, row: p.row ?? 1, by: p.by ?? 'person' })) }), notes: notes(b, 'garment', g.id), notesOnOutfit: home ? notes(b, 'outfit', home.id) : [],
+    id: g.id, name: g.name, kind: g.kind, outfit: home?.id ?? null, wornIn: B.wornIn(b, g.id).map((o) => o.id), made: what(g.made), ...(g.placed && { placedPrints: g.placed.map((p) => ({ id: p.id, print: p.print, side: p.side, x: mm(p.at[0]), y: mm(p.at[1]), wide: mm(p.wide), turn: p.turn ?? 0, row: p.row ?? 1, by: p.by ?? 'person' })) }), changedBy: hands(b, g.id), notes: notes(b, 'garment', g.id), notesOnOutfit: home ? notes(b, 'outfit', home.id) : [],
     tracings: g.tries.map((t, i) => ({ id: t.id, number: t.n, newest: i === g.tries.length - 1, pins: pins(t.edge) })),
     pattern: g.cut ? {
       cutFrom: g.cut.from, tracingChangedSince: !g.tries.some((t) => B.fresh(g, t)), sleeves: g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no', patternBefore: !!g.was, hem: g.cut.edging ? { name: g.cut.edging.name, wide: g.cut.edging.wide, deep: g.cut.edging.deep, line: g.cut.edging.line } : 'plain', pins: pins(g.cut.edge), seams: (g.cut.seams ?? []).map((s) => ({ id: s.id, side: s.side, from: s.line[0].map(mm), to: s.line.at(-1)!.map(mm), ...(w.lays(g, s) && { notSewn: w.lays(g, s) }) })),

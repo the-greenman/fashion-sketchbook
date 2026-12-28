@@ -4,6 +4,7 @@ import { taut, type Half } from '../../core/edge.ts'
 import type { Pt } from '../../core/geom.ts'
 import type { Note } from '../../core/note.ts'
 import type { Pose } from '../../core/pose.ts'
+import { TOPICS, type Hand } from '../../core/hands.ts'
 import type { Handed } from '../../core/finished.ts'
 import type { Print } from '../../core/library.ts'
 
@@ -11,7 +12,7 @@ import type { Print } from '../../core/library.ts'
  * A notebook as records, and records as a notebook. Plain data on both sides: no engine and no files.
  * The types are in `notebook.srspkg.json`. A record points at another by the id SRS gave it, and at a picture by the id of its attached file; both are asked for, so this need not know them.
  */
-export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'pattern-makings' | 'moved-edge' | 'placed-print' | 'cut-piece' | 'library-part' | 'piece-picture' | 'notebook'
+export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'pattern-makings' | 'moved-edge' | 'placed-print' | 'cut-piece' | 'library-part' | 'piece-picture' | 'change' | 'notebook'
 export type Values = Record<string, unknown>
 export interface Links { /** the id of a record that comes earlier in the list */ to(type: Type, key: string): string; /** the id of a picture's file */ file(ink: string): string }
 /** `key` names it among its type. `values` is asked for once everything it points at has an id. */
@@ -72,6 +73,7 @@ export function records(b: SavedBook, title = 'Notebook'): Rec[] {
   for (const g of [...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))]) for (const [place, p] of (g.placed ?? []).entries()) add('placed-print', `${g.id}/${p.id}`, (l) => ({ name: `Print on ${g.name}`, key: p.id, lies_on: l.to('garment', g.id), place, print: p.print, ...(own.has(p.print) && { own_print: l.to('print', p.print) }), put_on: p.side, x: p.at[0], y: p.at[1], one_wide: p.wide, ...(p.turn && { turned_by: p.turn }), ...(p.row && { in_a_row: p.row }) }), p)
   for (const n of b.notes ?? []) { const { what, id, piece, pin } = n.about, first = n.text.split('\n')[0]
     add('note', n.id, (l) => ({ name: first.length > 60 ? first.slice(0, 59) + '…' : first, key: n.id, text: n.text, written: new Date(n.when).toISOString(), ...(n.kind && { note_kind: n.kind }), [`about_${what}`]: l.to(what, id), ...(piece && { piece }), ...(pin && { pin_id: pin.id, half: pin.half, side: pin.side }), ...(n.to && { answer_to: n.to }) }), n) }
+  for (const h of b.hands ?? []) { const key = `${h.on}/${h.topic}/${h.by ?? 'you'}`; if (out.some((r) => r.type === h.what && r.key === h.on)) add('change', key, (l) => ({ name: `${h.by ? 'The assistant' : 'The person'} changed ${TOPICS[h.topic]}`, key, [`changed_${h.what}`]: l.to(h.what, h.on), topic: h.topic, last_changed: new Date(h.when).toISOString(), times_changed: h.times }), h) }
   add('notebook', 'notebook', (l) => ({ name: title, saved_version: b.version, ...some('outfits', b.outfits.map((o) => l.to('outfit', o.id))), ...some('sketches', b.sheets.map((s) => l.to('sketch', s.id))), ...some('garments', b.garments.map((g) => l.to('garment', g.id))), ...some('basket', b.basket?.map((t) => l.to('thrown', t.id))) }))
   return out
 }
@@ -103,8 +105,9 @@ export function book(notebook: Values, at: (id: string) => Any, ink: (file: stri
   const notes = every('note').map((n): Note => { const what = n.about_outfit ? 'outfit' : n.about_sketch ? 'sketch' : 'garment', on = n[`about_${what}`]
     return { id: n.key, about: { what, id: on ? at(on).key : '', ...(n.piece && { piece: n.piece }), ...(n.pin_id && { pin: { half: n.half, id: n.pin_id, side: n.side } }) }, text: n.text, when: Date.parse(n.written), ...(n.note_kind && { kind: n.note_kind }), ...(n.answer_to && { to: n.answer_to }), ...by(n) } }).sort((x, y) => x.when - y.when)
   const prints = every('print').sort((x, y) => x.place - y.place).map((p): OwnPrint => ({ id: p.key, name: p.name, times: p.times, marks: p.marks.map((m: Any) => ({ shape: m.shape, ...(m.at && { at: m.at.map((q: Any) => [q.across, q.down]) }), ...(m.shape === 'dot' ? { r: m.radius } : m.shape === 'box' ? { w: m.wide, h: m.high } : { d: m.path }), ...(m.fill && { fill: m.fill }), ...(m.stroke && { line: m.stroke, width: m.stroke_width }) })), ...by(p) }))
+  const hands = every('change').map((c): Hand => { const what = c.changed_garment ? 'garment' : c.changed_sketch ? 'sketch' : 'outfit'; return { on: at(c[`changed_${what}`]).key, what, topic: c.topic, ...by(c), when: Date.parse(c.last_changed), times: c.times_changed } }).sort((x, y) => x.when - y.when)
   return {
-    version: notebook.saved_version as SavedBook['version'], outfits: all(notebook.outfits).map(outfit), garments: ((notebook.garments as string[]) ?? []).map(garment), ...(basket.length && { basket }), ...(notes.length && { notes }), ...(prints.length && { prints }),
+    version: notebook.saved_version as SavedBook['version'], outfits: all(notebook.outfits).map(outfit), garments: ((notebook.garments as string[]) ?? []).map(garment), ...(basket.length && { basket }), ...(notes.length && { notes }), ...(prints.length && { prints }), ...(hands.length && { hands }),
     sheets: all(notebook.sketches).map((s) => ({ id: s.key, ink: ink(s.ink), lines: ink(s.lines), ...(s.pose && { pose: Object.fromEntries(LIMBS.map((k) => [k, s.pose[`turn_${k}`]])) as unknown as Pose }), ...by(s) })),
   }
 }

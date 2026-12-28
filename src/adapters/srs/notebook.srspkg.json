@@ -95,6 +95,13 @@
     },
     {
       "definitionType": "field",
+      "id": "170b4f34-b3ba-5906-9088-35c51210711f",
+      "name": "topic",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "198b16f1-d2aa-5c00-bbd3-85c619d72e8f",
       "name": "sketch_through",
       "namespace": "org.greenman.sketchbook",
@@ -241,9 +248,23 @@
       "version": 1
     },
     {
+      "definitionType": "field",
+      "id": "37cb372e-8ded-5439-8513-3bf7528aca39",
+      "name": "changed_garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "type",
       "id": "38975ab0-6efe-5fe6-ba98-f00c971e5976",
       "name": "made",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "39ffef0b-1567-5226-a747-74235df9802e",
+      "name": "times_changed",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -398,6 +419,13 @@
       "definitionType": "field",
       "id": "63dcfe65-586f-5702-afa5-b07ca94226bc",
       "name": "pose",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "646dbdab-a103-51d6-904a-276a1287c9d9",
+      "name": "last_changed",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -970,8 +998,22 @@
     },
     {
       "definitionType": "field",
+      "id": "e36fcce0-96e2-58eb-9fd1-3ec6f368dd0c",
+      "name": "changed_outfit",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "e40d776b-abff-5718-8c39-be9244b88a4b",
       "name": "at",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "e4c8111b-7fa9-52c3-a9f5-bd1c4eeca5a1",
+      "name": "changed_sketch",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1309,6 +1351,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "What of it was changed: cloth, prints, drawing, edge, hem, sleeves, seams, pieces, making, pattern, tracings, kind, name, worn, sketches or pose. pieces: the edges of its cut pieces. making: how it opens, its shaping, its slit. worn: what the figure has on. The others are what they say."
+      },
+      "createdAt": "2026-12-29T02:00:00Z",
+      "description": "What of it was changed: cloth, prints, drawing, edge, hem, sleeves, seams, pieces, making, pattern, tracings, kind, name, worn, sketches or pose. pieces: the edges of its cut pieces. making: how it opens, its shaping, its slit. worn: what the figure has on. The others are what they say.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "170b4f34-b3ba-5906-9088-35c51210711f",
+      "name": "topic",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "How strongly the sketch shows on the cloth, from 0 to 1."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1583,6 +1639,39 @@
       },
       "id": "37562a4f-e8c4-5190-9d1b-db0f16de3a5b",
       "name": "thrown_garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The garment that was changed."
+      },
+      "createdAt": "2026-12-29T02:00:00Z",
+      "description": "The garment that was changed.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "d4a92d22-b93d-5986-8367-8253cadfbf89",
+          "typeVersion": 1
+        }
+      },
+      "id": "37cb372e-8ded-5439-8513-3bf7528aca39",
+      "name": "changed_garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How often."
+      },
+      "createdAt": "2026-12-29T02:00:00Z",
+      "description": "How often.",
+      "fieldType": {
+        "datatype": "integer"
+      },
+      "id": "39ffef0b-1567-5226-a747-74235df9802e",
+      "name": "times_changed",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1896,6 +1985,20 @@
       },
       "id": "63dcfe65-586f-5702-afa5-b07ca94226bc",
       "name": "pose",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The last time, as an ISO date and time."
+      },
+      "createdAt": "2026-12-29T02:00:00Z",
+      "description": "The last time, as an ISO date and time.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "646dbdab-a103-51d6-904a-276a1287c9d9",
+      "name": "last_changed",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3022,6 +3125,25 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The outfit that was changed."
+      },
+      "createdAt": "2026-12-29T02:00:00Z",
+      "description": "The outfit that was changed.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "4df89444-1b17-57e2-8115-e63e8dba61b0",
+          "typeVersion": 1
+        }
+      },
+      "id": "e36fcce0-96e2-58eb-9fd1-3ec6f368dd0c",
+      "name": "changed_outfit",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "Where it lies, once for each place: the middle of a dot, the top left corner of a box, or what a path is moved by."
       },
       "createdAt": "2026-12-28T18:00:00Z",
@@ -3037,6 +3159,25 @@
       },
       "id": "e40d776b-abff-5718-8c39-be9244b88a4b",
       "name": "at",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The sketch that was changed."
+      },
+      "createdAt": "2026-12-29T02:00:00Z",
+      "description": "The sketch that was changed.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "801092ea-4fab-5b0e-90f4-04975be9e10c",
+          "typeVersion": 1
+        }
+      },
+      "id": "e4c8111b-7fa9-52c3-a9f5-bd1c4eeca5a1",
+      "name": "changed_sketch",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3234,8 +3375,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.8.0",
-  "publishedAt": "2026-12-29T01:00:00Z",
+  "packageVersion": "1.9.0",
+  "publishedAt": "2026-12-29T02:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -4393,6 +4534,61 @@
       ],
       "id": "d4bbfad6-c1fe-5374-b063-d6cbd357a366",
       "name": "moved-place",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "Who changed what of a thing since it was made: createdBy says who, the person or an assistant. One for each thing, topic and person, and not a history. What was taken back is not in it."
+      },
+      "createdAt": "2026-12-29T02:00:00Z",
+      "description": "Who changed what of a thing since it was made: createdBy says who, the person or an assistant. One for each thing, topic and person, and not a history. What was taken back is not in it.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "37cb372e-8ded-5439-8513-3bf7528aca39",
+          "order": 2,
+          "required": false
+        },
+        {
+          "fieldId": "e4c8111b-7fa9-52c3-a9f5-bd1c4eeca5a1",
+          "order": 3,
+          "required": false
+        },
+        {
+          "fieldId": "e36fcce0-96e2-58eb-9fd1-3ec6f368dd0c",
+          "order": 4,
+          "required": false
+        },
+        {
+          "fieldId": "170b4f34-b3ba-5906-9088-35c51210711f",
+          "order": 5,
+          "required": true
+        },
+        {
+          "fieldId": "646dbdab-a103-51d6-904a-276a1287c9d9",
+          "order": 6,
+          "required": true
+        },
+        {
+          "fieldId": "39ffef0b-1567-5226-a747-74235df9802e",
+          "order": 7,
+          "required": true
+        }
+      ],
+      "id": "e0e4fbf9-eb4f-5d17-9c8d-9ec9fce68914",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "change",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

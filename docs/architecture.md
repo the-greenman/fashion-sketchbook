@@ -236,7 +236,7 @@ the screen, an assistant ─> Session ─> Command ─> Book (a value)
 | Drawings and paint | attached files. The field says which file is which (`ink`, `lines`, `front`, `back`) |
 
 - **Where a thing came from** is a relation: a tracing is `derived-from` its sketch, a pattern from its tracing.
-- **Who made it** is `createdBy`. `Session` signs what is new when an assistant's command made it (`by` on a sheet, try, garment, outfit, pattern or note), so it holds however late SRS hears of it. Who changed a thing later is in the session's list only.
+- **Who made it** is `createdBy`. `Session` signs what is new when an assistant's command made it (`by` on a sheet, try, garment, outfit, pattern or note), so it holds however late SRS hears of it. **Who changed it since** is a tally in the book (`core/hands.ts`): one entry for each thing, topic and person, with the last time and how often. `Session.put` keeps it. Each is a `change` record, whose `createdBy` is who changed it.
 - **A `.srs` file** is a new notebook on the shelf. `unpack` refuses what is not a sketchbook, then `opened` in the core reads it like any saved work, and only then is it on the shelf.
 - **Core does not know of SRS.** Undo stays in the session.
 - **`key` is the notebook's own id**, kept on each record, since the engine gives ids of its own. Commands take keys.
