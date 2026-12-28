@@ -1,6 +1,6 @@
 import * as B from './book.ts'
 import { CLOTHS, PRINTS, twins, type PieceMade } from './cloth.ts'
-import { putShape, SHAPES } from './detail.ts'
+import { putShape, SHAPES, shelf } from './detail.ts'
 import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
 import { even, type Pt } from './geom.ts'
 import { CUT, HUNG, kindSaid, topOf, type Where } from './kind.ts'
@@ -34,7 +34,7 @@ const OFF = 'That is off the page: x is within 0.9 of the middle and y between 0
 const LINE: Need = { is: 'text', says: 'the points of the line as "x,y x,y": metres from the middle of the body as seen from that side, and metres above the floor' }
 /** a line written as "x,y x,y" */
 const points = (text: unknown): Pt[] => { const l = String(text).trim().split(/\s+/).map((p): Pt => { const [x, y] = p.split(',').map(Number); return [x, y] }); return l.length < 2 || l.length > 400 || l.some((p) => !p.every(Number.isFinite) || Math.abs(p[0]) > 0.9 || p[1] < 0 || p[1] > 2) ? no('A line is two or more points on the page, written "x,y x,y": x within 0.9 of the middle and y between 0 and 2.') : l }
-const FRONT = 'Pins go in and come out from the front. From behind, the edge hangs on the front’s pins.', HALF: Need = { is: 'text', says: 'which half the pin is on', one: ['right', 'left'] }, PIN: Need = { is: 'text', says: 'the id of the pin' }
+const FRONT = 'Pins go in and come out from the front. From behind, the edge hangs on the front’s pins.', WHERES = ['neck', 'hem', 'sleeve'] as const satisfies readonly Where[], HALF: Need = { is: 'text', says: 'which half the pin is on', one: ['right', 'left'] }, PIN: Need = { is: 'text', says: 'the id of the pin' }
 const EDGE: Record<'on' | 'try' | 'side', Need> = { on: { is: 'text', says: 'the pattern, or a tracing', one: ['pattern', 'tracing'] }, try: { is: 'text', says: 'with a tracing: its id. Left out: the newest', may: true }, side: { is: 'text', says: 'the side looked at', one: ['front', 'back'] } }
 /** The edge a command means, and how a new one is put in its place: a pattern must still fit. */
 const edgeOf = (b: Book, x: Record<string, never>, w: World) => { const g = garment(b, x.garment), t = x.try ? (g.tries.find((q) => q.id === x.try) ?? no(`${g.name} has no tracing ${x.try}.`)) : g.tries.at(-1)!, cut = x.on === 'pattern'
@@ -82,8 +82,14 @@ export const COMMANDS: Record<string, Spec> = {
     run: (b, x, w) => { const e = edgeOf(b, x, w); if (x.side === 'back') no(FRONT); return e.put(takePin(e.was, x.half, x.pin) ?? no('That pin stays: the pins on the middle line hold the edge together, and an edge needs a few pins to keep a shape.')) } },
   pin_corner: { says: 'Say whether the thread turns a corner at a pin, or runs smoothly through it.', needs: { garment: GARMENT, ...EDGE, half: HALF, pin: PIN, corner: { is: 'yes-no', says: 'true: a corner. false: smooth' } },
     run: (b, x, w) => { const e = edgeOf(b, x, w); if (x.side === 'back') no(FRONT); return e.put(pinCorner(e.was, x.half, x.pin, !!x.corner) ?? no(`There is no pin ${x.pin} on that half. Read the garment for its pins.`)) } },
-  put_shape: { says: 'Put a shape from the library on a garment’s edge: a neckline or a hem. It fits itself to the garment, on both sides, and its pins can then be moved like any others. Which libraries a garment has depends on what kind it is.', needs: { garment: GARMENT, on: EDGE.on, try: EDGE.try, where: { is: 'text', says: 'which stretch of the edge', one: Object.keys(SHAPES) }, shape: { is: 'text', says: 'the id of the shape: ' + Object.entries(SHAPES).map(([w, l]) => `${w}: ${l.shapes.map((x) => x.id).join(', ')}`).join('. ') } },
-    run: (b, x, w) => { const e = edgeOf(b, x, w), lib = SHAPES[x.where as Where]; if (!kindSaid(e.g.kind).shapes.includes(x.where)) no(`${kindSaid(e.g.kind).a} has no ${lib.one} to shape.`); return e.put(putShape(e.was, x.where, lib.shapes.find((q) => q.id === x.shape) ?? no(`There is no ${lib.one} called ${x.shape}. The ${lib.name.toLowerCase()} are: ${lib.shapes.map((q) => q.id).join(', ')}.`))) } },
+  put_shape: { says: 'Put a shape from the library on a garment’s edge: a neckline or a hem. It fits itself to the garment, on both sides, and its pins can then be moved like any others. Which libraries a garment has depends on what kind it is.', needs: { garment: GARMENT, on: EDGE.on, try: EDGE.try, where: { is: 'text', says: 'which stretch of the edge, or the sleeves', one: WHERES }, shape: { is: 'text', says: 'the id of the shape: ' + WHERES.map((w) => `${w}: ${shelf(w).shapes.map((x) => x.id).join(', ')}`).join('. ') + '. For sleeves, drawn: as the drawing has them' } },
+    run: (b, x, w) => {
+      const where = x.where as Where, lib = shelf(where), g = garment(b, x.garment), known = () => lib.shapes.find((q) => q.id === x.shape) ?? no(`There is no ${lib.one} called ${x.shape}. The ${lib.name.toLowerCase()} are: ${lib.shapes.map((q) => q.id).join(', ')}.`)
+      if (!(kindSaid(g.kind).shapes as readonly Where[]).includes(where)) no(`${kindSaid(g.kind).a} has no ${lib.one} to shape.`)
+      if (where !== 'sleeve') { const e = edgeOf(b, x, w); return e.put(putShape(e.was, where, SHAPES[where].shapes.find((q) => q.id === known().id)!)) }
+      if (x.on !== 'pattern') no('Sleeves are chosen on the pattern. Cut the pattern first.')
+      const { sleeve: _, ...was } = cutOf(g), cut = x.shape === 'drawn' ? { ...was, sleeves: undefined } : { ...was, sleeve: known().id, sleeves: true }; if (!w.fits({ ...g, cut })) no('No pattern fits that sleeve on this garment.'); return B.edit(b, g.id, { cut })
+    } },
   redraw_edge: { says: 'Draw a stretch of a garment’s edge again. The line starts and ends on the edge, and only the stretch between is replaced. From behind, only the top edge or the hem, right across.', needs: { garment: GARMENT, ...EDGE, line: LINE },
     run: (b, x, w) => { const e = edgeOf(b, x, w), back = x.side === 'back', edge = lay(e.was, even(points(x.line), 160).map(([px, py]): Pt => [back ? -px : px, py]), back) ?? no(back ? `From behind, draw the ${topOf(e.g.kind)} or the hem again, right across.` : 'Start and end on the thread, and that stretch is replaced.'); return e.put(edge) } },
   sides_alike: { says: 'Make the left of a garment’s edge the same as its right, or let the two go their own ways.', needs: { garment: GARMENT, on: EDGE.on, try: EDGE.try, alike: { is: 'yes-no', says: 'true: left becomes what right is. false: each can be changed alone' } },

@@ -7,7 +7,7 @@ import { along, Mould, type Ring } from './mould.ts'
 import { CannotCut, evenCut, lerp, outlinesOf, sew, threads, trim, type FlatCut, type Panel, type Run, type Sewn } from './sew.ts'
 import { CannotLay, layLine } from './lay.ts'
 import type { Seam } from './book.ts'
-import { sleevePanel, sleevesOf, type Sleeve, type Stitches } from './sleeve.ts'
+import { sleevePanel, sleevesOf, styled, type Sleeve, type SleeveCut, type Stitches } from './sleeve.ts'
 import { lowerOf, trousers } from './trousers.ts'
 import { forked } from './leg.ts'
 import block from './block.json'
@@ -132,13 +132,13 @@ function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look
 /** The house cutter: this engine, for one figure. The only thing of the engine that the rest of the sketchbook may hold. */
 export function house(fig: Figure): Cutter {
   const m = new Mould(fig)
-  return { refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: (o) => tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, seams: o.seams }) }
+  return { refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: (o) => tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, sleeve: o.sleeve, seams: o.seams }) }
 }
 
-export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined, seams = [] as Seam[] } = {}): GarmentMesh {
+export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined, sleeve = undefined as SleeveCut | undefined, seams = [] as Seam[] } = {}): GarmentMesh {
   if (kind === 'trousers') { const g = trousers(outline, m.fig, { layer, spacing }); if (!g) throw new Error('No pattern fits this drawing.'); if (seams.length) g.pattern!.unlaid = Object.fromEntries(seams.map((s) => [s.id, 'Trousers cannot be cut with the scissors.'])); return g }
   const { waistY } = block, off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }
-  const worn = HUNG.includes(kind) || sleeves === false ? undefined : sleevesOf(outline, m, sleeves), arms = worn?.sleeves ?? [], sleeved = { on: [1, -1].map((s) => arms.some((a) => a.arm.s === s)), shelf: worn?.shelf ?? 0 }; if (arms.length) outline = worn!.body
+  const found = HUNG.includes(kind) || sleeves === false ? undefined : sleevesOf(outline, m, sleeves), worn = found && sleeve ? styled(found, m, sleeve) : found, arms = worn?.sleeves ?? [], sleeved = { on: [1, -1].map((s) => arms.some((a) => a.arm.s === s)), shelf: worn?.shelf ?? 0 }; if (arms.length) outline = worn!.body
   const top = bodice(m, spacing * 0.9, off, arms.map((a) => a.arm.s)), upper = HUNG.includes(kind) ? [] : top.panels, n = upper.length
   const from = n ? waistY : clamp(bandOf(outline), 0.75, waistY + 0.08), d = read(outline, m, from, waistY, sleeved, spacing), e = behind ? read(arms.length ? sleevesOf(behind, m, sleeves).body : behind, m, from, waistY, sleeved, spacing) : d, full = !n || d.bottom < waistY - 0.06 // shortcut: a top that ends at the waist is cut straight across
   const panels = [...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, from, look) : []), ...arms.map((a) => { const hole = top.armhole(a.arm.s); return sleevePanel(a, hole.front, hole.back, m, spacing, off) })]

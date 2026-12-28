@@ -20,7 +20,7 @@ export interface Arm {
   s: 1 | -1
   /** upper arm, forearm and hand */
   bones: number[]
-  /** metres down the arm from the shoulder joint to the elbow, the wrist and the fingertips */
+  /** metres down the arm from the shoulder joint: 0, then to the elbow, the wrist and the fingertips */
   at: number[]
   /** The middle of the arm `d` metres down it, and which way it runs there. Above the shoulder the upper arm's line is carried on. */
   down(d: number): { p: V3; t: V3 }
@@ -101,6 +101,14 @@ export function sleevesOf(outline: Pt[], m: Mould, said = false): { sleeves: Sle
     return [{ arm, end, half: (d) => { const w = wide(d); return (w.out + w.inn) / 2 }, ink }]
   })
   return { sleeves, body: sleeves.length ? body : outline, shelf }
+}
+
+/** A sleeve said instead of drawn: how far down the arm it goes, as a share of shoulder to wrist, and how wide it is on the way, as times the fitted sleeve at shares of its length. */
+export interface SleeveCut { length: number; width: readonly (readonly [share: number, times: number])[] }
+/** Both sleeves cut to a style. A drawn sleeve keeps its place on the drawing, for its colour; where none was drawn there is one all the same. */
+export function styled(found: ReturnType<typeof sleevesOf>, m: Mould, st: SleeveCut): ReturnType<typeof sleevesOf> {
+  const times = (t: number) => { const w = st.width, i = Math.max(0, w.findLastIndex((p) => p[0] <= t)), a = w[i], b = w[Math.min(w.length - 1, i + 1)]; return b[0] > a[0] ? lerp(a[1], b[1], clamp((t - a[0]) / (b[0] - a[0]))) : a[1] }
+  return { ...found, sleeves: ([1, -1] as const).map((s): Sleeve => { const drawn = found.sleeves.find((a) => a.arm.s === s), arm = drawn?.arm ?? armOf(m.fig, s), end = Math.max(LEAST + 0.01, clamp(st.length, 0, 1) * arm.at[2]); return { arm, end, half: (d) => Math.min(WIDEST, (arm.radius(Math.min(d, end)) + 0.018) * times(clamp(d / end))), ink: drawn?.ink ?? ((x, y) => [x, y]) } }) }
 }
 
 /** One side of an armhole, stitch by stitch from under the arm up to the shoulder: what each stitch is called, where it is on the body, and how far along the flat edge. */

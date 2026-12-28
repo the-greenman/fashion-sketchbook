@@ -150,7 +150,7 @@
       </svg></div>
       <div class="side"><Card yours title="{kindName(kind)} 1: how it is made">
         <Segments flat label="What is it?" options={CUT.map((id) => ({ id, name: kindName(id) }))} value={kind} onpick={(k) => (kind = k)} />
-        {#each fits as m (m.id)}<p class="does">{m.name}</p><Segments flat label={m.name} options={m.choices} value={chosen(m.id)} onpick={(c) => (made = { ...made, [m.id]: c })} />{/each}
+        {#each fits as m (m.id)}<Segments flat label={m.name} options={m.choices} value={chosen(m.id)} onpick={(c) => (made = { ...made, [m.id]: c })} />{/each}
         {#if slit !== 'none'}<Segments flat label="The slit ends" options={[{ id: 'knee', name: 'At the knee' }, { id: 'thigh', name: 'At the thigh' }]} value={high} onpick={(h) => (high = h)} />{/if}
         <p class="does">Only the front and the slit are marked on this drawing, and the drawing stays a dress whatever it is called. The list of makings and the garments they fit is the real one.</p></Card></div>
     </div>

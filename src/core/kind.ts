@@ -14,8 +14,8 @@ const MAKINGS = {
   hems: { id: 'hems', name: 'The hems', choices: [{ id: 'plain', name: 'Plain' }, { id: 'turned', name: 'Turned up' }, { id: 'cuffed', name: 'Gathered' }] },
 } as const
 type Making = (typeof MAKINGS)[keyof typeof MAKINGS]
-/** The stretches of an edge that a library of shapes can be put on: see `detail.ts`. */
-export type Where = 'neck' | 'hem'
+/** What a library of shapes can be put on: a stretch of the edge, or the sleeves. See `detail.ts`. */
+export type Where = 'neck' | 'hem' | 'sleeve'
 /**
  * A kind of garment, as one whole. Everything that depends on what a garment is, is said here and nowhere else:
  * how it is spoken of, whether a pattern can be cut for it, what it hangs from, which makings fit it, and which libraries of shapes.
@@ -27,10 +27,10 @@ export const KINDS = [
   { id: 'socks', name: 'Socks', many: 'Socks', a: 'Socks', this: 'these socks', makings: [], shapes: [] },
   { id: 'trousers', name: 'Trousers', many: 'Trousers', a: 'Trousers', this: 'these trousers', cut: true, hung: true, makings: [M.waist, M.fastening, M.hems], shapes: [] },
   { id: 'skirt', name: 'Skirt', many: 'Skirts', a: 'A skirt', this: 'this skirt', cut: true, hung: true, makings: [M.waist, M.fastening, M.slit], shapes: ['hem'] },
-  { id: 'top', name: 'Top', many: 'Tops', a: 'A top', this: 'this top', cut: true, makings: [M.front, M.collar], shapes: ['neck', 'hem'] },
-  { id: 'dress', name: 'Dress', many: 'Dresses', a: 'A dress', this: 'this dress', cut: true, makings: [M.front, M.collar, M.slit], shapes: ['neck', 'hem'] },
+  { id: 'top', name: 'Top', many: 'Tops', a: 'A top', this: 'this top', cut: true, makings: [M.front, M.collar], shapes: ['neck', 'hem', 'sleeve'] },
+  { id: 'dress', name: 'Dress', many: 'Dresses', a: 'A dress', this: 'this dress', cut: true, makings: [M.front, M.collar, M.slit], shapes: ['neck', 'hem', 'sleeve'] },
   { id: 'shoes', name: 'Shoes', many: 'Shoes', a: 'Shoes', this: 'these shoes', makings: [], shapes: [] },
-  { id: 'coat', name: 'Coat', many: 'Coats', a: 'A coat', this: 'this coat', makings: [M.front, M.collar], shapes: ['neck', 'hem'] },
+  { id: 'coat', name: 'Coat', many: 'Coats', a: 'A coat', this: 'this coat', makings: [M.front, M.collar], shapes: ['neck', 'hem', 'sleeve'] },
   { id: 'hat', name: 'Hat', many: 'Hats', a: 'A hat', this: 'this hat', makings: [], shapes: [] },
 ] as const satisfies readonly KindOf[]
 export type Kind = (typeof KINDS)[number]['id']

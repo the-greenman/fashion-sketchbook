@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { putShape, SHAPES } from '../src/core/detail.ts'
+import { putShape, SHAPES, shelf } from '../src/core/detail.ts'
 import { frontOf, pinned } from '../src/core/edge.ts'
 import type { Pt } from '../src/core/geom.ts'
 import { KINDS } from '../src/core/kind.ts'
@@ -19,6 +19,6 @@ test('every shape in the library goes on, on both sides, and leaves the rest of 
   expect(putShape(TOP, 'neck', SHAPES.neck.shapes.find((s) => s.id === 'deep-v')!).right.pins[0]).toMatchObject({ corner: true })
 })
 test('a kind names the libraries that fit it, and each library it names exists', () => {
-  for (const k of KINDS) for (const w of k.shapes) expect(SHAPES[w].shapes.length, `${k.id} ${w}`).toBeGreaterThan(2)
+  for (const k of KINDS) for (const w of k.shapes) expect(shelf(w).shapes.length, `${k.id} ${w}`).toBeGreaterThan(2)
   expect(KINDS.find((k) => k.id === 'skirt')!.shapes).not.toContain('neck')
 })

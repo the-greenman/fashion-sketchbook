@@ -543,15 +543,16 @@
           },
           "where": {
             "type": "string",
-            "description": "which stretch of the edge",
+            "description": "which stretch of the edge, or the sleeves",
             "enum": [
               "neck",
-              "hem"
+              "hem",
+              "sleeve"
             ]
           },
           "shape": {
             "type": "string",
-            "description": "the id of the shape: neck: round, scoop, boat, v, deep-v, square, sweetheart, keyhole. hem: level, curved, shirt, point, arch"
+            "description": "the id of the shape: neck: round, scoop, boat, v, deep-v, square, sweetheart, keyhole. hem: level, curved, shirt, point, arch. sleeve: short, elbow, three-quarter, full, flutter, flared, bell. For sleeves, drawn: as the drawing has them"
           }
         },
         "required": [

@@ -159,13 +159,13 @@ Known limits from the study: a gathered seam ends 15 to 20% longer than asked, a
 
 Order of work, smallest first. All **To build**; nothing here is in the sketchbook yet.
 
-1. A shelf of sleeve lengths and flares in the Shapes drawer (I54), for kinds that have sleeves.
+1. A shelf of sleeve lengths and flares in the Shapes drawer (I54), for kinds that have sleeves. **Built**: seven sleeves, chosen on the pattern, both alike.
 2. The thread fix, then puff and bishop on the same shelf.
 3. More than one piece for an arm: bands, cuffs, flounces.
 4. A sheet of its own for the sleeve in the garment's pile: the arm held out, with thread and pins. The figure lifts that arm only while that sheet is in front. **Test first**, on the trials page.
 5. Close-up: two fingers enlarge the sheet (I50); a tap on a cuff or collar brings the figure close, and the way back steps out. **Test first.**
 
-Open for the owner: on a tablet the figure slides off when the page is enlarged, so a close-up of the sheet and a close-up of the figure cannot be seen together; and whether both sleeves are one sheet until parted (I51).
+Ruled by the owner: when the page is enlarged the figure stays as a small inset (I50); both sleeves are one until parted.
 
 What the pen is for on a tracing: the tracing is the garment drawn again on the straight figure, front and back, with only its own lines. The pen there is for what a thread cannot hold: seams, panels, pockets, trims, where a print sits. With a taut thread the pen no longer has to carry the outline as well.
 

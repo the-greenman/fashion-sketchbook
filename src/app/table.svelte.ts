@@ -17,7 +17,7 @@ import { backOf, flip, frontOf, lay, movePin, pinned, pinsOf, type Edge } from '
 import { PAGE, type Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
 import { even, area, inside as within, resample, type Pt } from '../core/geom.ts'
-import { putShape, SHAPES } from '../core/detail.ts'
+import { putShape, SHAPES, shelf, SLEEVES } from '../core/detail.ts'
 import { CUT, guessKind, kindSaid, topOf, type Kind, type Where } from '../core/kind.ts'
 import { house } from '../core/pattern.ts'
 import { silhouette, touched } from '../core/photo.ts'
@@ -105,12 +105,15 @@ export class Table {
   /** the edge on the side in front of you, as seen on it */
   get edge() { const e = this.shape; return e && (this.side === 'front' ? frontOf(e) : flip(backOf(e))) }
   get pins() { const e = this.shape; return e ? pinsOf(e, this.side === 'back').map((p) => ({ ...p, picked: `${p.half} ${p.id}` === this.picked })) : [] }
-  /** The libraries of shapes that fit the garment in front of you, each shape drawn on this very garment. */
+  /** The shelves of shapes that fit the garment in front of you. An edge shape is drawn on this very garment; a sleeve as itself. Sleeves are chosen on the pattern. */
   get shapes() {
     const e = this.base, g = this.now; if (!e || !g || this.side === 'back' || (this.place !== 'trace' && this.place !== 'pattern')) return []
-    return kindSaid(g.kind).shapes.map((where: Where) => ({ id: where, name: SHAPES[where].name, shapes: SHAPES[where].shapes.map((x) => { const l = frontOf(putShape(e, where, x)), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), w = Math.max(...xs) * 2 + 0.08, top = Math.max(...ys) + 0.04, h = top - Math.min(...ys) + 0.04; return { id: x.id, name: x.name, image: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-w / 2} 0 ${w} ${h}"><path fill="#f4f3ee" stroke="#2b56c5" stroke-width="${Math.max(w, h) / 60}" stroke-linejoin="round" d="M${l.map(([px, py]) => `${px.toFixed(3)} ${(top - py).toFixed(3)}`).join('L')}Z"/></svg>`) } }) }))
+    const svg = (box: string, w: number, d: string) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"><path fill="#f4f3ee" stroke="#2b56c5" stroke-width="${w}" stroke-linejoin="round" d="${d}Z"/></svg>`)
+    const edge = (l: Pt[]) => { const xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), w = Math.max(...xs) * 2 + 0.08, top = Math.max(...ys) + 0.04, h = top - Math.min(...ys) + 0.04; return svg(`${-w / 2} 0 ${w} ${h}`, Math.max(w, h) / 60, 'M' + l.map(([px, py]) => `${px.toFixed(3)} ${(top - py).toFixed(3)}`).join('L')) }
+    const arm = (x: (typeof SLEEVES)[number]) => { const n = 12, half = (t: number) => { const i = Math.max(0, x.width.findLastIndex((p) => p[0] <= t)), a = x.width[i], b = x.width[Math.min(x.width.length - 1, i + 1)]; return 9 * (b[0] > a[0] ? a[1] + ((b[1] - a[1]) * (t - a[0])) / (b[0] - a[0]) : a[1]) * (1 - 0.25 * t * x.length) }, at = (k: number, s: number) => `${(50 + s * half(k / n) + 14 * (k / n) * x.length).toFixed(1)} ${(8 + 84 * (k / n) * x.length).toFixed(1)}`; return svg('0 0 100 100', 1.8, 'M' + [...Array.from({ length: n + 1 }, (_, k) => at(k, -1)), ...Array.from({ length: n + 1 }, (_, k) => at(n - k, 1))].join('L')) }
+    return (kindSaid(g.kind).shapes as readonly Where[]).filter((w) => w !== 'sleeve' || this.place === 'pattern').map((where) => ({ id: where, name: shelf(where).name, shapes: where === 'sleeve' ? [{ id: 'drawn', name: 'As drawn', image: undefined, on: !g.cut?.sleeve && g.cut?.sleeves !== false }, { id: 'none', name: 'None', image: undefined, on: g.cut?.sleeves === false }, ...SLEEVES.map((x) => ({ id: x.id, name: x.name, image: arm(x), on: g.cut?.sleeves !== false && g.cut?.sleeve === x.id }))] : SHAPES[where].shapes.map((x) => ({ id: x.id, name: x.name, image: edge(frontOf(putShape(e, where, x))), on: false })) }))
   }
-  putShape(where: Where, shape: string) { if (this.ask({ do: 'put_shape', garment: this.garment, on: this.place === 'pattern' ? 'pattern' : 'tracing', ...(this.place !== 'pattern' && { try: this.attempt }), where, shape } as unknown as Command)) { this.picked = undefined; this.fitted() } }
+  putShape(where: Where, shape: string) { if (where === 'sleeve' && shape === 'none') return void this.ask({ do: 'sleeves', garment: this.garment, sleeves: 'no' }); if (this.ask({ do: 'put_shape', garment: this.garment, on: this.place === 'pattern' ? 'pattern' : 'tracing', ...(this.place !== 'pattern' && { try: this.attempt }), where, shape } as unknown as Command)) { this.picked = undefined; this.fitted() } }
   /** the pin that was tapped, while it is still there */
   get pin() { return this.tool === 'pin' ? this.pins.find((p) => p.picked) : undefined }
   pinCorner(corner: boolean) { const p = this.pin; if (p && this.edit({ do: 'pin_corner', half: p.half, pin: p.id, corner })) this.fitted() }
@@ -425,8 +428,6 @@ export class Table {
   /** the wardrobe: every garment that has a pattern, whichever outfit it was first drawn for. This outfit's own come first. */
   get wardrobe() { const on = this.onTable, own = (g: Garment) => on.sheets.includes(g.sheet); return this.garments.filter((g) => g.cut).sort((a, b) => +own(b) - +own(a)).map((g) => ({ garment: g, on: on.wears.includes(g.id) })) }
   private mesh(g: Garment, layer: number) { return this.room.made(g.cut!, layer) }
-  /** Say whether the pattern has sleeves, or leave it to the drawing. */
-  sleeved(v?: boolean) { this.ask({ do: 'sleeves', garment: this.garment, sleeves: v === undefined ? 'drawn' : v ? 'yes' : 'no' }) }
   /** the piece chosen on the pieces sheet, by the name it shares with its twin */
   piece = $state('')
   /** what the chosen piece is made of, and whether any of that is its own */

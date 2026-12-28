@@ -112,3 +112,10 @@ test('a shape from the library goes on the garments it fits, and on no others', 
   expect(why(o.book, { do: 'put_shape', garment: o.skirt, on: 'tracing', where: 'neck', shape: 'v' })).toBe('A skirt has no neckline to shape.'); expect(why(o.book, { do: 'put_shape', garment: o.top, on: 'tracing', where: 'neck', shape: 'ruff' })).toContain('no neckline called ruff')
   expect(apply(o.book, { do: 'put_shape', garment: o.skirt, on: 'tracing', where: 'hem', shape: 'point' }, WORLD)).not.toBe(o.book)
 })
+
+test('a sleeve from the library is chosen on the pattern, for kinds that have sleeves', () => {
+  const o = outfit(), cut = apply(o.book, { do: 'cut_pattern', garment: o.top }, WORLD), top = (b: B.Book<string>) => b.garments.find((g) => g.id === o.top)!.cut!
+  const bell = apply(cut, { do: 'put_shape', garment: o.top, on: 'pattern', where: 'sleeve', shape: 'bell' }, WORLD); expect(top(bell)).toMatchObject({ sleeve: 'bell', sleeves: true }); expect(moves(cut, bell)).toBe(true)
+  expect(top(apply(bell, { do: 'put_shape', garment: o.top, on: 'pattern', where: 'sleeve', shape: 'drawn' }, WORLD)).sleeve).toBeUndefined()
+  expect(why(o.book, { do: 'put_shape', garment: o.top, on: 'tracing', where: 'sleeve', shape: 'bell' })).toContain('on the pattern'); expect(why(cut, { do: 'put_shape', garment: o.top, on: 'pattern', where: 'sleeve', shape: 'bell' }, { ...WORLD, fits: () => false })).toContain('No pattern fits that sleeve')
+})
