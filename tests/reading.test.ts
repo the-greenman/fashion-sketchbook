@@ -16,7 +16,7 @@ function outfit() {
 
 test('the outline is plain data that names every outfit and garment by the id a command takes', () => {
   const o = outfit(), r = outline(o.book); expect(JSON.parse(JSON.stringify(r))).toEqual(r)
-  expect(r.outfits).toEqual([{ id: o.outfit, name: 'Outfit 1', sketches: [o.sheet], garments: [o.skirt, o.top], worn: [o.top, o.skirt] }]); expect(r.garments.map((g) => [g.id, g.name, g.kind, g.pattern, g.outfit, g.wornIn])).toEqual([[o.skirt, 'Skirt 1', 'skirt', true, o.outfit, [o.outfit]], [o.top, 'Top 1', 'top', true, o.outfit, [o.outfit]]])
+  expect(r.outfits).toEqual([{ id: o.outfit, name: 'Outfit 1', sketches: [o.sheet], garments: [o.skirt, o.top], worn: [o.top, o.skirt], notes: [] }]); expect(r.garments.map((g) => [g.id, g.name, g.kind, g.pattern, g.outfit, g.wornIn])).toEqual([[o.skirt, 'Skirt 1', 'skirt', true, o.outfit, [o.outfit]], [o.top, 'Top 1', 'top', true, o.outfit, [o.outfit]]])
   expect(r.choices.cloths).toContain('satin'); expect(apply(o.book, { do: 'wear', garment: r.outfits[0].worn[0], on: false }, WORLD)).not.toBe(o.book)
 })
 test('a garment read in full gives pins a command can move, and what each piece is made of', () => {

@@ -13,6 +13,7 @@ import { moves, Refused, type Command, type Who } from '../core/command.ts'
 import { Workroom } from '../core/cutter.ts'
 import { deskOf } from '../core/desk.ts'
 import type { Focus } from '../core/focus.ts'
+import { answersTo, notesOn, type Note, type NoteKind } from '../core/note.ts'
 import { Session } from '../core/session.ts'
 import { mcp } from '../adapters/mcp.ts'
 import { eyesOf } from './desk.ts'
@@ -117,7 +118,7 @@ export class Table {
   make(making: string, choice: string) { this.ask({ do: 'make', garment: this.garment, making, choice }) }
   /** The quiet marks of what was said, on the side shown. */
   get said() { const g = this.now, e = this.edge; return g && e ? marksOf(g.kind, g.makings, this.side, e) : { lines: [], dots: [] } }
-  get pins() { const e = this.shape; return e ? pinsOf(e, this.side === 'back').map((p) => ({ ...p, picked: `${p.half} ${p.id}` === this.picked })) : [] }
+  get pins() { const e = this.shape; return e ? pinsOf(e, this.side === 'back').map((p) => ({ ...p, picked: `${p.half} ${p.id}` === this.picked, noted: this.pinned_.has(`${p.half} ${p.id}`) })) : [] }
   /** The shelves of shapes that fit the garment in front of you. An edge shape is drawn on this very garment; a sleeve as itself. Sleeves are chosen on the pattern. */
   get shapes() {
     const e = this.base, g = this.now; if (!e || !g || this.side === 'back' || (this.place !== 'trace' && this.place !== 'pattern')) return []
@@ -160,7 +161,9 @@ export class Table {
     try { if (s.sheet) this.sheet = s.sheet; const o = s.outfit ?? B.outfitOf(this.book, this.sheet)?.id; if (o) this.suit = o; this.garment = s.garment ?? ''; this.attempt = s.attempt ?? ''; this.arrive(s.place); this.side = s.side ?? 'front'; if (s.tool && HAS[s.place].includes(s.tool as Tool)) this.tool = s.tool as Tool }
     finally { this.depth-- } this.drawn++
   }
-  say(t: string) { this.says = t; clearTimeout(this.job); this.job = window.setTimeout(() => (this.says = ''), 5000) }
+  /** a note the slip that says something can take you to */
+  pointed = $state('')
+  say(t: string, note = '') { this.says = t; this.pointed = note; clearTimeout(this.job); this.job = window.setTimeout(() => { this.says = ''; this.pointed = '' }, note ? 15000 : 5000) }
   go(p: Place) { this.moved(() => this.arrive(p)) }
   private arrive(p: Place) { this.piece = ''; this.seam = ''
     this.walking = false; this.live = []; this.fetching = false; if (p === 'sketch' || p === 'pick' || this.place === 'pick') this.wipe()
@@ -192,7 +195,8 @@ export class Table {
   run(c: Command, by: Who = 'you', undo = true) {
     const was = this.book; if (!this.session.run(c, by, undo ? this.here : undefined)) return false; const now = this.book
     if (this.mat) void this.sew(moves(was, now))
-    if (by === 'assistant') this.say(`The assistant changed ${now.garments.find((g) => g.id === c.garment)?.name ?? 'the notebook'}. Undo takes it back.`)
+    if (by === 'assistant' && (c.do === 'write_note' || c.do === 'answer_note')) { const n = now.notes!.at(-1)!; this.say(`The assistant ${n.to ? 'answered a note' : 'laid a note'} on ${this.called(n)}: ${n.text.length > 90 ? n.text.slice(0, 89) + '…' : n.text}`, n.to ?? n.id) }
+    else if (by === 'assistant') this.say(`The assistant changed ${now.garments.find((g) => g.id === c.garment)?.name ?? 'the notebook'}. Undo takes it back.`)
     return true
   }
   private desk?: ReturnType<typeof mcp>
@@ -436,6 +440,49 @@ export class Table {
   /** Give the garment, or the outfit on the table, a name of your own. */
   name(of: 'garment' | 'outfit', name: string) { const n = name.trim(); if (!n) return; if (of === 'garment') this.ask({ do: 'rename', garment: this.garment, name: n }); else this.ask({ do: 'name_outfit', outfit: this.onTable.id, name: n }) }
   private around(e: Edge, pad = 0.1): View { const l = [...frontOf(e), ...backOf(e)].map(toInk), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), k = pad * (toInk([1, 0])[0] - toInk([0, 0])[0]), x = Math.min(...xs) - k, y = Math.min(...ys) - k; return { x, y, w: Math.max(...xs) + k - x, h: Math.max(...ys) + k - y } }
+
+  // --- notes: words laid on what is in front of you
+  /** the note that is open, and whether the fold that holds them is */
+  noted = $state(''); noting = $state(false)
+  /** what a note is on, by name */
+  private called({ about: a }: Note) { return (a.what === 'outfit' ? this.outfits.find((o) => o.id === a.id)?.name : a.what === 'sketch' ? `${this.named(a.id)}, sketch` : this.garments.find((g) => g.id === a.id)?.name) ?? 'something in the basket' }
+  /** the pins of the garment in front of you that have a note on them, on the side shown */
+  private get pinned_() { return new Set(notesOn(this.book, 'garment', this.garment).flatMap((n) => (n.about.pin?.side === this.side ? [`${n.about.pin.half} ${n.about.pin.id}`] : []))) }
+  /** the pieces that have a note on them, by the key they share with their twin */
+  get piecesNoted() { return new Set(notesOn(this.book, 'garment', this.garment).flatMap((n) => n.about.piece ?? [])) }
+  /** The notes on what is in front of you, and what a new one could be laid on: the most exact first. */
+  get notes() {
+    const p = this.place, g = this.now, o = this.onTable, on = (what: Note['about']['what'], id: string, where?: string) => notesOn(this.book, what, id).map((n) => ({ n, where })), clothes = p === 'trace' || p === 'pattern' || p === 'pieces', pin = this.pin
+    const list = p === 'sketch' ? [...on('outfit', o.id), ...on('sketch', this.sheet, 'This sketch')] : p === 'figure' ? [...(g ? on('garment', g.id, g.name) : []), ...on('outfit', o.id)] : clothes && g ? on('garment', g.id) : []
+    const abouts = p === 'sketch' ? [{ id: 'outfit', name: 'The outfit' }, { id: 'sketch', name: 'This sketch' }] : p === 'figure' ? [...(g ? [{ id: 'garment', name: g.name }] : []), { id: 'outfit', name: o.name }] : clothes && g ? [...(pin ? [{ id: 'pin', name: 'This pin' }] : []), ...(p === 'pieces' && this.piece ? [{ id: 'piece', name: 'This piece' }] : []), { id: 'garment', name: g.name }] : []
+    let names: { key: string; name: string }[] | undefined; const piece = (key: string) => { names ??= g?.cut ? this.room.world.pieces(g) : []; return names.find((x) => twins(x.key) === key)?.name ?? 'A piece it no longer has' }
+    const said = (n: Note) => ({ id: n.id, text: n.text, yours: !n.by, by: `${n.by ? 'Assistant' : 'You'}, ${new Date(n.when).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` })
+    return { abouts, items: list.map(({ n, where }) => { const { piece: k, pin: q } = n.about; return { ...said(n), kind: n.kind ?? ('plain' as const), where: k ? piece(k) : q ? (q.side === 'back' ? 'A pin at the back' : 'A pin') : where, on: k ? k === this.piece : !!q && !!pin && pin.id === q.id && pin.half === q.half && q.side === this.side, answers: answersTo(this.book, n.id).map(said) } }) }
+  }
+  /** the note on the pin that was tapped, if there is one */
+  get pinNote() { const p = this.pin; return p?.noted ? notesOn(this.book, 'garment', this.garment).findLast((n) => n.about.pin?.id === p.id && n.about.pin.half === p.half && n.about.pin.side === this.side)?.id : undefined }
+  /** Lay a note on one of the things `notes` offers. */
+  writeNote(text: string, on: string) {
+    const p = this.pin, part = on === 'pin' && p ? { pin: p.id, half: p.half, side: this.side } : on === 'piece' ? { piece: this.piece } : {}
+    if (this.ask({ do: 'write_note', on: on === 'outfit' || on === 'sketch' ? on : 'garment', id: on === 'outfit' ? this.onTable.id : on === 'sketch' ? this.sheet : this.garment, text, ...part })) this.noted = this.book.notes!.at(-1)!.id
+  }
+  answerNote(note: string, text: string) { this.ask({ do: 'answer_note', note, text }) }
+  changeNote(note: string, text: string) { this.ask({ do: 'change_note', note, text }) }
+  callNote(note: string, kind: NoteKind | 'plain') { this.ask({ do: 'call_note', note, kind }) }
+  takeNote(note: string) { if (this.ask({ do: 'take_out_note', note })) this.say('The note is gone. Undo brings it back.') }
+  /** Go to what a note is on, with its pin or its piece chosen, and the note open. */
+  toNote(id: string) {
+    const n = this.book.notes?.find((x) => x.id === id); this.says = this.pointed = ''; if (!n) return this.say('That note is gone.'); const { what, id: of, piece, pin } = n.about, g = what === 'garment' ? this.garments.find((x) => x.id === of) : undefined
+    if (what === 'garment' ? !g : what === 'sketch' ? !B.outfitOf(this.book, of) : !this.outfits.some((o) => o.id === of)) return this.say('What that note is on lies in the basket.')
+    const here = (...p: Place[]) => this.garment === of && p.includes(this.place)
+    if (what === 'outfit') { if (this.onTable.id !== of || (this.place !== 'figure' && this.place !== 'sketch')) this.toOutfit(of) } else if (what === 'sketch') { if (this.place !== 'sketch' || this.sheet !== of) this.turn(of) }
+    else if (piece && g!.cut) { if (!here('pieces')) this.toPattern(of, 'pieces'); if (this.pieces?.pieces.some((p) => twins(p.key) === piece)) this.piece = piece; else this.say('Its pattern has no such piece now.') }
+    else if (pin) {
+      if (!here('trace', 'pattern')) { if (g!.cut) this.toPattern(of); else this.open(of) } if (this.side !== pin.side) this.look(pin.side); this.tool = 'pin'
+      if (this.pins.some((p) => p.id === pin.id && p.half === pin.half)) this.picked = `${pin.half} ${pin.id}`; else { this.picked = undefined; this.say('That pin has been taken out since.') }
+    } else if (!here('trace', 'pattern', 'pieces') && !(this.place === 'figure' && this.garment === of)) { if (g!.cut) this.toPattern(of); else this.open(of) }
+    this.noted = id; this.noting = true
+  }
 
   // --- the figure
   /** what the figure has on, from the skin out. While you are at a pattern, it wears that too. */

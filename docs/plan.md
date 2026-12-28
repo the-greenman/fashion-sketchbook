@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 77 rules (its parts are not counted here): 32 are as the guide says, 32 partly, 9 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63), notes on anything (I64). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 77 rules (its parts are not counted here): 32 are as the guide says, 33 partly, 8 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -37,7 +37,7 @@ Built and on the screen:
 - **Cloth**: cloth, dye and print for a garment and for a piece; paint on the flat pieces; what goes over what.
 - **Out**: a picture and a 3D file; the notebook kept in the browser; an assistant through the relay, which can do every change that carries no drawing.
 
-Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 16. What there is to make is data in `src/library`: a new kind of garment is one entry that names its blocks, its makings and its shelves of shapes.
+Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 17. What there is to make is data in `src/library`: a new kind of garment is one entry that names its blocks, its makings and its shelves of shapes.
 
 Checked only on a desktop browser with a mouse since the owner's last tablet test: the taut thread and its pins, the shapes drawer, sleeves, makings, slits, buttons and zips. The fix for "This could not be saved" on the iPad is not confirmed there.
 
@@ -73,12 +73,12 @@ Done when a notebook made today opens from SRS with nothing lost, `validate` fin
 From the owner, 2026-12-28, learned from working with agents: both must be able to point. "Is this going to work?" "Help me design a detailed sawtooth edge for this cut." "Make a repeating pattern of water for this fabric." And the other way: "this pin could be adjusted to make the flow work." The guide has it as I59 and I60. Items 1 and 2 do not need SRS and may be built before stage 2 is finished.
 
 1. **What is in front of you, told to an assistant**. **Built** (2026-12-28): `core/focus.ts` and the tool `looking_at`, which tells the sheet, its side, and the chosen pin, piece or seam. The Assistant drawer says that it can see this. Not yet tried with a real assistant through the relay. The first step to "is this going to work?".
-2. **An assistant points**: a tool `point`, and the ring of chalk with its words. The mark in the piles when it is on another sheet.
+2. **An assistant points**. **Built with a note** (2026-12-28): a note on a pin or a piece puts a ring there, a slip says what it wrote, and *Show me* goes there. Left: a mark in the piles when it is on another sheet, and pointing without leaving a note, which comes with the chalk.
 3. **You point**: the chalk in the roll. Test L first.
 4. **Notes on anything** (I64). From the owner, 2026-12-28: "I may try to explain a vision for a garment in early stages, and then talk through an effect I may be trying to achieve. SRS allows us to hold the depth that enables agents and others to work with us."
-   1. A note on an outfit, a sketch or a garment; then on a piece, a pin or a place, by the same `Spot` that pointing uses.
-   2. An assistant reads what is wanted before it advises, and may answer a question or leave a note of its own, with its name on it.
-   3. A note given a kind: what is wanted, a question, a decision and why.
+   1. A note on an outfit, a sketch, a garment, a piece or a pin. **Built** (2026-12-28): the fold *Notes* on every slip that is about a thing. Left: on a seam, a stretch of an edge or a place on a drawing, by the same `Spot` that chalk uses.
+   2. An assistant reads what is wanted before it advises, and may answer a question or leave a note of its own, with its name on it. **Built**. Not yet tried with a real assistant through the relay.
+   3. A note given a kind: what is wanted, a question, a decision and why. **Built**.
    4. **Spoken**: the iPad's own dictation works in any field that takes words, and is enough to begin with. Keeping the recording beside its words is a test: a long talk is what says most, and is personal, so it stays on the device.
 5. **Offers**: commands in chalk, tried on by the figure, taken or left. This takes the place of the offers in *The assistant* further down.
 6. **Edges and prints made as data**: an edge finish (sawtooth, scallop, wave) as one repeat along an edge, and a print as one repeat of lines and shapes. Prints today name a motif that code draws, so this also finishes stage 1 for prints. With it, an assistant can offer a new one.

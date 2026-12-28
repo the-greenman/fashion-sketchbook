@@ -101,6 +101,7 @@ The notebook is a `Book` (`src/core/book.ts`). While it is open its pixels are c
 Book
 ├─ outfits[]     Outfit    id, name, sheets[], wears[]   its sketches, and the garments its figure has on, from the skin out. It may wear a garment traced in another outfit
 ├─ sheets[]      Sheet     id, ink, lines, pose?         a whole outfit on paper; `lines` is the pen alone, which parts garments; `pose` is how its figure stands
+├─ notes[]?      Note      id, about, text, when, kind?, to?     words laid on an outfit, a sketch, a garment, a piece or a pin; `to` is the note it answers
 └─ garments[]    Garment   id, name, kind, sheet         knows the sheet it was traced from, and belongs to the notebook: one thing in every outfit that wears it
                  ├─ tries[]  Try    id, n, edge, ink{front, back}     one sheet of tracing paper each
                  ├─ made     Made   cloth, colour, print              what it is made of, apart from its shape
@@ -133,7 +134,7 @@ Book
 
 A new kind that is cut from blocks there are is one more entry in `kinds.json`. These are still code, and a new one means writing some: how each block is cut and laid round the body (`BLOCKS`), how a making is marked and cut (`making.ts`, `tailor`), how a motif and a surface are drawn (`stage/ink.ts`), and the first guess at what a drawing is (`guessKind`).
 
-**Saved work** is `SavedBook`, version 16. Version 16 says what an assistant made. Version 15 added `garment.makings` (what is said about its standard elements, by id) and `cut.makings` (the same, as that pattern was cut for them). Version 14 added `cut.sleeve`: the id of a sleeve from the library, to which both sleeves are cut instead of as drawn. Version 13 made the thread taut: a half's `runs` follow from its pins alone (`taut` in `core/edge.ts`), a pin may hold a `corner`, and pins beyond the named ones have ids `p1`, `p2`… An older notebook's drawn threads get the pins that hold their shape when it is opened (`tautEdge`). Version 12 added `garment.paint`: for each painted piece, by its key, the id of pixels that fill that piece's box as it lies flat (`paintPieces`; the stage lays them over the cloth through one picture of the flat pieces). Before it came version 11. Version 11 added `cut.seams`: seams of one's own, each a line in body metres as seen from the side it was drawn on (`addSeam`, `takeSeam`; commands `cut_seam`, `take_out_seam`). The engine lays each line on the sewn garment (`core/lay.ts`) and sews the pieces again with the lines in them (`sew(panels, h, cuts)`); a line it cannot lay is left out and `pattern.unlaid` says why. The kinds that can be cut are one list, `CUT` in `core/kind.ts`, made from the library: the screen's choice, the first guess and the cutter contract all read it, and `tests/layers.test.ts` fails if a screen file lists kinds by hand. Version 10 added `basket`: what was thrown away, each with what it takes to put it back (`throwAway`, `takeOut`, `held` in `core/book.ts`; commands `throw_away` and `take_out`). A notebook of version 9 opens with an empty basket. Versions 5 to 8 still open: 5 is without `sleeves`, 6 without `pose` and `fit`, 7 without `pieces`. Up to 8 there were no outfits: a sheet had a name and a garment said `worn` and `layer`, and such a notebook opens as one outfit a sketch, wearing what was worn in that order.
+**Saved work** is `SavedBook`, version 17. Version 17 added `notes`. Version 16 says what an assistant made. Version 15 added `garment.makings` (what is said about its standard elements, by id) and `cut.makings` (the same, as that pattern was cut for them). Version 14 added `cut.sleeve`: the id of a sleeve from the library, to which both sleeves are cut instead of as drawn. Version 13 made the thread taut: a half's `runs` follow from its pins alone (`taut` in `core/edge.ts`), a pin may hold a `corner`, and pins beyond the named ones have ids `p1`, `p2`… An older notebook's drawn threads get the pins that hold their shape when it is opened (`tautEdge`). Version 12 added `garment.paint`: for each painted piece, by its key, the id of pixels that fill that piece's box as it lies flat (`paintPieces`; the stage lays them over the cloth through one picture of the flat pieces). Before it came version 11. Version 11 added `cut.seams`: seams of one's own, each a line in body metres as seen from the side it was drawn on (`addSeam`, `takeSeam`; commands `cut_seam`, `take_out_seam`). The engine lays each line on the sewn garment (`core/lay.ts`) and sews the pieces again with the lines in them (`sew(panels, h, cuts)`); a line it cannot lay is left out and `pattern.unlaid` says why. The kinds that can be cut are one list, `CUT` in `core/kind.ts`, made from the library: the screen's choice, the first guess and the cutter contract all read it, and `tests/layers.test.ts` fails if a screen file lists kinds by hand. Version 10 added `basket`: what was thrown away, each with what it takes to put it back (`throwAway`, `takeOut`, `held` in `core/book.ts`; commands `throw_away` and `take_out`). A notebook of version 9 opens with an empty basket. Versions 5 to 8 still open: 5 is without `sleeves`, 6 without `pose` and `fit`, 7 without `pieces`. Up to 8 there were no outfits: a sheet had a name and a garment said `worn` and `layer`, and such a notebook opens as one outfit a sketch, wearing what was worn in that order.
 
 ```
 { version: 9,
@@ -206,6 +207,7 @@ the screen, an assistant ─> Session ─> Command ─> Book (a value)
 | File | Does |
 |---|---|
 | `adapters/srs/notebook.srspkg.json` | the types, as an SRS package. The source of what a record may hold |
+| `scripts/build-types.py` | writes that package. The types are said there, and only added to |
 | `adapters/srs/shape.ts` | a `SavedBook` as records and back. No engine, no files |
 | `adapters/srs/store.ts` | the `BookStore`: which records, containers and pictures changed, and what files that makes. Takes the engine and the files as arguments, so it runs in Node |
 | `adapters/srs/open.ts` | the only file that fetches the engine, and the files in this browser |
@@ -217,21 +219,33 @@ the screen, an assistant ─> Session ─> Command ─> Book (a value)
 | Outfit | an `outfit` record and a container built round it: its sketches, the garments traced from them with their tracings and patterns under them, and what it wears from elsewhere |
 | Garment | one `garment` record, a member of every outfit that wears it |
 | Sketch, tracing, pattern | a record each |
+| Note | a `note` record, under what it is about in the outfit's container, and an answer under its note |
 | Something in the basket | the thing's own record, and a `thrown` record that says where it was |
 | Pins, seams, what pieces are made of | typed values inside a record. Never JSON in a text field. A point is `{x, y}` |
 | A thread's runs | not kept: `taut` makes them from the pins |
 | Drawings and paint | attached files. The field says which file is which (`ink`, `lines`, `front`, `back`) |
 
 - **Where a thing came from** is a relation: a tracing is `derived-from` its sketch, a pattern from its tracing.
-- **Who made it** is `createdBy`. `Session` signs what is new when an assistant's command made it (`by` on a sheet, try, garment, outfit or pattern, saved work version 16), so it holds however late SRS hears of it. Who changed a thing later is in the session's list only.
+- **Who made it** is `createdBy`. `Session` signs what is new when an assistant's command made it (`by` on a sheet, try, garment, outfit, pattern or note), so it holds however late SRS hears of it. Who changed a thing later is in the session's list only.
 - **A `.srs` file** is a new notebook on the shelf. `unpack` refuses what is not a sketchbook, then `opened` in the core reads it like any saved work, and only then is it on the shelf.
 - **Core does not know of SRS.** Undo stays in the session.
 - **`key` is the notebook's own id**, kept on each record, since the engine gives ids of its own. Commands take keys.
 - **Only records of our own types are changed or deleted.** A note from another SRS tool stays, also inside an outfit.
 - **The engine does not hold drawings.** It opens a notebook without them, and lets go of a new one once it is on the disk. They are put back for a `.srs` file.
 - **Cloths, kinds and prints are ids of the library**, as plain text. They are not a closed list in the type, or every new cloth would be a new version of it. They become references when the library is an SRS repository.
-- **A change to the types** is a new version of the package, and raises `VERSION` with it (B7).
+- **A change to the types** is a new version of the package, and raises `VERSION` with it (B7). A notebook kept with older types is given the new ones when it is next opened (`upgrade_package_bundle`), so a published type or field is never changed, only added to. `tests/notebook-1.0.0.srspkg.json` is the first version, kept to test that.
 - **An assistant changes things by commands only** (B14). SRS's own door is for reading.
+
+## Notes
+
+Words laid on a thing (`core/note.ts`, I64). They are a list beside the drawings and the cloth, changed by commands like everything else (B14), so undo holds for them, and nothing is cut or sewn by them.
+
+- **A note on a pin is on that pin wherever it goes.** A pin keeps its id from try to try and into the pattern, so the note names the half, the side and the pin, and not the sheet. A piece is named by the key it shares with its twin.
+- **Nobody writes the words of another again.** `apply` is told who asks. An assistant can change, name and take away its own notes only. You can name and take away any, and write your own again.
+- **What someone is after is read first.** `read_notebook`, `read_garment` and `looking_at` give the notes with the aims in front, and say who wrote each.
+- **It is how an assistant points** (I59): its note puts a ring round the pin or on the piece, a slip says what it wrote, and *Show me* goes there. It never turns your page itself.
+- **A note on something thrown away stays**, and is there when the thing comes back. One whose thing is nowhere is not written down.
+- **It is a typed record from the start.** SRS can hold an untyped note and give it a type later, but only through its MCP door, not through the browser's build. Its kind can be said at any time, which comes to the same.
 
 ## Where this is going
 
@@ -287,14 +301,12 @@ A drawing says what a garment looks like, not what it is for. SRS keeps both, an
 
 | | In SRS | Seen as |
 |---|---|---|
-| **A note** | an untyped note, written or spoken, `about` one record | a paper label on the thing |
-| **What it turned out to be** | the same note *graduated* to a type: `aim` (what is wanted, the feeling, the effect), `question` with its answers, `decision` with its why | the same label, with its kind |
-| **Finer than a record** | the note keeps a `Spot`: this pin, this piece, this place | a label at that place |
+| **A note** | **built**: a `note` record, laid on one outfit, sketch or garment, with an `answer_to` if it answers another | a paper label in the slip of the thing |
+| **What it turned out to be** | **built**: `note_kind` on the same record: `aim` (what is wanted, the feeling, the effect), `question`, `decision` (and why) | the same label, with its kind |
+| **Finer than a record** | a piece and a pin are **built**. A `Spot` (a stretch of an edge, a seam, a place on a drawing) comes with chalk | a label at that place |
 | **Where a thing came from** | relations: a tracing `derived-from` a drawing, a drawing from a photo, a pattern from a tracing, a version from the one before | the way back, and the versions |
 | **Who** | `createdBy` on every record: you, or which assistant | a name on the label |
 
-- **Notes are not part of the `Book`'s drawing and cutting.** They are a list beside it, `notes`, changed by commands like everything else (B14), so undo and the basket hold for them.
-- **An aim is read first.** `read_garment` and `looking_at` give the aims and open questions of the garment and its outfit before its pins, so advice is measured against what is wanted.
 - **An offer names the aim it serves**, and when it is taken or left that can be kept as a decision with its reason. So the next assistant does not offer the same thing again.
 - **Others may write too.** The store changes and deletes only records of the sketchbook's own types. A note left in the repository with another SRS tool stays, also where it lies in an outfit (tested).
 

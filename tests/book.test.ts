@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import * as B from '../src/core/book.ts'
 import { PLAIN } from '../src/core/cloth.ts'
+import { addNote } from '../src/core/note.ts'
 import { pinned } from '../src/core/edge.ts'
 import type { Pt } from '../src/core/geom.ts'
 import { memoryStore } from '../src/core/store.ts'
@@ -67,13 +68,14 @@ test('what cannot be read is refused in plain words, and a notebook from before 
 })
 /** Every key a written book has, as paths. If this list changes, the shape of saved work changed: raise VERSION in book.ts and teach `opened` the shape before (rule B7). */
 test('B7: the shape of saved work is the one this version stands for', async () => {
-  const o = outfit(), c = B.cutPattern(o.book, o.top, o.first), b = B.edit(c, o.top, { cut: { ...c.garments.find((g) => g.id === o.top)!.cut!, sleeves: false } }), posed = B.addSeam(B.dressPiece(B.edit(B.poseSheet(b, o.sheet, POSE), o.top, { fit: FIT }), o.top, 'sleeve', { cloth: 'satin', colour: '#ff0000', print: 'dot' }), o.top, 'front', [[-0.2, 1.4], [0.2, 1.4]]).book, painted = B.paintPieces(posed, o.top, { sleeve: 'paint-1' }), down = await B.saved(painted, async (ink) => ink), keys = new Set<string>()
+  const o = outfit(), c = B.cutPattern(o.book, o.top, o.first), b = B.edit(c, o.top, { cut: { ...c.garments.find((g) => g.id === o.top)!.cut!, sleeves: false } }), posed = B.addSeam(B.dressPiece(B.edit(B.poseSheet(b, o.sheet, POSE), o.top, { fit: FIT }), o.top, 'sleeve', { cloth: 'satin', colour: '#ff0000', print: 'dot' }), o.top, 'front', [[-0.2, 1.4], [0.2, 1.4]]).book, asked = addNote(B.paintPieces(posed, o.top, { sleeve: 'paint-1' }), 'q', { what: 'garment', id: o.top, pin: { half: 'left', id: 'hem', side: 'front' } }, 'Too long?', { kind: 'question' }), painted = addNote(addNote(asked, 'a', { what: 'garment', id: o.top }, 'No', { to: 'q' }), 'p', { what: 'garment', id: o.top, piece: 'sleeve' }, 'Silk'), down = await B.saved(painted, async (ink) => ink), keys = new Set<string>()
   const walk = (v: unknown, at: string) => { if (Array.isArray(v)) v.forEach((x) => walk(x, at + '[]')); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { keys.add(`${at}.${k}`); walk(x, `${at}.${k}`) } }
   walk(JSON.parse(JSON.stringify(down)), 'book'); const edge = (at: string) => ['', '.back', '.left', '.right', '.right.pins', '.right.pins[].id', '.right.pins[].p', '.right.pins[].corner', '.right.runs'].map((k) => at + k)
-  expect(B.VERSION).toBe(16); expect(B.inkIds(down).has('paint-1')).toBe(true); expect((await B.opened<string>(JSON.parse(JSON.stringify(down)), async (id) => 'opened ' + id))!.garments.find((g) => g.id === o.top)!.paint).toEqual({ sleeve: 'opened paint-1' }); expect([...keys].sort()).toEqual([
+  expect(B.VERSION).toBe(17); expect(B.inkIds(down).has('paint-1')).toBe(true); expect((await B.opened<string>(JSON.parse(JSON.stringify(down)), async (id) => 'opened ' + id))!.garments.find((g) => g.id === o.top)!.paint).toEqual({ sleeve: 'opened paint-1' }); expect([...keys].sort()).toEqual([
     'book.version', 'book.outfits', ...['id', 'name', 'sheets', 'wears'].map((k) => 'book.outfits[].' + k), 'book.sheets', ...['id', 'ink', 'lines', 'pose', ...Object.keys(POSE).map((k) => 'pose.' + k)].map((k) => 'book.sheets[].' + k),
     'book.garments', ...['id', 'name', 'kind', 'sheet', 'made', 'made.cloth', 'made.colour', 'made.print', 'made.sketch', 'pieces', 'pieces.sleeve', 'pieces.sleeve.cloth', 'pieces.sleeve.colour', 'pieces.sleeve.print', 'tries', 'tries[].id', 'tries[].n', 'tries[].ink', 'tries[].ink.front', 'tries[].ink.back', 'cut', 'cut.kind', 'cut.from', 'cut.fresh', 'cut.sleeves', 'cut.seams', 'cut.seams[].id', 'cut.seams[].side', 'cut.seams[].line', 'paint', 'paint.sleeve', 'fit', 'fit.arm_l', 'fit.arm_r', 'fit.legs'].map((k) => 'book.garments[].' + k),
     ...edge('book.garments[].tries[].edge'), ...edge('book.garments[].cut.edge'),
+    'book.notes', ...['id', 'about', 'about.what', 'about.id', 'about.piece', 'about.pin', 'about.pin.half', 'about.pin.id', 'about.pin.side', 'text', 'when', 'kind', 'to'].map((k) => 'book.notes[].' + k),
   ].sort())
 })
 test('a notebook from the version before opens as it is, and what was said about sleeves comes along when it is cut again', async () => {

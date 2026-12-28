@@ -3,6 +3,7 @@ import { CLOTHS, PRINTS, twins, type PieceMade } from './cloth.ts'
 import { putShape, SHAPES, shelf } from './detail.ts'
 import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
 import { even, type Pt } from './geom.ts'
+import { addNote, changeNote, NOTE_KINDS, takeNote, type About, type NoteKind } from './note.ts'
 import { CUT, HUNG, KINDS, kindSaid, makingsFor, topOf, type Where } from './kind.ts'
 import { POSES, samePose } from './pose.ts'
 
@@ -21,7 +22,7 @@ export class Refused extends Error {}
 type Book = B.Book<unknown>
 type Garment = B.Garment<unknown>
 interface Need { is: 'text' | 'number' | 'yes-no'; says: string; one?: readonly string[]; may?: true }
-interface Spec { says: string; needs: Record<string, Need>; run: (b: Book, x: Record<string, never>, w: World) => Book }
+interface Spec { says: string; needs: Record<string, Need>; run: (b: Book, x: Record<string, never>, w: World, by: Who) => Book }
 
 const no = (why: string): never => { throw new Refused(why) }
 const garment = (b: Book, id: string) => b.garments.find((g) => g.id === id) ?? no(`There is no garment ${id}. The outline lists them.`)
@@ -50,6 +51,12 @@ const made = (x: PieceMade): PieceMade => {
 }
 /** the name a piece and its twin share, if the pattern has such a piece */
 const piece = (g: Garment, key: string, w: World) => { cutOf(g); const all = w.pieces(g).map((p) => p.key); return all.includes(key) || all.some((k) => twins(k) === key) ? key : no(`${g.name} has no piece ${key}. It has ${[...new Set(all.map(twins))].join(', ')}.`) }
+
+const NOTE: Need = { is: 'text', says: 'the id of the note' }, WORDS: Need = { is: 'text', says: 'what it says, in plain words' }
+const words = (v: unknown) => { const t = String(v).trim(); return !t ? no('A note has at least one word.') : t.length > 4000 ? no('A note has at most 4000 letters. Write a second one.') : t }
+const note = (b: Book, id: string) => b.notes?.find((n) => n.id === id) ?? no(`There is no note ${id}.`)
+/** nobody's words are put in another's mouth */
+const own = (b: Book, id: string, by: Who) => { const n = note(b, id); return (n.by ?? 'you') === by ? n : no(by === 'assistant' ? 'The person wrote that note. Answer it, or write one of your own.' : 'The assistant wrote that note. Answer it, or write one of your own.') }
 
 export const COMMANDS: Record<string, Spec> = {
   dress: { says: 'Make a whole garment of another cloth, dye or print. Pieces that have their own keep it.', needs: { garment: GARMENT, ...MADE },
@@ -118,12 +125,29 @@ export const COMMANDS: Record<string, Spec> = {
       const made = B.addSeam(b, g.id, x.side ?? 'front', line), why = w.lays(g, made.book.garments.find((q) => q.id === g.id)!.cut!.seams!.at(-1)!); if (why) no(why); return made.book } },
   take_out_seam: { says: 'Take a seam of your own out of a pattern again. The read of a garment lists its seams.', needs: { garment: GARMENT, seam: { is: 'text', says: 'the id of the seam' } },
     run: (b, x) => { const next = B.takeSeam(b, garment(b, x.garment).id, x.seam); if (next === b) no(`That pattern has no seam ${x.seam}.`); return next } },
+  write_note: { says: 'Lay a note on an outfit, a sketch or a garment, or on one piece or one pin of a garment. This is also how you point at something: a note on a pin puts a ring round it, and a tap on the note takes the person there. Keep it to one thing, in a sentence or two.', needs: { on: { is: 'text', says: 'what it is laid on', one: ['outfit', 'sketch', 'garment'] }, id: { is: 'text', says: 'the id of that outfit, sketch or garment' }, text: WORDS, kind: { is: 'text', says: 'aim: what is wanted, only in the words of the person. question: something to be answered. decision: something settled, and why. Left out: a note', one: NOTE_KINDS, may: true }, piece: { is: 'text', says: 'on one piece of a garment’s pattern: its key', may: true }, pin: { ...PIN, says: 'on one pin of a garment’s edge: its id', may: true }, half: { ...HALF, says: 'with a pin: which half it is on', may: true }, side: { is: 'text', says: 'with a pin: the side it is seen from. Left out: the front', one: ['front', 'back'], may: true } },
+    run: (b, x, w) => {
+      const what = x.on as About['what'], text = words(x.text), about: About = { what, id: x.id }
+      if (what === 'garment') {
+        const g = garment(b, x.id); if (x.piece && x.pin) no('A note is on a piece or on a pin, not both.'); if (x.piece) about.piece = twins(piece(g, x.piece, w))
+        if (x.pin) { const side = x.side ?? 'front', half = x.half ?? no('Say which half the pin is on: right or left.'); if (![g.cut?.edge, ...g.tries.map((t) => t.edge)].some((e) => e && pinsOf(e, side === 'back').some((p) => p.id === x.pin && p.half === half))) no(`There is no pin ${x.pin} on that half. Read the garment for its pins.`); about.pin = { half, id: x.pin, side } }
+      } else { if (x.piece || x.pin) no('Only a garment has pieces and pins.'); if (!(what === 'outfit' ? b.outfits : b.sheets).some((q) => q.id === x.id)) no(`There is no ${what} ${x.id}. The outline lists them.`) }
+      return addNote(b, B.newId(), about, text, { kind: x.kind })
+    } },
+  answer_note: { says: 'Answer a note. The answer stays under it.', needs: { note: NOTE, text: WORDS },
+    run: (b, x) => { const n = note(b, x.note), top = n.to ? note(b, n.to) : n; return addNote(b, B.newId(), top.about, words(x.text), { to: top.id }) } },
+  change_note: { says: 'Write a note of your own again. Nobody changes the words of another.', needs: { note: NOTE, text: WORDS },
+    run: (b, x, _, by) => changeNote(b, own(b, x.note, by).id, { text: words(x.text) }) },
+  call_note: { says: 'Say what a note turned out to be. An assistant says it of its own notes only.', needs: { note: NOTE, kind: { is: 'text', says: 'plain: only a note. aim: what is wanted. question: something to be answered. decision: something settled', one: ['plain', ...NOTE_KINDS] } },
+    run: (b, x, _, by) => { const n = by === 'you' ? note(b, x.note) : own(b, x.note, by); if (n.to) no('An answer is an answer.'); return changeNote(b, n.id, { kind: x.kind as NoteKind | 'plain' }) } },
+  take_out_note: { says: 'Take a note away, with the answers to it. An assistant takes away its own notes only.', needs: { note: NOTE },
+    run: (b, x, _, by) => { const n = by === 'you' ? note(b, x.note) : own(b, x.note, by); if (by === 'assistant' && b.notes!.some((q) => q.to === n.id && q.by !== 'assistant')) no('The person has answered that note, so it stays.'); return takeNote(b, n.id) } },
   rename: { says: 'Give a garment another name.', needs: { garment: GARMENT, name: { is: 'text', says: 'its new name' } },
     run: (b, x) => { const name = String(x.name).trim().slice(0, 40); if (!name) no('A name has at least one letter.'); return B.edit(b, garment(b, x.garment).id, { name }) } },
 }
 
 /** Do what a command says, or refuse it in words. The book that comes back is a new one; the one given is as it was. */
-export function apply<I>(b: B.Book<I>, c: Command, w: World): B.Book<I> {
+export function apply<I>(b: B.Book<I>, c: Command, w: World, /** who asks: a note is only written again by the one who wrote it */ by: Who = 'you'): B.Book<I> {
   const spec = Object.hasOwn(COMMANDS, c.do) ? COMMANDS[c.do] : no(`There is no command ${c.do}. There are: ${Object.keys(COMMANDS).join(', ')}.`), { do: _, ...given } = c
   for (const k of Object.keys(given)) if (!Object.hasOwn(spec.needs, k)) no(`${c.do} takes no ${k}. It takes ${Object.keys(spec.needs).join(', ')}.`)
   for (const [k, n] of Object.entries(spec.needs)) {
@@ -131,10 +155,10 @@ export function apply<I>(b: B.Book<I>, c: Command, w: World): B.Book<I> {
     if (typeof v !== (n.is === 'text' ? 'string' : n.is === 'number' ? 'number' : 'boolean') || (typeof v === 'number' && !Number.isFinite(v))) no(`${k} is ${n.is === 'text' ? 'text' : n.is === 'number' ? 'a number' : 'true or false'}: ${n.says}.`)
     if (n.one && !n.one.includes(v as string)) no(`${k} is one of ${n.one.join(', ')}.`)
   }
-  const next = spec.run(b as Book, given as Record<string, never>, w); return (alike(b as Book, next) ? b : next) as B.Book<I>
+  const next = spec.run(b as Book, given as Record<string, never>, w, by); return (alike(b as Book, next) ? b : next) as B.Book<I>
 }
-/** A command that leaves every garment and outfit as it was has changed nothing, and gives the same book back. Pixels are not looked at: no command changes them. */
-const alike = (a: Book, b: Book) => a === b || ((a.basket?.length ?? 0) === (b.basket?.length ?? 0) && a.sheets.length === b.sheets.length && a.sheets.every((s, i) => s === b.sheets[i] || (s.id === b.sheets[i].id && s.ink === b.sheets[i].ink && s.lines === b.sheets[i].lines && samePose(s.pose, b.sheets[i].pose))) && (a.outfits === b.outfits || JSON.stringify(a.outfits) === JSON.stringify(b.outfits)) && a.garments.length === b.garments.length && a.garments.every((g, i) => g === b.garments[i] || shape(g) === shape(b.garments[i])))
+/** A command that leaves every garment, outfit and note as it was has changed nothing, and gives the same book back. Pixels are not looked at: no command changes them. */
+const alike = (a: Book, b: Book) => a === b || ((a.notes === b.notes || JSON.stringify(a.notes) === JSON.stringify(b.notes)) && (a.basket?.length ?? 0) === (b.basket?.length ?? 0) && a.sheets.length === b.sheets.length && a.sheets.every((s, i) => s === b.sheets[i] || (s.id === b.sheets[i].id && s.ink === b.sheets[i].ink && s.lines === b.sheets[i].lines && samePose(s.pose, b.sheets[i].pose))) && (a.outfits === b.outfits || JSON.stringify(a.outfits) === JSON.stringify(b.outfits)) && a.garments.length === b.garments.length && a.garments.every((g, i) => g === b.garments[i] || shape(g) === shape(b.garments[i])))
 /** a garment as written, and whether each of its edges has its two sides alike, which writing does not show */
 const shape = (g: Garment) => JSON.stringify(g, (k, v) => (k === 'ink' ? undefined : v)) + [...g.tries.map((t) => t.edge), g.cut?.edge, g.was?.edge].map((e) => +(e?.left === e?.right)).join('')
 

@@ -17,6 +17,7 @@
   import Next from '../ui/Next.svelte'
   import Nib from '../ui/Nib.svelte'
   import Note from '../ui/Note.svelte'
+  import Notes from '../ui/Notes.svelte'
   import Order from '../ui/Order.svelte'
   import Paints from '../ui/Paints.svelte'
   import Pad from '../ui/Pad.svelte'
@@ -58,6 +59,9 @@
   const at = (e: PointerEvent): Pt => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform((e.currentTarget as SVGSVGElement).getScreenCTM()!.inverse()); return [p.x, p.y] }
   const WAY = ['Notebook', 'Outfit 2', 'Outfit 2, sketch', 'Dress 1', 'Dress 1, pattern', 'Outfit 2']
   let way = $state(WAY.length - 1), worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), sheet = $state<'o' | 'a' | 'b' | 'c' | 'f' | 's' | 'g'>('b'), laying = $state(false), edge = $state.raw(pinned(SKIRT, 'skirt')), said = $derived(marksOf('skirt', { waist: 'band', pleats: 'darts', slit: 'right' }, 'front', frontOf(edge))), line = $state<Pt[]>([]), pin = $state(''), hand = $state<'pin' | 'edge'>('edge'), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
+  const KINDS28 = [{ id: 'plain', name: 'A note' }, { id: 'aim', name: 'What I am after' }, { id: 'question', name: 'A question' }, { id: 'decision', name: 'Decided' }] as const
+  type Said28 = { id: string; text: string; by: string; yours: boolean }
+  let open28 = $state(''), said28 = $state<(Said28 & { kind: (typeof KINDS28)[number]['id']; where?: string; answers: Said28[] })[]>([{ id: 'a', kind: 'aim', text: 'Like walking out of the sea. Heavy at the hem, nothing at the shoulders.', by: 'You, 3 May', yours: true, answers: [] }, { id: 'b', kind: 'question', text: 'Does it drag when it walks?', by: 'You, 4 May', yours: true, where: 'A pin', answers: [{ id: 'c', text: 'A little. This pin moved up by a hand would clear the floor.', by: 'Assistant, 4 May', yours: false }] }])
 </script>
 
 {#snippet sheets()}<Shelf label="Example sheets" across={4}>{#each ['dress', 'top', 'skirt'] as n (n)}<Tile name="{n[0].toUpperCase()}{n.slice(1)} 1" image={pic(n + '-small')} on={worn === n} onclick={() => (worn = worn === n ? '' : n)} />{/each}<Tile name="A new one" onclick={none} /></Shelf>{/snippet}
@@ -93,6 +97,7 @@
       {:else if p.id === 'P18'}<div class="wide">{@render sheets()}</div>
       {:else if p.id === 'P24'}<div class="shelf"><Rail label="Example shelves" options={[{ id: 'all', name: 'All' }, { id: 'hats', name: 'Hats' }]} value={shelf} onpick={(x) => (shelf = x)} />{#if shelf === 'all'}{@render sheets()}{:else}<p>Draw a hat, or add a photo of one, and it hangs here.</p>{/if}</div>
       {:else if p.id === 'P19'}<div class="wide slip"><Order label="Example order" first="Outermost" last="Next to the skin" items={order} chosen={top} onpick={(id) => (top = id)} onmove={(a, b) => { const o = [...order]; o.splice(b, 0, ...o.splice(a, 1)); order = o }} /></div>
+      {:else if p.id === 'P28'}<div class="wide slip"><Notes items={said28} kinds={KINDS28} abouts={[{ id: 'pin', name: 'This pin' }, { id: 'all', name: 'Dress 1' }]} bind:open={open28} onwrite={(text, on) => { said28.push({ id: open28 = `n${said28.length}`, kind: 'plain', text, yours: true, by: 'You, today', where: on === 'pin' ? 'A pin' : undefined, answers: [] }) }} onanswer={(id, text) => said28.find((n) => n.id === id)!.answers.push({ id: `${id}-${text}`, text, yours: true, by: 'You, today' })} onagain={(id, text) => { for (const n of said28) for (const x of [n, ...n.answers]) if (x.id === id) x.text = text }} onkind={(id, k) => (said28.find((n) => n.id === id)!.kind = k)} ontake={(id) => (said28 = said28.filter((n) => n.id !== id))} /></div>
       {:else if p.id === 'P20'}<PageMarks />
       {:else if p.id === 'P23'}<span class="row"><Next onclick={none}>Trace this skirt</Next><Next disabled>Cut the pattern</Next></span>
       {:else if p.id === 'P22'}<Pad name="Paper" onclick={none} /><Pad name="Tracing paper" tracing on={laying} onclick={() => (laying = !laying)} />

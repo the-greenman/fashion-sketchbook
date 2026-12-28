@@ -20,19 +20,20 @@ Start with read_notebook. It lists the outfits and the garments by id. read_garm
 An outfit is a sketch on paper. A garment is traced from it, and its pattern is cut from a tracing. Only a garment with a pattern can be worn, dyed piece by piece, or given sleeves.
 Lengths are metres on the body: x from the middle (as seen from the side named), y up from the floor. The figure is about 1.75 tall.
 Change only what you were asked to change. Every change you make is seen at once and the person can take it back with Undo. You cannot draw, and a sketch is never changed.
-Nothing is told to you when the person changes something: call changes with the last revision you saw. A refusal says why in plain words: read it before trying again.`
+Nothing is told to you when the person changes something: call changes with the last revision you saw. A refusal says why in plain words: read it before trying again.
+People lay notes on things: what they are after (aim), a question, something decided. Before you say or do anything about an outfit or a garment, read the notes on it and on its outfit, and say which of their words you went by. Your own words go in a note, with write_note or answer_note, and carry your name. To point at a pin or a piece, lay a note on it.`
 
 const text = (v: unknown): Answer => ({ text: JSON.stringify(v) })
 const form = (properties: Record<string, object>, required: string[] = []) => ({ type: 'object', additionalProperties: false, properties, required })
 const READS: Tool[] = [
-  { name: 'read_notebook', description: 'Everything in the notebook, briefly: outfits, garments, what is worn, the cloths and prints there are, and the revision. Start here.', inputSchema: form({}) },
-  { name: 'read_garment', description: 'One garment in full: what it is made of, its tracings and its pattern with their pins, and each piece of the pattern with its key.', inputSchema: form({ garment: { type: 'string', description: 'the id of the garment' } }, ['garment']) },
+  { name: 'read_notebook', description: 'Everything in the notebook, briefly: outfits with the notes on them, garments, what is worn, the cloths and prints there are, and the revision. Start here.', inputSchema: form({}) },
+  { name: 'read_garment', description: 'One garment in full: the notes on it, what it is made of, its tracings and its pattern with their pins, and each piece of the pattern with its key.', inputSchema: form({ garment: { type: 'string', description: 'the id of the garment' } }, ['garment']) },
   { name: 'changes', description: 'What has changed in the notebook, and who changed it: you or the person. Nothing is told to you unasked.', inputSchema: form({ since: { type: 'number', description: 'the last revision you saw; left out, the last twenty changes' } }) },
 ]
 
 /** Offered where there is a screen, since only a screen knows what is in front of a person. */
 const LOOKING: Tool = { name: 'looking_at', description: 'What the person has in front of them: which sheet, which side of it, and the pin, piece or seam they have chosen, under the names a command takes. Call this first when they say this, here or it. Nothing chosen: ask, or take them to mean the whole sheet.', inputSchema: form({}) }
-const POINTS = '\nWhen the person says this, here or it, call looking_at: it tells which sheet is in front of them and what they have chosen on it. When they ask what you think, answer in words and change nothing.'
+const POINTS = '\nWhen the person says this, here or it, call looking_at: it tells which sheet is in front of them and what they have chosen on it. When they ask what you think, answer in words, or with a note on the pin or piece you mean, and change nothing else.'
 
 /** A session's desk: three reads, every command, what is in front of the person if there is a screen, and a look if there are eyes. `run` is how a command is done: the session's own way, or the screen's, which also redraws. */
 export function deskOf(s: Session<unknown>, { eyes, focus, run = (c, by) => s.run(c, by) }: { eyes?: Eyes; /** what the person is at now */ focus?: () => Focus; run?: Session<unknown>['run'] } = {}): Desk {

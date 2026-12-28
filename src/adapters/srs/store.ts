@@ -21,11 +21,12 @@ export interface SrsStore extends BookStore { /** what the notebook is called in
 
 const plain = (x: unknown): any => (x instanceof Map ? Object.fromEntries([...x].map(([k, v]) => [k, plain(v)])) : Array.isArray(x) ? x.map(plain) : x)
 const same = (a?: Uint8Array, b?: Uint8Array) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i])
+const newer = (a: string, b: string) => { const [x, y] = [a, b].map((v) => v.split('.').map(Number)), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > (y[i] ?? 0) }
 const J = JSON.stringify, OURS = 'org.greenman.sketchbook'
 /** values as text, the same whatever order their names come in */
 const textOf = (v: unknown) => J(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
 /** told to any assistant that opens the repository, whatever tool it comes with */
-const GUIDE = 'A fashion sketchbook. The notebook record lists what there is, in order. Each outfit is a container: its sketches, the garments traced from them with their tracings and patterns, and what else its figure wears. A garment is one record, however many outfits wear it. Lengths are metres on the body. Drawings are attached pictures. Cloths, prints, kinds and sleeves are named by their id in the sketchbook’s own library.'
+const GUIDE = 'A fashion sketchbook. The notebook record lists what there is, in order. Each outfit is a container: its sketches, the garments traced from them with their tracings and patterns, and what else its figure wears. A garment is one record, however many outfits wear it. Notes lie under what they are about: read those of the kind aim before saying anything about the work. Lengths are metres on the body. Drawings are attached pictures. Cloths, prints, kinds and sleeves are named by their id in the sketchbook’s own library.'
 /** the fields that name a picture’s file */
 const PICTURES = ['ink', 'lines', 'front', 'back']
 const filesOf = (v: Values) => [...PICTURES.flatMap((k) => (typeof v[k] === 'string' ? [v[k] as string] : [])), ...((v.paint as { ink: string }[] | undefined) ?? []).map((p) => p.ink)]
@@ -35,6 +36,8 @@ export async function srsStore(engine: Engine, types: string, files: Files, /** 
   const kept = await files.open(), pictures = new Set(kept.pictures), fresh = !Object.keys(kept.files).length, you = J({ kind: 'human', id: 'you' }), assistant = J({ kind: 'ai', id: 'assistant' })
   let repo = fresh ? engine.create(J({ namespace: 'org.greenman.sketchbook.notebook', title: 'Notebook' })) : engine.load_tree(kept.files)
   if (fresh) { repo.install_package_bundle(types, '{}'); repo.set_ai_guidance(J({ summary: GUIDE })) }
+  // a notebook kept before the types it has now: the newer ones are put in. One from a newer sketchbook is left as it is
+  if (!fresh) { const mine = JSON.parse(types) as { packageId: string; packageVersion: string }, has = plain(repo.list_packages()).find((p: { id: string }) => p.id === mine.packageId); if (has && newer(mine.packageVersion, has.version)) { repo.upgrade_package_bundle(types, '{}'); repo.set_ai_guidance(J({ summary: GUIDE })) } }
   repo.set_actor(you)
   const typeId = new Map<string, string>(plain(repo.list_types('{}')).filter((t: { namespace: string }) => t.namespace === OURS).map((t: { name: string; id: string }) => [t.name, t.id]))
   /** what is on the disk now, so that only what differs is written */
@@ -70,7 +73,7 @@ export async function srsStore(engine: Engine, types: string, files: Files, /** 
     get title() { return called?.() ?? String(top?.values.name ?? 'Notebook') },
     async load() {
       if (!top) return undefined
-      const b = book(top.values, (id) => { const r = found.get(id); if (!r) throw new Error('This notebook is damaged: something in it is missing.'); return r.values }, (f) => inkOf.get(f) ?? '', (v) => ais.has(v))
+      const b = book(top.values, (id) => { const r = found.get(id); if (!r) throw new Error('This notebook is damaged: something in it is missing.'); return r.values }, (f) => inkOf.get(f) ?? '', (v) => ais.has(v), [...found.values()].filter((r) => r.type === 'note').map((r) => r.values))
       // what is there already is known by its values, so the next save writes only what changes
       for (const [id, r] of found) known.set(name(r.type, String(r.values.key ?? 'notebook')), { id, text: textOf(r.values) })
       const names = new Map([...known].map(([n, r]) => [r.id, n])); for (const r of plain(repo.list_relations('{}'))) { const a = names.get(r.sourceInstanceId), z = names.get(r.targetInstanceId); if (r.relationType === 'derived-from' && a && z) ties.set(`${a} < ${z}`, r.relationId) }

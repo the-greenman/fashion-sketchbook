@@ -14,7 +14,7 @@ export class Session<I> {
   /** A change made some other way than by a command: a pen stroke, a pin dragged, a step taken back. */
   put(book: Book<I>, by: Who = 'you', what: Command | string = 'by hand', at?: string) { const was = this.book; if (by === 'assistant') book = signed(book, was); this.book = book; this.log = [...this.log.slice(-199), { revision: ++this.revision, by, what }]; if (at !== undefined) this.steps = [...this.steps.slice(1 - this.keep), { at, was, now: book }]; this.changed(book, was) }
   /** Do a command, or throw `Refused` with the reason. False if the notebook was already so. */
-  run(c: Command, by: Who = 'you', at?: string) { const now = apply(this.book, c, this.world); if (now === this.book) return false; this.put(now, by, c, at); return true }
+  run(c: Command, by: Who = 'you', at?: string) { const now = apply(this.book, c, this.world, by); if (now === this.book) return false; this.put(now, by, c, at); return true }
   /** how many changes made at a place can be taken back */
   undoable(at: string) { return this.steps.reduce((n, s) => n + +(s.at === at), 0) }
   /** Take back the last change made at a place. What has changed elsewhere since stays. False if there is none. */

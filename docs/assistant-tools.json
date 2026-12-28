@@ -1,9 +1,9 @@
 {
-  "says": "This is a fashion sketchbook, open in a person's browser. You work on their notebook while they watch.\nStart with read_notebook. It lists the outfits and the garments by id. read_garment gives one garment in full: its pins, and the pieces its pattern is cut into.\nAn outfit is a sketch on paper. A garment is traced from it, and its pattern is cut from a tracing. Only a garment with a pattern can be worn, dyed piece by piece, or given sleeves.\nLengths are metres on the body: x from the middle (as seen from the side named), y up from the floor. The figure is about 1.75 tall.\nChange only what you were asked to change. Every change you make is seen at once and the person can take it back with Undo. You cannot draw, and a sketch is never changed.\nNothing is told to you when the person changes something: call changes with the last revision you saw. A refusal says why in plain words: read it before trying again.\nWhen the person says this, here or it, call looking_at: it tells which sheet is in front of them and what they have chosen on it. When they ask what you think, answer in words and change nothing.",
+  "says": "This is a fashion sketchbook, open in a person's browser. You work on their notebook while they watch.\nStart with read_notebook. It lists the outfits and the garments by id. read_garment gives one garment in full: its pins, and the pieces its pattern is cut into.\nAn outfit is a sketch on paper. A garment is traced from it, and its pattern is cut from a tracing. Only a garment with a pattern can be worn, dyed piece by piece, or given sleeves.\nLengths are metres on the body: x from the middle (as seen from the side named), y up from the floor. The figure is about 1.75 tall.\nChange only what you were asked to change. Every change you make is seen at once and the person can take it back with Undo. You cannot draw, and a sketch is never changed.\nNothing is told to you when the person changes something: call changes with the last revision you saw. A refusal says why in plain words: read it before trying again.\nPeople lay notes on things: what they are after (aim), a question, something decided. Before you say or do anything about an outfit or a garment, read the notes on it and on its outfit, and say which of their words you went by. Your own words go in a note, with write_note or answer_note, and carry your name. To point at a pin or a piece, lay a note on it.\nWhen the person says this, here or it, call looking_at: it tells which sheet is in front of them and what they have chosen on it. When they ask what you think, answer in words, or with a note on the pin or piece you mean, and change nothing else.",
   "tools": [
     {
       "name": "read_notebook",
-      "description": "Everything in the notebook, briefly: outfits, garments, what is worn, the cloths and prints there are, and the revision. Start here.",
+      "description": "Everything in the notebook, briefly: outfits with the notes on them, garments, what is worn, the cloths and prints there are, and the revision. Start here.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -13,7 +13,7 @@
     },
     {
       "name": "read_garment",
-      "description": "One garment in full: what it is made of, its tracings and its pattern with their pins, and each piece of the pattern with its key.",
+      "description": "One garment in full: the notes on it, what it is made of, its tracings and its pattern with their pins, and each piece of the pattern with its key.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -893,6 +893,160 @@
         "required": [
           "garment",
           "seam"
+        ]
+      }
+    },
+    {
+      "name": "write_note",
+      "description": "Lay a note on an outfit, a sketch or a garment, or on one piece or one pin of a garment. This is also how you point at something: a note on a pin puts a ring round it, and a tap on the note takes the person there. Keep it to one thing, in a sentence or two.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "type": "string",
+            "description": "what it is laid on",
+            "enum": [
+              "outfit",
+              "sketch",
+              "garment"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "the id of that outfit, sketch or garment"
+          },
+          "text": {
+            "type": "string",
+            "description": "what it says, in plain words"
+          },
+          "kind": {
+            "type": "string",
+            "description": "aim: what is wanted, only in the words of the person. question: something to be answered. decision: something settled, and why. Left out: a note",
+            "enum": [
+              "aim",
+              "question",
+              "decision"
+            ]
+          },
+          "piece": {
+            "type": "string",
+            "description": "on one piece of a garment’s pattern: its key"
+          },
+          "pin": {
+            "type": "string",
+            "description": "on one pin of a garment’s edge: its id"
+          },
+          "half": {
+            "type": "string",
+            "description": "with a pin: which half it is on",
+            "enum": [
+              "right",
+              "left"
+            ]
+          },
+          "side": {
+            "type": "string",
+            "description": "with a pin: the side it is seen from. Left out: the front",
+            "enum": [
+              "front",
+              "back"
+            ]
+          }
+        },
+        "required": [
+          "on",
+          "id",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "answer_note",
+      "description": "Answer a note. The answer stays under it.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "the id of the note"
+          },
+          "text": {
+            "type": "string",
+            "description": "what it says, in plain words"
+          }
+        },
+        "required": [
+          "note",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "change_note",
+      "description": "Write a note of your own again. Nobody changes the words of another.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "the id of the note"
+          },
+          "text": {
+            "type": "string",
+            "description": "what it says, in plain words"
+          }
+        },
+        "required": [
+          "note",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "call_note",
+      "description": "Say what a note turned out to be. An assistant says it of its own notes only.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "the id of the note"
+          },
+          "kind": {
+            "type": "string",
+            "description": "plain: only a note. aim: what is wanted. question: something to be answered. decision: something settled",
+            "enum": [
+              "plain",
+              "aim",
+              "question",
+              "decision"
+            ]
+          }
+        },
+        "required": [
+          "note",
+          "kind"
+        ]
+      }
+    },
+    {
+      "name": "take_out_note",
+      "description": "Take a note away, with the answers to it. An assistant takes away its own notes only.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "the id of the note"
+          }
+        },
+        "required": [
+          "note"
         ]
       }
     },

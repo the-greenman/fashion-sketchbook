@@ -102,6 +102,13 @@
     },
     {
       "definitionType": "field",
+      "id": "26c8794a-b9c2-59d9-bffe-7cd24dfb5bf8",
+      "name": "about_sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "2cf1ea39-502d-523f-b3df-11cd4a610faf",
       "name": "garment_key",
       "namespace": "org.greenman.sketchbook",
@@ -305,6 +312,13 @@
     },
     {
       "definitionType": "field",
+      "id": "76be71af-f1b3-5f54-a806-69cdde5189e8",
+      "name": "text",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "78335436-85f2-5bc1-b29f-9f1106d083e9",
       "name": "sketch",
       "namespace": "org.greenman.sketchbook",
@@ -321,6 +335,13 @@
       "definitionType": "field",
       "id": "7b1edf16-e353-51ad-a67d-c66e95a64f4f",
       "name": "ink",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "7c6c4282-8314-5387-bf5f-16a2695360f8",
+      "name": "about_outfit",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -445,8 +466,22 @@
     },
     {
       "definitionType": "field",
+      "id": "a44d5e46-2a6f-5622-a641-c55cfe2dee7b",
+      "name": "answer_to",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "a5401357-2f3c-5db4-8a46-b5b366c405a8",
       "name": "left",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "a5804660-ecaf-5820-ab02-d74ec7d3943f",
+      "name": "note_kind",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -496,6 +531,27 @@
       "definitionType": "field",
       "id": "bfc63510-1311-543c-abb2-5f4e11068599",
       "name": "turn_thigh_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "c1eaf9db-65ed-5375-996e-ed53ef7f77ac",
+      "name": "written",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "c3cd8ff6-d335-5184-a449-ec1ed7b4ac97",
+      "name": "half",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "cd300551-80a9-5fe3-9d48-33c64d217fd1",
+      "name": "about_garment",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -823,6 +879,25 @@
       },
       "id": "26487f34-add3-5b24-b25e-e464f683e119",
       "name": "sleeves",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The sketch it is laid on."
+      },
+      "createdAt": "2026-12-28T12:00:00Z",
+      "description": "The sketch it is laid on.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "801092ea-4fab-5b0e-90f4-04975be9e10c",
+          "typeVersion": 1
+        }
+      },
+      "id": "26c8794a-b9c2-59d9-bffe-7cd24dfb5bf8",
+      "name": "about_sketch",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1221,6 +1296,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "What it says, in plain words."
+      },
+      "createdAt": "2026-12-28T12:00:00Z",
+      "description": "What it says, in plain words.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "76be71af-f1b3-5f54-a806-69cdde5189e8",
+      "name": "text",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The sketch it was traced from."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1263,6 +1352,25 @@
       },
       "id": "7b1edf16-e353-51ad-a67d-c66e95a64f4f",
       "name": "ink",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The outfit it is laid on."
+      },
+      "createdAt": "2026-12-28T12:00:00Z",
+      "description": "The outfit it is laid on.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "4df89444-1b17-57e2-8115-e63e8dba61b0",
+          "typeVersion": 1
+        }
+      },
+      "id": "7c6c4282-8314-5387-bf5f-16a2695360f8",
+      "name": "about_outfit",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1454,6 +1562,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The key of the note it answers. Left out, it stands by itself."
+      },
+      "createdAt": "2026-12-28T12:00:00Z",
+      "description": "The key of the note it answers. Left out, it stands by itself.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "a44d5e46-2a6f-5622-a641-c55cfe2dee7b",
+      "name": "answer_to",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The pins of the left half, as if it were a right one. Left out, the left is the same as the right and stays so."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1469,6 +1591,26 @@
       },
       "id": "a5401357-2f3c-5db4-8a46-b5b366c405a8",
       "name": "left",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What it turned out to be. aim: what someone is after, the feeling or the effect. question: something to be answered. decision: something settled, and why. Left out, it is only a note."
+      },
+      "createdAt": "2026-12-28T12:00:00Z",
+      "description": "What it turned out to be. aim: what someone is after, the feeling or the effect. question: something to be answered. decision: something settled, and why. Left out, it is only a note.",
+      "fieldType": {
+        "allowedValues": [
+          "aim",
+          "question",
+          "decision"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "a5804660-ecaf-5820-ab02-d74ec7d3943f",
+      "name": "note_kind",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1569,6 +1711,58 @@
       },
       "id": "bfc63510-1311-543c-abb2-5f4e11068599",
       "name": "turn_thigh_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "When it was written, as an ISO date and time. No two notes have the same, so it is also their order."
+      },
+      "createdAt": "2026-12-28T12:00:00Z",
+      "description": "When it was written, as an ISO date and time. No two notes have the same, so it is also their order.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "c1eaf9db-65ed-5375-996e-ed53ef7f77ac",
+      "name": "written",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Which half of the edge the pin is on."
+      },
+      "createdAt": "2026-12-28T12:00:00Z",
+      "description": "Which half of the edge the pin is on.",
+      "fieldType": {
+        "allowedValues": [
+          "left",
+          "right"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "c3cd8ff6-d335-5184-a449-ec1ed7b4ac97",
+      "name": "half",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The garment it is laid on."
+      },
+      "createdAt": "2026-12-28T12:00:00Z",
+      "description": "The garment it is laid on.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "d4a92d22-b93d-5986-8367-8253cadfbf89",
+          "typeVersion": 1
+        }
+      },
+      "id": "cd300551-80a9-5fe3-9d48-33c64d217fd1",
+      "name": "about_garment",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1763,8 +1957,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.0.0",
-  "publishedAt": "2026-12-28T00:00:00Z",
+  "packageVersion": "1.1.0",
+  "publishedAt": "2026-12-28T12:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -2289,6 +2483,86 @@
       ],
       "id": "b410647d-5617-5278-ba72-3d5c122d0417",
       "name": "limbs-followed",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "Words laid on a thing in the notebook, by the person or an assistant: createdBy says which. It is on one outfit, sketch or garment. On a garment it may be on one piece, or on one pin."
+      },
+      "createdAt": "2026-12-28T12:00:00Z",
+      "description": "Words laid on a thing in the notebook, by the person or an assistant: createdBy says which. It is on one outfit, sketch or garment. On a garment it may be on one piece, or on one pin.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "76be71af-f1b3-5f54-a806-69cdde5189e8",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "c1eaf9db-65ed-5375-996e-ed53ef7f77ac",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "a5804660-ecaf-5820-ab02-d74ec7d3943f",
+          "order": 4,
+          "required": false
+        },
+        {
+          "fieldId": "7c6c4282-8314-5387-bf5f-16a2695360f8",
+          "order": 5,
+          "required": false
+        },
+        {
+          "fieldId": "26c8794a-b9c2-59d9-bffe-7cd24dfb5bf8",
+          "order": 6,
+          "required": false
+        },
+        {
+          "fieldId": "cd300551-80a9-5fe3-9d48-33c64d217fd1",
+          "order": 7,
+          "required": false
+        },
+        {
+          "fieldId": "69efaf98-c69f-59a0-ae27-252a3d20c691",
+          "order": 8,
+          "required": false
+        },
+        {
+          "fieldId": "35320ef5-8424-5c73-9979-e4b582c3f13a",
+          "order": 9,
+          "required": false
+        },
+        {
+          "fieldId": "c3cd8ff6-d335-5184-a449-ec1ed7b4ac97",
+          "order": 10,
+          "required": false
+        },
+        {
+          "fieldId": "d81c8fad-e175-567f-afa7-312a0a71701e",
+          "order": 11,
+          "required": false
+        },
+        {
+          "fieldId": "a44d5e46-2a6f-5622-a641-c55cfe2dee7b",
+          "order": 12,
+          "required": false
+        }
+      ],
+      "id": "bf2403ec-12a8-5664-a4db-d7cdca9d1bf5",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "note",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

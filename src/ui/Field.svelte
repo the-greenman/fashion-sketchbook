@@ -7,6 +7,6 @@
 
 <style>
   label { display: grid; gap: 2px; min-width: 0 } span { font-size: var(--text-small); color: var(--soft) }
-  input { width: 100%; min-height: var(--touch); padding: 0 4px; border: 0; border-bottom: 2px solid var(--edge); border-radius: 0; background: none; color: var(--ink); font: inherit; text-overflow: ellipsis }
+  input { width: 100%; min-height: var(--touch); padding: 0 4px; border: 0; border-bottom: 2px solid var(--edge); border-radius: 0; background: none; color: var(--ink); font: inherit; text-overflow: ellipsis; user-select: text; -webkit-user-select: text }
   input:focus-visible { outline: none; border-bottom-color: var(--ink) } input[readonly] { border-bottom-style: dotted }
 </style>
