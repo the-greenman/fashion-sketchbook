@@ -340,7 +340,7 @@ Painting straight onto the garment on the figure was liked in the screen before 
 | 4 | Undo takes a stroke back. Paint is kept with the notebook | built |
 | 5 | Draw on the figure itself, and turn it to reach the back. The same paint shows on the pieces | **To build.** Needs Test D's two changes: a dab on the piece sewn across a seam, and stopping the pen at the body |
 | 6 | Paint follows its cloth when the pattern is cut again or a seam of your own divides a piece | **To build.** Paint is kept by piece and stretched into the piece's new box; a piece that the scissors divide loses it |
-| 7 | Paint is in the picture and the 3D file | **To build** |
+| 7 | Paint is in the picture and the 3D file, and so are prints put on once | built: the 3D file has one picture of the flat pieces for each garment |
 | 8 | A piece shown large on its own sheet, to paint a detail | **Note.** Waits for Only the page (I50): the same two fingers would pull a piece larger |
 | 9 | Paint carried from one garment to another, or a painted motif kept as a print | **Note** |
 

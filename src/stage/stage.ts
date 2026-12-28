@@ -8,7 +8,7 @@ import { REPEAT } from './ink.ts'
 /** The cloth itself, apart from what lies over it. `tile` is one repeat that follows the grain. */
 interface Stuff { tile?: HTMLCanvasElement; shine?: boolean; sheer?: number }
 export interface Skin extends Stuff { front: HTMLCanvasElement; back: HTMLCanvasElement; /** pieces of the pattern made of something else: which panels, and of what */ own?: (Stuff & { panels: number[] })[]; /** what is painted on the cloth: one picture of the pieces lying flat, and for each panel of the pattern where its box is in that picture, as parts of the whole (x to the right, y down). It lies over everything else. */ paint?: { picture: HTMLCanvasElement; boxes: ({ x: number; y: number; w: number; h: number } | undefined)[] } }
-interface Worn { parts: THREE.Object3D[]; mesh: THREE.Mesh; /** the same cloth where its inside is seen, if that is drawn by itself */ inside?: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** how many cloths it is made of */ stuffs: number; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry; /** what is sewn on: where each button and each point of a line of stitching sits on the cloth */ trims?: { spots: Spot[]; buttons?: THREE.InstancedMesh; lines?: THREE.BufferAttribute; /** which way the cloth under each point of a line faces */ faces?: THREE.BufferAttribute } }
+interface Worn { parts: THREE.Object3D[]; mesh: THREE.Mesh; /** the same cloth where its inside is seen, if that is drawn by itself */ inside?: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** how many cloths it is made of */ stuffs: number; /** where each drawn point lies in a picture of the flat pieces, given where each piece lies in it */ flat?: (boxes: NonNullable<Skin['paint']>['boxes']) => THREE.BufferAttribute; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry; /** what is sewn on: where each button and each point of a line of stitching sits on the cloth */ trims?: { spots: Spot[]; buttons?: THREE.InstancedMesh; lines?: THREE.BufferAttribute; /** which way the cloth under each point of a line faces */ faces?: THREE.BufferAttribute } }
 
 const BEHIND = -0.3 // metres from the figure back to the page
 const cssColor = (el: Element, name: string) => new THREE.Color(getComputedStyle(el).getPropertyValue(name).trim() || '#888')
@@ -121,10 +121,11 @@ export class Stage {
     const paint = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t }
     const textures = [skin.front, skin.back].map(paint), [front, back] = textures, tiled = (s: Stuff) => { const tile = grain && s.tile ? paint(s.tile) : undefined; if (tile) { tile.wrapS = tile.wrapT = THREE.RepeatWrapping; textures.push(tile) } return tile }
     let daub: THREE.CanvasTexture | undefined
-    if (g.pattern && grain && of && skin.paint) { // where each point lies in the picture of the flat pieces: its place in its own piece's box, as the pieces sheet lays it
+    let flat: Worn['flat']
+    if (g.pattern && grain && of) { // where each point lies in a picture of the flat pieces: its place in its own piece's box, as the pieces sheet lays it
       const ext = g.pattern.panels.map((p) => { const a = p.lines.flat(); if (!a.length) return; const xs = a.map((q) => q[0]), ys = a.map((q) => q[1]), x0 = Math.min(...xs), y1 = Math.max(...ys); return { x0, y1, w: Math.max(...xs) - x0 || 1, h: y1 - Math.min(...ys) || 1 } })
-      const at = new Float32Array(from.length * 2); of.forEach((k, n) => { const e = ext[k], b = skin.paint!.boxes[k]; if (!e || !b) return; at[n * 2] = b.x + ((grain[n * 2] * REPEAT - e.x0) / e.w) * b.w; at[n * 2 + 1] = 1 - (b.y + ((e.y1 - grain[n * 2 + 1] * REPEAT) / e.h) * b.h) })
-      geo.setAttribute('onSheet', new THREE.BufferAttribute(at, 2)); daub = paint(skin.paint.picture); daub.premultiplyAlpha = true; textures.push(daub)
+      flat = (boxes) => { const at = new Float32Array(from.length * 2); of.forEach((k, n) => { const e = ext[k], b = boxes[k]; if (!e || !b) return; at[n * 2] = b.x + ((grain[n * 2] * REPEAT - e.x0) / e.w) * b.w; at[n * 2 + 1] = 1 - (b.y + ((e.y1 - grain[n * 2 + 1] * REPEAT) / e.h) * b.h) }); return new THREE.BufferAttribute(at, 2) }
+      if (skin.paint) { geo.setAttribute('onSheet', flat(skin.paint.boxes)); daub = paint(skin.paint.picture); daub.premultiplyAlpha = true; textures.push(daub) }
     }
     const nearer = -0.05 * layer // shortcut: garments do not push each other, so the outer one is simply drawn in front; needs cloth-to-cloth contact when layers should move together
     // Only cloth whose outside is seen is drawn nearer. The inside is of the far half of the garment: drawn nearer, the back of a collar came out in front of the throat. So the two are drawn apart, each as near as it is.
@@ -142,7 +143,7 @@ export class Stage {
         trims.lines = new THREE.BufferAttribute(new Float32Array(at * 3), 3).setUsage(THREE.DynamicDrawUsage); sewn.setAttribute('position', trims.lines); trims.faces = new THREE.BufferAttribute(new Float32Array(at * 3), 3).setUsage(THREE.DynamicDrawUsage); sewn.setAttribute('faces', trims.faces); sewn.setIndex(idx); parts.push(new THREE.LineSegments(sewn, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.7 }), nearer - 0.006, -0.006))) }
     }
     for (const p of parts) p.frustumCulled = false; mesh.userData.piece = id
-    this.scene.add(...parts); this.worn.set(id, { parts, mesh, inside, geo, textures, stuffs: own.length + 1, from, whole, trims }); this.move(id, g.positions)
+    this.scene.add(...parts); this.worn.set(id, { parts, mesh, inside, geo, textures, stuffs: own.length + 1, from, whole, trims, flat }); this.move(id, g.positions)
   }
   /** `carry` takes the cloth from where it was worked out to where the figure is. */
   move(id: string, positions: Float32Array, carry = new THREE.Matrix4()) {
@@ -173,11 +174,13 @@ export class Stage {
     this.orbit.target.add(d); this.camera.position.add(d); this.floor.position.set(at.x, 0.002, at.z)
   }
   clear() { for (const id of [...this.worn.keys()]) this.remove(id) }
-  /** What to hand to an exporter: the figure and its clothes, without page, shadow or pencil lines. Other programs know nothing of our grain, so each side comes as one whole picture. */
+  /** What to hand to an exporter: the figure and its clothes, without page, shadow or pencil lines. Other programs know nothing of our grain, so a garment comes with one picture of its pieces lying flat, or, with no pieces, one of each side. */
   /** `picture` paints one side of a garment in one of its cloths: 0 is the garment's own, then its pieces that differ, in the order they were given. */
-  outfit(picture: (id: string, side: 'front' | 'back', stuff: number) => HTMLCanvasElement): THREE.Object3D[] {
+  outfit(picture: (id: string, side: 'front' | 'back', stuff: number) => HTMLCanvasElement, pieces: (id: string) => Skin['paint']): THREE.Object3D[] {
     return [this.body.mesh, this.body.bones[0], ...[...this.worn].map(([id, w]) => {
-      const geo = w.geo.clone().deleteAttribute('grain'), m = new THREE.Mesh(geo, Array.from({ length: w.stuffs }, (_, k) => (['front', 'back'] as const).map((s) => { const map = new THREE.CanvasTexture(picture(id, s, k)); map.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }) })).flat())
+      const geo = w.geo.clone().deleteAttribute('grain').deleteAttribute('onSheet'), laid = w.flat && pieces(id), painted = (c: HTMLCanvasElement) => { const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }) }
+      if (laid) { geo.setAttribute('uv', w.flat!(laid.boxes)); geo.clearGroups() }
+      const m = new THREE.Mesh(geo, laid ? painted(laid.picture) : Array.from({ length: w.stuffs }, (_, k) => (['front', 'back'] as const).map((s) => painted(picture(id, s, k)))).flat())
       m.position.copy(w.mesh.position); m.quaternion.copy(w.mesh.quaternion); m.scale.copy(w.mesh.scale); m.name = id; return m
     })]
   }

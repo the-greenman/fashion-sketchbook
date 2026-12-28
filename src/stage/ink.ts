@@ -59,7 +59,7 @@ export class Stroke {
 }
 
 /** One repeat of cloth, and how much of the world it covers, in metres. */
-const TILE = 512; export const REPEAT = ACROSS
+export const TILE = 512; export const REPEAT = ACROSS
 type G = CanvasRenderingContext2D
 const lines = (g: G, a: string, step: number, w: number, slant = 0) => { g.strokeStyle = a; g.lineWidth = w; g.beginPath(); for (let i = -512; i < 1024; i += step) { g.moveTo(i, 0); g.lineTo(i + slant, 512) } g.stroke() }
 const D = 'rgba(20,25,60,.10)', L = 'rgba(255,255,255,.14)', DYES: Record<string, string> = { dark: 'rgba(20,25,60,.34)', light: 'rgba(255,255,255,.85)' }

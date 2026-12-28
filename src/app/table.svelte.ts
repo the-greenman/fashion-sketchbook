@@ -44,7 +44,7 @@ import { mainColour } from '../core/smooth.ts'
 import { backTo, key, line, name as nameOf, short, step, there, up, type Place, type Stop } from '../core/trail.ts'
 import { covers, holdsOf, moved as shifted, seenFrom, sized, turned, type Placed } from '../core/placed.ts'
 import { nearest } from '../core/moved.ts'
-import { carried, fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, ringed, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
+import { carried, fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, ringed, REPEAT, TILE, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
 import { Stage } from '../stage/stage.ts'
 
 /** Where you are (`core/trail.ts`). The notebook, sketch and tracing are on the wooden table; pattern, pieces and the outfit's figure on the cutting mat. */
@@ -514,7 +514,16 @@ export class Table {
   private paintFor(g: Garment, mesh: GarmentMesh) {
     const rings = g.placed?.filter((p) => p.side === 'round') ?? [], on = rings.length ? this.onPieces({ ...g, placed: this.ringsOf(g.placed!, rings) }) : undefined, l = g.cut && mesh.pattern && (on || (g.paint && Object.keys(g.paint).length)) ? this.room.laid(g.cut) : undefined; if (!l) return
     const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!; for (const p of l.pieces) for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(c, p.x * PAINT, p.y * PAINT, p.w * PAINT, p.h * PAINT)
-    return { picture, boxes: mesh.pattern!.panels.map((q) => { const p = l.pieces.find((x) => x.key === q.key); return p && { x: (p.x * PAINT) / picture.width, y: (p.y * PAINT) / picture.height, w: (p.w * PAINT) / picture.width, h: (p.h * PAINT) / picture.height } }) }
+    return { picture, boxes: this.boxesIn(l, mesh, picture) }
+  }
+  private boxesIn(l: { pieces: { key: string; x: number; y: number; w: number; h: number }[] }, mesh: GarmentMesh, c: C) { return mesh.pattern!.panels.map((q) => { const p = l.pieces.find((x) => x.key === q.key); return p && { x: (p.x * PAINT) / c.width, y: (p.y * PAINT) / c.height, w: (p.w * PAINT) / c.width, h: (p.h * PAINT) / c.height } }) }
+  /** A garment as one picture of its flat pieces, with everything on them: cloth along the grain, prints put on once, paint. For programs that know nothing of our layers. */
+  private flatPicture(id: string) {
+    const g = this.garments.find((x) => x.id === id), l = g && this.cutUp(g), mesh = g?.cut && this.mesh(g, 0); if (!g || !l || !mesh || !mesh.pattern) return
+    const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!, on = this.onPieces(g), u = (REPEAT * PAINT) / TILE, over = 3 // a little more cloth than the piece, so that no gap shows at a seam
+    for (const p of l.pieces) { const x = p.x * PAINT, y = p.y * PAINT, w = p.w * PAINT, h = p.h * PAINT, cloth = k.createPattern(tile(p.made, this.book.prints), 'repeat')!; cloth.setTransform(new DOMMatrix([u, 0, 0, u, p.off[0] * PAINT, p.off[1] * PAINT])); k.fillStyle = '#fff'; k.fillRect(x - over, y - over, w + 2 * over, h + 2 * over); k.fillStyle = cloth; k.fillRect(x - over, y - over, w + 2 * over, h + 2 * over)
+      for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(c, x, y, w, h) }
+    return { picture, boxes: this.boxesIn(l, mesh, picture) }
   }
   /** Back to the pattern before this one. The sheets stay as they are. */
   before() { if (this.ask({ do: 'pattern_before', garment: this.garment })) this.arrive('pattern') }
@@ -694,7 +703,7 @@ export class Table {
   /** The figure and what it wears, for any 3D program. */
   async model(): Promise<Blob> {
     if (!this.wearing.length) throw new Error('Nothing is cut yet. Cut a pattern first.'); if (!this.mat) await this.sew()
-    const { toGlb } = await import('../adapters/export-glb.ts'); return toGlb(this.stage.outfit((g, _, k) => look({}, this.stuffs.get(g)![k], 'cloth', this.book.prints)))
+    const { toGlb } = await import('../adapters/export-glb.ts'); return toGlb(this.stage.outfit((g, _, k) => look({}, this.stuffs.get(g)![k], 'cloth', this.book.prints), (g) => this.flatPicture(g)))
   }
 }
 const inside = (a: View, b: View) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h
