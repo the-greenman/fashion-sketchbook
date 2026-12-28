@@ -29,3 +29,11 @@ test('a session keeps only as many steps to take back as it is told to', () => {
   const s = new Session(B.emptyBook<string>(), WORLD, () => {}, 3); for (let i = 0; i < 5; i++) s.put(B.addSheet(s.book, 'i' + i, 'l').book, 'you', 'by hand', 'here')
   expect(s.undoable('here')).toBe(3)
 })
+
+test('what an assistant makes is signed, and what it only changes, takes out or swaps is not', () => {
+  const { s, skirt } = open(), g = () => s.book.garments.find((x) => x.id === skirt)!
+  s.run({ do: 'cut_pattern', garment: skirt }); s.run({ do: 'dress', garment: skirt, colour: '#ff0000' }, 'assistant'); expect([g().by, g().cut!.by]).toEqual([undefined, undefined])
+  s.run({ do: 'new_outfit', name: 'Its idea' }, 'assistant'); expect(s.book.outfits.map((o) => o.by)).toEqual([undefined, 'assistant']); s.run({ do: 'name_outfit', outfit: s.book.outfits[1].id, name: 'Mine now' }); expect(s.book.outfits[1].by).toBe('assistant')
+  s.run({ do: 'cut_pattern', garment: skirt }, 'assistant'); expect([g().cut!.by, g().was!.by]).toEqual(['assistant', undefined]); s.run({ do: 'pattern_before', garment: skirt }, 'assistant'); expect([g().cut!.by, g().was!.by]).toEqual([undefined, 'assistant'])
+  s.run({ do: 'throw_away', what: 'garment', id: skirt }); s.run({ do: 'take_out', id: skirt }, 'assistant'); expect(g().by).toBeUndefined()
+})

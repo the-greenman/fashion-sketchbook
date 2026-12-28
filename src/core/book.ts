@@ -10,21 +10,23 @@ import type { Fit } from './register.ts'
  * `I` is whatever holds a sheet's pixels: a canvas while the notebook is open, an id once it is written down.
  * A book is never changed, only replaced, so an earlier book is an undo step and two books can share what did not change.
  */
-/** Version 11 added seams of one's own to a pattern. Version 10 added the basket: what was thrown away, kept so that it can be taken out again. Version 9 made an outfit a thing of its own: a name, its sketches, and what it wears from the skin out. A garment no longer says whether it is worn: any outfit may wear it. Older notebooks open as one outfit a sketch, wearing what was worn. Version 6 added what was said about sleeves, version 7 a sheet's pose and the limbs a garment's drawing followed on it. Version 8 added what single pieces of a pattern are made of. Notebooks from 5 to 8 open: a sheet without a pose stands straight, and every piece is made as its garment. */
-export const VERSION = 15, OLDEST = 5
+/** Version 16 says what an assistant made. Version 11 added seams of one's own to a pattern. Version 10 added the basket: what was thrown away, kept so that it can be taken out again. Version 9 made an outfit a thing of its own: a name, its sketches, and what it wears from the skin out. A garment no longer says whether it is worn: any outfit may wear it. Older notebooks open as one outfit a sketch, wearing what was worn. Version 6 added what was said about sleeves, version 7 a sheet's pose and the limbs a garment's drawing followed on it. Version 8 added what single pieces of a pattern are made of. Notebooks from 5 to 8 open: a sheet without a pose stands straight, and every piece is made as its garment. */
+export const VERSION = 16, OLDEST = 5
 export type Side = 'front' | 'back'
+/** Who made a thing, where that was not you. Said once, when it is made: a change by someone else does not alter it. */
+export interface Signed { by?: 'assistant' }
 /** A sheet of paper with a whole outfit sketched on it. It belongs to one outfit. */
-export interface Sheet<I> { id: string; ink: I; /** the pen's lines alone: they part one garment from the next */ lines: I; /** how the figure stands on it. None is the straight figure. */ pose?: Pose }
+export interface Sheet<I> extends Signed { id: string; ink: I; /** the pen's lines alone: they part one garment from the next */ lines: I; /** how the figure stands on it. None is the straight figure. */ pose?: Pose }
 /** One try at a garment, on its own sheet of tracing paper. */
-export interface Try<I> { id: string; n: number; edge: Edge; ink: Record<Side, I> }
+export interface Try<I> extends Signed { id: string; n: number; edge: Edge; ink: Record<Side, I> }
 /** A pattern: its own edge, which can be refined, and the try it was cut from. */
 /** A seam of one's own: a line drawn across the pattern from edge to edge, in body metres as seen from the side it was drawn on. */
 export interface Seam { id: string; side: 'front' | 'back'; line: Pt[] }
-export interface Cut { kind: Kind; edge: Edge; /** id of the try */ from: string; /** that try's edge when it was cut: the same object while the try has not changed since */ of: Edge; /** what was said about sleeves. Nothing said: cloth drawn down an arm is a sleeve. */ sleeves?: boolean; /** the id of a sleeve from the library (`detail.ts`): both sleeves are cut to it instead of as drawn */ sleeve?: string; /** the garment's makings as this pattern was cut for them */ makings?: Record<string, string>; /** seams of one's own, in the order they were cut. Left out while there are none. */ seams?: Seam[] }
+export interface Cut extends Signed { kind: Kind; edge: Edge; /** id of the try */ from: string; /** that try's edge when it was cut: the same object while the try has not changed since */ of: Edge; /** what was said about sleeves. Nothing said: cloth drawn down an arm is a sleeve. */ sleeves?: boolean; /** the id of a sleeve from the library (`detail.ts`): both sleeves are cut to it instead of as drawn */ sleeve?: string; /** the garment's makings as this pattern was cut for them */ makings?: Record<string, string>; /** seams of one's own, in the order they were cut. Left out while there are none. */ seams?: Seam[] }
 /** A garment knows the sketch it was traced from, and belongs to the notebook: any outfit may wear it once it is cut. What it is made of is kept apart from its shape. */
-export interface Garment<I> { id: string; name: string; kind: Kind; sheet: string; tries: Try<I>[]; made: Made; /** what was said about its standard elements, by the making's id (`kind.ts`): how it opens, its shaping, its slit. One left out is plain. */ makings?: Record<string, string>; /** only the pieces of its pattern that differ from `made`, by the piece's key, and only in what differs. One the pattern does not have now waits until it does. */ pieces?: Record<string, PieceMade>; cut?: Cut; /** the pattern before this one */ was?: Cut; /** what is painted on its cloth, by the key of the piece it is on: pixels that fill that piece's box as it lies flat. It lies over the print and stays when cloth, dye or print change */ paint?: Record<string, I>; /** traced off a posed sheet: which limbs its drawing followed there, so the sketch can be laid straight under it the same way */ fit?: Fit }
+export interface Garment<I> extends Signed { id: string; name: string; kind: Kind; sheet: string; tries: Try<I>[]; made: Made; /** what was said about its standard elements, by the making's id (`kind.ts`): how it opens, its shaping, its slit. One left out is plain. */ makings?: Record<string, string>; /** only the pieces of its pattern that differ from `made`, by the piece's key, and only in what differs. One the pattern does not have now waits until it does. */ pieces?: Record<string, PieceMade>; cut?: Cut; /** the pattern before this one */ was?: Cut; /** what is painted on its cloth, by the key of the piece it is on: pixels that fill that piece's box as it lies flat. It lies over the print and stays when cloth, dye or print change */ paint?: Record<string, I>; /** traced off a posed sheet: which limbs its drawing followed there, so the sketch can be laid straight under it the same way */ fit?: Fit }
 /** An outfit: its sketches, and the garments its figure has on, from the skin out. A garment it wears may have been traced in another outfit. */
-export interface Outfit { id: string; name: string; sheets: string[]; wears: string[] }
+export interface Outfit extends Signed { id: string; name: string; sheets: string[]; wears: string[] }
 /**
  * Something thrown away, with what it takes to put it back where it was. `id` is the id of the thing itself.
  * A sketch only leaves its outfit, and an outfit takes its sketches along the same way: their paper stays in `sheets`, so a garment traced from it still knows its sketch. A garment and a try are taken out whole.
@@ -36,19 +38,20 @@ export interface Book<I> { sheets: Sheet<I>[]; garments: Garment<I>[]; outfits: 
 // --- what is written down
 /** Both sides alike is said in words, since two equal halves could also have been drawn that way. */
 export interface SavedEdge { right: Half; left: Half | null; back: Edge['back'] }
-export interface SavedCut { kind: Kind; edge: SavedEdge; from: string; /** the try has not changed since */ fresh: boolean; sleeves?: boolean; sleeve?: string; seams?: Seam[] }
+export interface SavedCut extends Signed { kind: Kind; edge: SavedEdge; from: string; /** the try has not changed since */ fresh: boolean; sleeves?: boolean; sleeve?: string; seams?: Seam[] }
 export interface SavedGarment extends Omit<Garment<string>, 'tries' | 'cut' | 'was'> { /** `paint` holds ids, as `ink` does */ tries: (Omit<Try<string>, 'edge'> & { edge: SavedEdge })[]; cut?: SavedCut; was?: SavedCut }
 type SavedTry = Omit<Try<string>, 'edge'> & { edge: SavedEdge }
 export interface SavedBook { version: typeof VERSION; sheets: Sheet<string>[]; garments: SavedGarment[]; outfits: Outfit[]; basket?: Thrown<string, SavedGarment, SavedTry>[] }
 /** what a notebook before version 9 kept: an outfit was the name of a sketch, and a garment said whether it was worn */
 type Before = { sheets: (Sheet<string> & { name?: string })[]; garments: (SavedGarment & { worn?: boolean; layer?: number })[] }
 
+const signature = (x: { by?: unknown }): Signed => (x.by === 'assistant' ? { by: 'assistant' } : {})
 const packEdge = (e: Edge): SavedEdge => ({ right: e.right, left: e.left === e.right ? null : e.left, back: e.back })
 /** threads kept before version 13 were as drawn: `tautEdge` gives them the pins that hold their shape */
 const openEdge = (s: SavedEdge): Edge => tautEdge({ right: s.right, left: s.left ?? s.right, back: s.back ?? {} })
 /** Write a book down. `inkId` says under which id a sheet's pixels are kept. */
 export async function saved<I>(b: Book<I>, inkId: (ink: I) => Promise<string>): Promise<SavedBook> {
-  const cut = (g: Garment<I>, c?: Cut): SavedCut | undefined => c && { kind: c.kind, edge: packEdge(c.edge), from: c.from, fresh: g.tries.some((t) => t.id === c.from && t.edge === c.of), sleeves: c.sleeves, ...(c.sleeve && { sleeve: c.sleeve }), ...(c.seams?.length && { seams: c.seams }) }
+  const cut = (g: Garment<I>, c?: Cut): SavedCut | undefined => c && { kind: c.kind, edge: packEdge(c.edge), from: c.from, fresh: g.tries.some((t) => t.id === c.from && t.edge === c.of), sleeves: c.sleeves, ...(c.sleeve && { sleeve: c.sleeve }), ...(c.seams?.length && { seams: c.seams }), ...signature(c) }
   const attempt = async (t: Try<I>): Promise<SavedTry> => ({ ...t, edge: packEdge(t.edge), ink: { front: await inkId(t.ink.front), back: await inkId(t.ink.back) } }), painted = async (p?: Record<string, I>) => p && Object.fromEntries(await Promise.all(Object.entries(p).map(async ([k, i]) => [k, await inkId(i)] as const))), garment = async ({ paint, ...g }: Garment<I>): Promise<SavedGarment> => ({ ...g, cut: cut(g as Garment<I>, g.cut), was: cut(g as Garment<I>, g.was), tries: await Promise.all(g.tries.map(attempt)), ...(paint && Object.keys(paint).length && { paint: await painted(paint) }) })
   const basket = await Promise.all((b.basket ?? []).map(async (t) => (t.what === 'garment' ? { ...t, garment: await garment(t.garment) } : t.what === 'try' ? { ...t, try: await attempt(t.try) } : t)))
   return {
@@ -75,7 +78,7 @@ export async function opened<I>(json: unknown, ink: (id: string) => Promise<I>):
   const attempt = async (t: SavedTry): Promise<Try<I>> => ({ ...t, edge: openEdge(t.edge), ink: { front: await ink(t.ink.front), back: await ink(t.ink.back) } })
   const garment = async ({ worn: _, layer: __, ...g }: Before['garments'][number]): Promise<Garment<I>> => {
     const tries = await Promise.all(g.tries.map(attempt))
-    const cut = (c?: SavedCut): Cut | undefined => { if (!c) return; const edge = openEdge(c.edge), t = tries.find((x) => x.id === c.from); return { kind: c.kind, edge, from: c.from, of: (c.fresh && t?.edge) || edge, ...(typeof c.sleeves === 'boolean' ? { sleeves: c.sleeves } : {}), ...(typeof c.sleeve === 'string' && { sleeve: c.sleeve }), ...(seamsOf(c.seams).length && { seams: seamsOf(c.seams) }) } }
+    const cut = (c?: SavedCut): Cut | undefined => { if (!c) return; const edge = openEdge(c.edge), t = tries.find((x) => x.id === c.from); return { kind: c.kind, edge, from: c.from, of: (c.fresh && t?.edge) || edge, ...(typeof c.sleeves === 'boolean' ? { sleeves: c.sleeves } : {}), ...(typeof c.sleeve === 'string' && { sleeve: c.sleeve }), ...(seamsOf(c.seams).length && { seams: seamsOf(c.seams) }), ...signature(c) } }
     // a cloth or a print this sketchbook no longer has is plain again, and a pattern is the kind its garment is
     const known = (m: PieceMade): PieceMade => ({ ...m, ...(m.cloth !== undefined && !CLOTHS.some((c) => c.id === m.cloth) && { cloth: PLAIN.cloth }), ...(m.print !== undefined && !PRINTS.some((p) => p.id === m.print) && { print: PLAIN.print }) }), same = (c?: Cut) => c && (c.kind === g.kind ? c : { ...c, kind: g.kind })
     const paint = g.paint && typeof g.paint === 'object' ? Object.fromEntries(await Promise.all(Object.entries(g.paint).filter(([, i]) => typeof i === 'string').map(async ([k, i]) => [k, await ink(i)] as const))) : undefined
@@ -88,13 +91,21 @@ export async function opened<I>(json: unknown, ink: (id: string) => Promise<I>):
   const away = new Set(basket.flatMap((t) => (t.what === 'sketch' ? [t.id] : t.what === 'outfit' ? t.outfit.sheets : [])))
   const has = (id: string) => garments.some((g) => g.id === id), old = j as Before
   const listed: Outfit[] = j.version! >= 9
-    ? (Array.isArray(j.outfits) ? j.outfits : []).filter((o) => o && Array.isArray(o.sheets) && Array.isArray(o.wears)).map((o) => ({ id: String(o.id), name: String(o.name), sheets: o.sheets.filter((s) => sheets.some((x) => x.id === s)), wears: o.wears.filter(has) }))
+    ? (Array.isArray(j.outfits) ? j.outfits : []).filter((o) => o && Array.isArray(o.sheets) && Array.isArray(o.wears)).map((o) => ({ id: String(o.id), name: String(o.name), sheets: o.sheets.filter((s) => sheets.some((x) => x.id === s)), wears: o.wears.filter(has), ...signature(o) }))
     : old.sheets.map((s, i) => ({ id: newId(), name: s.name ?? `Outfit ${i + 1}`, sheets: [s.id], wears: old.garments.filter((g) => g.sheet === s.id && g.worn && g.cut && has(g.id)).sort((a, c) => (a.layer ?? 0) - (c.layer ?? 0)).map((g) => g.id) }))
   const loose = sheets.filter((s) => !away.has(s.id) && !listed.some((o) => o.sheets.includes(s.id))) // no sketch is left without an outfit, but for those in the basket
   return { sheets, garments, outfits: [...listed, ...loose.map((s, i) => ({ id: newId(), name: `Outfit ${listed.length + i + 1}`, sheets: [s.id], wears: [] }))], ...(basket.length && { basket }) }
 }
 /** Every id of pixels a written book needs, so the rest can be thrown away. */
 export const inkIds = (b: SavedBook) => new Set([...b.sheets.flatMap((s) => [s.ink, s.lines]), ...[...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))].flatMap((g) => g.tries).concat((b.basket ?? []).flatMap((t) => (t.what === 'try' ? [t.try] : []))).flatMap((t) => [t.ink.front, t.ink.back]), ...[...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))].flatMap((g) => Object.values(g.paint ?? {}))])
+
+/** Sign what is new in a book since the one before it: the sheets, tries, garments, outfits and patterns an assistant made. What only came back out of the basket, or was swapped with the pattern before, is not new. */
+export function signed<I>(now: Book<I>, was: Book<I>): Book<I> {
+  const all = (b: Book<I>) => [...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))], had = new Set([...was.sheets, ...was.outfits, ...all(was), ...all(was).flatMap((g) => g.tries), ...(was.basket ?? [])].map((x) => x.id)), mine = { by: 'assistant' } as const
+  const sign = <T extends { id: string }>(l: T[]): T[] => (l.every((x) => had.has(x.id)) ? l : l.map((x) => (had.has(x.id) ? x : { ...x, ...mine })))
+  const garment = (g: Garment<I>): Garment<I> => { const old = was.garments.find((x) => x.id === g.id), tries = sign(g.tries), cut = g.cut && g.cut !== old?.was && (!old?.cut || g.was === old.cut) && g.cut !== old?.cut ? { ...g.cut, ...mine } : g.cut; return tries === g.tries && cut === g.cut ? g : { ...g, tries, cut } }
+  return { ...now, sheets: sign(now.sheets), outfits: sign(now.outfits), garments: sign(now.garments.map((g) => (was.garments.includes(g) ? g : garment(g)))) }
+}
 
 // --- what can be done to a book. Each gives a new book.
 export const newId = () => Math.random().toString(36).slice(2, 10)

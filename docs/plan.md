@@ -37,7 +37,7 @@ Built and on the screen:
 - **Cloth**: cloth, dye and print for a garment and for a piece; paint on the flat pieces; what goes over what.
 - **Out**: a picture and a 3D file; the notebook kept in the browser; an assistant through the relay, which can do every change that carries no drawing.
 
-Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 15. What there is to make is data in `src/library`: a new kind of garment is one entry that names its blocks, its makings and its shelves of shapes.
+Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 16. What there is to make is data in `src/library`: a new kind of garment is one entry that names its blocks, its makings and its shelves of shapes.
 
 Checked only on a desktop browser with a mouse since the owner's last tablet test: the taut thread and its pins, the shapes drawer, sleeves, makings, slits, buttons and zips. The fix for "This could not be saved" on the iPad is not confirmed there.
 
@@ -58,9 +58,9 @@ First, because every later stage adds something to keep, and it should be a type
 3. **Drawings as attached files.** **Built.** The engine does not hold them in memory.
 4. **In the browser.** **Built, beside the store there is**: the engine is fetched the first time it is asked for, and follows every save from then on. SRS becomes the store that is read once it has been seen to be quick and sound on the iPad (Test J).
 5. **Out.** **Built**: *Save the whole notebook*, in the drawer In and out, gives one `.srs` file. Checked with SRS's own command line: no errors.
-6. **In.** **Next.** Opening such a file, as a second notebook beside the first (I65). Needs a shelf of notebooks, in the guide first.
-7. **Who made it.** Every record says "you" today, since a save gathers up changes by you and by an assistant. The session knows who did what, and has to pass it on.
-8. **Where it came from**, as relations: a tracing from its sketch, a pattern from its tracing. Today these are fields.
+6. **In.** **Built**: *Open a notebook file* on the notebook's own page, where a shelf holds every notebook in this browser (I65). A file is always a new notebook. SRS can also join two copies of one (`merge_preview`, `merge_apply`), which is what working on two iPads needs: a later step.
+7. **Who made it.** **Built**: what an assistant makes is signed as it is made.
+8. **Where it came from.** **Built**: `derived-from`, from tracing to sketch and from pattern to tracing.
 9. **Old notebooks** need nothing: they are opened as before and written across.
 10. **Seen**: a quiet place to look at the records behind the sheet in front of you. A demonstration has to show what it demonstrates. Starts in the guide.
 
@@ -161,7 +161,7 @@ Known rough edges, all small: a piece with a slit shows as two parts on the Piec
 
 ## Moving to another machine
 
-Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`, which also fetches the SRS engine (a pinned build, checked by its sha256) into `vendor/`. Before using `npx vitest` or `npx vite` directly, run `node scripts/fetch-srs.mjs` once. Checks: `npx vitest run` (229 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
+Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`, which also fetches the SRS engine (a pinned build, checked by its sha256) into `vendor/`. Before using `npx vitest` or `npx vite` directly, run `node scripts/fetch-srs.mjs` once. Checks: `npx vitest run` (231 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
 
 What did **not** come along, because `lab/private` is git-ignored and lived only in the cloud session:
 

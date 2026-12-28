@@ -205,6 +205,13 @@
           {#if s.walking}<Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(x) => s.setAir(x / 100)} />{/if}
           <Fold name="More" bind:open={more}><Field label="The outfit’s name" value={s.onTable.name} onset={(v) => s.name('outfit', v)} />{@render toss()}</Fold>
         </Card>
+      {:else if s.place === 'book' && s.books}{const k = $derived(s.books)}
+        <Card title="Notebooks" bind:rolled>
+          <Field label="This notebook’s name" value={k.title} onset={(v) => void k.rename(v)} />
+          <Shelf label="The shelf" across={3}>{#each k.list as v (v.id)}<Tile tall name={v.name} image={v.id === k.here ? outfits[0]?.image : v.cover} on={v.id === k.here} onclick={() => void k.take(v.id)} />{/each}<Tile tall name="A new notebook" onclick={() => void k.begin()} /></Shelf>
+          <label class="file"><input type="file" accept=".srs" onchange={(e) => { void s.bring(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /><span>Open a notebook file</span></label>
+          <p class="does">A notebook from a file gets a place of its own here. This one stays as it is.</p>
+        </Card>
       {:else if s.place === 'sketch'}
         <Card yours title={s.title} bind:rolled>
           <p class="does">A sketch of the whole outfit. Lay tracing paper over it to work on one garment.</p>

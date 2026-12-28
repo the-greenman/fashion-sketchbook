@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { isPicture, srsStore, type Engine, type Files } from '../src/adapters/srs/store.ts'
+import { isPicture, srsStore, unpack, type Engine, type Files } from '../src/adapters/srs/store.ts'
 import * as B from '../src/core/book.ts'
 import { PLAIN } from '../src/core/cloth.ts'
 import { pinned, pull } from '../src/core/edge.ts'
@@ -21,6 +21,7 @@ function full() {
   let k = B.edit(s.book, d.id, { makings: { slit: 'left' }, fit: { arm_l: true, arm_r: false, legs: true } }); k = B.cutPattern(k, d.id, of(k, d.id).tries[0].id); k = B.edit(k, d.id, { cut: { ...of(k, d.id).cut!, edge: uneven, sleeves: true, sleeve: 'puff' } }); k = B.cutPattern(k, d.id, of(k, d.id).tries[0].id); k = B.cutPattern(k, s.id, of(k, s.id).tries[0].id)
   k = B.addSeam(B.dressPiece(k, d.id, 'skirt.front', { cloth: 'satin' }), d.id, 'front', [[-0.2, 1], [0.2, 1.05]]).book; k = B.paintPieces(k, d.id, { 'skirt.front': 'paint' })
   const [one, two] = k.outfits; k = { ...k, outfits: [{ ...one, wears: [d.id, s.id] }, { ...two, wears: [s.id] }] } // the skirt is worn in both
+  k = B.signed(B.addOutfit(k, 'Its idea').book, k) // an assistant's
   return { book: k, dress: d.id, skirt: s.id, sheet: a.id }
 }
 const J = (x: unknown) => JSON.parse(JSON.stringify(x))
@@ -59,10 +60,17 @@ describe.runIf(existsSync(wasm))('a notebook kept in SRS', () => {
     const again = await srsStore(engine, types, d.files); await again.load(); await put(again, B.addTry(f.book, f.dress, f.book.garments.find((g) => g.id === f.dress)!.tries[0].id, 'f2', 'b2').book); expect([...d.all].some(([p, b]) => p.startsWith('records/') && new TextDecoder().decode(b).includes(ask))).toBe(true)
     expect([...d.all.keys()].some((p) => p.startsWith(`containers/${box}/`) && p.includes(ask))).toBe(true) // still in its outfit, though what lies there has changed; expect(again.faults()).toEqual([])
   })
+  test('comes back out of its file, with its name, and a file of something else is refused in words', async () => {
+    const d = disk(), store = await srsStore(engine, types, d.files, () => 'Summer'), down = await put(store, full().book), other = disk(); await other.files.write(unpack(engine, await store.archive()), [])
+    const back = await srsStore(engine, types, other.files); expect(back.title).toBe('Summer'); expect(J(await back.load())).toEqual(down); expect(await (await back.getInk('ink a'))!.text()).toBe('ink a')
+    expect(() => unpack(engine, new Uint8Array([1, 2, 3]))).toThrow('has to be a .srs file'); const strange = engine.create(JSON.stringify({ namespace: 'a.b', title: 'Minutes' })); expect(() => unpack(engine, strange.export_archive())).toThrow('no sketchbook in this file')
+  })
   test('is a repository any SRS tool can read: an outfit is a container, a garment is in each that wears it, and one file holds it all', async () => {
     const d = disk(), store = await srsStore(engine, types, d.files), f = full(); await put(store, f.book)
     const m = await import('../vendor/srs-bindings/srs_bindings.js'), r = m.SrsRepository.load_archive(await store.archive()), plain = (x: unknown): any => (x instanceof Map ? Object.fromEntries([...x].map(([k, v]) => [k, plain(v)])) : Array.isArray(x) ? x.map(plain) : x)
     expect(plain(r.validate()).summary).toMatchObject({ errors: 0, warnings: 0 })
+    const by = (n: string) => plain(r.list_records('{}')).find((x: any) => x.displayLabel === n)?.record.createdBy; expect([by('Its idea').kind, by(f.book.outfits[0].name).kind]).toEqual(['ai', 'human'])
+    const told = plain(r.list_relations('{}')).map((x: any) => `${x.sourceLabel} ${x.relationType} ${x.targetLabel}`); expect(told).toEqual(expect.arrayContaining(['Dress 1, pattern derived-from Dress 1, try 1', 'Dress 1, try 1 derived-from Outfit 1, sketch'])); expect(told).toHaveLength(5)
     const skirt = plain(r.list_records('{}')).find((x: any) => x.record.typeName === 'garment' && x.record.fieldValues.key === f.skirt); expect(plain(r.list_containers('{}')).map((c: any) => c.title)).toEqual(expect.arrayContaining(f.book.outfits.map((o) => o.name))); expect(plain(r.containers_for_instance(skirt.instanceId))).toHaveLength(2)
     expect(plain(r.list_attachments('{}')).entries).toHaveLength(B.inkIds(await B.saved(f.book, async (x) => x)).size)
   })

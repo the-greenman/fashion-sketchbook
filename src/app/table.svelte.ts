@@ -1,6 +1,7 @@
 import { fetchBody, figureIn, pagePose, snapshot, type Body } from '../adapters/figure-gltf.ts'
 import { saveFile } from '../adapters/save-file.ts'
 import { createJoltSim } from '../adapters/sim-jolt.ts'
+import { Books } from './books.svelte.ts'
 import { beside } from '../adapters/beside.ts'
 import { openSrs } from '../adapters/srs/open.ts'
 import { idbStore } from '../adapters/store-idb.ts'
@@ -66,23 +67,25 @@ export class Table {
   readonly fig: Figure; readonly body: Pt[]; /** the notebook is kept in this browser */ readonly kept: boolean
   /** what was chosen under tracing paper, step by step: taken back there, and forgotten when the paper is lifted */ private picks: (() => void)[] = []; private stroke?: Stroke; private line: Pt[] = []; private held?: string; private glow = sheet()
   private stage: Stage; private canvas: C; private walker: Walker; private room: Workroom; private sim?: ClothSim; private cloths = new Map<string, number>(); /** what each worn garment is made of: its own cloth first, then each that a piece has of its own, as the figure was given them */ private stuffs = new Map<string, Made[]>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
+  /** the shelf this notebook was taken from. None where nothing can be kept. */ readonly books?: Books
   private store?: Kept; private ids: WeakMap<C, string>; private timer = 0; private writing = Promise.resolve()
   private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints; fig: Figure }>(); private inner = new Map<string, Pt[][]>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
 
   /** Fetch the figure, and open the notebook kept in this browser if there is one. */
   static async open(canvas: C, bodyUrl: string): Promise<Table> {
-    const body = await fetchBody(bodyUrl), ids = new WeakMap<C, string>(); let store = await Promise.race([idbStore().then((s) => beside(s, openSrs)), new Promise<undefined>((ok) => setTimeout(ok, 3000))]).catch(() => undefined), // some frames neither open a store nor refuse one
+    const body = await fetchBody(bodyUrl), ids = new WeakMap<C, string>(); let [store, books] = (await Promise.race([Books.open().then(async (k) => [beside(await idbStore(k.places.main), () => openSrs(k.places.srs, () => k.title)), k] as const), new Promise<undefined>((ok) => setTimeout(ok, 3000))]).catch(() => undefined)) ?? [], // some frames neither open a store nor refuse one
       book: Book | undefined, told = ''
     try { const json = store && (await store.load()); if (json) book = await B.opened(json, async (id) => { const b = await store!.getInk(id), c = b ? await inkFrom(b) : sheet(); ids.set(c, id); return c }) }
     catch (e) { told = `${e instanceof Error ? e.message : 'The notebook could not be read.'} It is left as it is, and nothing is saved this time.`; store = undefined } // never write over what could not be read
-    const t = new Table(canvas, body, book, store, ids); if (told) t.say(told)
+    const t = new Table(canvas, body, book, store, ids, books); if (told) t.say(told)
     if (new URLSearchParams(location.search).has('desk')) (globalThis as { desk?: unknown }).desk = t.assistant // a door for trying the assistant's side by hand, until a relay is joined to it
     return t
   }
-  constructor(canvas: C, bodyIn: Body, book?: Book, store?: Kept, ids = new WeakMap<C, string>()) {
+  constructor(canvas: C, bodyIn: Body, book?: Book, store?: Kept, ids = new WeakMap<C, string>(), books?: Books) {
+    this.books = books; if (books) books.leave = async () => { await this.saveNow(); const o = this.store && this.outfits[0]; return o && this.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) }
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
     this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig), { blank: () => sheet(), drawnOn: (ink) => this.inked(ink as C) }); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
-    if (book?.sheets.length) this.book = book; else { const s = sampleSheet(); this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
+    if (book?.sheets.length) this.book = book; else { const s = (books?.list.length ?? 0) > 1 ? { ink: sheet(), lines: sheet() } : sampleSheet(); /* only the very first notebook shows how it is done */ this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
     this.session = new Session<C>(this.book, this.room.world, (b, was) => this.shown(b, was), 24 /* a pen stroke keeps a whole page of pixels: more steps than this runs a tablet out of room for drawings, and then nothing can be saved */); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
     requestAnimationFrame(this.frame)
   }
@@ -514,10 +517,14 @@ export class Table {
     try { await saveFile(`${this.onTable.name}.${kind}`, await (kind === 'png' ? this.picture() : this.model())); this.say('Saved.') } catch (e) { this.say(e instanceof Error ? e.message : 'The file was not saved.') }
     this.busy = ''
   }
+  /** Everything is on the disk when this is done, and not only soon. */
+  private async saveNow() { clearTimeout(this.timer); if (this.store) await (this.writing = this.writing.then(() => this.write())) }
+  /** Open a notebook that comes as a file, beside this one. */
+  async bring(file?: Blob) { if (!file || !this.books) return; this.busy = 'Reading the notebook'; try { await this.books.bring(file) } catch (e) { this.say(e instanceof Error ? e.message : 'This file could not be read.') } this.busy = '' }
   /** The whole notebook as one file, which any SRS tool can open. */
   async takeAlong() {
     if (!this.store) return; this.busy = 'Packing the notebook'
-    try { clearTimeout(this.timer); await (this.writing = this.writing.then(() => this.write())); const s = await this.store.level(); await saveFile('Notebook.srs', new Blob([(await s.archive()) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
+    try { await this.saveNow(); const s = await this.store.level(); await saveFile(`${s.title}.srs`, new Blob([(await s.archive()) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
     this.busy = ''
   }
   /** The figure and what it wears, for any 3D program. */

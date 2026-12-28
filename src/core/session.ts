@@ -1,4 +1,4 @@
-import { takeBack, type Book } from './book.ts'
+import { signed, takeBack, type Book } from './book.ts'
 import { apply, type Command, type Who, type World } from './command.ts'
 
 export interface Entry { revision: number; by: Who; what: Command | string }
@@ -12,7 +12,7 @@ export class Session<I> {
   /** `changed` is told of every new book, with the one before it. */
   constructor(public book: Book<I>, readonly world: World, private changed: (now: Book<I>, was: Book<I>) => void = () => {}, /** how many changes can be taken back. Each keeps the book as it was, drawings and all, so where drawings are large this is small */ private keep = 200) {}
   /** A change made some other way than by a command: a pen stroke, a pin dragged, a step taken back. */
-  put(book: Book<I>, by: Who = 'you', what: Command | string = 'by hand', at?: string) { const was = this.book; this.book = book; this.log = [...this.log.slice(-199), { revision: ++this.revision, by, what }]; if (at !== undefined) this.steps = [...this.steps.slice(1 - this.keep), { at, was, now: book }]; this.changed(book, was) }
+  put(book: Book<I>, by: Who = 'you', what: Command | string = 'by hand', at?: string) { const was = this.book; if (by === 'assistant') book = signed(book, was); this.book = book; this.log = [...this.log.slice(-199), { revision: ++this.revision, by, what }]; if (at !== undefined) this.steps = [...this.steps.slice(1 - this.keep), { at, was, now: book }]; this.changed(book, was) }
   /** Do a command, or throw `Refused` with the reason. False if the notebook was already so. */
   run(c: Command, by: Who = 'you', at?: string) { const now = apply(this.book, c, this.world); if (now === this.book) return false; this.put(now, by, c, at); return true }
   /** how many changes made at a place can be taken back */
