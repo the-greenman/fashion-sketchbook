@@ -424,17 +424,17 @@ export class Table {
   private painted(c?: C) { if (!c) return; let u = this.pictures.get(c); if (!u) this.pictures.set(c, (u = c.toDataURL())); return u }
   private pictures = new WeakMap<C, string>()
   /** the stroke being painted on the sheet of pieces: its samples in dots of paint, and whether a pen with pressure draws it */
-  private daubing = $state<Sample[]>([]); private nib = false
+  private daubing = $state<Sample[]>([]); private nib = false; private steady = 6
   /** that stroke as a shape on the sheet, in metres. An eraser's has no colour. */
   get daub() { if (this.daubing.length < 2) return; const b = this.brush(); return { line: strokeShape(this.daubing, b, this.nib, false).map(([x, y]): Pt => [x / PAINT, y / PAINT]), colour: b.kind === 'eraser' ? undefined : b.color } }
   /** Pen down on the sheet of pieces, at a place in metres on that sheet. */
-  paintDown(at: Pt, pressure: number, stylus: boolean, reach = 0.02) { if (this.place !== 'pieces') return; if (this.tool === 'pin') return this.cutEdges.down(at, reach); this.nib = stylus; this.daubing = [[at[0] * PAINT, at[1] * PAINT, pressure]] }
+  paintDown(at: Pt, pressure: number, stylus: boolean, reach = 0.02) { if (this.place !== 'pieces') return; if (this.tool === 'pin') return this.cutEdges.down(at, reach); this.nib = stylus; this.steady = Math.min(6, (reach / 2) * PAINT); this.daubing = [[at[0] * PAINT, at[1] * PAINT, pressure]] }
   paintMove(at: Pt, pressure: number) { if (this.tool === 'pin') return this.cutEdges.move(at); if (this.daubing.length) this.daubing = [...this.daubing, [at[0] * PAINT, at[1] * PAINT, pressure]] }
   /** Pen up. A tap chooses the piece under it. A stroke is paint on every piece it crosses, and stops at each piece's edge; the eraser takes paint off the same way. */
   paintUp(off = false) {
     if (this.tool === 'pin') return this.cutEdges.up(off)
     const s = this.daubing, l = this.pieces, g = this.now; this.daubing = []; if (!s.length || !l || !g) return
-    if (Math.max(...s.map((p) => Math.hypot(p[0] - s[0][0], p[1] - s[0][1]))) < 6) { const at: Pt = [s[0][0] / PAINT, s[0][1] / PAINT]; return this.tapPiece(at) }
+    if (Math.max(...s.map((p) => Math.hypot(p[0] - s[0][0], p[1] - s[0][1]))) < this.steady) { const at: Pt = [s[0][0] / PAINT, s[0][1] / PAINT]; return this.tapPiece(at) }
     const b = this.brush(), rub = b.kind === 'eraser', st = new Stroke(sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), rub ? { ...b, kind: 'pen', color: '#000' } : b, this.nib, false).run(s)
     const xs = s.map((p) => p[0]), ys = s.map((p) => p[1]), box = [Math.min(...xs) - b.size, Math.min(...ys) - b.size, Math.max(...xs) + b.size, Math.max(...ys) + b.size], paint: Record<string, C> = {}
     for (const p of l.pieces) {
@@ -445,7 +445,7 @@ export class Table {
     if (!Object.keys(paint).length) return rub ? undefined : this.say('Paint goes on a piece of cloth. That stroke missed them all.')
     this.change(B.paintPieces(this.book, g.id, paint)); void this.sew(false)
   }
-  private tapPiece(at: Pt) { const hit = this.pieces?.pieces.find((p) => p.lines.some((o) => within(o, at[0], at[1]))); if (hit) this.choose(hit.key); else this.piece = '' }
+  tapPiece(at: Pt) { const hit = this.pieces?.pieces.find((p) => p.lines.some((o) => within(o, at[0], at[1]))); if (hit) this.choose(hit.key); else this.piece = '' }
 
   /** the edges of the pieces, with Pins in hand. Both sides of the body move at once so long as the two sides of the pattern are alike. */
   readonly cutEdges = new CutEdges(() => { const g = this.now, laid = this.tool === 'pin' ? this.pieces : undefined; return g?.cut && laid && { laid, edges: this.room.world.edges(g).edges, moves: g.cut.moves ?? [], pair: g.cut.edge.left === g.cut.edge.right } },

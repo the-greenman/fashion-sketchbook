@@ -22,6 +22,8 @@ export class Touches {
 
   /** a finger is resting on something, on purpose */
   get held() { return this.penned && this.on.size > 0 }
+  /** how many fingers are down, palms left out */
+  get fingers() { return this.on.size }
   /** `stop` means a second finger came down at once: what the first began was never a line. `marks`: what is in hand makes marks. If not, a finger never draws, pen or no pen. */
   down(e: Point, marks = true): 'draw' | 'wait' | 'palm' | 'stop' {
     if (e.type !== 'touch') { this.penned ||= e.type === 'pen'; this.drawing = e.id; this.moved = true; return 'draw' } // a finger the pen worked beside was holding, not tapping

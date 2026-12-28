@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 81 rules (its parts are not counted here): 33 are as the guide says, 37 partly, 7 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 81 rules (its parts are not counted here): 33 are as the guide says, 38 partly, 6 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), alike pin by pin (I51), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -82,8 +82,9 @@ From the owner, 2026-12-28, learned from working with agents: both must be able 
    4. **Spoken**: the iPad's own dictation works in any field that takes words, and is enough to begin with. Keeping the recording beside its words is a test: a long talk is what says most, and is personal, so it stays on the device.
 5. **Offers**: commands in chalk, tried on by the figure, taken or left. This takes the place of the offers in *The assistant* further down.
 6. **Edges and prints made as data**.
-   1. A print as one repeat of flat shapes and lines (I67). **Built** (2026-12-28): the five prints of the library are data, a notebook has prints of its own, and an assistant can make one (`new_print`, `change_print`, `read_print`). Tried with a print of water made through the assistant's tools by a script, not by a real assistant. Left: drawing the square by hand, and a print of your own in the next notebook (stage 7).
+   1. A print as one repeat of flat shapes and lines (I67). **Built** (2026-12-28): the five prints of the library are data, a notebook has prints of its own, and an assistant can make one (`new_print`, `change_print`, `read_print`). Tried with a print of water made by a script, and with flames made by a real assistant. Left: drawing the square by hand, and a print of your own in the next notebook (stage 7).
    2. An edge finish (sawtooth, scallop, wave) as one repeat along an edge. **Built** for hems (I68): five in the library, one of its own by an assistant (`edge_hem`), a record of its own in SRS. Left: sleeves, necklines and seams, and drawing the repeat by hand.
+   3. **A picture placed on a garment**: artwork at a place and a size, once and not repeated, running on across the seams. From the first outfit an assistant made (see below): flames rising from the hems could only be had by cutting the coat, the skirt and the sleeves into bands and giving each band a print one repeat high. Seams that are there only to hold a picture are wrong on a pattern to sew from. Needs its rule in the guide first. **To try it on:** the same flames without the extra seams.
 7. **What an assistant needs to judge**: how a garment hangs, told in words and numbers (where it strains, where it stands off the body, which seams do not fit), beside the pictures it can already ask for. Without it, "is this going to work?" gets a guess. **Built** (2026-12-28): the tool `try_on` (`core/hang.ts`) hangs one garment by itself and measures it. Left: over other garments, walking, whether a strap stays up (the solver's arms stop no cloth without sleeves), and pictures of the figure beside the numbers. Not yet tried with a real assistant.
 
    Found on the way: the front of the bodice was drafted 40 cm from shoulder to waist, and a tape on the figure says 43. Corrected to 42.6. Also: on the walking figure every point of a bodice is held within 1.5 to 3 cm of where it was put, so what you see there does not show whether a top fits. `try_on` does.
@@ -96,7 +97,7 @@ Tests H and I first, then the guide's I55 and I56 as far as they hold up.
 
 1. Drawings under a tracing that can be moved, turned and enlarged. This is the smaller half, works with the sketches there are, and is useful alone.
 2. An outfit's board in place of its row of sketches: many drawings, any size, with or without the figure.
-3. Only the page (I50) is built as part of this, since both are two fingers on a sheet.
+3. Only the page (I50) is built as part of this, since both are two fingers on a sheet. **Begun** on the sheet of pieces: two fingers or the wheel pull it larger inside its own frame (`app/pull.svelte.ts`). Left: the same on the other sheets, and the table that slides away.
 4. A sketch of today is a drawing on the board, lying on the figure.
 
 ### Stage 5. From paper
@@ -131,7 +132,7 @@ The nine photos are private. They stay in `input/`, which git ignores, and a tes
 2. The four drafters write a `Pattern`. The same garments must come out as before: the comparison of stage 1 is run again.
 3. The blocks become entries of the library like any other, and the three exceptions in `tests/layers.test.ts` go.
 4. **More than one piece for an edge**: a cuff, a waistband, a collar, a flounce, each an entry in the library with the edge it asks for (I58).
-5. **Pieces changed by hand** on the mat, with the edge sewn to them shown to fit or not (I57). Test K says yes. The engine can do it (`core/alter.ts`), and the moves are kept with the pattern, in SRS too, and made by the command `move_edge`, by an assistant or with Pins on the sheet of pieces (I69, P30). Left: the waist seam, which its darts divide; the seams of one's own; a sheet that can be pulled larger; paint that keeps its size when a piece grows.
+5. **Pieces changed by hand** on the mat, with the edge sewn to them shown to fit or not (I57). Test K says yes. The engine can do it (`core/alter.ts`), and the moves are kept with the pattern, in SRS too, and made by the command `move_edge`, by an assistant or with Pins on the sheet of pieces (I69, P30). Left: the waist seam, which its darts divide; the seams of one's own; paint that keeps its size when a piece grows.
 6. Versions of a pattern, side by side.
 7. Panel lines as real seams, darts and pleats, a slit's own pin: what the older list had, now as changes to pieces.
 8. **A pattern someone can sew from** (owner, 2026-12-28: "We should eventually be getting a usable pattern out of this"). The pieces at life size on paper, each with its name, how many to cut, the grain, the fold, notches where two edges meet, and cloth to spare at the seams and hems. How a garment is made decides much of this: a turned hem needs cloth to turn, a zip needs a seam, a collar and a waistband are pieces to cut (item 4). What is only stitched on the figure today has to become true pieces first. It is cut for the sketchbook's one figure until there are measures. Needs its rule in the guide before it is built. Found by Test K: in a dress the front of the skirt is cut 6 to 8 cm wider at the waist than the bodice it is sewn to, and is silently gathered in; the back fits. On paper that must be either cut to fit or marked as a gather.
@@ -274,6 +275,18 @@ Work does not wait on these: each has the choice that will be built unless told 
 - Shaping at a seam (a dart, flare let in) is more than a line across a piece.
 
 ### The assistant: what else
+
+**From the first outfit an assistant made over MCP** (2026-12-28, as reported by the agent that read the notebook afterwards; the notebook itself was not looked at here). It is a red outfit with flames. The notebook validates.
+
+| Found | What to do |
+|---|---|
+| A print can only repeat, so seams were cut to place a picture | placed pictures: stage 3, item 6.3 |
+| No notes, so nothing says why it is flames | ask an assistant, in what its tools tell it, to leave a note of what is wanted and why when it designs something (I64) |
+| New colours, cuts and sleeves lie on records that say you made them | checked, and so: only who made a record is saved (`createdBy`); who changed it later is in the session's list, which is not saved. To keep with the record: who changed what, and when. A published type gets no new fields, so this is a record of its own beside it |
+| Prints are paths already, patterns are named points in metres | both stay as they are. As SVG a pattern would lose which pin is the waist and what is sewn to what |
+| Pen and crayon are pixels, which an assistant can neither read nor change | strokes as data: points, tool, colour, pressure. The crayon, the eraser and picking a garment out of a sketch work on pixels, so Test H comes first |
+| A print or a pattern can only be seen by something that knows clothes | an SVG picture saved beside each, as an export and never as the source. That srs-web shows attached pictures is work in that repository |
+
 
 - The relay allows 30 seconds for an answer and 700 KB for one, and one open tab for a door. Pictures are small (200 by 300 for a sheet).
 - **Kept in SRS**: yes. This turns round an earlier answer of the same day ("The notebook does not need to be SRS"). See stage 2.

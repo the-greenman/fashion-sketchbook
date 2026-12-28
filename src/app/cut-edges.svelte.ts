@@ -2,6 +2,7 @@ import type { EdgeOf } from '../core/garment.ts'
 import { dist, length, type Pt } from '../core/geom.ts'
 import { alongAt, cm, dragged, edgeName, foreseen, forTheOther, meets, MOST_PINS, nearest, pinsOn, samePins, type Move, type MovePin } from '../core/moved.ts'
 import type { Piece } from '../core/pieces.ts'
+import type { Window } from '../core/window.ts'
 
 type Named = { piece: string; edge: string }
 const same = (a?: Named, b?: Named) => !!a && !!b && a.piece === b.piece && a.edge === b.edge
@@ -48,18 +49,19 @@ export class CutEdges {
   })
   /** the edge the chosen one is sewn to */
   readonly mate = $derived.by((): Laid | undefined => { const b = this.at, to = b?.edges.find((x) => same(x, this.on))?.sewnTo; return to && b.all.find((x) => same(x.e, to)) })
-  /** The lengths of the chosen edge and of the one it is sewn to, each beside its edge: on the sheet (`w` by `h`), and clear of the pins, the two edges and each other as far as there is room. `dot` is one pixel, in metres. */
-  labels(dot: number, w: number, h: number): { at: Pt; text: string }[] {
-    const c = this.chosen, two = [c, this.mate].filter((x) => !!x), W = 26 * dot, H = 10 * dot, put: { at: Pt; text: string }[] = []
+  /** The lengths of the chosen edge and of the one it is sewn to, each beside its edge: in what is seen of the sheet, and clear of the pins, the two edges and each other as far as there is room. An edge that is not to be seen says nothing. `dot` is one pixel, in metres. */
+  labels(dot: number, seen: Window): { of: Laid; at: Pt; text: string }[] {
+    const c = this.chosen, two = [c, this.mate].filter((x) => !!x), W = 26 * dot, H = 10 * dot, put: { of: Laid; at: Pt; text: string }[] = [], inside = (q: Pt, x = 0, y = 0) => q[0] >= seen.x + x && q[0] <= seen.x + seen.w - x && q[1] >= seen.y + y && q[1] <= seen.y + seen.h - y
     const full = [...(c?.heads.map((p) => ({ at: p.at, r: 9 * dot, much: 6 })) ?? []), ...two.flatMap((x) => x.lines.flatMap((l) => l.slice(1).flatMap((b, i) => [0, 0.25, 0.5, 0.75, 1].map((u) => ({ at: [l[i][0] + (b[0] - l[i][0]) * u, l[i][1] + (b[1] - l[i][1]) * u] as Pt, r: 3 * dot, much: 1 })))))]
-    for (const { label } of two) {
-      let best: Pt = label.at, least = Infinity; const way = Math.atan2(label.out[1], label.out[0])
+    for (const of of two) {
+      const { label } = of, run = of.lines.flatMap((l) => l.slice(1).flatMap((b, i) => [0.25, 0.5, 0.75, 1].map((u): Pt => [l[i][0] + (b[0] - l[i][0]) * u, l[i][1] + (b[1] - l[i][1]) * u]))).filter((q) => inside(q)), from = inside(label.at) ? label.at : run[run.length >> 1]; if (!from) continue
+      let best: Pt = from, least = Infinity; const way = Math.atan2(label.out[1], label.out[0])
       for (const far of [30, 42, 56, 72, 90]) for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
-        const a = way + (turn * Math.PI) / 4, q: Pt = [label.at[0] + Math.cos(a) * far * dot, label.at[1] + Math.sin(a) * far * dot]; if (q[0] < W || q[0] > w - W || q[1] < H || q[1] > h - H) continue
+        const a = way + (turn * Math.PI) / 4, q: Pt = [from[0] + Math.cos(a) * far * dot, from[1] + Math.sin(a) * far * dot]; if (!inside(q, W, H)) continue
         const on = put.some((o) => Math.abs(o.at[0] - q[0]) < 2 * W && Math.abs(o.at[1] - q[1]) < 2 * H) ? 200 : 0
         const cost = on + full.reduce((n, p) => n + (Math.abs(p.at[0] - q[0]) < W + p.r && Math.abs(p.at[1] - q[1]) < H + p.r ? p.much * 10 : 0), 0) + far / 30 + Math.abs(turn) / 4; if (cost < least) { least = cost; best = q }
       }
-      put.push({ at: best, text: label.text })
+      put.push({ of, at: best, text: label.text })
     }
     return put
   }

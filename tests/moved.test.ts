@@ -61,7 +61,7 @@ test('the leg of trousers: an outseam let out, and the back follows it', () => {
 })
 test('the two lengths are said beside the edges: on the sheet, and on no pin, no edge of the two and not on each other', () => {
   const s = sheet('top'), w = 0.75, h = 1.1, dot = 0.0022
-  for (const { e } of [...s.c.quiet]) { s.c.letGo(); s.c.choose(e); const says = s.c.labels(dot, w, h), at = says.map((l) => l.at); expect(at).toHaveLength(s.c.mate ? 2 : 1)
+  for (const { e } of [...s.c.quiet]) { s.c.letGo(); s.c.choose(e); const says = s.c.labels(dot, { x: 0, y: 0, w, h }), at = says.map((l) => l.at); expect(at).toHaveLength(s.c.mate ? 2 : 1)
     for (const q of at) { expect(q[0]).toBeGreaterThan(24 * dot); expect(q[0]).toBeLessThan(w - 24 * dot); for (const p of s.c.chosen!.heads) expect(Math.abs(p.at[0] - q[0]) > 24 * dot || Math.abs(p.at[1] - q[1]) > 8 * dot, `${e.piece} ${e.edge}`).toBe(true) }
     if (at[1]) expect(Math.abs(at[0][0] - at[1][0]) > 44 * dot || Math.abs(at[0][1] - at[1][1]) > 14 * dot, `${e.piece} ${e.edge}`).toBe(true) }
 })
