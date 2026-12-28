@@ -210,6 +210,7 @@ the screen, an assistant ─> Session ─> Command ─> Book (a value)
 | `scripts/build-types.py` | writes that package. The types are said there, and only added to |
 | `adapters/srs/shape.ts` | a `SavedBook` as records and back. No engine, no files |
 | `adapters/srs/store.ts` | the `BookStore`: which records, containers and pictures changed, and what files that makes. Takes the engine and the files as arguments, so it runs in Node |
+| `adapters/srs/card.ts` | one record to look at: its fields, its relations, what names it. It knows no type by name, so it can show any record. The drawer *Records* (`app/records.svelte.ts`, I66) shows it and changes nothing |
 | `adapters/srs/open.ts` | the only file that fetches the engine, and the files in this browser |
 | `scripts/fetch-srs.mjs` | the engine's build and checksum, pinned |
 

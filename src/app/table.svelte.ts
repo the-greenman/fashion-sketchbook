@@ -2,6 +2,7 @@ import { fetchBody, figureIn, pagePose, snapshot, type Body } from '../adapters/
 import { saveFile } from '../adapters/save-file.ts'
 import { createJoltSim } from '../adapters/sim-jolt.ts'
 import { Books } from './books.svelte.ts'
+import { Records } from './records.svelte.ts'
 import { beside } from '../adapters/beside.ts'
 import { openSrs } from '../adapters/srs/open.ts'
 import { idbStore } from '../adapters/store-idb.ts'
@@ -573,6 +574,16 @@ export class Table {
     if (!this.store) return; this.busy = 'Packing the notebook'
     try { await this.saveNow(); const s = await this.store.level(); await saveFile(`${s.title}.srs`, new Blob([(await s.archive()) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
     this.busy = ''
+  }
+  /** the records the notebook is written down as. None where nothing can be kept. */
+  readonly records = new Records(async () => { await this.saveNow(); return this.store!.level() })
+  /** the record behind the sheet in front of you */
+  get record(): [type: string, key: string] { const p = this.place, g = this.garment; return p === 'book' ? ['notebook', 'notebook'] : p === 'figure' ? ['outfit', this.onTable.id] : p === 'trace' ? ['tracing', this.attempt] : p === 'pattern' || p === 'pieces' ? ['pattern', `${g}/now`] : ['sketch', this.sheet] }
+  /** The sheet a record stands for, if it is on one, and the way there. */
+  sheetOf(type: string, key = ''): (() => void) | undefined {
+    const g = this.garments.find((x) => x.id === key || (type === 'pattern' && `${x.id}/now` === key) || (type === 'tracing' && x.tries.some((t) => t.id === key)))
+    const go = type === 'notebook' ? () => this.go('book') : type === 'outfit' && this.book.outfits.some((o) => o.id === key) ? () => this.toOutfit(key) : type === 'sketch' && B.outfitOf(this.book, key) ? () => this.turn(key) : type === 'note' && this.book.notes?.some((n) => n.id === key) ? () => this.toNote(this.book.notes!.find((n) => n.id === key)!.to ?? key) : !g ? undefined : type === 'tracing' ? () => this.open(g.id, key) : (type === 'pattern' || type === 'garment') && g.cut ? () => this.toPattern(g.id) : type === 'garment' ? () => this.open(g.id) : undefined
+    return this.record[0] === type && this.record[1] === key ? undefined : go
   }
   /** The figure and what it wears, for any 3D program. */
   async model(): Promise<Blob> {

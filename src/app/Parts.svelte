@@ -17,6 +17,7 @@
   import Next from '../ui/Next.svelte'
   import Nib from '../ui/Nib.svelte'
   import Note from '../ui/Note.svelte'
+  import Index from '../ui/Index.svelte'
   import Notes from '../ui/Notes.svelte'
   import Order from '../ui/Order.svelte'
   import Paints from '../ui/Paints.svelte'
@@ -62,6 +63,7 @@
   const KINDS28 = [{ id: 'plain', name: 'A note' }, { id: 'aim', name: 'What I am after' }, { id: 'question', name: 'A question' }, { id: 'decision', name: 'Decided' }] as const
   type Said28 = { id: string; text: string; by: string; yours: boolean }
   let open28 = $state(''), said28 = $state<(Said28 & { kind: (typeof KINDS28)[number]['id']; where?: string; answers: Said28[] })[]>([{ id: 'a', kind: 'aim', text: 'Like walking out of the sea. Heavy at the hem, nothing at the shoulders.', by: 'You, 3 May', yours: true, answers: [] }, { id: 'b', kind: 'question', text: 'Does it drag when it walks?', by: 'You, 4 May', yours: true, where: 'A pin', answers: [{ id: 'c', text: 'A little. This pin moved up by a hand would clear the floor.', by: 'Assistant, 4 May', yours: false }] }])
+  let card29 = $state('pattern')
 </script>
 
 {#snippet sheets()}<Shelf label="Example sheets" across={4}>{#each ['dress', 'top', 'skirt'] as n (n)}<Tile name="{n[0].toUpperCase()}{n.slice(1)} 1" image={pic(n + '-small')} on={worn === n} onclick={() => (worn = worn === n ? '' : n)} />{/each}<Tile name="A new one" onclick={none} /></Shelf>{/snippet}
@@ -98,6 +100,7 @@
       {:else if p.id === 'P24'}<div class="shelf"><Rail label="Example shelves" options={[{ id: 'all', name: 'All' }, { id: 'hats', name: 'Hats' }]} value={shelf} onpick={(x) => (shelf = x)} />{#if shelf === 'all'}{@render sheets()}{:else}<p>Draw a hat, or add a photo of one, and it hangs here.</p>{/if}</div>
       {:else if p.id === 'P19'}<div class="wide slip"><Order label="Example order" first="Outermost" last="Next to the skin" items={order} chosen={top} onpick={(id) => (top = id)} onmove={(a, b) => { const o = [...order]; o.splice(b, 0, ...o.splice(a, 1)); order = o }} /></div>
       {:else if p.id === 'P28'}<div class="wide slip"><Notes items={said28} kinds={KINDS28} abouts={[{ id: 'pin', name: 'This pin' }, { id: 'all', name: 'Dress 1' }]} bind:open={open28} onwrite={(text, on) => { said28.push({ id: open28 = `n${said28.length}`, kind: 'plain', text, yours: true, by: 'You, today', where: on === 'pin' ? 'A pin' : undefined, answers: [] }) }} onanswer={(id, text) => said28.find((n) => n.id === id)!.answers.push({ id: `${id}-${text}`, text, yours: true, by: 'You, today' })} onagain={(id, text) => { for (const n of said28) for (const x of [n, ...n.answers]) if (x.id === id) x.text = text }} onkind={(id, k) => (said28.find((n) => n.id === id)!.kind = k)} ontake={(id) => (said28 = said28.filter((n) => n.id !== id))} /></div>
+      {:else if p.id === 'P29'}<div class="wide">{#if card29 === 'pattern'}<Index kind="pattern" name="Dress 1, pattern" says="What the cloth is cut by." rows={[{ name: 'made', text: 'You, 3 May, 14:20' }, { name: 'derived from', links: [{ id: 'tracing', name: 'Dress 1, try 2' }] }, { name: 'kind', text: 'dress' }]} foot="Record 4f0c" onpick={(x) => (card29 = x)} />{:else}<Index kind="tracing" name="Dress 1, try 2" says="One try at a garment on its own sheet of tracing paper." rows={[{ name: 'made', text: 'You, 3 May, 14:02' }, { name: 'derived from this', links: [{ id: 'pattern', name: 'Dress 1, pattern' }] }, { name: 'number', text: '2' }]} foot="Record 91ab" onpick={(x) => (card29 = x)} />{/if}</div>
       {:else if p.id === 'P20'}<PageMarks />
       {:else if p.id === 'P23'}<span class="row"><Next onclick={none}>Trace this skirt</Next><Next disabled>Cut the pattern</Next></span>
       {:else if p.id === 'P22'}<Pad name="Paper" onclick={none} /><Pad name="Tracing paper" tracing on={laying} onclick={() => (laying = !laying)} />

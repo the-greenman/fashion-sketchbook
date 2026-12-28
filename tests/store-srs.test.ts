@@ -68,6 +68,13 @@ describe.runIf(existsSync(wasm))('a notebook kept in SRS', () => {
     const back = await srsStore(engine, types, other.files); expect(back.title).toBe('Summer'); expect(J(await back.load())).toEqual(down); expect(await (await back.getInk('ink a'))!.text()).toBe('ink a')
     expect(() => unpack(engine, new Uint8Array([1, 2, 3]))).toThrow('has to be a .srs file'); const strange = engine.create(JSON.stringify({ namespace: 'a.b', title: 'Minutes' })); expect(() => unpack(engine, strange.export_archive())).toThrow('no sketchbook in this file')
   })
+  test('shows a record as it is written, and the way from a pattern to its tracing, its sketch and back', async () => {
+    const d = disk(), f = full(), store = await srsStore(engine, types, d.files); await put(store, f.book); const g = f.book.garments.find((x) => x.id === f.dress)!, c = store.card('pattern', `${f.dress}/now`)!
+    expect(c).toMatchObject({ type: 'pattern', name: 'Dress 1, pattern', key: `${f.dress}/now`, by: 'person', lies: [f.book.outfits[0].name], joined: [{ how: 'derived-from', to: { type: 'tracing', name: 'Dress 1, try 1' } }] }); expect(c.says).toContain('cut by'); expect(c.named.map((n) => [n.field, n.by.name])).toEqual([['pattern', 'Dress 1']]); expect(c.fields.find((x) => x.name === 'kind')!.text).toBe('dress')
+    const t = store.card(c.joined[0].to.id)!; expect(t.key).toBe(g.tries[0].id); expect(t.fields.find((x) => x.name === 'front')!.text).toBe('a picture'); expect(t.joins).toHaveLength(2) // the pattern and the one before it
+    const s = store.card(t.joined[0].to.id)!; expect(s).toMatchObject({ type: 'sketch', key: f.sheet }); expect(s.named.map((n) => n.by.type).sort()).toEqual(['garment', 'note', 'notebook', 'outfit']); expect(store.card('note', 'n5')!.by).toBe('assistant')
+    expect(store.count).toBe(d.all.size ? [...d.all.keys()].filter((p) => p.startsWith('records/')).length : 0); expect(store.card('garment', 'zz')).toBeUndefined(); expect(store.card('zz')).toBeUndefined()
+  })
   test('a notebook kept with the types from before notes takes the new ones, and then holds notes', async () => {
     const d = disk(), f = full(), { notes: _, ...bare } = f.book, old = await srsStore(engine, readFileSync('tests/notebook-1.0.0.srspkg.json', 'utf8'), d.files); await put(old, bare)
     const store = await srsStore(engine, types, d.files); await store.load(); const down = await put(store, f.book); expect(down.notes).toHaveLength(5); expect(store.faults()).toEqual([]); const again = await srsStore(engine, types, d.files); expect(J(await again.load())).toEqual(down); expect(again.faults()).toEqual([])

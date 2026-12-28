@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 77 rules (its parts are not counted here): 32 are as the guide says, 33 partly, 8 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 78 rules (its parts are not counted here): 33 are as the guide says, 33 partly, 8 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -62,7 +62,7 @@ First, because every later stage adds something to keep, and it should be a type
 7. **Who made it.** **Built**: what an assistant makes is signed as it is made.
 8. **Where it came from.** **Built**: `derived-from`, from tracing to sketch and from pattern to tracing.
 9. **Old notebooks** need nothing: they are opened as before and written across.
-10. **Seen**: a quiet place to look at the records behind the sheet in front of you. A demonstration has to show what it demonstrates. Starts in the guide.
+10. **Seen**. **Built** (2026-12-28): the drawer *Records* shows the record behind the sheet in front of you (I66), and goes from one to the next. The first card came after 1.8 s in a desktop browser with everything saved, and after 5 s straight after cutting a pattern: it waits for the drawings to be saved first. Saving drawings side by side, and not one after another, would shorten that.
 
 Found on the way, to take back to SRS: a list of attachments leaves out those whose bytes are not loaded, though their notes are there; attention stops at a field.
 

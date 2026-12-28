@@ -3,9 +3,12 @@
   /** A chest in the edge of the worktop. The fronts never go away, so whatever you shut can be found again. One is open at a time, and the others make room. */
   let { drawers, open = $bindable(''), label, children }: { drawers: readonly { id: T; name: string; icon: Component<{ size?: number; strokeWidth?: number }>; /** what is inside, in two or three words */ holds?: string }[]; open?: T | ''; label: string; children: Snippet<[T]> } = $props()
   const key = $props.id()
+  /** a drawer that opens below what can be seen is brought into sight */
+  let chest: HTMLElement
+  $effect(() => { if (open) chest.querySelector('.out')?.scrollIntoView({ block: 'nearest' }) })
 </script>
 
-<div role="group" aria-label={label}>{#each drawers as d (d.id)}{const out = $derived(open === d.id)}<section class={{ out }}>
+<div role="group" aria-label={label} bind:this={chest}>{#each drawers as d (d.id)}{const out = $derived(open === d.id)}<section class={{ out }}>
   <button type="button" aria-expanded={out} aria-controls="{key}{d.id}" onclick={() => (open = out ? '' : d.id)}><span><d.icon size={20} strokeWidth={1.75} />{d.name}{#if d.holds}<small>{d.holds}</small>{/if}</span><i></i></button>
   <div id="{key}{d.id}" hidden={!out}>{#if out}{@render children(d.id)}{/if}</div></section>{/each}</div>
 

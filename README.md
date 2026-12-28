@@ -38,6 +38,7 @@ A notebook holds outfits. Open one and there are four places, on two tables, and
 - Throw away, on the slip of a sketch, a try, a garment or an outfit, puts it in the basket, a drawer. Tap it there and it is back where it was. Undo takes a throw back too.
 - **Notes**, a fold on the slip of an outfit, a sketch, a garment or a piece: write what you are after, ask a question, or keep what was decided. Tap a pin first and the note is about that pin. An assistant reads them, and answers under them with its name.
 - **In and out**, the drawer under the slips: add a photo of a notebook page (tap the garments, stand the blue figure under the drawing, lift them onto a new sheet), save a picture, save a 3D model (GLB), save the whole notebook (`.srs`).
+- **Records**, the last drawer: what the sheet in front of you is in SRS, who made it, and what it came from. Tap a name to go on to that record.
 - **Assistant**, the drawer below it: open the door and an assistant (an MCP client) can read the notebook and do the changes it is asked to, by the same steps as you. It needs the address and the code the drawer shows. Shut the door and it is out. Its tools are listed in [docs/assistant-tools.json](docs/assistant-tools.json).
 - Dresses, tops, skirts and trousers have patterns so far. A gap drawn up the middle of the front is cut as an opening: it hangs open, and cannot be buttoned or wrapped yet. Cloth drawn down a hanging arm is cut as a sleeve; a pattern can also be told it has sleeves or none (**More**, on its slip).
 

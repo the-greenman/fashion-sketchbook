@@ -1,6 +1,7 @@
 import type { SrsRepository } from '../../../vendor/srs-bindings/srs_bindings.js'
 import type { SavedBook } from '../../core/book.ts'
 import type { BookStore } from '../../core/store.ts'
+import { cardOf, type Card } from './card.ts'
 import { book, contents, records, type Rec, type Type, type Values } from './shape.ts'
 
 /** The SRS engine, already started. Whoever has it hands it in: a page fetches it, a test reads it from the disk. */
@@ -17,7 +18,7 @@ export const isPicture = (path: string) => /^source-documents\/.*\.png$/.test(pa
 /** What the engine makes again by itself. */
 const passing = (path: string) => path.startsWith('.srs/cache/')
 
-export interface SrsStore extends BookStore { /** what the notebook is called in the repository */ readonly title: string; /** the whole notebook as one `.srs` file, drawings and all */ archive(): Promise<Uint8Array>; /** what SRS finds wrong with it: nothing, if all is well */ faults(): string[] }
+export interface SrsStore extends BookStore { /** what the notebook is called in the repository */ readonly title: string; /** the whole notebook as one `.srs` file, drawings and all */ archive(): Promise<Uint8Array>; /** what SRS finds wrong with it: nothing, if all is well */ faults(): string[]; /** how many records there are */ readonly count: number; /** a record to look at, by its id, or by its type and the notebook’s own id for it */ card(id: string): Card | undefined; card(type: string, key: string): Card | undefined }
 
 const plain = (x: unknown): any => (x instanceof Map ? Object.fromEntries([...x].map(([k, v]) => [k, plain(v)])) : Array.isArray(x) ? x.map(plain) : x)
 const same = (a?: Uint8Array, b?: Uint8Array) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i])
@@ -118,6 +119,8 @@ export async function srsStore(engine: Engine, types: string, files: Files, /** 
       const whole = { ...disk }; for (const p of pictures) { const b = await files.read(p); if (b) whole[p] = b }
       const r = engine.load_tree(whole); try { return r.export_archive() } finally { r.free() }
     },
+    get count() { return plain(repo.list_records('{}')).length },
+    card(a: string, key?: string) { const id = key === undefined ? a : known.get(name(a as Type, key))?.id; return id ? cardOf(repo, id, (t) => inkOf.has(t)) : undefined },
     faults: () => plain(repo.validate()).diagnostics.filter((d: { severity: string }) => d.severity === 'error').map((d: { path: string; message: string }) => `${d.path}: ${d.message}`),
   }
   return store

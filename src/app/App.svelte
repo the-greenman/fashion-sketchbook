@@ -6,6 +6,7 @@
   import Standing from '@lucide/svelte/icons/person-standing'
   import Shapes from '@lucide/svelte/icons/shapes'
   import Basket from '@lucide/svelte/icons/trash-2'
+  import Library from '@lucide/svelte/icons/library'
   import Pin from '@lucide/svelte/icons/pin'
   import Scissors from '@lucide/svelte/icons/scissors'
   import Spline from '@lucide/svelte/icons/spline'
@@ -24,6 +25,7 @@
   import Drawers from '../ui/Drawers.svelte'
   import Field from '../ui/Field.svelte'
   import Fold from '../ui/Fold.svelte'
+  import Index from '../ui/Index.svelte'
   import Next from '../ui/Next.svelte'
   import Nib from '../ui/Nib.svelte'
   import Note from '../ui/Note.svelte'
@@ -48,7 +50,7 @@
   import Thread from './Thread.svelte'
   /** The one screen: a sheet in the middle, tools on one side, slips on the other, piles and pads at the near edge. Which sheet it is decides the rest. */
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
-  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | ''>(''), shelf = $state(''), more = $state(false), draft = $state(''), noteOn = $state<string>(), said = $state(true), photo = $state.raw<PhotoImport>()
+  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), more = $state(false), draft = $state(''), noteOn = $state<string>(), said = $state(true), photo = $state.raw<PhotoImport>()
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
   /** where a pointer is on the sheet of pieces, in that sheet's metres */
   const onCloth = (e: PointerEvent): Pt => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform((e.currentTarget as SVGSVGElement).getScreenCTM()!.inverse()); return [q.x, q.y] }
@@ -68,6 +70,8 @@
   $effect(() => { if (t) { void [t.drawn, t.place, t.side, t.sheet, t.attempt, t.through, t.book, t.moving]; if (over) t.paint(under, over) } })
   $effect(() => { if (t) { void [t.place, t.view]; untrack(layout) } })
   $effect(() => { if (t) document.documentElement.dataset.top = t.mat ? 'mat' : 'wood' })
+  // the record behind the sheet follows it, a moment after each change, while its drawer is open
+  $effect(() => { if (t && drawer === 'records') { void t.book; const s = t, [type, key] = s.record, soon = setTimeout(() => void s.records.show(type, key), untrack(() => s.records.card) ? 900 : 0); return () => clearTimeout(soon) } })
   let pen = -1, seen = false
   const at = (e: PointerEvent) => { const r = leaf.getBoundingClientRect(), v = t!.view; return [v.x + ((e.clientX - r.left) / r.width) * v.w, v.y + ((e.clientY - r.top) / r.height) * v.h, e.pressure || 0.5] as [number, number, number] }
   function down(e: PointerEvent) { if (pen >= 0 || e.button) return; if (e.pointerType === 'pen') seen = true; pen = e.pointerId; leaf.setPointerCapture(pen); t!.down(at(e), e.pointerType === 'pen', (e.pointerType === 'mouse' ? 14 : 24) * units, !(e.pointerType === 'touch' && seen && t!.place !== 'pick')) }
@@ -223,10 +227,13 @@
           {@render notes()}<Fold name="More" bind:open={more}>{@render toss()}</Fold>
         </Card>
       {/if}
-      <div class="chest"><Drawers label="The notebook" drawers={[...(s.place === 'sketch' ? [{ id: 'poses' as const, name: 'Poses', icon: Standing, holds: s.poses.find((p) => p.on)?.name ?? 'From a photo' }] : []), ...(s.shapes.length ? [{ id: 'shapes' as const, name: 'Shapes', icon: Shapes, holds: s.shapes.map((l) => l.name).join(', ') }] : []), { id: 'files' as const, name: 'In and out', icon: Camera, holds: 'Photo, picture, 3D' }, { id: 'door' as const, name: 'Assistant', icon: DoorOpen, holds: s.door.front }, { id: 'basket' as const, name: 'Basket', icon: Basket, holds: s.basket.length ? `${s.basket.length} thrown away` : 'Empty' }]} bind:open={drawer}>{#snippet children(id)}
+      <div class="chest"><Drawers label="The notebook" drawers={[...(s.place === 'sketch' ? [{ id: 'poses' as const, name: 'Poses', icon: Standing, holds: s.poses.find((p) => p.on)?.name ?? 'From a photo' }] : []), ...(s.shapes.length ? [{ id: 'shapes' as const, name: 'Shapes', icon: Shapes, holds: s.shapes.map((l) => l.name).join(', ') }] : []), { id: 'files' as const, name: 'In and out', icon: Camera, holds: 'Photo, picture, 3D' }, { id: 'door' as const, name: 'Assistant', icon: DoorOpen, holds: s.door.front }, { id: 'basket' as const, name: 'Basket', icon: Basket, holds: s.basket.length ? `${s.basket.length} thrown away` : 'Empty' }, ...(s.kept ? [{ id: 'records' as const, name: 'Records', icon: Library, holds: 'Kept in SRS' }] : [])]} bind:open={drawer}>{#snippet children(id)}
         {#if id === 'shapes'}{const lib = $derived(s.shapes.find((l) => l.id === shelf) ?? s.shapes[0])}{#if s.shapes.length > 1}<Rail flat label="Which shapes" options={s.shapes} value={lib.id} onpick={(x) => (shelf = x)} />{/if}{#if lib}<Shelf label={lib.name} across={4}>{#each lib.shapes as x (x.id)}<Tile name={x.name} image={x.image} on={x.on} onclick={() => s.putShape(lib.id, x.id)} />{/each}</Shelf>{/if}<p>{lib?.id === 'sleeve' ? 'Tap one and both sleeves are cut to it, whatever was drawn down the arm. As drawn goes back to the drawing, and None leaves the arms bare.' : 'Tap one and it is put on this garment, on both sides. Its pins can then be moved like any others, and Undo takes it back.'}</p>
         {:else if id === 'poses'}<Shelf label="Poses" across={4}>{#each s.poses as p (p.id)}<Tile tall name={p.name} image={p.image} on={p.on} onclick={() => s.setPose(p.id)} />{/each}</Shelf><p>How the figure stands on this sheet. Choose it before you draw: a drawing belongs to the pose it was drawn in. A garment you trace is laid on the straight figure.</p>
         {:else if id === 'basket'}{#if s.basket.length}<Shelf label="Thrown away" across={3}>{#each s.basket as x (x.id)}<Tile tall name={x.name} image={x.image} onclick={() => s.takeOut(x.id)} />{/each}</Shelf><p>Tap one and it is back where it was, worn where it was worn.</p>{:else}<p>Nothing is thrown away. What you throw away lies here until you take it out again.</p>{/if}
+        {:else if id === 'records'}{const r = $derived(s.records)}{const c = $derived(r.card)}{const go = $derived(c && s.sheetOf(c.type, c.key))}
+          <p role="status">{r.wrong || (!c ? 'Fetching the records.' : `This notebook is ${r.tally.records} records. ${r.tally.faults ? `SRS finds ${r.tally.faults === 1 ? 'one thing' : `${r.tally.faults} things`} wrong with them.` : 'SRS finds nothing wrong with them.'} Tap a name to go on to its record.`)}</p>
+          {#if c}<Index kind={c.type} name={c.name} says={c.says} rows={r.rows} foot="Record {c.id}" onpick={(x) => r.pick(x)} />{#if r.before}<Button onclick={() => r.back()}>The record before</Button>{/if}{#if go}<Button onclick={go}>Go to its sheet</Button>{/if}{:else if !r.wrong}<div class="room"></div>{/if}
         {:else if id === 'door'}{const d = $derived(s.door)}<p role="status">{d.says}</p>
           {#if d.status === 'online' && d.code}<Field label="Code, good until {d.until}" value={d.code} fixed /><Field label="Address for the assistant" value={d.address} fixed /><Button onclick={() => d.copy()}>Copy the address</Button>{/if}
           {#if d.elsewhere}<Button onclick={() => void d.here()}>Use this tab</Button>{/if}
@@ -265,6 +272,7 @@
   .file { position: relative; display: grid; place-items: center; min-height: var(--touch); padding: 0 14px; border: 1px solid var(--line); border-bottom: 3px solid var(--edge); border-radius: var(--corner); background: var(--card); color: var(--ink); cursor: pointer } .file:hover { background: var(--hover) } .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer } .file:focus-within { outline: 3px solid var(--pin); outline-offset: 2px }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
   .colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--touch), 1fr)) } .cloths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px } p { margin: 0; color: var(--soft) }
+  .room { height: 38vh } /* the card is on its way, and the drawer opens as deep as it will be */
   .foot { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%) } .says { position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(400px, calc(100% - 24px)); pointer-events: none; z-index: 2 } .says :global(button) { pointer-events: auto }
   .tall .near { width: auto; right: 300px; grid-template-columns: 1fr auto; align-items: end } .tall .piles { max-height: 124px } .tall .foot { bottom: 150px } .tall .says { bottom: 250px } .tall .pads { flex-direction: column; gap: 6px }
   .narrow .says { bottom: auto; top: 74px } .narrow .tools { top: auto; bottom: 10px; left: 0; right: 0; flex-direction: row; justify-content: center } .narrow .slip { left: 10px; right: 10px; width: auto; top: auto; bottom: 74px; max-height: 172px; pointer-events: auto } .narrow .foot { bottom: 18px } .narrow .slip p:not(.does) { display: none } .narrow .chest { margin-top: 0 }
