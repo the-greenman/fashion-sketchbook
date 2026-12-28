@@ -3,59 +3,107 @@
 Three kinds of thing, kept apart:
 
 - **To build**: agreed, and goes into the sketchbook.
-- **Tests**: built apart from the sketchbook to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
+- **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Reviewed against the code on 2026-12-28: 45 rules and parts are as the guide says, 25 partly, 12 not built, 2 wait for a test on the tablet.
 
-## To build
+## Where it stands
 
-**The style and interaction guide** (`styleguide.html`, rules in `src/app/guide.ts`) says how the sketchbook should be. It is still growing. Each rule carries where it stands, and what differs today, so the guide is also the list of what is left. Its parts (P1 and on) are designed ahead of the sketchbook: a part marked to build is a real component in `src/ui` that no screen uses yet. What happens next, in this order, only for rules that are agreed:
+Built and on the screen: the four places (sketch, tracing, pattern, figure) and the Pieces sheet; photos lifted onto a sheet; poses for sketching; patterns for dresses, tops, skirts and trousers, with sleeves; cloth, dye and print for a garment and for a piece; what goes over what; a picture and a 3D file out; the notebook kept in the browser; an assistant through the relay.
 
-The sketchbook is built around the guide's four places (sketch, tracing, pattern, figure). Still to build, in the guide's own words where a rule says "Partly there" or "To build":
+Built underneath (2026-12-28): the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down.
 
-1. Throwing a sheet or a garment away, and more than one notebook. Saving in the browser is there (`core/book.ts`, version 6).
-2. Scissors on the mat, and paint on cloth (I21, I23). `src/core/separate.ts` and `line.ts` wait for them. They go in the roll after the tools that shape.
-3. A wardrobe across outfits, with shared garments (I18).
-4. Pen and fingers: moving and enlarging the sheet with two fingers, undo and redo by tapping, a redo button, left hand (I2, I4, I7).
-5. The pattern sheet shows the garment's edge, and the sheet after it its cut pieces, to look at. Working on a piece, parts and prints come after (I11, I12).
-6. Layers that sit right: where an outer garment covers an inner one, the inner one is held close to the body there, so a top is tucked under a skirt and a skirt lies flat under a top. See *Cloth over cloth*.
-7. Pins put in and taken out with the Pins tool, and moved with the keys (P21).
+## To build: the road to a full build
+
+In this order. Each stage starts in the guide (B10), and ends with the walk-through passing at three sizes. A stage marked **waits** needs a test or an answer first.
+
+### 1. The notebook's shape, and the way about
+
+The guide's *Finding your way* (rules I39 to I45, I15, I18; parts P11, P18, P25, P26). It is mocked up in the style guide. This is the largest change to saved work, so it goes first: everything after it is built on outfits and shared garments.
+
+1. **Saved work, version 9.** An outfit becomes a thing of its own: a name, its sketch sheets, and the garments it wears, in order. A garment belongs to the notebook and is worn in any outfit once it is cut (owner, 2026-12-27: "Garments can be mixed and matched once cut"). Change it and it changes in every outfit that wears it, unless a copy is asked for (I18). Old notebooks open as one outfit a sketch, wearing what was worn. `wear` and `layer` become commands on an outfit.
+2. **A trail** of where you were (place, sheet, garment, try, side), as a small tested part of the core. `go`, `turn`, `open` and `toPattern` move through it, and Back pops it.
+3. **Undo that moving does not forget.** Undo moves from the state class into the session: a step is the book before it. Pixels are the hard part: a pen stroke's undo is a picture, kept beside the step.
+4. **The trail at the head of the table, the way back at the foot, the empty outlines in the piles** (owner, 2026-12-27: "lets try to show our actual path").
+5. **The notebook page and the outfit page**, each a shelf of tiles: every outfit, and beside the figure the wardrobe of every cut garment (owner, 2026-12-27: "a dressup page that allows us to manage outfits and garments ... a way to browse our outfits. This was the original notebook").
+6. **Throwing away** a sheet, a garment, an outfit. Taken back with Undo.
+
+### 2. Making
+
+| What | Guide | Waits for |
+|---|---|---|
+| Layers that sit right: an inner garment is held close where an outer one covers it | I27 | Test A |
+| A piece's own cloth in the fall | I12, I19 | Test B |
+| Cuts of your own: a line across the pattern parts its pieces. Scissors on the mat use the same line. | I12, I23, P1 | Test C |
+| Paint on cloth | I21, I23 | Test D |
+| Pins put in and taken out, and moved with the keys | P21 | nothing |
+| A slit: a pin of its own kind on a side seam | note *Slits* | cuts of your own |
+| The sheet shows a piece's print; twins told apart | I19 | nothing |
+
+### 3. Hands
+
+Two fingers move and enlarge the sheet, undo and redo by tapping, a redo button, tools on the other side for the left hand (I2, I4, I7, P4). The finger that holds while the pen draws, and the mark shown before the pen lands (I5, I8), **wait** for the owner's test on the tablet.
+
+### 4. Keeping
+
+A whole notebook saved to a file and opened again; more than one notebook; hosting on Cloudflare (static files). Sewing moved off the page's own thread (I17). Sync through a Worker that fills `BookStore` over R2 is a note.
+
+### 5. The assistant
+
+Offers (changes shown in chalk and not done, taken or left as one step); the list of changes on the screen; a pin dragged by hand and a pen stroke written down as steps of their own; undo for the assistant, once undo is in the session.
 
 ## Tests
 
-| Question | How it is tried | Where it stands |
-|---|---|---|
-| Is it fast enough, and does the pen feel right, on the real tablet? | Use the sketchbook on an iPad with a pencil | Tried, works well |
-| Does moving between outfit, garment, part and print feel natural? | A clickable page with one dress | Tried, works. Dressing and drawing need to be further apart |
-| Can a finger hold while the pen draws, on the real tablet? | The practice sheet in the guide | Made, waiting to be tried |
-| Does cleaning the pencil edge make the cloth satisfying? | Four sketched garments sewn both ways | Made. A little calmer, but wobbly sides, torn hems and holes remain. Not enough by itself |
-| Does a real pattern, fitted to the drawing, make the cloth satisfying? | Four drawn dresses: a FreeSewing bodice and six gores each, beside the same dress sewn from the pencil edge | Yes. Agreed, and now in the sketchbook |
-| Does a drawing land right if the figure stands like the notebook's, and can it still be cut from a pattern? | Three photographed dresses: the figure takes the pose of the dots on the photo | Yes to both. Agreed, and now in the sketchbook |
+| | Question | How it is tried | Where it stands |
+|---|---|---|---|
+| A | Does holding an inner garment close, where an outer one covers it, stop it showing through? | Two outfits sewn in Node, counted before and after | TEST_A |
+| B | Can one garment fall as two cloths? | A denim bodice on a chiffon skirt, in a copy of the solver's adapter | TEST_B |
+| C | Can a line drawn on the figure be laid onto the flat pieces? | Lines across a skirt, a bodice and a sleeve, there and back | TEST_C |
+| D | Can paint put on the dressed figure stay on the cloth and show on the flat pieces? | One picture a garment in the layout of its pieces | TEST_D |
+| E | Does an assistant get in with the code from the drawer? | A real MCP client: add the address, sign in with the code | Not tried. The door was tried through the channel's own address |
+| F | Can a finger hold while the pen draws, on the real tablet? | The practice sheet in the guide | Made, waiting for the owner |
+| G | Is a full outfit (three garments, sleeves) fast enough on the tablet? | The sketchbook on an iPad | Waiting for the owner |
+
+Done, and their answers:
+
+| Question | Answer |
+|---|---|
+| Is it fast enough, and does the pen feel right, on the real tablet? | Yes (owner) |
+| Does moving between outfit, garment, part and print feel natural? | Yes. Dressing and drawing needed to be further apart, and now are |
+| Does cleaning the pencil edge make the cloth satisfying? | Not enough by itself |
+| Does a real pattern, fitted to the drawing, make the cloth satisfying? | Yes. In the sketchbook |
+| Does a drawing land right if the figure stands like the notebook's? | Yes. In the sketchbook |
+| Does the relay take a page that is not srs-web? | Yes, with a relay key. In the sketchbook |
+
+## Open, for the owner
+
+Work does not wait on these: each has the choice that will be built unless told otherwise.
+
+1. A brand-new notebook opens at a blank sketch; one with outfits opens at the notebook page.
+2. A sheet keeps its own pose and photo when sketches belong to outfits.
+3. A relay key for each person, until the sketchbook has an address of its own that the relay can know.
+4. The nose line on the blue figure stays out.
 
 ## Notes
 
-### Finding your way
+### Pieces: what else
 
-Mocked up in the style guide (*Finding your way*, rules I39 to I45, parts P25 and P26), and waiting for review. Nothing of it is in the sketchbook except the way on and the piles.
+- An entry for a piece the pattern does not have now (sleeves taken away) is kept, and comes back with the piece.
+- **Guessing from the drawing** (owner, 2026-12-27: "guess the cuts from the drawing if it uses different colors or draws the lines as panels"; 2026-12-28: "Let's add it later. Simple first"). Two guesses, the first much cheaper. Which piece is which colour: for each piece, the drawing's colour where the piece lies on the page. Where the cuts are: a border between two flat areas of colour, or a pen line from edge to edge, offered as a line of *cuts of your own*. Either is an offer, shown in chalk and taken with one button, since shading or a drawn print will sometimes read as a panel.
+- Shaping at a seam (a dart, flare let in) is more than a line across a piece.
 
-- **Where you are.** The tag names the sheet: Dress 1, pattern.
-- **The way you came.** A stitched line at the head of the table with a tag for every sheet you went through, as you really went. Tap an earlier tag to go back there (owner, 2026-12-27: "lets try to show our actual path").
-- **Back.** A paper label at the foot of the sheet, on the left, that names the sheet you had before: one step along the same trail.
-- **What could come next.** Empty outlines in the piles for a tracing and a pattern that are not there so far, and in the notebook for a new outfit.
-- **The notebook.** Where you start: every outfit as a small sheet. It lies first in the piles, shut, so it can always be reached. Only the open outfit's sheets lie in the piles.
-- **The outfit page.** The figure, dressed from the wardrobe: every garment with a pattern, from any outfit, put on and taken off with a tap. This is the dress-up page (owner, 2026-12-27: "a dressup page that allows us to manage outfits and garments ... a way to browse our outfits. This was the original notebook").
+### The assistant: what else
 
-What building it takes, once agreed:
+- The relay allows 30 seconds for an answer and 700 KB for one, and one open tab for a door. Pictures are small (200 by 300 for a sheet).
+- **Kept in SRS instead?** Not now (owner, 2026-12-28: "The notebook does not need to be SRS"). What fits later is a way out and in: outfits as containers, garments as records, "cut from" and "worn in" as relations, through `BookStore` or an export.
+- A script or a second engine can drive a notebook with no browser: a `Session` and `deskOf(session)`.
 
-0. Saved work changes shape (B7, a new `VERSION`): an outfit becomes a thing of its own with a name, its sketch sheets and the garments it wears in order. Today an outfit is the name of a sketch, and `worn` is a mark on the garment for the whole notebook. Old notebooks open as one outfit per sketch, wearing what was worn.
-1. A trail of where you were (place, sheet, garment, try, side, tool), as a small tested part of the core. `go`, `turn`, `open` and `toPattern` in `table.svelte.ts` all move through it, and `back` pops it.
-2. Undo steps kept for each sheet. They are forgotten on every move now, which breaks "moving loses nothing".
-3. The trail at the head of the table, the outlines in the piles (a tap takes the next step, or says what comes first), and the label at the foot.
-3a. The notebook page and the wardrobe beside the figure, both a shelf of tiles. The piles show the open outfit only.
-4. The walk-through check learns Back, and the phone layout needs room at the foot for two labels.
+### The pattern engine: what else
 
-Settled: a garment can be mixed and matched in any outfit once it is cut (owner, 2026-12-27). Open: Whether the notebook page should also be the first thing a new notebook shows, before any sketch. Where a sheet's pose and a photo sit, now that a sketch belongs to an outfit.
+- An engine on a server (GarmentCode is richer, and Python) would make cutting wait. That changes `Cutter` and `World` and nothing above them.
+- The house cutter refuses little: a shape far too small for its kind is still cut.
+- Coats have no pattern. The waist is always at the figure's waist, and the drawn hem is used for the back as well.
 
 ### Parts drawn on a sheet of their own
 
@@ -71,110 +119,6 @@ A posed sketch shows a sleeve, but cannot be measured for one: the arm is bent, 
 Making a cloth or a print is drawing, but not drawing a garment, so it wants a place of its own: a pad of swatch cloth beside the pads of paper, where one sheet is one repeat of a print. A print made there shows up among the prints of every pattern. Before it is built it needs its flow drawn in the guide: how you get there from a pattern, and back.
 
 Painting straight onto the garment on the figure was liked in the screen before this one. It is a third place for the same thing: a print made for one garment, where it falls. It comes back with paint on cloth (I21).
-
-### The pieces of a pattern
-
-Built: a second sheet after the pattern, **Pieces**, in the piles. It lays every cut piece flat, by name and as large as its cloth (`core/pieces.ts` lays out what `tailor` already cut), with the figure beside it. It is an extra step: the way on from the pattern is still See it worn.
-
-Built: **a piece's own cloth, dye and print** (owner, 2026-12-27: "A piece is just an override of a setting set at a garment level"). Tap a piece on the sheet and the slip shows the same Dye, Cloth and Print as the pattern, and As the garment. The garment says what it is made of (`made`), and `pieces` holds only the pieces that differ and only what differs; `madeOf` in `core/cloth.ts` puts the two together. Every piece has a key that a change to the edge does not change (`bodice.front`, `skirt.side-front.r`, `sleeve.l`). A piece and its twin are made alike (owner, 2026-12-28): the sheet writes `skirt.side-front` for both. Saved work is version 8.
-
-What is left of it:
-
-- **A piece's own cloth in the fall.** Its cloth changes its surface and shine, and the garment's cloth still decides how all of it falls: the solver takes one cloth for a garment. Weight is already shared out point by point, and each thread's length is already set one by one, so its give can be set the same way from the piece it lies in. How lively the cloth is, and how it rubs, are one number for a garment. This wants a **Test** first (a denim bodice on a chiffon skirt).
-- Telling twins apart. Saved work can hold it (`skirt.side-front.l`); nothing on the screen writes it.
-- The sheet shows a piece's dye and not its print. The pattern sheet and the pile picture of the figure show the garment's dye alone.
-- An entry for a piece the pattern does not have now (sleeves taken away) is kept, and comes back with the piece.
-
-What follows is a plan, not agreed work: nothing of it is built (owner, 2026-12-27: "guess the cuts from the drawing if it uses different colors or draws the lines as panels"; 2026-12-28: "Let's add it later. Simple first").
-
-#### Cuts of your own
-
-Today the kind decides the pieces: a bodice front and back, six gores, a sleeve for each arm, four legs. A cut of your own is a line added to the pattern:
-
-```
-Cut
-└─ seams?  Seam[]     Seam = { id, side: 'front' | 'back', line: [[x, y]] }     metres on the body, like the edge
-```
-
-- A seam line parts every piece it crosses in two. The two halves are pieces like any other, each with a key made of the piece it came from, the seam's id and which side of it (`skirt.front/s3.a`), so an override survives the line being moved.
-- The cloth is still sewn as one. The line is added to the flat piece before it is filled with threads, so threads run along it and the two sides can differ cleanly. Nothing is unpicked and nothing new is simulated: this is the "area, not a seam" of *Parts and prints*, given a place in saved work.
-- Shaping at a seam (a dart, flare let in) is more than this and stays a note.
-- Drawn with the edge tool on the pattern sheet, from edge to edge.
-
-The hard part is laying a line drawn on the figure onto the flat piece: a piece knows where a flat point goes on the body, and not the way back. Small for a skirt gore, less sure for a bodice.
-
-#### Guessing from the drawing
-
-The tracing a pattern is cut from keeps its pencil and colour on both sides, on the same figure as the pattern. Two guesses, the first much cheaper:
-
-1. **Which piece is which colour.** For each piece, look up the drawing's colour where the piece lies on the page. An orange top drawn over a green skirt in one dress gives an orange bodice and green gores, with the pieces the kind already cuts. Needs only the pieces' own dye, which is built. The dividing line is then the pattern's waist, not the drawn one.
-2. **Where the cuts are.** A border between two large flat areas of colour, or a pen line that runs from edge to edge inside the garment, is offered as a seam line, with the colours either side as the two pieces' dyes. `separate` and `findRegions` already find clean areas in a drawing. Needs *Cuts of your own*.
-
-Either guess is **offered, not done**: chalk lines and colours on the pattern sheet with one button to take them, since shading, a drawn print or a fold line will sometimes read as a panel. Taking them never changes the tracing (I16).
-
-Open: when the guess is offered: once, when the pattern is first cut, or whenever asked for on the Pieces sheet.
-
-### An assistant at the table
-
-Built (owner, 2026-12-28: "in memory data structure that will allow agentic assistance"; "Our notebook can use the relay"; "We can copy the Mcp server code"): commands as plain data in core, and the screen's own changes through them; a revision and a log of who changed what; the notebook as plain data to read; a door that answers an assistant's MCP messages (thirteen tools: four reads, nine commands); the relay's client, copied from srs-web; and an Assistant drawer that opens the door and gives an address and a code.
-
-Tried over the real relay from a page on this machine: a caller outside the browser read the notebook, cut a pattern, dyed a piece and the garment, was refused in words, and got a picture of the screen. The door came back by itself when the page was opened again, and shut when told to.
-
-Left:
-
-- **Signing in with the code** has not been tried with a real assistant: the test used the channel's direct address.
-- **A key for everyone?** A page the relay does not know needs a relay key, which each person registers for. For the sketchbook on its own address, the relay could know that address instead.
-- A pin dragged by hand and a pen stroke are logged as "by hand", not as commands.
-- Offers (a list of commands shown and not done), for guesses nobody asked for.
-- The log is not saved, and nothing on the screen shows it.
-- Pictures for the assistant are small (200 by 300 for a sheet).
-- The relay allows 30 seconds for an answer and 700 KB for one.
-
-The plan as it was written:
-
-**How srs-web does it**, read from `srs-web/src/lib/mcp` and `srs-rust/crates/srs-mcp-core`. The page holds its document in memory and answers the assistant itself: one function, `handle(text) → text`, takes an MCP message and gives the reply. A relay passes messages between the assistant and the open tab and knows nothing of what they mean. The relay's four client files (505 lines) import only each other, so they would serve a page that is not SRS. What that page must bring is its own tools, its own checks, a count of changes, and what the assistant is told first.
-
-**What the notebook has, and what it lacks.** The book is already a value and every change is a function that returns a new book (B6). Four things are missing:
-
-```
-Notebook, in memory
-├─ book        Book        the value, as now
-├─ revision    number      goes up with every change
-├─ log[]       Entry       { revision, by: you | assistant, command, was: Book }    undo is an entry's `was`
-└─ offers[]    Offer       { id, by, says, commands[] }                             shown, not done; taken or left
-Command = { do: 'dress-piece', garment, piece, colour }     plain data, with its target spelled out
-```
-
-1. **Commands.** A change is a method on the screen's state today, and some read what is on screen (`this.now`, the chosen piece). An assistant has no screen. So every change becomes a command: a name, its target and values as plain data. One table in core says for each what it needs, checks it against the book and refuses in words, and applies it. The screen fills in the target from what is in front of you and runs the same command. Changes that carry pixels (a pen stroke) stay yours alone.
-2. **The log.** Each command done is kept with who did it and the book before it. Undo walks the log. The assistant asks what changed since a revision, and you see what it did. This is also *A garment's own history*.
-3. **The reading.** The book holds pixels, and what the screen works out is kept nowhere. The assistant reads plain data: sheets, outfits, garments, tries, patterns, what each is made of; a pattern's pieces by key, name and size; the figure's own measures in metres, so that a number for a pin means something. And small pictures: a sheet, a tracing, the flat pieces, the dressed figure front and back.
-4. **Offers.** A list of commands under one title, shown in chalk and not done. Take it and it is done as one undo step; leave it and it is gone. The same thing carries *Guessing from the drawing*: the guess is an offer, whoever makes it.
-
-What is on screen (the place, the tool, the chosen piece) stays out of the notebook, as now.
-
-**The door to the assistant** is two adapters: one that answers MCP messages from the command table and the reading, and the relay's client files. From srs-web's own lessons (srs-rust ADR-037, srs-web ADR-028 and 031): few tools (about a dozen), every read through one `read` tool, refusals as words the assistant can read, a `changes` tool since nothing is pushed to it, a first text that says where to start, and anything that waits for a person returns at once and is confirmed on screen.
-
-**Kept in SRS instead?** The notebook could be an SRS repository in the page, and the SRS tools would then serve it as they are. Not now: those tools know records and relations, not how to cut a pattern; an edge and its pixels are not what SRS holds well; and the sketchbook is to stand alone. What fits later is a way out and in: outfits as containers, garments as records, "cut from" and "worn in" as relations, through `BookStore` or an export.
-
-In order:
-
-1. The guide: what an assistant may do. It reads, it offers, it never touches a sketch, and what it does can always be undone and seen.
-2. Commands in core, and the screen through them. No change to what is seen.
-3. The log and the revision.
-4. The reading.
-5. Offers, on the screen.
-6. A **Test**: a page that answers one made-up tool through the relay, to learn whether the relay takes a page that is not srs-web.
-7. The two adapters, and a drawer to connect an assistant.
-
-Steps 2 to 5 are worth having without any assistant: a history, and a place for guesses.
-
-Settled (owner, 2026-12-28):
-
-- The notebook may use the relay at `relay.semanticops.com`.
-- An assistant does the changes it has been asked to do. It need not offer them first. Offers stay for guesses nobody asked for.
-- The notebook does not need to be SRS.
-
-Still to learn: the relay's limits as its README gives them (not checked here) are 700 KiB a message, 30 seconds a call, one open tab a channel. Pictures must be small.
 
 ### Pins and curves
 
@@ -205,10 +149,6 @@ In the sketchbook (I28): a blank sheet of paper takes a pose from the poses draw
 - Sleeves on a bent arm are not read. See *Parts drawn on a sheet of their own*.
 - Drawing both sides at once works only on the straight figure.
 - Arms go through wide skirts, as before.
-
-### Sharing garments
-
-**Decided:** a garment is shared. Change it and it changes in every outfit that wears it, unless a copy is asked for (I18). The four places are built with each garment belonging to one outfit; sharing comes with the wardrobe.
 
 ### The order of garments
 

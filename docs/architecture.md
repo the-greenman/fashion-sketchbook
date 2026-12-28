@@ -35,6 +35,30 @@ core ◄── adapters ◄──┐         │
   └───── stage ◄─────┘
 ```
 
+## Three seams
+
+Three things are meant to change without the others noticing. Each has one small interface in the core, and a test that says what the interface promises.
+
+| What may change by itself | Its seam | What it promises | Kept by |
+|---|---|---|---|
+| **Who works on the notebook**: the screen, an assistant, a script | `Session` (`core/session.ts`) with `Command`s (`core/command.ts`) and the reading (`core/reading.ts`). `deskOf` (`core/desk.ts`) offers them as tools. | Every change that carries no pixels is plain data, checked and refused in words in one place. The list of tools is written down in `docs/assistant-tools.json`. | `desk.test.ts` drives a notebook through MCP with no browser, and fails if the written list and the real one differ |
+| **The pattern engine** | `Cutter` (`core/cutter.ts`): `refuses(order)` and `cut(order)`. `Workroom` remembers what was cut. | An order is a shape and never a colour. What comes back is a sewn mesh with flat pieces, each with a key that refining the shape does not change. | `tests/cutter-contract.ts`: another engine calls `contract(...)` from its own test file |
+| **How it looks and is handled** | The state classes in `src/app` (`Table`, `Door`). Markup and `src/ui` see nothing else. | Components know nothing of clothes; markup holds no decisions. | `layers.test.ts`, `guide.test.ts` |
+
+Two more seams were there already: `ClothSim` (`core/sim.ts`, filled by Jolt) and `BookStore` (`core/store.ts`, filled by IndexedDB).
+
+```
+   an assistant ── relay ── mcp ──┐
+                                  ├─> Desk ─> Session ─> apply(Command) ─> Book      (core: no screen)
+   the screen ── markup ── Table ─┘              │
+                             │                   └─ World ◄─ Workroom ◄─ Cutter ◄─ the house engine
+                             └─> Stage, ClothSim, BookStore                         (pattern, sew, sleeve, trousers, leg, mould, garment)
+```
+
+- To put in **another engine**: fill `Cutter`, pass the contract, and hand it to `Workroom` where `house(fig)` is handed in now (one line in `Table`). An engine on a server would need `cut` to wait; that is a change to `Cutter` and `World`, and to nothing above them.
+- To give **an assistant another way in**, or to drive a notebook from a script: make a `Session` and a `deskOf(session)`. No file under `src/app` is needed.
+- To **change the screen**: `Table` is what markup may use. It holds where you are, what is in hand and the figure; every change to the notebook it passes to the session.
+
 ## Building rules
 
 Each rule says how it is kept. "Test" means the build fails when it is broken; "review" means a person has to look.
@@ -54,7 +78,9 @@ Each rule says how it is kept. "Test" means the build fails when it is broken; "
 | B11 | **Every core module has a test of its own.** | test: `layers.test.ts`, with a list of exceptions that may only get shorter |
 | B12 | **Look for a library before writing a tool,** and give it a row under Choices. | review |
 | B13 | **What a person reads is plain words.** Messages, labels and names in the data (`Try`, `Cut`, `Sheet`) are the words on the screen. | review |
-| B14 | **One door for changes.** A change that carries no pixels is a command (`core/command.ts`): plain data naming its garment, checked and done there, refused in words. The screen and an assistant both go through `Table.run`, so neither can do what the other cannot. | test: `command.test.ts`; review |
+| B14 | **One door for changes.** A change that carries no pixels is a command (`core/command.ts`): plain data naming its garment, checked and done there, refused in words. The screen and an assistant both go through `Session.run`, so neither can do what the other cannot. A command that changes nothing gives the same book back. | tests: `command.test.ts`, `desk.test.ts`; review |
+| B15 | **The pattern engine is behind `Cutter`.** Outside the engine's own files, nothing takes anything from them but types and `house`. | test: `layers.test.ts` |
+| B16 | **What an assistant can do is decided in the core.** Commands, the reading, the session and the desk import no screen. The screen adds pictures, and no tool that changes anything. A change to the tools shows as a change to `docs/assistant-tools.json`. | tests: `layers.test.ts`, `desk.test.ts` |
 
 Before a push: `npm test`, `npm run check`, `npm run build`, and `npm run look` against a preview, which walks all four places at three screen sizes.
 
@@ -98,15 +124,15 @@ Book
 <half> = { pins: [{ id, p: [x, y] }], runs: [[[x, y]]] }                                       metres on the body
 ```
 
-**In memory**, beside the book, the state class keeps what a book does not: `revision`, which goes up with every change, and `log`, the last two hundred changes with who made each (`you` or `assistant`) and the command it was. Neither is saved.
+**In memory**, a `Session` (`core/session.ts`) holds the open book and what a book does not: `revision`, which goes up with every change, and `log`, the last two hundred changes with who made each (`you` or `assistant`) and the command it was. Neither is saved. It has no screen: the state class is told of each new book and shows it.
 
 ```
 Command   { do: 'dress_piece', garment, piece, colour }     plain data; `apply(book, command, world)` gives a new book or throws `Refused`
-World     pieces(garment), fits(garment)                    what a command cannot work out from the book: the state class answers from the pattern code
+World     pieces(garment), fits(garment)                    what a command cannot work out from the book: a `Workroom` answers from its cutter
 reading   outline(book), garment(book, id, world)           the notebook as plain data with no pixels, under the ids a command takes
 ```
 
-An assistant reaches these through `Desk` (`app/desk.ts`: four reads and the commands as tools) and `mcp` (`adapters/mcp.ts`), which answers one MCP message with one reply and keeps nothing in between. `?desk` in the address puts that door on `window.desk`, to try by hand.
+An assistant reaches these through a `Desk` (`deskOf` in `core/desk.ts`: three reads and the commands as tools; `app/desk.ts` adds `look`, the pictures) and `mcp` (`adapters/mcp.ts`), which answers one MCP message with one reply and keeps nothing in between. `?desk` in the address puts that door on `window.desk`, to try by hand.
 
 From outside, an assistant comes through a relay (`relay.semanticops.com`, or `VITE_RELAY`). `Door` (`app/door.svelte.ts`) opens a channel there and answers what comes down it with the same `mcp` door; the relay keeps no messages, and the door is open only while the page is. A page whose address the relay does not know needs a relay key. The key is typed into the Assistant drawer, kept in that browser's own storage, and sent to the relay and nowhere else: it is never in this repository.
 
@@ -119,7 +145,7 @@ From outside, an assistant comes through a relay (`relay.semanticops.com`, or `V
 
 ## From drawing to pattern to cloth
 
-`tailor` (`src/core/pattern.ts`) reads the neck, straps, hem and width off the drawn outline and cuts flat pieces to match: a bodice trimmed from the block, and six gores each as wide as their share of the drawn silhouette times a fullness. `sew.ts` joins them round the body. Every thread rests at the length it has on the table, not at the length of a puffed-out outline, which is what used to make the cloth ragged. It is given the front of the edge and, where the back differs, the back as well. `sleevesOf` (`src/core/sleeve.ts`) takes cloth drawn down an arm off the outline first, and `sleevePanel` cuts it from the block's own sleeve, set into the armhole and held round the arm. `noPattern` says in words why a garment has none; such a garment cannot be cut yet.
+The house engine is asked through `Cutter` (see *Three seams*). Inside it, `tailor` (`src/core/pattern.ts`) reads the neck, straps, hem and width off the drawn outline and cuts flat pieces to match: a bodice trimmed from the block, and six gores each as wide as their share of the drawn silhouette times a fullness. `sew.ts` joins them round the body. Every thread rests at the length it has on the table, not at the length of a puffed-out outline, which is what used to make the cloth ragged. It is given the front of the edge and, where the back differs, the back as well. `sleevesOf` (`src/core/sleeve.ts`) takes cloth drawn down an arm off the outline first, and `sleevePanel` cuts it from the block's own sleeve, set into the armhole and held round the arm. `noPattern` says in words why a garment has none; such a garment cannot be cut yet.
 
 ## Wind
 
@@ -146,7 +172,8 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 - A garment belongs to the outfit it was traced from. There is no wardrobe across outfits.
 - A pin can be pulled past its neighbour, which tangles the thread. Undo puts it back.
 - On a phone the pins of a small top crowd, so a line is hard to begin between them.
-- Garments do not push each other. The outer one is drawn in front.
+- The house cutter refuses little: a shape far too small for its kind is still cut, into something odd.
+- Undo lives in the state class and not in the session, so an assistant cannot take a step back, and going to another sheet forgets the steps.
 - A garment from a pattern costs the solver about twice as much as two flat panels did.
 - Hands pass through sleeveless garments, and arms through wide skirts. Sleeved garments worn with them still meet the arms.
 - A slit is not possible yet: every seam is sewn to its end.
