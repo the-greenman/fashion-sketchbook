@@ -9,7 +9,8 @@ import { area, type Pt } from '../src/core/geom.ts'
 import { guessKind } from '../src/core/kind.ts'
 import { Mould } from '../src/core/mould.ts'
 import { noPattern, tailor } from '../src/core/pattern.ts'
-import { lowerOf, trousers } from '../src/core/trousers.ts'
+import { forked } from '../src/core/leg.ts'
+import { hipCurve, lowerOf, trouserPanels, trousers } from '../src/core/trousers.ts'
 
 ;(globalThis as { self?: unknown }).self ??= globalThis
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter(([x]) => x > 0).map(([x, y]): Pt => [-x, y])]
@@ -94,4 +95,17 @@ test('every kind a pattern is cut for has makings of its own, and a making only 
   const { CUT, KINDS, makingsFor } = await import('../src/core/kind.ts')
   for (const k of CUT) { const m = makingsFor(k); expect(m.length, k).toBeGreaterThan(1); for (const x of m) expect(x.choices.length).toBeGreaterThan(1) }
   expect(makingsFor('trousers').map((m) => m.id)).not.toContain('slit'); expect(makingsFor('skirt').map((m) => m.id)).toContain('slit'); expect(KINDS.flatMap((k) => makingsFor(k.id)).length).toBeGreaterThan(8)
+})
+
+test('the side seam is one smooth curve over the hip, though the solver’s body is made of blocks', () => {
+  // flares as somebody drew them: narrower at the hip than the body is, so the seam has to be let out
+  const flares = both([[0, 1.29], [0.138, 1.29], [0.149, 1.15], [0.162, 0.75], [0.183, 0.585], [0.222, 0.3375], [0.278, 0.0975], [0.053, 0.1425], [0.039, 0.345], [0.03, 0.915], [0.008, 1.14], [0, 1.155]])
+  for (const line of [flares, ...Object.values(SHAPES).map((s) => s.line)]) for (const p of trouserPanels(forked(line, lowerOf(fig).skin)!, lowerOf(fig), 0.01, 0.008).filter((q) => q.key.endsWith('.l'))) {
+    const l = [...p.runs[0].pts, ...p.runs[1].pts.slice(1)].filter(([, y]) => y > -0.2), way = l.slice(1).map(([x, y], i) => Math.atan2(x - l[i][0], l[i][1] - y)), turn = way.slice(1).map((a, i) => a - way[i])
+    expect(Math.max(...turn.map(Math.abs)), 'no corner').toBeLessThan(0.2); expect(Math.min(...turn), 'never a hollow').toBeGreaterThan(-0.06)
+  }
+})
+test('a hip curve goes round what it has to clear', () => {
+  const need = Array.from({ length: 41 }, (_, i): Pt => [i > 14 && i < 22 ? (i % 2 ? -0.03 : -0.02) : 0.01, 0.4 - i / 100]), c = hipCurve(need)
+  expect([c[0], c.at(-1)]).toEqual([need[0], need.at(-1)]); expect(Math.max(...c.map((p, i) => p[0] - need[i][0]))).toBeLessThan(0.012)
 })
