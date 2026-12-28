@@ -8,7 +8,7 @@
 </div>
 
 <style>
-  div { display: flex; flex-direction: column; gap: 4px; overflow: auto; scrollbar-width: none } .flat { flex-direction: row; flex-wrap: wrap } /* lying down, more shelves than fit one line fold onto a second */
+  div { display: flex; flex-direction: column; gap: 4px; overflow: auto; scrollbar-width: none } .flat { flex-direction: row; flex-wrap: wrap; overflow: visible } /* lying down, more shelves than fit one line fold onto a second. It never scrolls: what scrolls may be squashed to nothing by a long shelf below it */
   button { flex: none; min-height: var(--touch); padding: 0 12px; border: 0; border-left: 4px solid transparent; border-radius: var(--corner); background: var(--tab); color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer }
   button:hover:not([aria-pressed='true']) { background: var(--hover) }
   button[aria-pressed='true'] { background: var(--held); border-left-color: var(--pin); box-shadow: var(--rest); font-weight: 600 }

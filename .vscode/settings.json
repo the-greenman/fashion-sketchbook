@@ -1,0 +1,64 @@
+{
+    "json.schemas": [
+        {
+            "fileMatch": [
+                "**/manifest.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/manifest.json"
+        },
+        {
+            "fileMatch": [
+                "**/records/**/*.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/record.json"
+        },
+        {
+            "fileMatch": [
+                "**/notes/**/*.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/note.json"
+        },
+        {
+            "fileMatch": [
+                "**/package/fields/*.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/field.json"
+        },
+        {
+            "fileMatch": [
+                "**/package/types/*.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/type.json"
+        },
+        {
+            "fileMatch": [
+                "**/package/views/*.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/view.json"
+        },
+        {
+            "fileMatch": [
+                "**/package/package.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/package-manifest.json"
+        },
+        {
+            "fileMatch": [
+                "**/relations/**/*.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/relation.json"
+        },
+        {
+            "fileMatch": [
+                "**/containers/*.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/container.json"
+        },
+        {
+            "fileMatch": [
+                "**/*.meta.json"
+            ],
+            "url": "file:///home/greenman/.vscode-server/extensions/semanticops.srs-vscode-0.2.29/schemas/2.0/source-document-meta.json"
+        }
+    ]
+}

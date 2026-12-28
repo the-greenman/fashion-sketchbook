@@ -31,3 +31,4 @@ test('words can be read on everything they are printed on', () => {
   const ratio = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
   for (const [when, t] of [['day', day], ['night', night]] as const) for (const [ink, on] of [['ink', 'card'], ['soft', 'card'], ['ink', 'tab'], ['ink', 'held'], ['ink', 'hover'], ['cloth-ink', 'cloth'], ['card', 'ink']]) expect(ratio(t[ink], t[on]), `${ink} on ${on}, ${when}`).toBeGreaterThan(4.5)
 })
+test('P24: dividers that lie down never scroll, or a long shelf below them squashes them out of sight', () => { expect(readFileSync('src/ui/Rail.svelte', 'utf8')).toMatch(/\.flat \{[^}]*overflow: visible/) })
