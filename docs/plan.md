@@ -126,7 +126,7 @@ Pins can be moved, not yet put in or taken out. Handles that bend a curve are le
 
 ### Slits
 
-A slit is a seam left open from the hem up. From the front a side seam is the edge of the drawing, so a side slit cannot be drawn: it is said on the pattern, with a pin of its own kind on the side of the thread. The seam is open from that pin down to the hem; slide it to change the height, take it out to close the seam. A slit anywhere else (centre front, off to one side) is a snip with the scissors, and waits for them. The two edges of a slit will not feel each other; a wrap that overlaps belongs with *Cloth over cloth*.
+A slit is a seam left open from the hem up. From the front a side seam is the edge of the drawing, so a side slit cannot be drawn: it is said on the pattern, with a pin of its own kind on the side of the thread. The seam is open from that pin down to the hem; slide it to change the height, take it out to close the seam. An opening drawn up the middle of the front, from the hem to above the waist, is read from the edge itself and cut open (built 2026-12-28: a shirt, a jacket, a coat; the back stays whole, and a gap that stops within 8 cm of the neck runs through to it). A slit anywhere else (a short one at the hem, off to one side) is a snip with the scissors, and waits for them. The two edges of a slit will not feel each other; a wrap that overlaps belongs with *Cloth over cloth*.
 
 ### Cloth over cloth
 

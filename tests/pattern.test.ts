@@ -102,3 +102,12 @@ test('what has no pattern says why', () => {
   const told = reach({ sleeves: true }); expect(told).toBeLessThan(1.3); expect(told).toBeLessThanOrEqual(reach() + 0.01); expect(tailor('top', sleeves, mould, { sleeves: false }).sleeves).toBe(false)
   expect(noPattern({ kind: 'trousers', outlines: [line] }, fig)).toMatch(/so far/); expect(noPattern({ kind: 'dress', outlines: [line], angle: 1 }, fig)).toMatch(/front/)
 })
+
+test('a gap drawn up the middle of the front is an opening, and the back stays whole', () => {
+  const side: Pt[] = [[0, 1.504], [0.048, 1.548], [0.08, 1.69], [0.12, 1.679], [0.12, 1.548], [0.136, 1.45], [0.104, 1.37], [0.144, 1.1]]
+  const shut = tailor('top', both([...side, [0, 1.09]]), mould), open = tailor('top', wobble(both([...side, [0.012, 1.09], [0.012, 1.46], [0, 1.47]])), mould)
+  const middle = (g: GarmentMesh, front: boolean) => { let n = 0; for (let i = 0; i < g.positions.length; i += 3) if (Math.abs(g.positions[i]) < 0.008 && g.positions[i + 1] > 1.15 && g.positions[i + 1] < 1.45 && g.positions[i + 2] > 0 === front) n++; return n }
+  expect(edges(shut)).toBe(4); expect(edges(open)).toBe(3) // neck and hem are one edge now, round by the opening
+  expect(middle(shut, true)).toBeGreaterThan(3); expect(middle(open, true)).toBe(0); expect(middle(open, false)).toBeGreaterThan(3)
+  expect(span(open.positions, 1)[0]).toBeCloseTo(span(shut.positions, 1)[0], 1)
+})

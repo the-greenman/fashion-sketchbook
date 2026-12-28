@@ -33,7 +33,7 @@ A notebook holds outfits. Open one and there are four places, on two tables, and
 - Undo takes back the last change to the sheet in front of you, wherever you have been since.
 - **In and out**, the drawer under the slips: add a photo of a notebook page (tap the garments, stand the blue figure under the drawing, lift them onto a new sheet), save a picture, save a 3D model (GLB).
 - **Assistant**, the drawer below it: open the door and an assistant (an MCP client) can read the notebook and do the changes it is asked to, by the same steps as you. It needs the address and the code the drawer shows. Shut the door and it is out. Its tools are listed in [docs/assistant-tools.json](docs/assistant-tools.json).
-- Dresses, tops, skirts and trousers have patterns so far. Cloth drawn down a hanging arm is cut as a sleeve; a pattern can also be told it has sleeves or none (**More**, on its slip).
+- Dresses, tops, skirts and trousers have patterns so far. A gap drawn up the middle of the front is cut as an opening: it hangs open, and cannot be buttoned or wrapped yet. Cloth drawn down a hanging arm is cut as a sleeve; a pattern can also be told it has sleeves or none (**More**, on its slip).
 
 Keys: P pen, C crayon, E eraser, M pins, R edge, T tracing paper, Ctrl/Cmd+Z undo.
 
