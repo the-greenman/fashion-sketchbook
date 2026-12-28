@@ -19,7 +19,7 @@ export const path = (pts: Pt[], close = true) => { const p = new Path2D(); pts.f
 
 let grain: HTMLCanvasElement | undefined
 /** Paper tooth: a tile of uneven alpha that crayon catches on. */
-function tooth() {
+export function tooth() {
   if (grain) return grain
   grain = sheet(undefined, 128, 128)
   const g = grain.getContext('2d')!, d = g.createImageData(128, 128)

@@ -23,5 +23,12 @@ test('without a pen, a second finger at once takes back the line the first began
   const h = new Touches(); expect([h.down(at(1, 0)), h.down(at(2, 40)), h.up(at(1, 90)), h.up(at(2, 100))]).toEqual(['draw', 'stop', undefined, 'undo'])
 })
 test('two fingers move and stretch the page', () => {
-  const h = new Touches(); pen(h); h.down(at(1, 1000)); h.down(at(2, 1010)); expect(h.move(at(2, 1050, 'touch', 300))).toEqual({ by: [50, 0], zoom: 2, at: [200, 0] })
+  const h = new Touches(); pen(h); h.down(at(1, 1000)); h.down(at(2, 1010)); expect(h.move(at(2, 1050, 'touch', 300))).toEqual({ by: [50, 0], zoom: 2, turn: 0, at: [200, 0] })
+})
+test('two fingers turn what they hold, the short way round', () => {
+  const h = new Touches(); pen(h); h.down(at(1, 1000, 'touch', 0)); h.down(at(2, 1010, 'touch', 100)); const r = h.move(at(2, 1050, 'touch', 0, -100))
+  expect(r).toMatchObject({ by: [-50, -50], zoom: 1 }); expect((r as { turn: number }).turn).toBeCloseTo(-Math.PI / 2)
+})
+test('with nothing in hand that marks, a finger never draws, pen or no pen', () => {
+  const h = new Touches(); expect([h.down(at(1, 0), false), h.down(at(2, 900), false)]).toEqual(['wait', 'wait']); expect(h.move(at(2, 950, 'touch', 300))).toMatchObject({ zoom: 2 })
 })
