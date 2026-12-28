@@ -1,0 +1,132 @@
+// THROWAWAY EXPERIMENT. Can a longer cloth edge be sewn to a shorter seam, with sew.ts and the Jolt adapter as they are?
+// Nothing under src/ is changed: `sleevePanel` is wrapped by a module mock, and thread lengths are overridden on the finished mesh.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { expect, test, vi } from 'vitest'
+import { pagePose, parseBody, snapshot } from '../../../../src/adapters/figure-gltf.ts'
+import { createJoltSim } from '../../../../src/adapters/sim-jolt.ts'
+import { Walker } from '../../../../src/adapters/walker.ts'
+import { CLOTHS } from '../../../../src/core/cloth.ts'
+import { ARMS, pierced, type GarmentMesh } from '../../../../src/core/garment.ts'
+import type { Pt } from '../../../../src/core/geom.ts'
+import { Mould } from '../../../../src/core/mould.ts'
+import { tailor } from '../../../../src/core/pattern.ts'
+import type { Pose } from '../../../../src/core/pose.ts'
+import { armOf, type Arm } from '../../../../src/core/sleeve.ts'
+
+;(globalThis as { self?: unknown }).self ??= globalThis
+const OUT = '/home/user/fashion-sketchbook/lab/private/experiments/sleeves/'
+
+/** What the experiment asks of a sleeve, beyond what was drawn. All 1 = today's sleeve. */
+interface Ask { name: string; /** flat width of the head over the armhole's share */ head: number; /** extra cap height */ cap: number; /** flat width at the hem over the drawn width */ hem: number; /** hem edge is drawn in to 1/cuff of its flat length */ cuff: number; /** seam threads take the shorter side's length */ fix: boolean; /** points of the hem per stitch, so a gathered hem has enough of them */ fine: number; /** a cuff band sewn to the hem: its height in metres, and its width over the drawn hem */ band?: { high: number; wide: number; cloth?: string }; cloth?: string }
+const cfg: { ask?: Ask; extra: import('../../../../src/core/sew.ts').Panel[] } = { extra: [] }
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a: number, b: number, t: number) => a + (b - a) * t, sstep = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
+
+vi.mock('../../../../src/core/sew.ts', async (orig) => {
+  const m = await orig<typeof import('../../../../src/core/sew.ts')>()
+  return { ...m, sew: (panels: Parameters<typeof m.sew>[0], ...rest: unknown[]) => { const all = [...panels, ...cfg.extra]; cfg.extra = []; return (m.sew as (...a: unknown[]) => unknown)(all, ...rest) } }
+})
+vi.mock('../../../../src/core/sleeve.ts', async (orig) => {
+  const m = await orig<typeof import('../../../../src/core/sleeve.ts')>()
+  return { ...m, sleevePanel: (...a: Parameters<typeof m.sleevePanel>) => {
+    const p = m.sleevePanel(...a), ask = cfg.ask; if (!ask || (ask.head === 1 && ask.hem === 1 && ask.cap === 1 && !ask.band)) return p
+    const arm = a[0].arm, long = -Math.min(...p.runs.flatMap((r) => r.pts.map((q) => q[1])))
+    // widen the flat piece: by `head` at and above the armpit line, by `hem` at the hem, eased between; the cap is made taller
+    const kx = (y: number) => (y >= 0 ? ask.head : lerp(ask.head, ask.hem, sstep(0, 1, -y / long))), T = ([x, y]: Pt): Pt => [x * kx(y), y > 0 ? y * ask.cap : y], Ti = ([x, y]: Pt): Pt => { const y0 = y > 0 ? y / ask.cap : y; return [x / kx(y0), y0] }
+    const runs = p.runs.map((r) => { let pts = r.pts.map(T); if (!r.ids && ask.fine > 1) { const n = (pts.length - 1) * ask.fine; pts = Array.from({ length: n + 1 }, (_, k): Pt => { const u = (k / n) * (r.pts.length - 1), i = Math.min(r.pts.length - 2, Math.floor(u)); return [lerp(pts[i][0], pts[i + 1][0], u - i), lerp(pts[i][1], pts[i + 1][1], u - i)] }) } return { pts, ids: r.ids } })
+    // a cuff band: a strip as wide as the arm needs, its top sewn stitch for stitch to the (longer) hem, its ends to each other
+    if (ask.band) { const k = p.runs.findIndex((r) => !r.ids), n = runs[k].pts.length - 1, s = arm.s, B = ask.band, top = Array.from({ length: n + 1 }, (_, i): Pt => { const [x, y] = Ti(runs[k].pts[i]); return [x * B.wide, y] }), M = Math.max(1, Math.round(B.high / a[4])), ids = Array.from({ length: n + 1 }, (_, i) => `cf${s}.${i}`), side = Array.from({ length: M + 1 }, (_, i) => `cu${s}.${i}`)
+      runs[k] = { pts: runs[k].pts, ids }
+      const down = (x: number) => Array.from({ length: M + 1 }, (_, i): Pt => [x, -long - (B.high * i) / M]), x0 = top[0][0], xn = top[n][0]
+      let br = [{ pts: top.toReversed(), ids: ids.toReversed() }, { pts: down(x0), ids: side }, { pts: Array.from({ length: n + 1 }, (_, i): Pt => [lerp(x0, xn, i / n), -long - B.high]), ids: undefined as string[] | undefined }, { pts: down(xn).toReversed(), ids: side.toReversed() }]
+      if (x0 > xn) br = br.toReversed().map((r) => ({ pts: r.pts.toReversed(), ids: r.ids?.toReversed() }))
+      cfg.extra.push({ key: `cuff.${s > 0 ? 'r' : 'l'}`, name: 'Cuff', side: 'front', arm: s, runs: br, place: (q: Pt) => p.place([q[0] / B.wide, q[1]]) }) }
+    // stand the wider cloth further from the arm, so it does not start crushed. The head stays at its armhole.
+    const place = (q: Pt) => { const q0 = Ti(q), at = p.place(q0), k = 1 + (kx(q0[1]) - 1) * sstep(0, 0.06, -q0[1]); if (k === 1) return at
+      let best = 0, far = 9; for (let d = 0; d < arm.at[3]; d += 0.01) { const c = arm.down(d).p, l = Math.hypot(at[0] - c[0], at[1] - c[1], at[2] - c[2]); if (l < far) { far = l; best = d } } const c = arm.down(best).p
+      return [0, 1, 2].map((x) => c[x] + (at[x] - c[x]) * k) as [number, number, number] }
+    return { ...p, runs, place }
+  } }
+})
+
+/** Thread lengths as a gathered seam needs them: a seam between a sleeve and the bodice is as long as the bodice's side of it, and the hem of the sleeve is drawn in. */
+function regather(g: GarmentMesh, ask: Ask) {
+  const pat = g.pattern!, N = g.positions.length / 3, key = (a: number, b: number) => Math.min(a, b) * N + Math.max(a, b), by = new Map<number, Map<number, number>>(), uses = new Map<number, number>()
+  const isArm = pat.panels.map((p) => p.key.startsWith('sleeve') || p.key.startsWith('cuff')); let t3 = 0
+  for (const l of [g.front, g.back]) for (let t = 0; t < l.length; t += 3, t3++) for (let k = 0; k < 3; k++) { const a = k, b = (k + 1) % 3, q = key(l[t + a], l[t + b]), d = Math.hypot(pat.grain[(t3 * 3 + a) * 2] - pat.grain[(t3 * 3 + b) * 2], pat.grain[(t3 * 3 + a) * 2 + 1] - pat.grain[(t3 * 3 + b) * 2 + 1]); let m = by.get(q); if (!m) by.set(q, (m = new Map())); m.set(pat.panel[t3], d); uses.set(q, (uses.get(q) ?? 0) + 1) }
+  const over = new Map<number, number>(), armhole: { q: number; sleeve: number; bodice: number }[] = [], hem: { q: number; flat: number; asked?: number }[] = []
+  for (const [q, m] of by) { const ps = [...m.keys()], s = ps.find((p) => isArm[p]), o = ps.find((p) => !isArm[p])
+    if (s !== undefined && o !== undefined) { armhole.push({ q, sleeve: m.get(s)!, bodice: m.get(o)! }); if (ask.fix) over.set(q, m.get(o)!) }
+    else if (ps.length === 2 && ps.every((x) => isArm[x])) { const [x, y] = [m.get(ps[0])!, m.get(ps[1])!]; hem.push({ q, flat: Math.max(x, y), asked: Math.min(x, y) }); if (ask.fix) over.set(q, Math.min(x, y)) }
+    else if (ask.band) continue
+    else if (s !== undefined && uses.get(q) === 1) { hem.push({ q, flat: m.get(s)! }); if (ask.cuff !== 1) over.set(q, m.get(s)! / ask.cuff) } }
+  const rest = pat.rest; pat.rest = (a, b) => over.get(key(a, b)) ?? rest(a, b)
+  return { armhole, hem, N, isArm }
+}
+
+const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter(([x]) => x > 0).map(([x, y]): Pt => [-x, y])]
+const NECK: Pt[] = [[0, 1.548], [0.04, 1.635], [0.08, 1.706], [0.165, 1.69]], SHORT: Pt[] = [[0.211, 1.6], [0.262, 1.5], [0.17, 1.461], [0.1575, 1.4855], [0.145, 1.51]], LONG: Pt[] = [[0.293, 1.423], [0.337, 1.175], [0.259, 1.159], [0.201, 1.385], [0.145, 1.51]]
+const BODY: Pt[] = [[0.125, 1.4], [0.136, 1.145], [0, 1.134]], drawn = (sleeve: Pt[]) => both([...NECK, ...sleeve, ...BODY])
+const OUTPOSE: Pose = { hips: 0, back: 0, shoulders: 0, arm_l: 78, fore_l: 78, arm_r: -78, fore_r: -78, thigh_l: 2, calf_l: 1, thigh_r: -2, calf_r: -1 }
+
+const CASES: { ask: Ask; sleeve: Pt[]; spacing?: number; pose?: boolean }[] = [
+  { sleeve: SHORT, ask: { name: 'short, as today', head: 1, cap: 1, hem: 1, cuff: 1, fix: false, fine: 1 } },
+  { sleeve: SHORT, ask: { name: 'short, head 1.5x, threads as today (mean)', head: 1.5, cap: 1.25, hem: 1.5, cuff: 1, fix: false, fine: 1 } },
+  { sleeve: SHORT, ask: { name: 'short, head 1.5x, seam as long as the armhole', head: 1.5, cap: 1.25, hem: 1.5, cuff: 1, fix: true, fine: 1 } },
+  { sleeve: SHORT, ask: { name: 'puff: head 1.5x, hem 1.8x drawn in to the arm', head: 1.5, cap: 1.25, hem: 1.8, cuff: 1.8, fix: true, fine: 2 } },
+  { sleeve: SHORT, ask: { name: 'puff, finer cloth (2 cm)', head: 1.5, cap: 1.25, hem: 1.8, cuff: 1.8, fix: true, fine: 2 }, spacing: 0.02 },
+  { sleeve: SHORT, ask: { name: 'puff, head 2x hem 2.5x', head: 2, cap: 1.4, hem: 2.5, cuff: 2.5, fix: true, fine: 3 } },
+  { sleeve: LONG, ask: { name: 'long, as today', head: 1, cap: 1, hem: 1, cuff: 1, fix: false, fine: 1 } },
+  { sleeve: LONG, ask: { name: 'bishop: plain head, hem 2x drawn in to the wrist', head: 1, cap: 1, hem: 2, cuff: 2, fix: true, fine: 2 } },
+  { sleeve: SHORT, ask: { name: 'puff 1.5/1.8 in wool (stiffer)', head: 1.5, cap: 1.25, hem: 1.8, cuff: 1.8, fix: true, fine: 2, cloth: 'wool' } },
+  { sleeve: SHORT, ask: { name: 'puff 1.5/1.8 onto a sewn band 2.5 cm', head: 1.5, cap: 1.25, hem: 1.8, cuff: 1, fix: true, fine: 2, band: { high: 0.025, wide: 1 } } },
+  { sleeve: LONG, ask: { name: 'bishop 2x onto a sewn denim cuff 6 cm', head: 1, cap: 1, hem: 2, cuff: 1, fix: true, fine: 2, band: { high: 0.06, wide: 1, cloth: 'denim' } } },
+  { sleeve: SHORT, ask: { name: 'same band, hem stitches 1.8 threads apart (too few points)', head: 1.5, cap: 1.25, hem: 1.8, cuff: 1, fix: true, fine: 1, band: { high: 0.025, wide: 1 } } },
+  { sleeve: LONG, ask: { name: 'bishop 2x onto a sewn cuff, threads as today (mean)', head: 1, cap: 1, hem: 2, cuff: 1, fix: false, fine: 2, band: { high: 0.06, wide: 1, cloth: 'denim' } } },
+  { sleeve: LONG, ask: { name: 'plain long sleeve with a sewn denim cuff 6 cm (no gather)', head: 1, cap: 1, hem: 1, cuff: 1, fix: true, fine: 1, band: { high: 0.06, wide: 1, cloth: 'denim' } } },
+  { sleeve: LONG, ask: { name: 'bishop, arm held out', head: 1, cap: 1, hem: 2, cuff: 2, fix: true, fine: 2 }, pose: true },
+]
+
+test('gathered sleeves, cut and hung', async () => {
+  const b = readFileSync('public/body.glb'), body = await parseBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); pagePose(body); const fig = snapshot(body), mould = new Mould(fig), arms = ([1, -1] as const).map((s) => armOf(fig, s))
+  const cotton = CLOTHS.find((c) => c.id === 'cotton')!.fabric, rows: Record<string, unknown>[] = [], svg: string[] = []
+  // warm up Jolt and the cutter, so the first case is not charged for loading
+  { const g = tailor('top', drawn(SHORT), mould), w = new Walker(body); w.update(0); const sim = await createJoltSim(fig, w.matrices()); sim.addGarment(g, cotton); sim.step(1 / 60, w.matrices()); sim.dispose() }
+  for (const [ci, c] of CASES.entries()) {
+    cfg.ask = c.ask; const t0 = performance.now(); let g: GarmentMesh
+    try { g = tailor('top', drawn(c.sleeve), mould, { spacing: c.spacing ?? 0.028 }) } catch (e) { rows.push({ case: c.ask.name, failed: String((e as Error).message).slice(0, 160) }); continue }
+    const cutMs = performance.now() - t0, { armhole, hem, N, isArm } = regather(g, c.ask), rest = g.pattern!.rest
+    const w = new Walker(body); if (c.pose) { w.pose(OUTPOSE); w.lean = 0 } w.update(0)
+    const sim = await createJoltSim(fig, w.matrices()); sim.setAir(0); const cl = (n?: string) => CLOTHS.find((x) => x.id === (n ?? 'cotton'))!.fabric, id = sim.addGarment(g, cl(c.ask.cloth), c.ask.band?.cloth ? g.pattern!.panels.map((q) => cl(q.key.startsWith('cuff') ? c.ask.band!.cloth : c.ask.cloth)) : undefined), start = g.positions.slice()
+    const P = () => sim.positions(id), len = (p: Float32Array, q: number) => { const a = Math.floor(q / N), b = q % N; return Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]) }
+    const t1 = performance.now(); let steps = 0, firstBad = -1, speed = 0
+    const run = (n: number, each?: (t: number) => void) => { for (let k = 1; k <= n; k++) { each?.(k / n); const before = P().slice(); sim.step(1 / 60, w.matrices()); steps++; const p = P(); if (firstBad < 0 && !p.every(Number.isFinite)) firstBad = steps; if (k === n) { speed = 0; for (let i = 0; i < p.length; i += 3) speed = Math.max(speed, Math.hypot(p[i] - before[i], p[i + 1] - before[i + 1], p[i + 2] - before[i + 2]) * 60) } } }
+    run(120) // two seconds standing
+    if (c.pose) { run(60, (t) => { w.lean = t * t * (3 - 2 * t); w.update(0) }); run(60) }
+    const simMs = performance.now() - t1, p = P().slice(), M = w.matrices()
+    // --- what came of it
+    const sum = (l: number[]) => l.reduce((a, b) => a + b, 0), pct = (l: number[], f: number) => l.toSorted((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * f))]
+    // every thread: how long it is now over how long it was cut
+    const strain: number[] = [], seen = new Set<number>(), armV = new Uint8Array(N); let t3 = 0
+    for (const l of [g.front, g.back]) for (let t = 0; t < l.length; t += 3, t3++) { const sl = isArm[g.pattern!.panel[t3]]; for (let k = 0; k < 3; k++) { const a = l[t + k], bb = l[t + ((k + 1) % 3)], q = Math.min(a, bb) * N + Math.max(a, bb); if (sl) armV[a] = 1; if (!sl || seen.has(q)) continue; seen.add(q); const r = rest(a, bb); if (r) strain.push(len(p, q) / r) } }
+    // how far the sleeve stands from the middle of the arm, a slice at a time (only meaningful on the hanging arm, so not in the pose)
+    const prof: Record<string, number> = {}; if (!c.pose) { const bins = new Map<number, number[]>(); for (let i = 0; i < N; i++) if (armV[i]) { const arm = arms[p[i * 3] > 0 ? 0 : 1]; let best = 0, far = 9; for (let d = -0.05; d < arm.at[3]; d += 0.005) { const q = arm.down(d).p, l = Math.hypot(p[i * 3] - q[0], p[i * 3 + 1] - q[1], p[i * 3 + 2] - q[2]); if (l < far) { far = l; best = d } } const k = Math.round(best / 0.05); bins.set(k, [...(bins.get(k) ?? []), far]) }
+      for (const [k, l] of [...bins].sort((a, b) => a[0] - b[0])) prof[`${(k * 5).toString().padStart(2)}cm`] = +(pct(l, 0.5) * 100).toFixed(1) }
+    let moved = 0; for (let i = 0; i < p.length; i += 3) moved = Math.max(moved, Math.hypot(p[i] - start[i], p[i + 1] - start[i + 1], p[i + 2] - start[i + 2]))
+    const flatHem = sum(hem.map((e) => e.flat)) / 2, row = {
+      case: c.ask.name, points: N, triangles: (g.front.length + g.back.length) / 3, cutMs: Math.round(cutMs), msPerStep: +(simMs / steps).toFixed(2), steps, finite: firstBad < 0 ? 'yes' : `no, from step ${firstBad}`,
+      headOverArmhole: +(sum(armhole.map((e) => e.sleeve)) / sum(armhole.map((e) => e.bodice))).toFixed(3),
+      armholeSeamNowOverBodiceCut: +(sum(armhole.map((e) => len(p, e.q))) / sum(armhole.map((e) => e.bodice))).toFixed(3),
+      hemFlatCm: +(flatHem * 100).toFixed(1), hemAskedCm: +((c.ask.band ? sum(hem.map((e) => e.asked!)) / 2 : flatHem / c.ask.cuff) * 100).toFixed(1), hemNowCm: +((sum(hem.map((e) => len(p, e.q))) / 2) * 100).toFixed(1),
+      sleeveThreads: strain.length, strainMedian: +pct(strain, 0.5).toFixed(3), strainP05: +pct(strain, 0.05).toFixed(3), strainP95: +pct(strain, 0.95).toFixed(3), strainMax: +Math.max(...strain).toFixed(3), shorterThan70pct: +(strain.filter((s) => s < 0.7).length / strain.length).toFixed(3),
+      armThroughCloth: pierced(g, p, fig, M, ARMS, 0.9), maxMovedCm: +(moved * 100).toFixed(1), stillMovingCmPerS: +(speed * 100).toFixed(1), radiusFromArmMiddleCm: prof,
+    }
+    rows.push(row); console.log(JSON.stringify(row))
+    expect(firstBad).toBe(-1)
+    // a front view of the right-of-page sleeve, as wire
+    const X = (i: number) => 60 + (ci % 4) * 330 + (p[i * 3] - 0.05) * 700, Y = (i: number) => 40 + Math.floor(ci / 4) * 420 + (1.75 - p[i * 3 + 1]) * 560; let d = ''; t3 = 0
+    for (const l of [g.front, g.back]) for (let t = 0; t < l.length; t += 3, t3++) { if (p[l[t] * 3] < 0.02) continue; const sl = isArm[g.pattern!.panel[t3]]; d += `<path d="M${X(l[t]).toFixed(1)} ${Y(l[t]).toFixed(1)}L${X(l[t + 1]).toFixed(1)} ${Y(l[t + 1]).toFixed(1)}L${X(l[t + 2]).toFixed(1)} ${Y(l[t + 2]).toFixed(1)}Z" fill="${sl ? '#e7c9a9' : '#d8dde6'}" fill-opacity="${l === g.front ? 0.75 : 0.25}" stroke="${sl ? '#7a4b22' : '#5b6474'}" stroke-width="0.4"/>` }
+    svg.push(d + `<text x="${60 + (ci % 4) * 330}" y="${30 + Math.floor(ci / 4) * 420}" font-size="12" font-family="sans-serif">${ci + 1}. ${c.ask.name}</text>`)
+    sim.dispose()
+  }
+  writeFileSync(OUT + 'results.json', JSON.stringify(rows, null, 1)); writeFileSync(OUT + 'sleeves.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="1380" height="1750" style="background:#fff">${svg.join('')}</svg>`)
+}, 110_000)

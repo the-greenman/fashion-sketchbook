@@ -6,13 +6,54 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28: 51 rules and parts are as the guide says, 30 partly, 5 not built, 2 wait for a test on the tablet. The basket (I47) is built but for emptying it, and the scissors (I48) but for seams that cross and trousers. Paint on cloth (I49) is built on the sheet of pieces, and not on the figure. Only the page (I50) is written for review and not built.
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, at commit `0c03260`: 51 rules and parts are as the guide says, 34 partly, 5 not built, 2 wait for a test on the tablet. The five not built: only the page (I50), alike pin by pin (I51), two fingers undo (I4), tools on your other side (I7), a long list (P17).
 
 ## Where it stands
 
-Built and on the screen: the notebook open at its outfits; the four places (sketch, tracing, pattern, figure) and the Pieces sheet; the way you came, the way back, and the sheets that could come next; the wardrobe, from which any outfit wears any cut garment; photos lifted onto a sheet; poses for sketching; patterns for dresses, tops, skirts and trousers, with sleeves; cloth, dye and print for a garment and for a piece; what goes over what; a picture and a 3D file out; the notebook kept in the browser; an assistant through the relay.
+Built and on the screen:
 
-Built underneath (2026-12-28): the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down.
+- **The notebook**: open at its outfits; the four places (sketch, tracing, pattern, figure) and the Pieces sheet; the way you came, the way back, the sheets that could come next; the wardrobe, from which any outfit wears any cut garment; the basket for what is thrown away; undo that stays with its sheet.
+- **Getting a drawing in**: sketching on a posed figure with pen, crayon and eraser; a photo lifted onto a sheet; a garment picked out of a sketch and traced.
+- **The edge**: a taut thread held by pins. Pins are moved, put in, made corners and taken out; a stretch is drawn again with the Edge tool; both sides alike or let go.
+- **Shapes from a drawer**: eight necklines and five hems put on the garment's own edge; nine sleeves (lengths, flares, puff, bishop) chosen on the pattern, both alike.
+- **Standard elements** (makings): each kind of garment has its own, by side. Said on the slip, marked on the sheet, kept on the garment. Cut into the cloth: an open front, a slit, a vent. Sewn on to the figure: buttons, zips, flies, bands, darts, pleats, panel lines.
+- **Patterns**: dresses, tops, skirts and trousers, with sleeves; seams of your own cut with the scissors; gathering (a seam is as long as its shorter side).
+- **Cloth**: cloth, dye and print for a garment and for a piece; paint on the flat pieces; what goes over what.
+- **Out**: a picture and a 3D file; the notebook kept in the browser; an assistant through the relay, which can do every change that carries no drawing.
+
+Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 15. Kinds of garment are wholes in `core/kind.ts`: a new kind is one entry that names its makings, its shelves of shapes and whether it is cut.
+
+Checked only on a desktop browser with a mouse since the owner's last tablet test: the taut thread and its pins, the shapes drawer, sleeves, makings, slits, buttons and zips. The fix for "This could not be saved" on the iPad is not confirmed there.
+
+## Next, in order
+
+The owner's standing rule: the guide first (B10), then the styleguide part, then the screen; interactions alike on every sheet and device (I53).
+
+1. **Panel lines as real seams.** A panel line said on the slip lays a seam of one's own along its mark, so the pieces between take their own cloth. Uses what the scissors already do.
+2. **More than one piece for an edge**: waistbands, cuffs, collars, flounces. `tailor` takes one piece per sleeve today. This also unlocks the shirt cuff of the sleeve study.
+3. **Only the page, on every sheet (I50, I53)**: two fingers enlarge and move the sheet, Whole page brings the table back, a strip of the last colours stays by the tools, and on the mat the figure stays as a small inset.
+4. **Alike, pin by pin (I51)**: each pin has a twin and can be let go alone, and brought back.
+5. **A slit's own pin**: its height moved by a pin on the side of the thread (today it is fixed).
+6. **Sewn-on things with a shape**: a button that looks like one, zip teeth; and in the picture and 3D file sent out.
+7. **Paint on the figure itself (I49)**, with Test D's two changes.
+8. **Darts and pleats in the cloth**: an engine test first.
+9. **A sheet of its own for a sleeve**, arm held out; and the close-up on a cuff or collar. Tests first, on the trials page.
+10. Then the older road below: hands, keeping, the assistant's offers.
+
+Known rough edges, all small: a piece with a slit shows as two parts on the Pieces sheet; marks are thin on a small garment; a gathered seam ends 15 to 20% longer than asked; a puff is modest in soft cloth; the trials page (`trials.html`) was last built before kinds became wholes and may be behind; "See it worn" has no undo of its own; the basket cannot be emptied.
+
+## Moving to another machine
+
+Everything needed is in the repository on `main` (also on the branch `ccr-f09cf976-7xvbi4`, the same commit). `npm install`, then `npm run dev`. Checks: `npx vitest run` (215 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument.
+
+What did **not** come along, because `lab/private` is git-ignored and lived only in the cloud session:
+
+- The experiments behind Tests A to E (`lab/private/exp-*`): scripts and numbers. Their answers are in the Tests table below. The sleeve study's report and script are kept in [`docs/studies`](studies/sleeves-2026-12-28.md).
+- The owner's notebook photos used for trying out, and every try-out picture. They were never in the repository.
+- The built page folders that were uploaded as artifacts. They are rebuilt with `npx vite build`: the sketchbook is `dist/index.html` with the assets it names, the guide `dist/styleguide.html`, the trials `dist/trials.html`.
+- The relay key. It was never written into the repository and must not be: it is typed into the assistant's drawer.
+
+Standing rules for whoever works on it next are in [architecture](architecture.md) (B1 to B16) and the guide. In short: core is plain and tested; one door for changes (commands through `Session.run`); every UI part is in the styleguide before it is on a screen; saved work has one shape and a version; say of each thing whether it is to build, a test, or a note.
 
 ## To build: the road to a full build
 
@@ -22,12 +63,14 @@ In this order. Each stage starts in the guide (B10), and ends with the walk-thro
 
 Built on 2026-12-28, but for the last two lines: saved work version 9 (outfits wear garments), the trail and Back, an undo that stays with its sheet, the notebook page, the wardrobe, the empty outlines.
 
+Throwing away is built too (the basket, I47).
+
 Left of it:
 
-1. **Throwing away** a sheet, a try, a garment, an outfit. Taken back with Undo. Until then a new sheet or a traced garment cannot be undone either.
-2. **A copy** of a garment. (A name of your own for a garment or an outfit, and saying what kind a garment is, are in the More fold.)
-3. **At a garment, the outfits that wear it**, in the pile beside it (I18).
-4. A phone has no room for the way you came; it shows only the way back.
+1. **A copy** of a garment.
+2. **At a garment, the outfits that wear it**, in the pile beside it (I18).
+3. A phone has no room for the way you came; it shows only the way back.
+4. Emptying the basket; throwing away a part cut off a garment by itself.
 
 ### 2. Making
 
@@ -35,10 +78,10 @@ Left of it:
 |---|---|---|
 | Layers that sit right: an inner garment is held close where an outer one covers it | I26 | Test A is back: build it for a tucked top first, acting only where cloth comes through; a full skirt under a top needs the owner's eye |
 | ~~A piece's own cloth in the fall~~ | I12, I19 | built 2026-12-28: a piece of another cloth falls as that cloth (weight, stretch and stiffness; how lively is still one number for the garment) |
-| Cuts of your own: a line across the pattern parts its pieces. Scissors on the mat use the same line. | I12, I23, P1 | nothing: Test C says yes, from the front |
+| ~~Cuts of your own~~ | I48 | built: the scissors cut a seam of your own on the pattern. Left: seams that cross, trousers, scissors on the figure |
 | Paint on the figure itself (I49) | I21, I23 | paint on the flat pieces is built; on the figure, Test D's two changes are still to do (a dab across a seam, and stopping the pen at the body) |
-| Pins put in and taken out, and moved with the keys | P21 | nothing |
-| A slit: a pin of its own kind on a side seam | note *Slits* | cuts of your own |
+| ~~Pins put in and taken out~~; moved with the keys | P21 | built but for the keys and a ring on crowded pins |
+| ~~A slit~~; a pin of its own kind to set its height | I52, note *Slits* | built as a making (one side, the other, both). Its height is fixed |
 | The sheet shows a piece's print; twins told apart | I19 | nothing |
 
 ### 3. Hands
@@ -141,23 +184,23 @@ Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 1. **Only the page (I50).** Pulling the page larger with two fingers slides the table away; a strip of the colours last used stays by the tools; Whole page brings the table back. The corner is not used: it already turns a sheet over. **Test**, liked; to build on every sheet alike (I53).
 2. **A cleaner thread (I34).** **Built** after the trial: the thread is one smooth curve held by its pins, a tap on the thread puts a pin in, and a pin's slip makes it a corner or takes it out. Still to build: a ring on pins that lie under one finger, and moving pins with the keys.
 3. **Makings (I52).** **Built** as far as the table in *Standard elements, by kind and by side* says: kept on the garment, offered by kind and side, marked on the sheet, and cut for an open front, a slit and a vent.
-5. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`core/detail.ts`), put on by the command `put_shape`. A kind of garment is one whole in `core/kind.ts`: its names, whether it can be cut, its makings and its shelves of shapes. **To build**: shelves for sleeves, cuffs, collars and waists. Sleeves wait for the study in `lab/private/experiments/sleeves`.
-4. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
+4. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`core/detail.ts`), put on by the command `put_shape`. A kind of garment is one whole in `core/kind.ts`: its names, whether it can be cut, its makings and its shelves of shapes. Sleeves have a shelf too (nine, chosen on the pattern). **To build**: shelves for cuffs, collars and waists, which wait for more than one piece on an edge.
+5. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
 
 #### Sleeves in detail: the plan
 
-A study (an agent's, in `lab/private/experiments/sleeves`, with its report, script and picture) ran 15 sleeves through the real pattern engine and cloth solver, standing, in cotton. **Gathering works**: a longer edge is already sewn to a shorter one, because seams are joined by the names of their stitches.
+A study (an agent's; its report and script are kept in [`docs/studies`](studies/sleeves-2026-12-28.md)) ran 15 sleeves through the real pattern engine and cloth solver, standing, in cotton. **Gathering works**: a longer edge is already sewn to a shorter one, because seams are joined by the names of their stitches.
 
 | Sleeve family | Where it stands |
 |---|---|
-| Lengths, flared, bell | Can be cut today from two numbers the sleeve already has |
-| Puff, bishop, gathered cuff | Ran in the study. Needs one fix: a seam's thread takes the shorter of its two lengths, not the mean |
+| Lengths, flared, bell | **Built**, on the Sleeves shelf |
+| Puff, bishop | **Built**: the fix is in (`threads` in `sew.ts`), and a free edge can be drawn in |
 | Shirt cuff | Ran as a closed band. Needs the engine to take more than one piece for an arm. Placket and buttons not tried |
 | Half-circle flounce | An extra piece, no gathering. Not run |
 
 Known limits from the study: a gathered seam ends 15 to 20% longer than asked, and the cause is not found; folds are coarse, about 5 cm wide; a puff sags in soft cloth; walking in a gathered sleeve was not run; an arm held out ran once and stretched the armhole seam.
 
-Order of work, smallest first. All **To build**; nothing here is in the sketchbook yet.
+Order of work, smallest first. Steps 1 and 2 are built; the rest are **to build**.
 
 1. A shelf of sleeve lengths and flares in the Shapes drawer (I54), for kinds that have sleeves. **Built**: seven sleeves, chosen on the pattern, both alike.
 2. The thread fix, then puff and bishop on the same shelf. **Built**: a seam is as long as its shorter side, a free edge can be drawn in, and Puff and Bishop are on the shelf. A puff is modest in soft cloth, as the study said.
@@ -203,11 +246,11 @@ Known rough edges (2026-12-28): a slit is cut along the garment's own side, to 3
 
 ### Pins and curves
 
-Pins can be moved, not yet put in or taken out. Handles that bend a curve are left out on purpose (I34): drawing a stretch again does that job. If drawing again proves too touchy on a tablet, handles could be something a pin shows only when asked.
+Pins can be moved, put in, made corners and taken out (I34). Handles that bend a curve are left out on purpose: the thread is taut between its pins, and drawing a stretch again does the rest. If that proves too touchy on a tablet, handles could be something a pin shows only when asked.
 
 ### Slits
 
-A slit is a seam left open from the hem up. From the front a side seam is the edge of the drawing, so a side slit cannot be drawn: it is said on the pattern, with a pin of its own kind on the side of the thread. The seam is open from that pin down to the hem; slide it to change the height, take it out to close the seam. An opening drawn up the middle of the front, from the hem to above the waist, is read from the edge itself and cut open (built 2026-12-28: a shirt, a jacket, a coat; the back stays whole, and a gap that stops within 8 cm of the neck runs through to it). A slit anywhere else (a short one at the hem, off to one side) is a snip with the scissors, and waits for them. The two edges of a slit will not feel each other; a wrap that overlaps belongs with *Cloth over cloth*.
+Built as a making: said on the slip (one side, the other, both), and the cloth is parted along the garment's own side from the hem up, without taking any cloth away (`slit` in `sew.ts`). A vent up the middle of the back is cut the same way. Still a note: a pin of its own kind on the side of the thread, to slide the top of the slit up and down, or take it out.
 
 ### Cloth over cloth
 
