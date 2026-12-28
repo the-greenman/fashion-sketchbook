@@ -1,4 +1,4 @@
-import type { Made, PieceMade } from './cloth.ts'
+import { CLOTHS, PLAIN, PRINTS, type Made, type PieceMade } from './cloth.ts'
 import type { Edge, Half } from './edge.ts'
 import type { Pt } from './geom.ts'
 import { KINDS, kindName, rank, type Kind } from './kind.ts'
@@ -29,6 +29,7 @@ export interface Outfit { id: string; name: string; sheets: string[]; wears: str
  * Something thrown away, with what it takes to put it back where it was. `id` is the id of the thing itself.
  * A sketch only leaves its outfit, and an outfit takes its sketches along the same way: their paper stays in `sheets`, so a garment traced from it still knows its sketch. A garment and a try are taken out whole.
  */
+export const THROWN = ['sketch', 'try', 'garment', 'outfit'] as const
 export type Thrown<I, G = Garment<I>, T = Try<I>> = { id: string; name: string; at: number } & ({ what: 'sketch'; outfit: string } | { what: 'outfit'; outfit: Outfit } | { what: 'garment'; garment: G; /** the outfits that wore it, and where among what each wore */ worn: [string, number][] } | { what: 'try'; garment: string; try: T })
 export interface Book<I> { sheets: Sheet<I>[]; garments: Garment<I>[]; outfits: Outfit[]; /** what was thrown away, the last first. Left out while there is nothing in it. */ basket?: Thrown<I>[] }
 
@@ -74,7 +75,9 @@ export async function opened<I>(json: unknown, ink: (id: string) => Promise<I>):
   const garment = async ({ worn: _, layer: __, ...g }: Before['garments'][number]): Promise<Garment<I>> => {
     const tries = await Promise.all(g.tries.map(attempt))
     const cut = (c?: SavedCut): Cut | undefined => { if (!c) return; const edge = openEdge(c.edge), t = tries.find((x) => x.id === c.from); return { kind: c.kind, edge, from: c.from, of: (c.fresh && t?.edge) || edge, ...(typeof c.sleeves === 'boolean' ? { sleeves: c.sleeves } : {}), ...(seamsOf(c.seams).length && { seams: seamsOf(c.seams) }) } }
-    return { ...g, tries, cut: cut(g.cut), was: cut(g.was) }
+    // a cloth or a print this sketchbook no longer has is plain again, and a pattern is the kind its garment is
+    const known = (m: PieceMade): PieceMade => ({ ...m, ...(m.cloth !== undefined && !CLOTHS.some((c) => c.id === m.cloth) && { cloth: PLAIN.cloth }), ...(m.print !== undefined && !PRINTS.some((p) => p.id === m.print) && { print: PLAIN.print }) }), same = (c?: Cut) => c && (c.kind === g.kind ? c : { ...c, kind: g.kind })
+    return { ...g, made: known(g.made) as Made, ...(g.pieces && { pieces: Object.fromEntries(Object.entries(g.pieces).map(([k, m]) => [k, known(m)])) }), tries, cut: same(cut(g.cut)), was: same(cut(g.was)) }
   }
   const garments = await Promise.all((j.garments as Before['garments']).filter(good).map(garment))
   // the basket: only what can be read is kept
@@ -168,6 +171,13 @@ export function takeBack<I>(cur: Book<I>, was: Book<I>, now: Book<I>): Book<I> {
 export function relayer<I>(b: Book<I>, outfit: string, from: number, to: number): Book<I> {
   const o = worn(b, outfit).toReversed().map((g) => g.id); if (!o[from] || to < 0 || to >= o.length || from === to) return b
   o.splice(to, 0, ...o.splice(from, 1)); return inOutfit(b, outfit, (x) => ({ wears: [...o.toReversed(), ...x.wears.filter((id) => !o.includes(id))] }))
+}
+
+/** Call a garment another kind of thing. Its pattern is that kind too, and a name it was given for its kind follows. The same book comes back if it is that kind already. */
+export function setKind<I>(b: Book<I>, garment: string, kind: Kind): Book<I> {
+  const g = b.garments.find((x) => x.id === garment); if (!g || g.kind === kind) return b
+  const named = new RegExp(`^${kindName(g.kind)} \\d+$`).test(g.name), n = b.garments.filter((x) => x.kind === kind).length
+  return edit(b, garment, { kind, ...(named && { name: `${kindName(kind)} ${n + 1}` }), ...(g.cut && { cut: { ...g.cut, kind } }), ...(g.was && { was: { ...g.was, kind } }) })
 }
 
 // --- seams of one's own

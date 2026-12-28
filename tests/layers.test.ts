@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
+import { COMMANDS } from '../src/core/command.ts'
 import { CUT, KINDS } from '../src/core/kind.ts'
 
 /** Who may import whom. Each layer lists the folders it may use, and the packages it owns. */
@@ -68,4 +69,25 @@ test('the kinds of garment are listed once, in core/kind.ts: no screen or stage 
     s.split('\n').forEach((line, i) => { for (const m of line.matchAll(/\[[^\][]*\]/g)) if (ids.filter((id) => m[0].includes(`'${id}'`)).length > 1) wrong.push(`${layer}/${f}:${i + 1} lists kinds by hand: ${m[0].slice(0, 80)}`) }) }
   expect(wrong).toEqual([])
   for (const k of CUT) expect(ids).toContain(k)
+})
+
+/** B14, kept by count: what the table still does to the notebook with its own hands. Readers, and the three changes that carry pixels, which a command cannot hold. This list may only get shorter. */
+test('B14: the screen changes the notebook only by commands, but for pixels', () => {
+  const s = readFileSync('src/app/table.svelte.ts', 'utf8'), used = [...new Set([...s.matchAll(/\bB\.([a-zA-Z]+)\(this\.book/g)].map((m) => m[1]))].sort()
+  const READS = ['held', 'outfitOf', 'own', 'saved', 'worn'], PIXELS = ['addGarment', 'addSheet', 'editTry', 'inkSheet'], PREVIEW = ['wear'] // `wear` only shows what a pattern would look like worn: its book is never kept
+  expect(used).toEqual([...READS, ...PIXELS, ...PREVIEW].sort())
+  expect(s.match(/this\.(put|change)\(/g)!.length).toBe(PIXELS.length + 1) // each pixel change, the one `change` that passes them on, and nothing else
+})
+test('every command can be done from the screen, or is on the short list of those only an assistant has', () => {
+  const app = read('app').map((x) => x.s).join(), ONLY = ['new_outfit'] // this list may only get shorter
+  expect(Object.keys(COMMANDS).filter((k) => !app.includes(`do: '${k}'`))).toEqual(ONLY)
+})
+test('nothing in core/kind.ts is kept that nothing uses', () => {
+  const kind = readFileSync('src/core/kind.ts', 'utf8'), rest = ['core', 'adapters', 'stage', 'ui', 'app'].flatMap((l) => read(l)).filter((x) => x.f !== 'kind.ts').map((x) => x.s).join()
+  for (const [, name] of kind.matchAll(/^export (?:const|function) (\w+)/gm)) expect(rest, name).toMatch(new RegExp(`\\b${name}\\b`))
+})
+test('outside the pattern engine, nothing asks whether a garment is one kind by name', () => {
+  // a question about one kind is a list in core/kind.ts (HUNG, CUT), so a new kind is answered everywhere at once. The engine may ask for trousers: it cuts them its own way.
+  const asks = ['core', 'adapters', 'stage', 'ui', 'app'].flatMap((l) => read(l)).filter((x) => !['kind.ts', 'pattern.ts', 'guide.ts'].includes(x.f) && !/Styleguide|Parts|Way|Practice/.test(x.f)).filter((x) => new RegExp(`[=!]== '(${Object.keys(KINDS).join('|')})'`).test(x.s)).map((x) => x.f)
+  expect(asks).toEqual([])
 })

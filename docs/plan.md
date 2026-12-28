@@ -25,7 +25,7 @@ Built on 2026-12-28, but for the last two lines: saved work version 9 (outfits w
 Left of it:
 
 1. **Throwing away** a sheet, a try, a garment, an outfit. Taken back with Undo. Until then a new sheet or a traced garment cannot be undone either.
-2. **A name of your own** for an outfit (an assistant can give one; the screen cannot), and **a copy** of a garment.
+2. **A copy** of a garment. (A name of your own for a garment or an outfit, and saying what kind a garment is, are in the More fold.)
 3. **At a garment, the outfits that wear it**, in the pile beside it (I18).
 4. A phone has no room for the way you came; it shows only the way back.
 
@@ -51,7 +51,7 @@ A whole notebook saved to a file and opened again; more than one notebook; hosti
 
 ### 5. The assistant
 
-Offers (changes shown in chalk and not done, taken or left as one step); the list of changes on the screen; a pin dragged by hand and a pen stroke written down as steps of their own; undo for the assistant, once undo is in the session.
+Offers (changes shown in chalk and not done, taken or left as one step); the list of changes on the screen; a pen stroke written down as a step of its own; undo for the assistant, once undo is in the session.
 
 ## Tests
 

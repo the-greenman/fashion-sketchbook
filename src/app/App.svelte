@@ -14,7 +14,7 @@
   import { frontOf } from '../core/edge.ts'
   import { PAGE } from '../core/figure.ts'
   import type { Pt } from '../core/geom.ts'
-  import { CUT, HUNG, kindName, kindSaid, topOf } from '../core/kind.ts'
+  import { CUT, HUNG, kindName, kindSaid, topOf, type Kind } from '../core/kind.ts'
   import { cutting, INK_H, INK_W, toInk } from '../stage/ink.ts'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
@@ -95,6 +95,8 @@
   {#snippet wayBack(short: boolean)}{#if t?.wayBack}{const b = $derived(t.wayBack)}<Next back onclick={b.go}>{#if short}<span aria-label={b.says}>Go back</span>{:else}{b.says}{/if}</Next>{/if}{/snippet}
   <!-- throwing away the sheet in front of you: on its slip, never among the tools -->
   {#snippet toss()}{#if t?.throwable}<Button onclick={() => t!.throwAway()}>{t.throwable.says}</Button>{/if}{/snippet}
+  <!-- what a garment is called, and what kind of thing it is: the same two wherever a garment is in front of you -->
+  {#snippet what(g: { name: string; kind: Kind })}<Field label="Its name" value={g.name} onset={(v) => t!.name('garment', v)} /><Segments flat label="What is it?" options={KIND} value={g.kind} onpick={(k) => t!.callIt(k)} />{/snippet}
   <!-- what a garment, or one piece of it, is made of: the same three choices wherever they are made -->
   {#snippet stuff(m: Made, pick: (x: PieceMade) => void)}
     <Segments flat label="What it is made of" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(k) => (part = k as typeof part)} />
@@ -152,7 +154,7 @@
           {#if s.marks}<Nib color={s.color} size={s.size[s.tool as 'pen']} scale={rect.w / INK_W} crayon={s.tool === 'crayon'} rubs={s.tool === 'eraser'} onsize={(x) => (s.size = { ...s.size, [s.tool]: x })} />
             {#if s.tool !== 'eraser'}<Paints colors={CRAYONS} color={s.color} fetching={s.fetching} onpick={(c) => (s.color = c)} onfetch={() => (s.fetching = !s.fetching)} />{/if}
           {:else if s.tool === 'scissors'}<p class="does">{TOOLS[s.tool].does}</p>{#if s.seam}{const x = $derived(s.seams.find((q) => q.picked))}{#if x?.why}<p>This seam is not sewn. {x.why}</p>{/if}<Button onclick={() => s.takeSeam()}>Take this seam out</Button>{:else if s.seams.some((q) => q.why)}<p>A dotted seam is not sewn: the edge has changed under it. Tap it to see why.</p>{/if}
-          {:else}<p class="does">{TOOLS[s.tool].does}</p>{#if s.side === 'back'}<p class="does">From behind, only the {topOf(g?.kind ?? 'dress')} and the hem are free. Crosses are sewn to the front.</p>{/if}{/if}
+          {:else}<p class="does">{TOOLS[s.tool].does}</p>{#if s.side === 'back'}<p class="does">From behind, only the {topOf(g?.kind)} and the hem are free. Crosses are sewn to the front.</p>{/if}{/if}
         </Card>
       {/if}
       {#if s.place === 'trace' && g && tr}
@@ -160,7 +162,7 @@
           <Button onclick={() => s.again()}>Try again on a new sheet</Button>
           {#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}
           {#if s.why}<p class="does">{s.why}</p>{/if}
-          <Fold name="More" bind:open={more}><Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{@render toss()}</Fold>
+          <Fold name="More" bind:open={more}><Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{@render what(g)}{@render toss()}</Fold>
         </Card>
       {:else if s.pieces && g}
         {#if s.chosen}{const mine = $derived(s.pieces.pieces.filter((p) => twins(p.key) === s.piece))}
@@ -168,7 +170,7 @@
             <p>{mine.length > 1 ? 'This piece and its twin are made alike.' : 'One piece.'} {s.chosen.own ? 'What it has of its own stays when the garment is dyed again.' : 'It is made as the garment, until something is chosen here.'}</p>
             {@render stuff(s.chosen.made, (x) => s.dressPiece(x))}
             <Button disabled={!s.chosen.own} onclick={() => s.dressPiece()}>As the garment</Button>
-            <p class="does">A piece’s own cloth changes how it looks. How the garment falls is still its own cloth’s.</p>
+            <p class="does">A piece of another cloth looks like that cloth and falls like it.</p>
           </Card>
         {:else}
           <Card yours title="{g.name}, pieces" bind:rolled>
@@ -182,7 +184,7 @@
           <p>Cut from {s.cutFrom > 1 ? `try ${s.cutFrom}` : 'its first sheet'}. The figure wears every change.</p>
           {@render stuff(g.made, (x) => s.dress(x))}
           {#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}
-          <Fold name="More" bind:open={more}>{#if !HUNG.includes(g.kind)}<Segments flat label="Sleeves" options={[{ id: 'drawn', name: 'As drawn' }, { id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'None' }]} value={g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no'} onpick={(k) => s.sleeved(k === 'drawn' ? undefined : k === 'yes')} />{/if}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{@render toss()}</Fold>
+          <Fold name="More" bind:open={more}>{#if !HUNG.includes(g.kind)}<Segments flat label="Sleeves" options={[{ id: 'drawn', name: 'As drawn' }, { id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'None' }]} value={g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no'} onpick={(k) => s.sleeved(k === 'drawn' ? undefined : k === 'yes')} />{/if}{@render what(g)}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{@render toss()}</Fold>
         </Card>
       {:else if s.place === 'figure'}
         <Card title="{s.onTable.name}, worn" bind:rolled>
@@ -192,7 +194,7 @@
           {#if wardrobe.length}<Shelf label="Wardrobe" across={3}>{#each wardrobe as w (w.garment.id)}<Tile name={w.garment.name} image={w.image} on={w.on} onclick={() => s.wear(w.garment, !w.on)} />{/each}</Shelf><p class="does">The wardrobe: every garment that has a pattern. Tap one to put it on, and again to take it off. It is the same garment in every outfit that wears it.</p>
           {:else}<p>The wardrobe is empty. Trace a garment and cut its pattern, and it hangs here for any outfit.</p>{/if}
           {#if s.walking}<Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(x) => s.setAir(x / 100)} />{/if}
-          {#if s.throwable}<Fold name="More" bind:open={more}>{@render toss()}</Fold>{/if}
+          <Fold name="More" bind:open={more}><Field label="The outfit’s name" value={s.onTable.name} onset={(v) => s.name('outfit', v)} />{@render toss()}</Fold>
         </Card>
       {:else if s.place === 'sketch'}
         <Card yours title={s.title} bind:rolled>

@@ -25,17 +25,18 @@ type Pattern = Pick<Cut, 'kind' | 'edge' | 'sleeves' | 'seams'>
 /** A cutter with a memory: a pattern whose edge has not changed is not cut again. It also answers what a command asks of the world. */
 export class Workroom {
   private done = new WeakMap<object, Map<string, GarmentMesh>>()
-  constructor(readonly cutter: Cutter) {}
+  constructor(readonly cutter: Cutter, /** how the notebook's pixels are made and looked at, where there are any */ private paper: { blank(): unknown; drawnOn(ink: unknown): boolean } = { blank: () => ({}), drawnOn: () => false }) {}
   /** The sewn garment of a pattern, as worn over `layer` others. Throws when no pattern fits. */
   made(c: Pattern, layer = 0): GarmentMesh {
     let of = this.done.get(c.edge); if (!of) this.done.set(c.edge, (of = new Map()))
-    const k = `${c.kind},${c.sleeves},${layer},${JSON.stringify(c.seams ?? [])}`; let m = of.get(k); if (!m) of.set(k, (m = this.cutter.cut(orderOf(c, layer)))); return m
+    /* everything a pattern says but its edge, which is the first key: a new field is in it without being named */ const k = JSON.stringify({ ...c, edge: 0, from: 0, of: 0, layer }); let m = of.get(k); if (!m) of.set(k, (m = this.cutter.cut(orderOf(c, layer)))); return m
   }
   /** The pieces a pattern is cut into, laid flat. Nothing if no pattern fits. */
   laid(c: Pattern) { try { const panels = (this.made(c).pattern?.panels ?? []).filter((p) => p.lines.length), l = layOut(panels); return { ...l, pieces: l.pieces.map((p, i) => ({ ...p, key: panels[i].key })) } } catch { return undefined } }
   readonly world: World = {
     pieces: (g: Garment<unknown>) => (g.cut && this.laid(g.cut)?.pieces.map((p) => ({ key: p.key, name: p.name, wide: p.w, tall: p.h }))) || [],
     fits: (g: Garment<unknown>) => { if (!g.cut) return false; try { this.made(g.cut); return true } catch { return false } },
+    blank: () => this.paper.blank(), drawnOn: (ink: unknown) => this.paper.drawnOn(ink),
     lays: (g: Garment<unknown>, seam: Seam) => { if (!g.cut) return 'It has no pattern.'; try { return this.cutter.cut(orderOf({ ...g.cut, seams: [...(g.cut.seams ?? []), seam] })).pattern?.unlaid?.[seam.id] } catch { return 'No pattern fits this drawing.' } },
   }
 }

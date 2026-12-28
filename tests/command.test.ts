@@ -1,13 +1,14 @@
 import { expect, test } from 'vitest'
 import * as B from '../src/core/book.ts'
 import { PLAIN } from '../src/core/cloth.ts'
-import { apply, COMMANDS, forms, Refused, type Command, type World } from '../src/core/command.ts'
+import { apply, COMMANDS, forms, moves, Refused, type Command, type World } from '../src/core/command.ts'
+import { POSES } from '../src/core/pose.ts'
 import { pinned, pinsOf } from '../src/core/edge.ts'
 import type { Pt } from '../src/core/geom.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
 const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]]), 'skirt'), TOP = pinned(both([[0, 1.5], [0.05, 1.53], [0.075, 1.6], [0.08, 1.69], [0.13, 1.679], [0.125, 1.56], [0.143, 1.47], [0.112, 1.36], [0, 1.352]]), 'top')
-const WORLD: World = { pieces: () => [{ key: 'bodice.front', name: 'Front' }, { key: 'sleeve.l', name: 'Sleeve' }, { key: 'sleeve.r', name: 'Sleeve' }], fits: () => true, lays: () => undefined }
+const WORLD: World = { pieces: () => [{ key: 'bodice.front', name: 'Front' }, { key: 'sleeve.l', name: 'Sleeve' }, { key: 'sleeve.r', name: 'Sleeve' }], fits: () => true, lays: () => undefined, blank: () => "blank", drawnOn: (ink) => ink === "drawn" }
 function outfit() {
   const a = B.addSheet(B.emptyBook<string>(), 'sketch', 'lines'), s = B.addGarment(a.book, a.id, 'skirt', SKIRT, PLAIN, 'f', 'b'), t = B.addGarment(s.book, a.id, 'top', TOP, PLAIN, 'f', 'b')
   return { book: t.book, sheet: a.id, outfit: a.outfit, skirt: s.id, top: t.id }
@@ -42,7 +43,7 @@ test('a pin moves on the newest tracing or on the pattern, and each leaves the o
   const o = outfit(), cut = apply(o.book, { do: 'cut_pattern', garment: o.skirt }, WORLD), g = (b: B.Book<string>) => b.garments.find((x) => x.id === o.skirt)!, pin = pinsOf(SKIRT, false).find((p) => p.half === 'right' && p.at[1] < 1)!
   const move = { do: 'move_pin', garment: o.skirt, side: 'front', half: 'right', pin: pin.id, x: pin.at[0] + 0.05, y: pin.at[1] - 0.1 }, on = apply(cut, { ...move, on: 'pattern' }, WORLD), at = (e: typeof SKIRT) => pinsOf(e, false).find((p) => p.id === pin.id && p.half === 'right')!.at
   expect(at(g(on).cut!.edge)[1]).toBeCloseTo(pin.at[1] - 0.1, 3); expect(g(on).tries[0].edge).toBe(SKIRT); expect(at(g(apply(cut, { ...move, on: 'tracing' }, WORLD)).tries[0].edge)[1]).toBeCloseTo(pin.at[1] - 0.1, 3)
-  expect(why(cut, { ...move, on: 'pattern', pin: 'nowhere' })).toContain('no pin'); expect(why(cut, { ...move, on: 'pattern', y: 3 })).toContain('off the page'); expect(why(cut, { ...move, on: 'pattern' }, { ...WORLD, fits: () => false })).toBe('No pattern fits that.')
+  expect(why(cut, { ...move, on: 'pattern', pin: 'nowhere' })).toContain('no pin'); expect(why(cut, { ...move, on: 'pattern', y: 3 })).toContain('off the page'); expect(why(cut, { ...move, on: 'pattern' }, { ...WORLD, fits: () => false })).toBe('No pattern fits that shape. Try a simpler edge.')
 })
 test('what cannot be done is refused in words, and nothing is changed', () => {
   const o = outfit()
@@ -54,7 +55,7 @@ test('what cannot be done is refused in words, and nothing is changed', () => {
 })
 test('every command is a form an assistant can fill in', () => {
   const f = forms(); expect(f.map((x) => x.name)).toEqual(Object.keys(COMMANDS)); expect(JSON.parse(JSON.stringify(f))).toEqual(f)
-  for (const x of f) { expect(x.name).toMatch(/^[a-z_]+$/); expect(x.description.length).toBeGreaterThan(20); if (!x.name.endsWith('_outfit') && !['throw_away', 'take_out'].includes(x.name)) expect(x.inputSchema.required).toContain('garment'); for (const p of Object.values(x.inputSchema.properties)) expect(p.description.length).toBeGreaterThan(5) }
+  for (const x of f) { expect(x.name).toMatch(/^[a-z_]+$/); expect(x.description.length).toBeGreaterThan(20); if (!x.name.endsWith('_outfit') && !['throw_away', 'take_out', 'pose_sheet', 'new_sketch'].includes(x.name)) expect(x.inputSchema.required).toContain('garment'); for (const p of Object.values(x.inputSchema.properties)) expect(p.description.length).toBeGreaterThan(5) }
   expect(f.find((x) => x.name === 'dress')!.inputSchema.properties.cloth.enum).toContain('satin'); expect(f.find((x) => x.name === 'dress')!.inputSchema.required).toEqual(['garment'])
 })
 
@@ -70,4 +71,28 @@ test('I48: cutting a seam and taking it out are commands, and a line that cannot
   expect(seam.line).toEqual([[-0.2, 1.4], [0.2, 1.4]]); expect(apply(did, { do: 'take_out_seam', garment: o.top, seam: seam.id }, WORLD)).toEqual(cut)
   expect(why(cut, { do: 'cut_seam', garment: o.top, side: 'front', line: '-0.2,1.4 0.2,1.4' }, { ...WORLD, lays: () => 'The line stops in the middle.' })).toBe('The line stops in the middle.')
   expect(why(cut, { do: 'cut_seam', garment: o.top, side: 'front', line: 'here to there' })).toContain('x,y'); expect(why(o.book, { do: 'cut_seam', garment: o.top, side: 'front', line: '0,1 0.1,1' })).not.toBe('done'); expect(why(did, { do: 'take_out_seam', garment: o.top, seam: 'x' })).toContain('no seam')
+})
+
+test('B14: what the screen does to an edge, a sheet and a kind are commands too', () => {
+  const o = outfit(), top = (b: B.Book<string>) => b.garments.find((g) => g.id === o.top)!, t0 = top(o.book).tries[0], cut = B.cutPattern(o.book, o.top, t0.id)
+  // sides alike, on a tracing and on the pattern
+  const apart = apply(o.book, { do: 'sides_alike', garment: o.top, on: 'tracing', alike: false }, WORLD); expect(top(apart).tries[0].edge.left).not.toBe(top(apart).tries[0].edge.right); expect(apply(apart, { do: 'sides_alike', garment: o.top, on: 'tracing', alike: false }, WORLD)).toBe(apart)
+  const again = apply(apart, { do: 'sides_alike', garment: o.top, on: 'tracing', try: t0.id, alike: true }, WORLD); expect(top(again).tries[0].edge.left).toBe(top(again).tries[0].edge.right)
+  expect(why(cut, { do: 'sides_alike', garment: o.top, on: 'pattern', alike: false }, { ...WORLD, fits: () => false })).toContain('No pattern fits')
+  // an edge drawn again, and refused in words when it does not start and end on the thread
+  const s0 = o.book.garments.find((g) => g.id === o.skirt)!.tries[0].edge, redrawn = apply(o.book, { do: 'redraw_edge', garment: o.skirt, on: 'tracing', side: 'front', line: '-0.12,0.61 -0.06,0.54 0,0.5 0.06,0.54 0.12,0.61' }, WORLD)
+  expect(redrawn.garments.find((g) => g.id === o.skirt)!.tries[0].edge).not.toBe(s0); expect(why(o.book, { do: 'redraw_edge', garment: o.top, on: 'tracing', side: 'front', line: '0.5,0.2 0.6,0.2' })).toContain('thread')
+  // a new try, the pattern before, the kind
+  const tried = apply(o.book, { do: 'new_try', garment: o.top }, WORLD); expect(top(tried).tries.map((t) => [t.n, t.ink.front])).toEqual([[1, 'f'], [2, 'blank']]); expect(top(tried).tries[1].edge).toBe(t0.edge)
+  expect(why(cut, { do: 'pattern_before', garment: o.top })).toContain('no pattern before'); const twice = apply(B.cutPattern(cut, o.top, t0.id), { do: 'sleeves', garment: o.top, sleeves: 'no' }, WORLD); expect(top(apply(twice, { do: 'pattern_before', garment: o.top }, WORLD)).cut).toBe(top(twice).was)
+  const skirt = apply(cut, { do: 'call_it', garment: o.top, kind: 'skirt' }, WORLD); expect([top(skirt).kind, top(skirt).cut!.kind, top(skirt).name]).toEqual(['skirt', 'skirt', 'Skirt 2']); expect(apply(skirt, { do: 'call_it', garment: o.top, kind: 'skirt' }, WORLD)).toBe(skirt)
+  expect(top(apply(apply(cut, { do: 'rename', garment: o.top, name: 'Blouse' }, WORLD), { do: 'call_it', garment: o.top, kind: 'dress' }, WORLD)).name).toBe('Blouse'); expect(why(cut, { do: 'call_it', garment: o.top, kind: 'hat' })).not.toBe('done')
+  // a sheet: a new one for an outfit or for a new outfit, and a pose only while it is blank
+  const more = apply(o.book, { do: 'new_sketch', outfit: o.outfit }, WORLD); expect(more.outfits[0].sheets.length).toBe(2); expect(more.sheets[1].ink).toBe('blank'); expect(apply(o.book, { do: 'new_sketch' }, WORLD).outfits.length).toBe(2)
+  const posed = apply(more, { do: 'pose_sheet', sheet: more.sheets[1].id, pose: POSES.find((p) => p.pose)!.id }, WORLD); expect(posed.sheets[1].pose).toEqual(POSES.find((p) => p.pose)!.pose); expect(apply(posed, { do: 'pose_sheet', sheet: more.sheets[1].id, pose: POSES.find((p) => p.pose)!.id }, WORLD)).toBe(posed)
+  expect(why(o.book, { do: 'pose_sheet', sheet: o.sheet, pose: POSES.find((p) => p.pose)!.id })).toContain('drawn on already')
+})
+test('a piece of another cloth moves cloth, and a dye does not', () => {
+  const o = outfit(), cut = B.cutPattern(o.book, o.top, o.book.garments.find((g) => g.id === o.top)!.tries[0].id)
+  expect(moves(cut, apply(cut, { do: 'dress_piece', garment: o.top, piece: 'sleeve', cloth: 'satin' }, WORLD))).toBe(true); expect(moves(cut, apply(cut, { do: 'dress_piece', garment: o.top, piece: 'sleeve', colour: '#ff0000' }, WORLD))).toBe(false)
 })

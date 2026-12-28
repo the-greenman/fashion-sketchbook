@@ -8,7 +8,7 @@ import { garment, outline } from '../src/core/reading.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
 const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]]), 'skirt'), TOP = pinned(both([[0, 1.5], [0.05, 1.53], [0.075, 1.6], [0.08, 1.69], [0.13, 1.679], [0.125, 1.56], [0.143, 1.47], [0.112, 1.36], [0, 1.352]]), 'top')
-const WORLD: World = { pieces: () => [{ key: 'skirt.front', name: 'Skirt front', wide: 0.31234, tall: 0.7 }, { key: 'skirt.side-front.l', name: 'Side front' }, { key: 'skirt.side-front.r', name: 'Side front' }], fits: () => true, lays: () => undefined }
+const WORLD: World = { pieces: () => [{ key: 'skirt.front', name: 'Skirt front', wide: 0.31234, tall: 0.7 }, { key: 'skirt.side-front.l', name: 'Side front' }, { key: 'skirt.side-front.r', name: 'Side front' }], fits: () => true, lays: () => undefined, blank: () => "blank", drawnOn: (ink) => ink === "drawn" }
 function outfit() {
   const a = B.addSheet(B.emptyBook<object>(), {}, {}), s = B.addGarment(a.book, a.id, 'skirt', SKIRT, PLAIN, {}, {}), t = B.addGarment(s.book, a.id, 'top', TOP, PLAIN, {}, {})
   return { book: [s.id, t.id].reduce((b, g) => apply(b, { do: 'cut_pattern', garment: g }, WORLD), t.book), sheet: a.id, outfit: a.outfit, skirt: s.id, top: t.id }
@@ -28,6 +28,6 @@ test('a garment read in full gives pins a command can move, and what each piece 
 })
 test('a dye or a print moves no cloth; a cloth, a cut, an order and taking off do', () => {
   const o = outfit(), did = (c: Parameters<typeof apply>[1]) => moves(o.book, apply(o.book, c, WORLD))
-  expect(did({ do: 'dress', garment: o.top, colour: '#000000', print: 'dot' })).toBe(false); expect(did({ do: 'dress_piece', garment: o.skirt, piece: 'skirt.front', cloth: 'satin' })).toBe(false); expect(did({ do: 'rename', garment: o.top, name: 'Shirt' })).toBe(false)
+  expect(did({ do: 'dress', garment: o.top, colour: '#000000', print: 'dot' })).toBe(false); expect(did({ do: 'dress_piece', garment: o.skirt, piece: 'skirt.front', colour: '#ff0000' })).toBe(false); expect(did({ do: 'dress_piece', garment: o.skirt, piece: 'skirt.front', cloth: 'satin' })).toBe(true); expect(did({ do: 'rename', garment: o.top, name: 'Shirt' })).toBe(false)
   expect(did({ do: 'dress', garment: o.top, cloth: 'denim' })).toBe(true); expect(did({ do: 'wear', garment: o.top, on: false })).toBe(true); expect(did({ do: 'layer', garment: o.skirt, to: 0 })).toBe(true); expect(did({ do: 'sleeves', garment: o.top, sleeves: 'no' })).toBe(true)
 })

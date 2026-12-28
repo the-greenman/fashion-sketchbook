@@ -73,7 +73,7 @@ export class Table {
   }
   constructor(canvas: C, bodyIn: Body, book?: Book, store?: BookStore, ids = new WeakMap<C, string>()) {
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
-    this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig)); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
+    this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig), { blank: () => sheet(), drawnOn: (ink) => this.inked(ink as C) }); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
     if (book?.sheets.length) this.book = book; else { const s = sampleSheet(); this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
     this.session = new Session<C>(this.book, this.room.world, (b, was) => this.shown(b, was)); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
     requestAnimationFrame(this.frame)
@@ -158,8 +158,8 @@ export class Table {
   /**
    * Do a command, whoever asks, or throw `Refused` with the reason. Undo takes it back. The figure is sewn again if cloth could have moved, and only dressed again if not.
    */
-  run(c: Command, by: Who = 'you') {
-    const was = this.book; if (!this.session.run(c, by, this.here)) return false; const now = this.book
+  run(c: Command, by: Who = 'you', undo = true) {
+    const was = this.book; if (!this.session.run(c, by, undo ? this.here : undefined)) return false; const now = this.book
     if (this.mat) void this.sew(moves(was, now))
     if (by === 'assistant') this.say(`The assistant changed ${now.garments.find((g) => g.id === c.garment)?.name ?? 'the notebook'}. Undo takes it back.`)
     return true
@@ -170,7 +170,7 @@ export class Table {
   /** The door an assistant comes in by, shut until you open it. */
   readonly door = new Door(() => this.assistant)
   /** The same from the screen: a refusal is said, not thrown. True if it was done. */
-  private ask(c: Command) { try { this.run(c); return true } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
+  private ask(c: Command, undo: boolean | '' = true) { try { return this.run(c, 'you', undo !== '') } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
   private put(b: Book, by: Who = 'you', what: Command | string = 'by hand', at?: string) { this.session.put(b, by, what, at) }
   /** the session has a new book: show it, and write it down a moment later */
   private shown(b: Book, was = this.book) { this.book = b; this.drawn++; this.stay(was); if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
@@ -213,9 +213,11 @@ export class Table {
   // --- sheets
   /** A new sheet. Its figure stands as the one in front of you does, unless it is told to stand straight. */
   /** One more sketch for the outfit on the table. */
-  add(ink = sheet(), lines = sheet(), straight = false) { const { book, id } = B.addSheet(this.book, ink, lines, straight ? undefined : this.page?.pose, this.suit); this.put(book); this.turn(id) }
+  add() { const pose = POSES.find((p) => p.pose && samePose(p.pose, this.page?.pose))?.id; if (this.ask({ do: 'new_sketch', outfit: this.suit, ...(pose && { pose }) }, '')) this.turn(this.sheets.at(-1)!.id) }
+  /** A sheet that comes with its pixels: a photo of a notebook page, laid on the straight figure. */
+  private addInk(ink: C, lines: C) { const { book, id } = B.addSheet(this.book, ink, lines, undefined, this.suit); this.put(book); this.turn(id) }
   /** A new outfit, begun with a blank sketch. */
-  newOutfit() { const { book, id } = B.addSheet(this.book, sheet(), sheet()); this.put(book); this.turn(id) }
+  newOutfit() { if (this.ask({ do: 'new_sketch' }, '')) this.turn(this.sheets.at(-1)!.id) }
   /** Open an outfit: its figure, wearing it. */
   toOutfit(id: string) { this.moved(() => { const o = this.book.outfits.find((o) => o.id === id); if (!o) return; this.suit = id; this.sheet = o.sheets[0] ?? this.sheet; this.garment = ''; this.arrive('figure') }) }
   /** every outfit of the notebook, with the sketch that stands for it */
@@ -236,8 +238,7 @@ export class Table {
   /** Stand the figure of this sheet another way. Only while nothing is drawn on it: a drawing belongs to the pose it was drawn in. */
   setPose(id: string) {
     const p = POSES.find((x) => x.id === id); if (!p || samePose(p.pose, this.page.pose)) return
-    if (this.inked(this.page.ink) || this.outfit.length) return this.say('This sheet is drawn on already. Take a new sheet of paper for another pose.')
-    this.change(B.poseSheet(this.book, this.sheet, p.pose))
+    this.ask({ do: 'pose_sheet', sheet: this.sheet, pose: id })
   }
   /** A drawing off this sheet, laid on the straight figure. Nothing if the sheet stands straight already. */
   private flat(outline: Pt[]) { const p = this.page.pose; return p && straighten(outline, this.stance(p).joints, this.stance().joints) }
@@ -251,7 +252,7 @@ export class Table {
   /** A photo of a notebook page, already stood on our figure, becomes a sheet of paper. Each drawing's outline parts it from the next. */
   addPhoto(parts: { outline: Pt[]; ink: C }[]) {
     const ink = sheet(), lines = sheet(), a = ink.getContext('2d')!, b = lines.getContext('2d')!; b.lineWidth = 6
-    for (const p of parts) { a.drawImage(p.ink, 0, 0); b.stroke(path(p.outline.map(toInk))) } this.add(ink, lines, true)
+    for (const p of parts) { a.drawImage(p.ink, 0, 0); b.stroke(path(p.outline.map(toInk))) } this.addInk(ink, lines)
   }
   /** what a photo is stood on */
   get still() { return { outline: this.body, joints: jointsOf({ bones: this.fig.bones }) } }
@@ -274,7 +275,7 @@ export class Table {
     if (this.place === 'figure' || this.place === 'pieces' || (!draws && this.tool !== 'pin' && this.place !== 'pick')) return; if (this.fetching) return this.fetch(p); this.line = [[p[0], p[1]]]; if (this.place === 'pick') { this.live = this.line; return }
     if (this.tool === 'pin') {
       const near = this.pins.filter((q) => q.free).map((q) => ({ q, d: Math.hypot(toInk(q.at)[0] - p[0], toInk(q.at)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0]
-      if (near && near.d < reach * 2.5) this.held = `${near.q.half} ${near.q.id}`; else { this.line = []; this.say(this.side === 'back' ? `From behind, only the pins at the ${topOf(this.now?.kind ?? 'dress')} and the hem move.` : 'Take a blue pin to move it.') }
+      if (near && near.d < reach * 2.5) this.held = `${near.q.half} ${near.q.id}`; else { this.line = []; this.say(this.side === 'back' ? `From behind, only the pins at the ${topOf(this.now?.kind)} and the hem move.` : 'Take a blue pin to move it.') }
       return
     }
     if (this.tool === 'edge' || this.tool === 'scissors') { this.live = this.line; return }
@@ -287,10 +288,10 @@ export class Table {
   }
   up() {
     const l = this.line, st = this.stroke; this.line = []; this.live = []; this.stroke = undefined; if (!l.length) return
-    if (this.held) { this.held = undefined; const e = this.moving; this.moving = undefined; if (e) this.reshape(e); return }
+    if (this.held) { const [half, pin] = this.held.split(' '), at = fromInk(l.at(-1)!), moved = !!this.moving; this.held = undefined; this.moving = undefined; if (moved && this.edit({ do: 'move_pin', half, pin, x: at[0], y: at[1] })) this.fitted(); return }
     if (this.place === 'pick') return this.shine(l)
     if (this.tool === 'scissors') return this.snip(l)
-    if (this.tool === 'edge') { const e = this.laid(l); if (e) this.reshape(e); else if (l.length > 4) this.say(this.side === 'back' ? `From behind, draw the ${topOf(this.now?.kind ?? 'dress')} or the hem again, right across.` : 'Start and end on the thread, and that stretch is replaced.'); return }
+    if (this.tool === 'edge') { if (l.length > 4 && this.edit({ do: 'redraw_edge', line: l.map(fromInk).map((p) => p.map((v) => v.toFixed(4)).join()).join(' ') })) this.fitted(); return }
     if (!st) return
     if (this.place === 'sketch') {
       let lines: C | undefined; const s = this.page, t = this.tool as Marks
@@ -299,15 +300,9 @@ export class Table {
     }
     const t = this.tr!; this.change(B.editTry(this.book, this.garment, t.id, { ink: { ...t.ink, [this.side]: st.result } }))
   }
-  private laid(l: Pt[]) { const back = this.side === 'back'; return lay(this.base!, l.map((q): Pt => { const [x, y] = fromInk(q); return [back ? -x : x, y] }), back) }
-  /** A new edge for what is in front of you: the try, or the pattern, which the figure then wears. */
-  private reshape(edge: Edge) {
-    const g = this.now!
-    if (this.place !== 'pattern') return this.change(B.editTry(this.book, g.id, this.attempt, { edge }))
-    const cut = { ...g.cut!, edge }
-    if (!this.room.world.fits({ ...g, cut })) return this.say('No pattern fits that shape. Try a simpler edge.')
-    this.change(B.edit(this.book, g.id, { cut })); this.fit(); void this.sew()
-  }
+  /** A change to the edge in front of you: the try's, or the pattern's, which the figure then wears. */
+  private edit(c: Record<string, unknown>) { return this.ask({ garment: this.garment, on: this.place === 'pattern' ? 'pattern' : 'tracing', ...(this.place !== 'pattern' && { try: this.attempt }), ...(c.do !== 'sides_alike' && { side: this.side }), ...c } as unknown as Command) }
+  private fitted() { if (this.place === 'pattern') this.fit() }
   // --- seams of your own: the scissors draw them on the pattern, on the side in front of you
   /** the seam that was tapped, and whose slip can take it out */
   seam = $state('')
@@ -322,7 +317,7 @@ export class Table {
   /** Take the picked seam out again. */
   takeSeam() { if (this.seam && this.ask({ do: 'take_out_seam', garment: this.garment, seam: this.seam })) this.seam = '' }
   /** Left becomes what right is, or they go their own ways. */
-  match() { const e = this.base!; this.reshape({ ...e, left: e.left === e.right ? { ...e.right } : e.right }) }
+  match() { if (this.edit({ do: 'sides_alike', alike: !this.alike })) this.fitted() }
   get alike() { const e = this.base; return !!e && e.left === e.right }
   private shine(l: Pt[]) {
     const was = this.glow, had = this.found, tap = l.every((q) => Math.hypot(q[0] - l[0][0], q[1] - l[0][1]) < 14), c = tap ? sheet() : sheet(this.glow), g = c.getContext('2d')!; // a tap chooses afresh, a scribble adds to what is chosen
@@ -339,7 +334,7 @@ export class Table {
     if (this.place === 'sketch') return this.inked(this.page.ink) ? { says: 'Trace a garment', go: () => this.go('pick') } : undefined
     if (this.place === 'pick') { if (!f) return; const l = f.outline.map(toInk), xs = l.map((p) => p[0]); return { says: `Trace ${kindSaid(f.kind).this}`, go: () => this.pick(), at: [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...l.map((p) => p[1]))] } }
     if (this.place === 'trace' && g) return this.why ? { says: 'Cut the pattern', go: () => {}, no: this.why } : this.fresh ? { says: 'To its pattern', go: () => this.toPattern(g.id) } : { says: g.cut ? 'Cut it again' : 'Cut the pattern', go: () => this.cut() }
-    if ((this.place === 'pattern' || this.place === 'pieces') && g) return { says: 'See it worn', go: () => { const b = B.wear(this.book, this.onTable.id, g.id, true); if (b !== this.book) this.put(b); this.go('figure') } } // a garment that was taken off is put back on: the step says worn
+    if ((this.place === 'pattern' || this.place === 'pieces') && g) return { says: 'See it worn', go: () => { this.ask({ do: 'wear', garment: g.id, on: true, outfit: this.onTable.id }, ''); this.go('figure') } } // a garment that was taken off is put back on: the step says worn
   }
   private marked = new WeakMap<C, boolean>()
   private inked(c: C) { let m = this.marked.get(c); if (m === undefined) { const s = sheet(c, 24, 36); m = s.getContext('2d')!.getImageData(0, 0, 24, 36).data.some((v, i) => i % 4 === 3 && v > 8); this.marked.set(c, m) } return m }
@@ -353,7 +348,7 @@ export class Table {
   /** Go to a try of a garment: its last, unless you say which. */
   open(g: string, t?: string) { this.moved(() => { this.garment = g; const x = this.now!; this.attempt = t ?? x.tries.at(-1)!.id; this.side = 'front'; this.sheet = x.sheet; this.seat(x); this.arrive('trace') }) }
   /** A new sheet over this one. The edge comes along, the pencil marks stay behind. */
-  again() { const { book, id } = B.addTry(this.book, this.garment, this.attempt, sheet(), sheet()); this.put(book); this.open(this.garment, id) }
+  again() { if (this.ask({ do: 'new_try', garment: this.garment, try: this.attempt }, '')) this.open(this.garment, this.now!.tries.at(-1)!.id) }
   look(s: B.Side) { this.side = s; this.drawn++ }
   /** why this try cannot be cut, if it cannot */
   get why() { const g = this.now, t = this.tr; return g && t && this.room.cutter.refuses({ kind: g.kind, front: frontOf(t.edge) }) }
@@ -371,7 +366,11 @@ export class Table {
   /** the cut pieces of the garment in front of you, on their own sheet */
   get pieces() { const g = this.now; return this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined }
   /** Back to the pattern before this one. The sheets stay as they are. */
-  before() { this.change(B.swapCut(this.book, this.garment)); this.arrive('pattern') }
+  before() { if (this.ask({ do: 'pattern_before', garment: this.garment })) this.arrive('pattern') }
+  /** Say what kind of thing the garment in front of you is. */
+  callIt(kind: Kind) { if (this.ask({ do: 'call_it', garment: this.garment, kind })) this.fitted() }
+  /** Give the garment, or the outfit on the table, a name of your own. */
+  name(of: 'garment' | 'outfit', name: string) { const n = name.trim(); if (!n) return; if (of === 'garment') this.ask({ do: 'rename', garment: this.garment, name: n }); else this.ask({ do: 'name_outfit', outfit: this.onTable.id, name: n }) }
   private around(e: Edge, pad = 0.1): View { const l = [...frontOf(e), ...backOf(e)].map(toInk), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), k = pad * (toInk([1, 0])[0] - toInk([0, 0])[0]), x = Math.min(...xs) - k, y = Math.min(...ys) - k; return { x, y, w: Math.max(...xs) + k - x, h: Math.max(...ys) + k - y } }
 
   // --- the figure

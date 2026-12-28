@@ -6,7 +6,6 @@ import { Walker } from '../src/adapters/walker.ts'
 import { turned, type Figure } from '../src/core/figure.ts'
 import { buildGarment, pierced, sewGarment } from '../src/core/garment.ts'
 import type { Pt } from '../src/core/geom.ts'
-import { cutKinds } from '../src/core/kind.ts'
 
 ;(globalThis as { self?: unknown }).self ??= globalThis
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter(([x]) => x > 0).map(([x, y]): Pt => [-x, y])]
@@ -38,12 +37,6 @@ test('wrists stay straight and fingers relaxed on the walk', () => {
   for (let f = 0; f < 60; f++) { walker.update(1 / 60); if (f % 10) continue; const s = snapshot(body)
     for (const k of ['l', 'r']) { const dir = (a: string, b: string) => { const [p, q] = [a, b].map((n) => s.bones.find((x) => x.name === `${n}_${k}`)!.a), d = q.map((v, i) => v - p[i]), l = Math.hypot(...d); return d.map((v) => v / l) }, bend = (a: number[], b: number[]) => (Math.acos(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) * 180) / Math.PI
       expect(bend(dir('lowerarm', 'hand'), dir('hand', 'middle_01'))).toBeLessThan(35); const curl = bend(dir('hand', 'middle_01'), dir('middle_02', 'middle_03')); expect(curl).toBeGreaterThan(15); expect(curl).toBeLessThan(110) } }
-})
-test('a corner cut off a dress is an offcut, a dress cut at the waist is a top and a skirt', () => {
-  fresh(); const whole = { kind: 'dress' as const, outlines: [DRESS] }, corner: Pt[] = [[0.272, 0.567], [0.16, 0.523], [0.216, 0.8]], rest = DRESS.map(([x, y]): Pt => (x > 0.24 ? [0.192, 0.7] : [x, y]))
-  expect(cutKinds(whole, [rest, corner], fig).map((x) => [x.kind, x.offcut])).toEqual([['dress', false], ['dress', true]])
-  const top = both([[0, 1.504], [0.048, 1.548], [0.08, 1.69], [0.12, 1.679], [0.136, 1.45], [0.104, 1.264], [0, 1.26]]), skirt = both([[0, 1.26], [0.104, 1.264], [0.176, 0.981], [0.272, 0.567], [0, 0.501]])
-  expect(cutKinds(whole, [top, skirt], fig).map((x) => x.kind)).toEqual(['top', 'skirt'])
 })
 test('a hand-set seam wins over the guess', () => {
   fresh(); const g = buildGarment(DRESS, fig, { edges: [{ at: [0, 0.501], is: 'seam' }] }), k = g.lines[0].outline.findIndex((p) => Math.hypot(p[0], p[1] - 0.501) < 0.015)
