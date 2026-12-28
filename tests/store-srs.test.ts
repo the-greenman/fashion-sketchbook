@@ -29,6 +29,8 @@ function full() {
   k = B.edit(k, s.id, { cut: { ...of(k, s.id).cut!, edging: { name: 'Teeth', wide: 0.05, deep: 0.04, line: [[0, 0], [50, 100], [100, 0]], by: 'assistant' } } }) // an assistant's, on a pattern of yours
   return { book: k, dress: d.id, skirt: s.id, sheet: a.id }
 }
+/** its patterns without what they were cut for: the first types had no place for that */
+const bareOf = ({ cut, was }: B.Garment<string>) => { const plain = (c?: B.Cut) => { if (!c) return; const { makings: _, ...rest } = c; return rest }; return { cut: plain(cut), was: plain(was) } }
 const J = (x: unknown) => JSON.parse(JSON.stringify(x))
 
 test('the SRS engine is here to be tested with', () => { expect(existsSync(wasm), 'run: node scripts/fetch-srs.mjs').toBe(true) })
@@ -72,13 +74,13 @@ describe.runIf(existsSync(wasm))('a notebook kept in SRS', () => {
   })
   test('shows a record as it is written, and the way from a pattern to its tracing, its sketch and back', async () => {
     const d = disk(), f = full(), store = await srsStore(engine, types, d.files); await put(store, f.book); const g = f.book.garments.find((x) => x.id === f.dress)!, c = store.card('pattern', `${f.dress}/now`)!
-    expect(c).toMatchObject({ type: 'pattern', name: 'Dress 1, pattern', key: `${f.dress}/now`, by: 'person', lies: [f.book.outfits[0].name], joined: [{ how: 'derived-from', to: { type: 'tracing', name: 'Dress 1, try 1' } }] }); expect(c.says).toContain('cut by'); expect(c.named.map((n) => [n.field, n.by.name])).toEqual([['pattern', 'Dress 1']]); expect(c.fields.find((x) => x.name === 'kind')!.text).toBe('dress')
+    expect(c).toMatchObject({ type: 'pattern', name: 'Dress 1, pattern', key: `${f.dress}/now`, by: 'person', lies: [f.book.outfits[0].name], joined: [{ how: 'derived-from', to: { type: 'tracing', name: 'Dress 1, try 1' } }] }); expect(c.says).toContain('cut by'); expect(c.named.map((n) => [n.field, n.by.name]).sort()).toEqual([['cut_for', 'Dress 1, pattern, its makings'], ['pattern', 'Dress 1']]); expect(c.fields.find((x) => x.name === 'kind')!.text).toBe('dress')
     const t = store.card(c.joined[0].to.id)!; expect(t.key).toBe(g.tries[0].id); expect(t.fields.find((x) => x.name === 'front')!.text).toBe('a picture'); expect(t.joins).toHaveLength(2) // the pattern and the one before it
     const s = store.card(t.joined[0].to.id)!; expect(s).toMatchObject({ type: 'sketch', key: f.sheet }); expect(s.named.map((n) => n.by.type).sort()).toEqual(['garment', 'note', 'notebook', 'outfit']); expect(store.card('note', 'n5')!.by).toBe('assistant')
     expect(store.count).toBe(d.all.size ? [...d.all.keys()].filter((p) => p.startsWith('records/')).length : 0); expect(store.card('garment', 'zz')).toBeUndefined(); expect(store.card('zz')).toBeUndefined()
   })
   test('a notebook kept with the types from before notes takes the new ones, and then holds notes', async () => {
-    const d = disk(), f = full(), { edging: ___, ...plainCut } = f.book.garments.find((g) => g.id === f.skirt)!.cut!, { notes: _, prints: __, ...bare } = B.edit(f.book, f.skirt, { made: PLAIN, cut: plainCut }), old = await srsStore(engine, readFileSync('tests/notebook-1.0.0.srspkg.json', 'utf8'), d.files); await put(old, bare)
+    const d = disk(), f = full(), { edging: ___, ...plainCut } = f.book.garments.find((g) => g.id === f.skirt)!.cut!, { notes: _, prints: __, ...bare } = B.edit(B.edit(f.book, f.skirt, { made: PLAIN, cut: plainCut }), f.dress, bareOf(f.book.garments.find((g) => g.id === f.dress)!)), old = await srsStore(engine, readFileSync('tests/notebook-1.0.0.srspkg.json', 'utf8'), d.files); await put(old, bare)
     const store = await srsStore(engine, types, d.files); await store.load(); const down = await put(store, f.book); expect(down.notes).toHaveLength(5); expect(store.faults()).toEqual([]); const again = await srsStore(engine, types, d.files); expect(J(await again.load())).toEqual(down); expect(again.faults()).toEqual([])
     d.last.put = []; await put(again, changeNote(f.book, 'n4', { text: 'Silk here' })); expect(d.last.put.filter((p) => p.startsWith('records/'))).toEqual([expect.stringMatching(/note/)])
   })

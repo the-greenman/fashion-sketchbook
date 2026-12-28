@@ -675,6 +675,13 @@
       "version": 1
     },
     {
+      "definitionType": "field",
+      "id": "d41ef44e-ef90-55cf-8eb7-451811ca9f36",
+      "name": "cut_for",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "type",
       "id": "d4a92d22-b93d-5986-8367-8253cadfbf89",
       "name": "garment",
@@ -2127,6 +2134,25 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The pattern that was cut for these makings."
+      },
+      "createdAt": "2026-12-28T23:00:00Z",
+      "description": "The pattern that was cut for these makings.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+          "typeVersion": 1
+        }
+      },
+      "id": "d41ef44e-ef90-55cf-8eb7-451811ca9f36",
+      "name": "cut_for",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The drawing followed the left arm of the posed figure."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -2364,8 +2390,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.3.0",
-  "publishedAt": "2026-12-28T21:00:00Z",
+  "packageVersion": "1.4.0",
+  "publishedAt": "2026-12-28T23:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -2481,6 +2507,41 @@
       ],
       "id": "4192e4a3-48a9-5d1a-b89a-325247996a2c",
       "name": "place-in-repeat",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "The makings one pattern was cut for: an open front, a slit, a vent. They are the garment’s own as they were when it was cut. A pattern without this record is plain, or was saved before 1.4.0 and is cut as its garment says."
+      },
+      "createdAt": "2026-12-28T23:00:00Z",
+      "description": "The makings one pattern was cut for: an open front, a slit, a vent. They are the garment’s own as they were when it was cut. A pattern without this record is plain, or was saved before 1.4.0 and is cut as its garment says.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "d41ef44e-ef90-55cf-8eb7-451811ca9f36",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "817a075b-bd69-59e8-8519-acb862e1b086",
+          "order": 3,
+          "required": true
+        }
+      ],
+      "id": "43ac4d5b-cb76-5ed4-a2ba-56dd637506e4",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "pattern-makings",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

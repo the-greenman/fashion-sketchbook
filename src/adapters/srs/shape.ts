@@ -9,7 +9,7 @@ import type { Pose } from '../../core/pose.ts'
  * A notebook as records, and records as a notebook. Plain data on both sides: no engine and no files.
  * The types are in `notebook.srspkg.json`. A record points at another by the id SRS gave it, and at a picture by the id of its attached file; both are asked for, so this need not know them.
  */
-export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'notebook'
+export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'pattern-makings' | 'notebook'
 export type Values = Record<string, unknown>
 export interface Links { /** the id of a record that comes earlier in the list */ to(type: Type, key: string): string; /** the id of a picture's file */ file(ink: string): string }
 /** `key` names it among its type. `values` is asked for once everything it points at has an id. */
@@ -25,6 +25,7 @@ export function records(b: SavedBook, title = 'Notebook'): Rec[] {
   const out: Rec[] = [], add = (type: Type, key: string, values: Rec['values'], by?: { by?: string }, from?: Rec['from']) => { out.push({ type, key, ai: by?.by === 'assistant', ...(from && { from }), values }) }
   const tracing = (name: string, t: SavedGarment['tries'][number], sheet?: string) => add('tracing', t.id, (l) => ({ name: `${name}, try ${t.n}`, key: t.id, number: t.n, edge: edge(t.edge), front: l.file(t.ink.front), back: l.file(t.ink.back) }), t, sheet ? { type: 'sketch', key: sheet } : undefined)
   const pattern = (name: string, key: string, c?: SavedCut) => { if (!c) return; add('pattern', key, () => ({ name, key, kind: c.kind, edge: edge(c.edge), traced_from: c.from, tracing_unchanged: c.fresh, ...(c.sleeves !== undefined && { sleeves: c.sleeves }), ...(c.sleeve && { sleeve: c.sleeve }), ...some('seams', c.seams?.map((s) => ({ key: s.id, side: s.side, line: points(s.line) }))) }), c, { type: 'tracing', key: c.from }); const e = c.edging
+    if (c.makings) add('pattern-makings', key, (l) => ({ name: `${name}, its makings`, key, cut_for: l.to('pattern', key), makings: Object.entries(c.makings!).map(([making, choice]) => ({ making, choice })) }), c)
     if (e) add('edging', key, (l) => ({ name: e.name, key, cuts_hem_of: l.to('pattern', key), repeat_wide: e.wide, repeat_deep: e.deep, repeat_line: e.line.map(([across, down]) => ({ across, down })) }), e) }
   const garment = (g: SavedGarment) => {
     for (const t of g.tries) tracing(g.name, t, g.sheet); pattern(`${g.name}, pattern`, `${g.id}/now`, g.cut); pattern(`${g.name}, pattern before`, `${g.id}/before`, g.was)
@@ -57,7 +58,7 @@ export function records(b: SavedBook, title = 'Notebook'): Rec[] {
 export function contents(b: SavedBook, outfit: SavedBook['outfits'][number]): { type: Type; key: string; depth: number }[] {
   const at = (type: Type, key: string, depth = 0) => ({ type, key, depth }), own = b.garments.filter((g) => outfit.sheets.includes(g.sheet))
   const notes = (what: Note['about']['what'], id: string) => (b.notes ?? []).filter((n) => !n.to && n.about.what === what && n.about.id === id).flatMap((n) => [at('note', n.id, 1), ...b.notes!.filter((a) => a.to === n.id).map((a) => at('note', a.id, 2))])
-  return [at('outfit', outfit.id), ...notes('outfit', outfit.id), ...outfit.sheets.flatMap((s) => [at('sketch', s), ...notes('sketch', s)]), ...own.flatMap((g) => [at('garment', g.id), ...notes('garment', g.id), ...g.tries.map((t) => at('tracing', t.id, 1)), ...([['now', g.cut], ['before', g.was]] as const).flatMap(([k, c]) => (c ? [at('pattern', `${g.id}/${k}`, 1), ...(c.edging ? [at('edging', `${g.id}/${k}`, 2)] : [])] : []))]), ...outfit.wears.filter((w) => !own.some((g) => g.id === w)).map((w) => at('garment', w))]
+  return [at('outfit', outfit.id), ...notes('outfit', outfit.id), ...outfit.sheets.flatMap((s) => [at('sketch', s), ...notes('sketch', s)]), ...own.flatMap((g) => [at('garment', g.id), ...notes('garment', g.id), ...g.tries.map((t) => at('tracing', t.id, 1)), ...([['now', g.cut], ['before', g.was]] as const).flatMap(([k, c]) => (c ? [at('pattern', `${g.id}/${k}`, 1), ...(c.makings ? [at('pattern-makings', `${g.id}/${k}`, 2)] : []), ...(c.edging ? [at('edging', `${g.id}/${k}`, 2)] : [])] : []))]), ...outfit.wears.filter((w) => !own.some((g) => g.id === w)).map((w) => at('garment', w))]
 }
 
 type Any = any // records are read as they come; `opened` in the core is what decides whether the book is sound
@@ -66,8 +67,8 @@ export function book(notebook: Values, at: (id: string) => Any, ink: (file: stri
   const by = (v: Any) => (ai(v) ? { by: 'assistant' as const } : {})
   const pts = (l?: Any[]): Pt[] => (l ?? []).map((p) => [p.x, p.y]), half = (l: Any[]): Half => taut(l.map((p) => ({ id: p.pin_id, p: [p.x, p.y] as Pt, ...(p.corner !== undefined && { corner: p.corner }) }))), all = (l: unknown) => ((l as string[]) ?? []).map(at)
   const edge = (e: Any): SavedEdge => ({ right: half(e.right), left: e.left ? half(e.left) : null, back: { ...(e.back_top && { mid: pts(e.back_top) }), ...(e.back_hem && { low: pts(e.back_hem) }) } })
-  const hems = new Map(every('edging').map((e) => [e.cuts_hem_of as string, e]))
-  const cut = (id?: string): SavedCut | undefined => { if (!id) return; const c = at(id), h = hems.get(id); return { kind: c.kind, edge: edge(c.edge), from: c.traced_from, fresh: c.tracing_unchanged, ...(c.sleeves !== undefined && { sleeves: c.sleeves }), ...(c.sleeve && { sleeve: c.sleeve }), ...(c.seams && { seams: c.seams.map((s: Any) => ({ id: s.key, side: s.side, line: pts(s.line) })) }), ...(h && { edging: { name: h.name, wide: h.repeat_wide, deep: h.repeat_deep, line: h.repeat_line.map((q: Any) => [q.across, q.down]), ...by(h) } }), ...by(c) } }
+  const hems = new Map(every('edging').map((e) => [e.cuts_hem_of as string, e])), sewn = new Map(every('pattern-makings').map((m) => [m.cut_for as string, m]))
+  const cut = (id?: string): SavedCut | undefined => { if (!id) return; const c = at(id), h = hems.get(id), m = sewn.get(id); return { kind: c.kind, edge: edge(c.edge), from: c.traced_from, fresh: c.tracing_unchanged, ...(c.sleeves !== undefined && { sleeves: c.sleeves }), ...(c.sleeve && { sleeve: c.sleeve }), ...(m && { makings: Object.fromEntries(m.makings.map((x: Any) => [x.making, x.choice])) }), ...(c.seams && { seams: c.seams.map((s: Any) => ({ id: s.key, side: s.side, line: pts(s.line) })) }), ...(h && { edging: { name: h.name, wide: h.repeat_wide, deep: h.repeat_deep, line: h.repeat_line.map((q: Any) => [q.across, q.down]), ...by(h) } }), ...by(c) } }
   const attempt = (t: Any) => ({ id: t.key, n: t.number, edge: edge(t.edge), ink: { front: ink(t.front), back: ink(t.back) }, ...by(t) })
   const garment = (g: Any): SavedGarment => {
     const c = cut(g.pattern), was = cut(g.pattern_before), m = g.made_of
