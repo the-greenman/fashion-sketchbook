@@ -132,6 +132,7 @@ The nine photos are private. They stay in `input/`, which git ignores, and a tes
 5. **Pieces changed by hand** on the mat, with the edge sewn to them shown to fit or not (I57). Test K first.
 6. Versions of a pattern, side by side.
 7. Panel lines as real seams, darts and pleats, a slit's own pin: what the older list had, now as changes to pieces.
+8. **A pattern someone can sew from** (owner, 2026-12-28: "We should eventually be getting a usable pattern out of this"). The pieces at life size on paper, each with its name, how many to cut, the grain, the fold, notches where two edges meet, and cloth to spare at the seams and hems. How a garment is made decides much of this: a turned hem needs cloth to turn, a zip needs a seam, a collar and a waistband are pieces to cut (item 4). What is only stitched on the figure today has to become true pieces first. It is cut for the sketchbook's one figure until there are measures. Needs its rule in the guide before it is built.
 
 ### Stage 7. The library is an SRS repository, and yours to add to
 
@@ -317,7 +318,7 @@ Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 2. **A cleaner thread (I34).** **Built** after the trial, which is off the page again: the thread is one smooth curve held by its pins, a tap on the thread puts a pin in, and a pin's slip makes it a corner or takes it out. Still to build: a ring on pins that lie under one finger, and moving pins with the keys.
 3. **Makings (I52).** **Built**, and its trial is off the page too, as far as the table in *Standard elements, by kind and by side* says: kept on the garment, offered by kind and side, marked on the sheet, and cut for an open front, a slit and a vent.
 4. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`src/library`), put on by the command `put_shape`. A kind of garment is one whole in `src/library/kinds.json`: its names, whether it can be cut, its makings and its shelves of shapes. Sleeves have a shelf too (nine, chosen on the pattern). **To build**: shelves for cuffs, collars and waists, which wait for more than one piece on an edge.
-   **Asked of the owner, 2026-12-28**: *What the front has* (on the slip) and *Shapes* (in the drawer) say things about the same neck and the same hem in two places: a collar here and a neckline there, a turned hem here and a sawtooth there. Underneath they are rightly two (one says what is there, the other moves the pins). Proposed: one place, by part of the garment (neck, front, waist, sleeves, hem), each with its shape, how it is cut and what is put on it. The guide first (I54 and the rule for makings), once agreed.
+   **Decided 2026-12-28**: the drawer and the slip stay two, and say how they differ. The drawer is *Cut line*: it changes the outline of the garment. The slip says *How the front is made*, and never changes that outline, even where it opens the cloth, as a slit does. A pattern someone can sew from needs both, and needs to know which is which. The owner asked for a merge or for clarity, and not to break what only needs clarity.
 5. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
 
 #### Sleeves in detail: the plan
@@ -356,14 +357,14 @@ Three steps for each element: **said** (kept on the garment, offered on the slip
 | The front | top, dress, coat | front | closed, buttons, zip, open | yes | yes | open only |
 | Shaping | top, dress, coat | front, back | plain, darts, panel lines | yes | yes | no |
 | The back | top, dress | back | closed, zip, buttons | yes | yes | no |
-| At the neck | top, dress, coat | both | plain, collar, hood | yes | no | no |
+| Sewn at the neck | top, dress, coat | both | plain, collar, hood | yes | no | no |
 | At the waist | skirt, trousers | both | plain, band, elastic, tie | yes | yes | no |
 | It fastens | skirt | both | pulls on, at the side, at the back | yes | yes | no |
 | The fly | trousers | front | none, zip, buttons | yes | yes | no |
 | Below the waist | skirt, trousers | front, back | plain, pleats, darts | yes | yes | no |
 | A slit | skirt, dress | both | none, one side, the other, both | yes | yes | yes |
-| At the hem | skirt, dress, coat | back | plain, vent | yes | yes | yes |
-| The hems | trousers | both | plain, turned up | yes | yes | no |
+| A vent | skirt, dress, coat | back | plain, vent | yes | yes | yes |
+| Hem finish | trousers | both | plain, turned up | yes | yes | no |
 | Sleeves | top, dress, coat | both | a shelf: as drawn, none, 9 styles | yes (on the pattern) | no | yes |
 | Neckline, hem | by kind | front | shelves of shapes | yes | it is the edge | yes |
 

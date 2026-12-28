@@ -50,6 +50,11 @@ test('an assistant makes one of its own: it is signed, and stays when the patter
   const down = JSON.parse(JSON.stringify(await B.saved(a, async (x) => x))), back = (await B.opened<string>(down, async (x) => x))!; expect(hem(back)).toEqual(hem(a))
   down.garments[0].cut.edging.line = [[0, 0]]; expect(hem((await B.opened<string>(down, async (x) => x))!)).toBeUndefined() // one that cannot be read is plain
 })
+test('a hem is cut into a shape or turned up, never both, whichever comes first', () => {
+  const { book, id } = started('trousers'), turn = (b: B.Book<string>, choice = 'turned') => apply(b, { do: 'make', garment: id, making: 'hems', choice } as Command, WORLD)
+  expect(why(() => turn(run(book, { edge: 'sawtooth' })))).toContain('plain first'); expect(why(() => run(turn(book), { edge: 'sawtooth' }))).toContain('plain first')
+  expect(hem(run(turn(turn(book), 'plain'), { edge: 'sawtooth' }))!.name).toBe('Sawtooth'); expect(turn(run(run(book, { edge: 'sawtooth' }), { edge: 'plain' })).garments[0].makings).toEqual({ hems: 'turned' })
+})
 test('what cannot be cut is refused in words', () => {
   const { book } = started(), s = B.addSheet(B.emptyBook<string>(), 'i', 'l'), bare = B.addGarment(s.book, s.id, 'skirt', pinned(ORDERS.skirt.front, 'skirt'), PLAIN, 'f', 'b').book
   expect(why(() => run(book, { edge: 'zigzag' }))).toContain('sawtooth'); expect(why(() => run(book, { wide: 0.1 }))).toContain('plain'); expect(why(() => run(book, { line: 'teeth' }))).toContain('JSON'); expect(why(() => run(book, { line: '[[0,0],[60,100],[50,50],[100,0]]' }))).not.toBe('nothing refused')

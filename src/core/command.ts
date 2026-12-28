@@ -5,7 +5,7 @@ import { EDGES, putShape, SHAPES, shelf } from './detail.ts'
 import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
 import { even, type Pt } from './geom.ts'
 import { addNote, changeNote, NOTE_KINDS, takeNote, type About, type NoteKind } from './note.ts'
-import { CUT, HUNG, KINDS, kindSaid, makingsFor, topOf, type Where } from './kind.ts'
+import { CUT, HUNG, KINDS, kindSaid, makingsFor, saidOf, topOf, type Where } from './kind.ts'
 import { POSES, samePose } from './pose.ts'
 
 /**
@@ -109,6 +109,7 @@ export const COMMANDS: Record<string, Spec> = {
   edge_hem: { says: 'Cut the hem of a pattern into teeth, scallops, waves or a shape of your own: one repeat, said again all along it. The tips reach down to the hem as it was drawn. Give an edge of the library, a line of your own, or only a new width or depth for the edge it has. The number of repeats is made whole, so a repeat may come out a little wider or narrower.', needs: { garment: GARMENT, edge: { is: 'text', says: `plain, or an edge of the library: ${EDGES.map((e) => e.id).join(', ')}. Left out: the edge it has`, may: true }, name: { is: 'text', says: 'what to call it, for an edge of your own', may: true }, wide: { is: 'number', says: 'how wide one repeat is, in metres of cloth: 0.015 to 0.4', may: true }, deep: { is: 'number', says: 'how deep it is cut, in metres of cloth: 0.005 to 0.2', may: true }, line: { is: 'text', says: 'one repeat as a JSON list of places [along, down], both 0 to 100, straight from each to the next: from 0 to 100 along and never back, 100 down at its deepest, ending as far down as it began. A sawtooth is [[0,0],[50,100],[100,0]]', may: true } },
     run: (b, x, w) => {
       const g = garment(b, x.garment), { edging: had, ...plain } = cutOf(g); if (!(kindSaid(g.kind).shapes as readonly Where[]).includes('edge')) no(`${kindSaid(g.kind).a} has no hem to cut.`)
+      if (x.edge !== 'plain' && saidOf(g.kind, g.makings).hems === 'turned') no('Its hems are turned up, and a hem cut into a shape cannot be. Make the hem finish plain first.')
       if (x.edge === 'plain') return had ? B.edit(b, g.id, { cut: plain }) : b
       const lib = x.edge === undefined ? undefined : (EDGES.find((e) => e.id === x.edge) ?? no(`There is no edge called ${x.edge}. There are: plain, ${EDGES.map((e) => e.id).join(', ')}.`)), from = lib ?? had
       let line: unknown = from?.line; if (x.line !== undefined) try { line = JSON.parse(String(x.line)) } catch { no('The line is not a JSON list.') }
@@ -126,6 +127,7 @@ export const COMMANDS: Record<string, Spec> = {
   make: { says: 'Say one of a garment’s standard elements: how it opens, its shaping, a slit. Each kind of garment has its own; the plain choice takes it back.', needs: { garment: GARMENT, making: { is: 'text', says: 'which element: ' + KINDS.filter((k) => k.makings.length).map((k) => `${k.id}: ${k.makings.map((m) => `${m.id} (${m.choices.map((c) => c.id).join(', ')})`).join('; ')}`).join('. ') }, choice: { is: 'text', says: 'the id of the choice' } },
     run: (b, x, w) => { const g = garment(b, x.garment), fits = makingsFor(g.kind), m = fits.find((q) => q.id === x.making) ?? no(fits.length ? `${kindSaid(g.kind).a} has no ${x.making}. It has: ${fits.map((q) => q.id).join(', ')}.` : `${kindSaid(g.kind).a} has nothing to say about it.`)
       if (!m.choices.some((c) => c.id === x.choice)) no(`${m.name} can be: ${m.choices.map((c) => c.id).join(', ')}.`)
+      if (m.id === 'hems' && x.choice === 'turned' && g.cut?.edging) no(`Its hem is cut as ${g.cut.edging.name.toLowerCase()}, and that cannot be turned up. Cut it plain first.`)
       const { [m.id]: _, ...rest } = g.makings ?? {}, makings = x.choice === m.choices[0].id ? rest : { ...rest, [m.id]: x.choice }; const now = Object.keys(makings).length ? makings : undefined; if (!g.cut) return B.edit(b, g.id, { makings: now })
       const { makings: __, ...cut } = g.cut, next = { ...g, makings: now, cut: now ? { ...cut, makings: now } : cut }; if (!w.fits(next)) no('No pattern fits this garment made that way.'); return B.edit(b, g.id, { makings: now, cut: next.cut }) } },
   call_it: { says: 'Say what kind of thing a garment is. Its pattern is cut as that kind.', needs: { garment: GARMENT, kind: { is: 'text', says: 'what it is', one: CUT } },
