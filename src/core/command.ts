@@ -65,6 +65,10 @@ export const COMMANDS: Record<string, Spec> = {
       const edge = movePin(was, x.half, x.pin, [x.x, x.y], back), next = x.on === 'pattern' ? B.edit(b, g.id, { cut: { ...g.cut!, edge } }) : B.editTry(b, g.id, t.id, { edge })
       if (x.on === 'pattern' && !w.fits(garment(next, g.id))) no('No pattern fits that.'); return next
     } },
+  throw_away: { says: 'Throw a sketch, a tracing, a garment or an outfit into the basket. Nothing is lost: take_out puts it back where it was. A garment comes off every outfit that wears it, and an outfit takes its sketches along and leaves its garments.', needs: { what: { is: 'text', says: 'what kind of thing it is', one: ['sketch', 'try', 'garment', 'outfit'] }, id: { is: 'text', says: 'its id' } },
+    run: (b, x) => { const next = B.throwAway(b, x.what, x.id); if (next === b) no(x.what === 'try' && b.garments.some((g) => g.tries.some((t) => t.id === x.id)) ? 'That is the garment’s only tracing. Throw the garment away instead.' : `There is no ${x.what === 'try' ? 'tracing' : x.what} ${x.id}. The outline lists them.`); return next } },
+  take_out: { says: 'Take something out of the basket again: it is back where it was.', needs: { id: { is: 'text', says: 'the id of the thing, as the basket lists it' } },
+    run: (b, x) => { if (!b.basket?.some((t) => t.id === x.id)) no(`The basket has no ${x.id}. The outline lists what is in it.`); const why = B.held(b, x.id); if (why) no(why); return B.takeOut(b, x.id) } },
   rename: { says: 'Give a garment another name.', needs: { garment: GARMENT, name: { is: 'text', says: 'its new name' } },
     run: (b, x) => { const name = String(x.name).trim().slice(0, 40); if (!name) no('A name has at least one letter.'); return B.edit(b, garment(b, x.garment).id, { name }) } },
 }
@@ -81,7 +85,7 @@ export function apply<I>(b: B.Book<I>, c: Command, w: World): B.Book<I> {
   const next = spec.run(b as Book, given as Record<string, never>, w); return (alike(b as Book, next) ? b : next) as B.Book<I>
 }
 /** A command that leaves every garment and outfit as it was has changed nothing, and gives the same book back. Pixels are not looked at: no command changes them. */
-const alike = (a: Book, b: Book) => a === b || ((a.outfits === b.outfits || JSON.stringify(a.outfits) === JSON.stringify(b.outfits)) && a.garments.length === b.garments.length && a.garments.every((g, i) => g === b.garments[i] || shape(g) === shape(b.garments[i])))
+const alike = (a: Book, b: Book) => a === b || ((a.basket?.length ?? 0) === (b.basket?.length ?? 0) && (a.outfits === b.outfits || JSON.stringify(a.outfits) === JSON.stringify(b.outfits)) && a.garments.length === b.garments.length && a.garments.every((g, i) => g === b.garments[i] || shape(g) === shape(b.garments[i])))
 const shape = (g: Garment) => JSON.stringify(g, (k, v) => (k === 'ink' ? undefined : v))
 
 /** Whether a change could move cloth on the figure: a new shape, another cloth, another order. A dye or a print only changes how it looks. */

@@ -17,6 +17,7 @@ export function outline(b: Book) {
   return {
     outfits: b.outfits.map((o) => ({ id: o.id, name: o.name, sketches: o.sheets, garments: B.own(b, o.id).map((g) => g.id), worn: B.worn(b, o.id).toReversed().map((g) => g.id) })),
     garments: b.garments.map((g) => ({ id: g.id, name: g.name, kind: g.kind, outfit: B.outfitOf(b, g.sheet)?.id ?? null, made: what(g.made), tracings: g.tries.length, pattern: !!g.cut, wornIn: B.wornIn(b, g.id).map((o) => o.id) })),
+    basket: (b.basket ?? []).map((t) => ({ id: t.id, what: t.what, name: t.name, ...(B.held(b, t.id) && { held: B.held(b, t.id) }) })),
     choices: { cloths: CLOTHS.map((c) => c.id), prints: PRINTS.map((p) => p.id), colours: 'any, as #rrggbb' },
     notes: ['An outfit lists the garments traced from its own sketches, and what its figure wears, from the outermost in.', 'A garment with a pattern can be worn in any outfit. It is one garment: change it and it changes in each.', 'Read one garment for its pins and the pieces of its pattern.'],
   }

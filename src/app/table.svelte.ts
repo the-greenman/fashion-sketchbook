@@ -28,7 +28,7 @@ import { jointsOf, type Joints } from '../core/register.ts'
 import type { ClothSim } from '../core/sim.ts'
 import { mainColour } from '../core/smooth.ts'
 import type { BookStore } from '../core/store.ts'
-import { backTo, key, name as nameOf, step, up, type Place, type Stop } from '../core/trail.ts'
+import { backTo, key, name as nameOf, step, there, up, type Place, type Stop } from '../core/trail.ts'
 import { fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
 import { Stage } from '../stage/stage.ts'
 
@@ -75,7 +75,7 @@ export class Table {
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
     this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig)); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
     if (book?.sheets.length) this.book = book; else { const s = sampleSheet(); this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
-    this.session = new Session<C>(this.book, this.room.world, (b) => this.shown(b)); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
+    this.session = new Session<C>(this.book, this.room.world, (b, was) => this.shown(b, was)); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
     requestAnimationFrame(this.frame)
   }
   get sheets() { return this.book.sheets }
@@ -173,7 +173,26 @@ export class Table {
   private ask(c: Command) { try { this.run(c); return true } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
   private put(b: Book, by: Who = 'you', what: Command | string = 'by hand', at?: string) { this.session.put(b, by, what, at) }
   /** the session has a new book: show it, and write it down a moment later */
-  private shown(b: Book) { this.book = b; this.drawn++; if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
+  private shown(b: Book, was = this.book) { this.book = b; this.drawn++; this.stay(was); if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
+  /** If the sheet in front of you has gone into the basket, whoever threw it, you are at the nearest sheet above it that is still there. The way you came loses the sheets that are gone. */
+  private stay(was: Book) { if (there(this.book, this.at) || !this.book.outfits.length) return; let to = up(was, this.at); while (to && !there(this.book, to)) to = up(was, to); this.trail = this.trail.filter((s) => there(this.book, s)); this.restore(to ?? { place: 'book' }) }
+  /** What throwing away the sheet in front of you throws: the sketch, the try if the garment has another, else the garment, and at the figure the outfit. Nothing at the notebook, on tracing paper only laid down, or for the notebook's only outfit. */
+  get throwable(): { what: 'sketch' | 'try' | 'garment' | 'outfit'; id: string; says: string } | undefined {
+    const p = this.place, g = this.now
+    if (p === 'sketch') return { what: 'sketch', id: this.sheet, says: 'Throw this sketch away' }
+    if (p === 'figure') return this.book.outfits.length > 1 ? { what: 'outfit', id: this.onTable.id, says: 'Throw this outfit away' } : undefined
+    if (!g || p === 'pick' || p === 'book') return undefined
+    return p === 'trace' && g.tries.length > 1 ? { what: 'try', id: this.attempt, says: 'Throw this try away' } : { what: 'garment', id: g.id, says: `Throw ${g.name} away` }
+  }
+  /** Throw away the sheet in front of you. It goes into the basket, you are at the sheet above it, and Undo there brings it back. */
+  throwAway() { const t = this.throwable; if (!t) return; const was = this.book; let to = up(was, this.at); const gone = B.throwAway(was, t.what, t.id); while (to && !there(gone, to)) to = up(was, to)
+    try { if (this.session.run({ do: 'throw_away', what: t.what, id: t.id }, 'you', key(to ?? { place: 'book' }))) this.say(`${gone.basket?.[0].name ?? 'It'} is in the basket. Undo brings it back.`) } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message) }
+  }
+  /** what lies in the basket, the last thrown first, each with its picture and why it cannot come out yet */
+  get basket() { void this.drawn; return (this.book.basket ?? []).map((t) => { const sheet = (id?: string) => this.sheets.find((s) => s.id === id), s = t.what === 'sketch' ? sheet(t.id) : t.what === 'outfit' ? sheet(t.outfit.sheets[0]) : undefined, g = t.what === 'garment' ? t.garment : undefined, x = t.what === 'try' ? t.try : g && !g.cut ? g.tries.at(-1) : undefined
+    return { id: t.id, name: t.name, held: B.held(this.book, t.id), image: this.thumb(g?.cut ? { edge: frontOf(g.cut.edge), dye: g.made.colour } : x ? { ink: x.ink.front, edge: frontOf(x.edge) } : s ? { ink: s.ink, pose: s.pose } : {}) } }) }
+  /** Take something out of the basket: it is back where it was. */
+  takeOut(id: string) { if (this.ask({ do: 'take_out', id })) this.say('It is back where it was.') }
   /** A change that Undo takes back, on the sheet it was made on. */
   private change(b: Book) { this.put(b, 'you', 'by hand', this.here) }
   /** how many changes to the sheet in front of you can be taken back */

@@ -70,7 +70,7 @@ test('B7: the shape of saved work is the one this version stands for', async () 
   const o = outfit(), c = B.cutPattern(o.book, o.top, o.first), b = B.edit(c, o.top, { cut: { ...c.garments.find((g) => g.id === o.top)!.cut!, sleeves: false } }), posed = B.dressPiece(B.edit(B.poseSheet(b, o.sheet, POSE), o.top, { fit: FIT }), o.top, 'sleeve', { cloth: 'satin', colour: '#ff0000', print: 'dot' }), down = await B.saved(posed, async (ink) => ink), keys = new Set<string>()
   const walk = (v: unknown, at: string) => { if (Array.isArray(v)) v.forEach((x) => walk(x, at + '[]')); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { keys.add(`${at}.${k}`); walk(x, `${at}.${k}`) } }
   walk(JSON.parse(JSON.stringify(down)), 'book'); const edge = (at: string) => ['', '.back', '.left', '.right', '.right.pins', '.right.pins[].id', '.right.pins[].p', '.right.runs'].map((k) => at + k)
-  expect(B.VERSION).toBe(9); expect([...keys].sort()).toEqual([
+  expect(B.VERSION).toBe(10); expect([...keys].sort()).toEqual([
     'book.version', 'book.outfits', ...['id', 'name', 'sheets', 'wears'].map((k) => 'book.outfits[].' + k), 'book.sheets', ...['id', 'ink', 'lines', 'pose', ...Object.keys(POSE).map((k) => 'pose.' + k)].map((k) => 'book.sheets[].' + k),
     'book.garments', ...['id', 'name', 'kind', 'sheet', 'made', 'made.cloth', 'made.colour', 'made.print', 'made.sketch', 'pieces', 'pieces.sleeve', 'pieces.sleeve.cloth', 'pieces.sleeve.colour', 'pieces.sleeve.print', 'tries', 'tries[].id', 'tries[].n', 'tries[].ink', 'tries[].ink.front', 'tries[].ink.back', 'cut', 'cut.kind', 'cut.from', 'cut.fresh', 'cut.sleeves', 'fit', 'fit.arm_l', 'fit.arm_r', 'fit.legs'].map((k) => 'book.garments[].' + k),
     ...edge('book.garments[].tries[].edge'), ...edge('book.garments[].cut.edge'),
@@ -108,4 +108,31 @@ test('one change is taken back out of a later book, and what changed elsewhere s
   expect(top(B.takeBack(first, named, again.book)).tries.map((t) => t.id)).toEqual([o.first]) // what a change added goes
   const cut = B.cutPattern(first, o.top, o.first), worn = B.takeBack(B.edit(cut, o.top, { name: 'Blouse' }), first, cut); expect(top(worn).cut).toBeUndefined(); expect(B.worn(worn, o.outfit)).toEqual([]); expect(top(worn).name).toBe('Blouse')
   const piece = B.dressPiece(cut, o.top, 'sleeve', { colour: '#ff0000' }); expect('pieces' in top(B.takeBack(B.edit(piece, o.top, { name: 'B' }), cut, piece))).toBe(false)
+})
+
+test('I47: what is thrown away lies in the basket, and comes out where it was', () => {
+  const o = outfit(), names = (b: B.Book<string>) => b.garments.map((g) => g.name)
+  let b = B.cutPattern(B.cutPattern(o.book, o.top, o.first), o.skirt, o.book.garments[0].tries[0].id); const full = b
+  // a garment comes off the outfit that wears it, and goes back on at its place
+  b = B.throwAway(b, 'garment', o.skirt); expect(names(b)).toEqual(['Top 1']); expect(B.worn(b, o.outfit).map((g) => g.name)).toEqual(['Top 1']); expect(b.basket!.map((t) => t.name)).toEqual(['Skirt 1'])
+  expect(B.takeOut(b, o.skirt)).toEqual(full); expect(B.throwAway(b, 'garment', 'nothing')).toBe(b); expect(B.takeOut(b, 'nothing')).toBe(b)
+  // a try, but not a garment's only one
+  expect(B.throwAway(full, 'try', o.first)).toBe(full); const two = B.addTry(full, o.top, o.first, 'f2', 'b2'), less = B.throwAway(two.book, 'try', two.id)
+  expect(less.garments.find((g) => g.id === o.top)!.tries.map((t) => t.n)).toEqual([1]); expect(less.basket![0].name).toBe('Top 1, try 2'); expect(B.takeOut(less, two.id)).toEqual(two.book)
+  expect(B.held(B.throwAway(less, 'garment', o.top), two.id)).toContain('Top 1') // its garment went after it: that comes out first
+  // a sketch leaves its outfit; what was cut from it stays in the wardrobe
+  const bare = B.throwAway(full, 'sketch', o.sheet); expect(bare.outfits[0].sheets).toEqual([]); expect(bare.sheets).toBe(full.sheets); expect(B.own(bare, o.outfit)).toEqual([]); expect(B.worn(bare, o.outfit).length).toBe(2); expect(B.takeOut(bare, o.sheet)).toEqual(full)
+  // an outfit takes its sketches and leaves its garments
+  const none = B.throwAway(full, 'outfit', o.outfit); expect(none.outfits).toEqual([]); expect(names(none)).toEqual(['Skirt 1', 'Top 1']); expect(B.takeOut(none, o.outfit)).toEqual(full)
+  expect(B.held(B.throwAway(bare, 'outfit', o.outfit), o.sheet)).toContain('Outfit 1')
+  // taking a throw back is taking it out
+  expect(B.takeBack(B.edit(b, o.top, { name: 'Blouse' }), full, b).garments.map((g) => g.name).sort()).toEqual(['Blouse', 'Skirt 1']); expect(B.takeBack(b, full, b).basket).toBeUndefined()
+})
+test('the basket is written down with the notebook, and its sketches are not given a new outfit', async () => {
+  const o = outfit(), two = B.addTry(B.cutPattern(o.book, o.top, o.first), o.top, o.first, 'f2', 'b2'), extra = B.addSheet(two.book, 'sketch 2', 'lines 2', undefined, o.outfit)
+  const b = B.throwAway(B.throwAway(B.throwAway(extra.book, 'try', two.id), 'garment', o.skirt), 'sketch', extra.id), pixels = new Set<string>()
+  const down = JSON.parse(JSON.stringify(await B.saved(b, async (ink) => { pixels.add(ink); return ink }))), back = (await B.opened(down, async (id) => id))!
+  expect([...B.inkIds(down)].sort()).toEqual([...pixels].sort()); expect(back.outfits.length).toBe(1); expect(back.basket!.map((t) => t.what)).toEqual(['sketch', 'garment', 'try'])
+  expect(B.takeOut(B.takeOut(B.takeOut(back, extra.id), o.skirt), two.id)).toEqual((await B.opened(JSON.parse(JSON.stringify(await B.saved(extra.book, async (x) => x))), async (id) => id))!)
+  const gone = (await B.opened({ ...down, basket: [{ id: 'x', name: 'n', at: 0, what: 'garment' }, 7, ...down.basket] }, async (id) => id))!; expect(gone.basket!.length).toBe(3) // what cannot be read is left out
 })

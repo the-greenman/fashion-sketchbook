@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28: 50 rules and parts are as the guide says, 28 partly, 7 not built, 2 wait for a test on the tablet. The three newest rules (I47 the basket, I48 a seam of your own, I49 paint on cloth) are written for review and not built.
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28: 50 rules and parts are as the guide says, 29 partly, 6 not built, 2 wait for a test on the tablet. The basket (I47) is built but for emptying it. The two newest rules (I48 a seam of your own, I49 paint on cloth) are written for review and not built.
 
 ## Where it stands
 

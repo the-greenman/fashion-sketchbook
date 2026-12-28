@@ -18,7 +18,7 @@ export function there(b: Book, s: Stop): boolean {
   const g = b.garments.find((x) => x.id === s.garment)
   if (s.place === 'book') return true
   if (s.place === 'figure') return b.outfits.some((o) => o.id === s.outfit)
-  if (s.place === 'sketch' || s.place === 'pick') return b.sheets.some((x) => x.id === s.sheet)
+  if (s.place === 'sketch' || s.place === 'pick') return !!B.outfitOf(b, s.sheet ?? '') // a sketch in the basket has left its outfit
   return !!g && (s.place === 'trace' ? g.tries.some((t) => t.id === s.attempt) : !!g.cut)
 }
 /** Back to a step of the way: the stop to go to, and the way that is left. Steps after it are dropped, and so are steps whose sheet is gone. Nothing comes back if there is no such step. */
@@ -34,7 +34,7 @@ export function up(b: Book, s: Stop): Stop | undefined {
   if (!g) return { place: 'book' }
   if (s.place === 'pieces') return { ...s, place: 'pattern' }
   if (s.place === 'pattern') return { place: 'trace', outfit: s.outfit, garment: g.id, attempt: (g.tries.find((t) => t.id === g.cut?.from) ?? g.tries.at(-1)!).id, sheet: g.sheet }
-  return { place: 'sketch', sheet: g.sheet, outfit: B.outfitOf(b, g.sheet)?.id }
+  const o = B.outfitOf(b, g.sheet); return o ? { place: 'sketch', sheet: g.sheet, outfit: o.id } : { place: 'book' }
 }
 /** What a stop is called, on its tag and on the way back. */
 export function name(b: Book, s: Stop): string {

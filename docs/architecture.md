@@ -110,7 +110,7 @@ Book
 | `Cut` | a pattern. Its edge starts as its try's and is refined apart from it | pixels |
 | `Sheet` | ink | what the ink shows |
 
-**Saved work** is `SavedBook`, version 9. Versions 5 to 8 still open: 5 is without `sleeves`, 6 without `pose` and `fit`, 7 without `pieces`. Up to 8 there were no outfits: a sheet had a name and a garment said `worn` and `layer`, and such a notebook opens as one outfit a sketch, wearing what was worn in that order.
+**Saved work** is `SavedBook`, version 10. Version 10 added `basket`: what was thrown away, each with what it takes to put it back (`throwAway`, `takeOut`, `held` in `core/book.ts`; commands `throw_away` and `take_out`). A notebook of version 9 opens with an empty basket. Versions 5 to 8 still open: 5 is without `sleeves`, 6 without `pose` and `fit`, 7 without `pieces`. Up to 8 there were no outfits: a sheet had a name and a garment said `worn` and `layer`, and such a notebook opens as one outfit a sketch, wearing what was worn in that order.
 
 ```
 { version: 9,

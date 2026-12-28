@@ -355,6 +355,51 @@
       }
     },
     {
+      "name": "throw_away",
+      "description": "Throw a sketch, a tracing, a garment or an outfit into the basket. Nothing is lost: take_out puts it back where it was. A garment comes off every outfit that wears it, and an outfit takes its sketches along and leaves its garments.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "what": {
+            "type": "string",
+            "description": "what kind of thing it is",
+            "enum": [
+              "sketch",
+              "try",
+              "garment",
+              "outfit"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "its id"
+          }
+        },
+        "required": [
+          "what",
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "take_out",
+      "description": "Take something out of the basket again: it is back where it was.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "the id of the thing, as the basket lists it"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
       "name": "rename",
       "description": "Give a garment another name.",
       "inputSchema": {

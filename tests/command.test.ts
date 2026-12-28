@@ -54,6 +54,13 @@ test('what cannot be done is refused in words, and nothing is changed', () => {
 })
 test('every command is a form an assistant can fill in', () => {
   const f = forms(); expect(f.map((x) => x.name)).toEqual(Object.keys(COMMANDS)); expect(JSON.parse(JSON.stringify(f))).toEqual(f)
-  for (const x of f) { expect(x.name).toMatch(/^[a-z_]+$/); expect(x.description.length).toBeGreaterThan(20); if (!x.name.endsWith('_outfit')) expect(x.inputSchema.required).toContain('garment'); for (const p of Object.values(x.inputSchema.properties)) expect(p.description.length).toBeGreaterThan(5) }
+  for (const x of f) { expect(x.name).toMatch(/^[a-z_]+$/); expect(x.description.length).toBeGreaterThan(20); if (!x.name.endsWith('_outfit') && !['throw_away', 'take_out'].includes(x.name)) expect(x.inputSchema.required).toContain('garment'); for (const p of Object.values(x.inputSchema.properties)) expect(p.description.length).toBeGreaterThan(5) }
   expect(f.find((x) => x.name === 'dress')!.inputSchema.properties.cloth.enum).toContain('satin'); expect(f.find((x) => x.name === 'dress')!.inputSchema.required).toEqual(['garment'])
+})
+
+test('I47: throwing away and taking out are commands, refused in words when they cannot be done', () => {
+  const o = outfit(), away = apply(o.book, { do: 'throw_away', what: 'garment', id: o.top }, WORLD)
+  expect(away.garments.some((g) => g.id === o.top)).toBe(false); expect(away.basket![0].id).toBe(o.top); expect(apply(away, { do: 'take_out', id: o.top }, WORLD)).toEqual(o.book)
+  expect(why(o.book, { do: 'throw_away', what: 'try', id: o.book.garments[0].tries[0].id })).toContain('only tracing'); expect(why(o.book, { do: 'throw_away', what: 'outfit', id: 'x' })).toContain('no outfit x'); expect(why(o.book, { do: 'take_out', id: o.top })).toContain('basket has no')
+  const both = apply(apply(o.book, { do: 'throw_away', what: 'sketch', id: o.sheet }, WORLD), { do: 'throw_away', what: 'outfit', id: o.outfit }, WORLD); expect(why(both, { do: 'take_out', id: o.sheet })).toContain('Take that out first')
 })
