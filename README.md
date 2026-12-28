@@ -8,6 +8,8 @@ It runs in a browser, on a tablet with a pen or on a computer. Nothing is sent a
 
 **Where it is going:** a demonstration of SRS, the Semantic Record System, with a notebook as a repository. The notebook can be saved as one `.srs` file that any SRS tool opens; the rest is in the plan, in order.
 
+**To read its files with a tool of your own:** [examples/](examples/README.md) has a saved notebook, a guide to what is in it, and a script that turns it into a sewing pattern as SVG, DXF and PDF.
+
 ## Run it
 
 ```bash

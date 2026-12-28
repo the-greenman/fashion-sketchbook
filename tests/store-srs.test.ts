@@ -86,6 +86,11 @@ describe.runIf(existsSync(wasm))('a notebook kept in SRS', () => {
     const other = disk(); await other.files.write(unpack(engine, await store.archive()), []); const back = await srsStore(engine, types, other.files); await back.load(); await put(back, f.book); expect(J(await (await srsStore(engine, types, other.files)).load())).toEqual(down) // the sketchbook reads its own patterns, not the pieces
     await put(store, B.throwAway(f.book, 'garment', f.skirt)); expect(store.faults()).toEqual([])
   })
+  test('the example for other readers opens, is sound, and has pieces that name each other', async () => {
+    const d = disk(); await d.files.write(unpack(engine, new Uint8Array(readFileSync('examples/flame-outfit.srs'))), []); const s = await srsStore(engine, types, d.files), b = (await s.load())!; expect(s.faults()).toEqual([]); expect(b.garments.map((g) => g.name).sort()).toEqual(['Bell top', 'Flame skirt'])
+    const l = [...d.all].filter(([p]) => p.startsWith('records/')).map(([, x]) => JSON.parse(new TextDecoder().decode(x))).filter((r) => r.typeName === 'cut-piece').map((r) => r.fieldValues); expect(l).toHaveLength(10)
+    for (const p of l) for (const e of p.cut_edges) for (const t of e.sewn_to ?? []) expect(l.some((q) => q.cut_from === p.cut_from && q.piece === t.sewn_piece && q.cut_edges.some((x: any) => x.piece_edge === t.sewn_edge))).toBe(true)
+  })
   test('shows a record as it is written, and the way from a pattern to its tracing, its sketch and back', async () => {
     const d = disk(), f = full(), store = await srsStore(engine, types, d.files); await put(store, f.book); const g = f.book.garments.find((x) => x.id === f.dress)!, c = store.card('pattern', `${f.dress}/now`)!
     expect(c).toMatchObject({ type: 'pattern', name: 'Dress 1, pattern', key: `${f.dress}/now`, by: 'person', lies: [f.book.outfits[0].name], joined: [{ how: 'derived-from', to: { type: 'tracing', name: 'Dress 1, try 1' } }] }); expect(c.says).toContain('cut by'); expect(c.named.map((n) => [n.field, n.by.name]).sort()).toEqual([['cut_for', 'Dress 1, pattern, its makings'], ['pattern', 'Dress 1']]); expect(c.fields.find((x) => x.name === 'kind')!.text).toBe('dress')

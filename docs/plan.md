@@ -143,8 +143,8 @@ From the owner, 2026-12-28: "SRS is a transfer format. It would let a generic re
 
 So the demonstration is a tool for one craft whose work joins a wider conversation, and a transform into another format is written outside the app, by anyone. What a reader outside would miss today:
 
-1. **The cut pieces are not in it.** A pattern's record has the outline, the seams and the settings, and the app works out the pieces. To write DXF one would have to build the cutter again. The export needs the finished pieces: outline, edges, what each edge is sewn to, how many to cut. This is the big one, and the same data as stage 6, items 1 and 8.
-2. **Names that lead nowhere**: a cloth, a sleeve or a kind is named by its id in the app's library, which is not in the file. What a garment uses goes along with it (stage 7, item 1).
+1. **The cut pieces are not in it.** A pattern's record has the outline, the seams and the settings, and the app works out the pieces. To write DXF one would have to build the cutter again. **Built** (2026-12-28): *Save the whole notebook* writes a `cut-piece` record for each (`core/finished.ts`): outline, edges, what each is sewn to, cloth. They are written only then, and never read back. Left: where a placed print falls on each piece; necks and hems as drawn and not as the mesh has them; facings, collars and waistbands (stage 6).
+2. **Names that lead nowhere**: a cloth, a sleeve or a kind is named by its id in the app's library. **Built**: what a notebook uses goes along as `library-part` records.
 3. **Units** are said in the repository's guidance and in the words of some fields, not on every field.
 4. **Links that are only text**: a pattern names its tracing by key, and a garment its print. A print that is put on once has a true link (`own_print`); new types are made like that.
 
@@ -152,11 +152,11 @@ What stays true when it is an exchange format: work comes back as well as going 
 
 **Decided** (owner, 2026-12-28): "We can use SRS as a storage format as needed. We can use it at rest. We just don't have to think in SRS." So the store and the `.srs` file stay, and nothing above `src/adapters/srs` takes its shape from SRS: a garment, a pattern and a command are what the work needs, and the adapter says them as records. If something is awkward as a record, the adapter carries the awkwardness.
 
-**The demonstration**: a small repository of a team (house style, cloths, a theme, some decisions with their reasons); an outfit exported with its pieces and linked to that theme; a script that shares no code with the app and turns a pattern into SVG at full size, then DXF; and an assistant asked "does this outfit follow our house style?", answering from the records alone.
+**The demonstration**: a small repository of a team (house style, cloths, a theme, some decisions with their reasons); an outfit exported with its pieces and linked to that theme; a script that shares no code with the app and turns a pattern into SVG at full size, then DXF (**built**: `examples/`, with a notebook, a guide to it, and a PDF for A4 as well); and an assistant asked "does this outfit follow our house style?", answering from the records alone.
 
 ### Stage 7. The library is yours to add to
 
-1. The library stays plain JSON, read by `readLibrary`. What a notebook uses from it goes along in the `.srs` file, so a reader outside knows what a cloth or a sleeve is. That the library can be said in SRS was tried 2026-12-28 for everything but pieces: it goes in and comes out the same. It is not turned into a repository of its own unless someone needs one.
+1. The library stays plain JSON, read by `readLibrary`. What a notebook uses from it goes along in the `.srs` file (built), so a reader outside knows what a cloth or a sleeve is. That the library can be said in SRS was tried 2026-12-28 for everything but pieces: it goes in and comes out the same. It is not turned into a repository of its own unless someone needs one.
 2. A part of your own put into the drawer (I58), and used in the next notebook.
 3. Pictures for the parts, listed under Assets (S12).
 

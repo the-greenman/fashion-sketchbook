@@ -242,8 +242,9 @@ the screen, an assistant ─> Session ─> Command ─> Book (a value)
 - **`key` is the notebook's own id**, kept on each record, since the engine gives ids of its own. Commands take keys.
 - **Only records of our own types are changed or deleted.** A note from another SRS tool stays, also inside an outfit.
 - **The engine does not hold drawings.** It opens a notebook without them, and lets go of a new one once it is on the disk. They are put back for a `.srs` file.
-- **Cloths, kinds and prints are ids of the library**, as plain text. They are not a closed list in the type, or every new cloth would be a new version of it. What a notebook uses is to go along in the file, so that a reader outside knows what it names.
+- **Cloths, kinds and prints are ids of the library**, as plain text. They are not a closed list in the type, or every new cloth would be a new version of it. What a notebook uses goes along in the file, so that a reader outside knows what it names.
 - **A change to the types** is a new version of the package, and raises `VERSION` with it (B7). A notebook kept with older types is given the new ones when it is next opened (`upgrade_package_bundle`), so a published type or field is never changed, only added to. `tests/notebook-1.0.0.srspkg.json` is the first version, kept to test that.
+- **Handed over, a notebook brings what a reader without the sketchbook needs** (`archive(handed)`): each finished piece of cloth (`cut-piece`, from `core/finished.ts`) and what it uses of the library (`library-part`). They follow from the rest, so they are written only when a file is made, stay as they were then in the kept repository, and are never read back. The same piece keeps its record, and so its id. `examples/` has such a file, a guide to it, and a reader that shares no code with this one.
 - **An assistant changes things by commands only** (B14). SRS's own door is for reading.
 
 ## Notes
