@@ -341,7 +341,7 @@ photo ─> the page, flat ─> its figures ─> each known by its printed lines 
 - One figure, standing straight. Dresses, tops, skirts and trousers have a pattern, and only what has a pattern can be cut and worn. No coats, and no gathers, pleats or thickness anywhere.
 - Trousers need a gap drawn between the legs. They fit loosely, because the cloth has to clear legs the solver pads by 30%; wide legs in limp cloth bunch at the hem; hems are level and the hips are cut from the block (FreeSewing's Titan, `src/library/blocks/trousers.json`, drafted by `scripts/build-trouser-block.ts`), whatever was drawn. Nothing drawn for the back is read.
 - Sleeves are read only round an arm that hangs with a gap to the body. They cannot be puffed, cuffed or off the shoulder, a loose cuff can sit astride the wrist while walking, and a long-sleeved dress takes about twice the time of a sleeveless one to work out.
-- Garments do not push each other. The outer one is drawn in front where the two are within five centimetres, so a wide skirt can still show through a top that hangs over it.
+- Garments do not push each other. The outer one is drawn in front where the two are within five centimetres, so a wide skirt can still show through a top that hangs over it. Only cloth whose outside is seen is drawn nearer (`wear` in `stage/stage.ts`): the inside of the far half lies where it is, or the back of a collar would come out in front of the throat.
 - A pin can be pulled past its neighbour, which tangles the thread. Undo puts it back.
 - On a phone the pins of a small top crowd, so a line is hard to begin between them.
 - The house cutter refuses little: a shape far too small for its kind is still cut, into something odd.

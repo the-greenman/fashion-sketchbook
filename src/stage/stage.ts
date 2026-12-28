@@ -8,7 +8,7 @@ import { REPEAT } from './ink.ts'
 /** The cloth itself, apart from what lies over it. `tile` is one repeat that follows the grain. */
 interface Stuff { tile?: HTMLCanvasElement; shine?: boolean; sheer?: number }
 export interface Skin extends Stuff { front: HTMLCanvasElement; back: HTMLCanvasElement; /** pieces of the pattern made of something else: which panels, and of what */ own?: (Stuff & { panels: number[] })[]; /** what is painted on the cloth: one picture of the pieces lying flat, and for each panel of the pattern where its box is in that picture, as parts of the whole (x to the right, y down). It lies over everything else. */ paint?: { picture: HTMLCanvasElement; boxes: ({ x: number; y: number; w: number; h: number } | undefined)[] } }
-interface Worn { parts: THREE.Object3D[]; mesh: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** how many cloths it is made of */ stuffs: number; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry; /** what is sewn on: where each button and each point of a line of stitching sits on the cloth */ trims?: { spots: Spot[]; buttons?: THREE.InstancedMesh; lines?: THREE.BufferAttribute } }
+interface Worn { parts: THREE.Object3D[]; mesh: THREE.Mesh; /** the same cloth where its inside is seen, if that is drawn by itself */ inside?: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** how many cloths it is made of */ stuffs: number; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry; /** what is sewn on: where each button and each point of a line of stitching sits on the cloth */ trims?: { spots: Spot[]; buttons?: THREE.InstancedMesh; lines?: THREE.BufferAttribute; /** which way the cloth under each point of a line faces */ faces?: THREE.BufferAttribute } }
 
 const BEHIND = -0.3 // metres from the figure back to the page
 const cssColor = (el: Element, name: string) => new THREE.Color(getComputedStyle(el).getPropertyValue(name).trim() || '#888')
@@ -127,20 +127,22 @@ export class Stage {
       geo.setAttribute('onSheet', new THREE.BufferAttribute(at, 2)); daub = paint(skin.paint.picture); daub.premultiplyAlpha = true; textures.push(daub)
     }
     const nearer = -0.05 * layer // shortcut: garments do not push each other, so the outer one is simply drawn in front; needs cloth-to-cloth contact when layers should move together
-    const mesh = new THREE.Mesh(geo, [skin, ...own].flatMap((s) => { const tile = tiled(s); return [front, back].map((map) => clothMaterial(map, tile, s, nearer, daub)) })), parts: THREE.Object3D[] = [mesh, new THREE.Mesh(geo, outlineMaterial(new THREE.Color(lineColor), 0.003, false, 0.004 + nearer))]
+    // Only cloth whose outside is seen is drawn nearer. The inside is of the far half of the garment: drawn nearer, the back of a collar came out in front of the throat. So the two are drawn apart, each as near as it is.
+    const stuffs = [skin, ...own].map((s) => ({ s, tile: tiled(s) })), cloth = (by: number, side: THREE.Side) => new THREE.Mesh(geo, stuffs.flatMap(({ s, tile }) => [front, back].map((map) => clothMaterial(map, tile, s, by, daub, side))))
+    const mesh = cloth(nearer, layer ? THREE.FrontSide : THREE.DoubleSide), inside = layer ? cloth(0, THREE.BackSide) : undefined, parts: THREE.Object3D[] = [...(inside ? [inside] : []), mesh, new THREE.Mesh(geo, outlineMaterial(new THREE.Color(lineColor), 0.003, false, 0.004))]
     if (g.pattern) { // the stitching, on the same points as the cloth
-      const seams = new THREE.BufferGeometry(); seams.setAttribute('position', geo.attributes.position); seams.setIndex(g.pattern.seams.flatMap(([a, b]) => [first[a], first[b]]))
-      parts.push(new THREE.LineSegments(seams, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.35 }), nearer - 0.004)))
+      const seams = new THREE.BufferGeometry(); seams.setAttribute('position', geo.attributes.position); seams.setAttribute('faces', geo.attributes.normal); seams.setIndex(g.pattern.seams.flatMap(([a, b]) => [first[a], first[b]]))
+      parts.push(new THREE.LineSegments(seams, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.35 }), nearer - 0.004, -0.004)))
     }
     let trims: Worn['trims']
     if (g.trims) { // buttons first, then every point of every line; a line is drawn from point to point
       const B = g.trims.buttons, L = g.trims.lines, spots = [...B, ...L.flat()]; trims = { spots }
-      if (B.length) { trims.buttons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.007, 10, 8), setBack(new THREE.MeshBasicMaterial({ color: lineColor }), nearer - 0.006), B.length); parts.push(trims.buttons) }
+      if (B.length) { const ball = new THREE.SphereGeometry(0.007, 10, 8); ball.setAttribute('faces', new THREE.InstancedBufferAttribute(new Float32Array(B.length * 3), 3).setUsage(THREE.DynamicDrawUsage)); trims.buttons = new THREE.InstancedMesh(ball, setBack(new THREE.MeshBasicMaterial({ color: lineColor }), nearer - 0.006, -0.006), B.length); parts.push(trims.buttons) }
       if (L.length) { const sewn = new THREE.BufferGeometry(), idx: number[] = []; let at = 0; for (const l of L) { for (let k = 0; k + 1 < l.length; k++) idx.push(at + k, at + k + 1); at += l.length }
-        trims.lines = new THREE.BufferAttribute(new Float32Array(at * 3), 3).setUsage(THREE.DynamicDrawUsage); sewn.setAttribute('position', trims.lines); sewn.setIndex(idx); parts.push(new THREE.LineSegments(sewn, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.7 }), nearer - 0.006))) }
+        trims.lines = new THREE.BufferAttribute(new Float32Array(at * 3), 3).setUsage(THREE.DynamicDrawUsage); sewn.setAttribute('position', trims.lines); trims.faces = new THREE.BufferAttribute(new Float32Array(at * 3), 3).setUsage(THREE.DynamicDrawUsage); sewn.setAttribute('faces', trims.faces); sewn.setIndex(idx); parts.push(new THREE.LineSegments(sewn, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.7 }), nearer - 0.006, -0.006))) }
     }
     for (const p of parts) p.frustumCulled = false; mesh.userData.piece = id
-    this.scene.add(...parts); this.worn.set(id, { parts, mesh, geo, textures, stuffs: own.length + 1, from, whole, trims }); this.move(id, g.positions)
+    this.scene.add(...parts); this.worn.set(id, { parts, mesh, inside, geo, textures, stuffs: own.length + 1, from, whole, trims }); this.move(id, g.positions)
   }
   /** `carry` takes the cloth from where it was worked out to where the figure is. */
   move(id: string, positions: Float32Array, carry = new THREE.Matrix4()) {
@@ -150,8 +152,9 @@ export class Stage {
     for (const k of ['position', 'normal']) { const to = w.geo.attributes[k], a = to.array, b = w.whole.attributes[k].array; w.from.forEach((v, i) => { a[i * 3] = b[v * 3]; a[i * 3 + 1] = b[v * 3 + 1]; a[i * 3 + 2] = b[v * 3 + 2] }); to.needsUpdate = true }
     if (w.trims) { // what is sewn on goes where its cloth went, lifted a little off it
       const P = w.whole.attributes.position.array, N = w.whole.attributes.normal.array, nb = w.trims.buttons?.count ?? 0, m = new THREE.Matrix4()
-      w.trims.spots.forEach((s, i) => { const at = [0, 0, 0]; for (let k = 0; k < 3; k++) for (let x = 0; x < 3; x++) at[x] += s.w[k] * (P[s.v[k] * 3 + x] + N[s.v[k] * 3 + x] * (i < nb ? 0.004 : 0.0015)); if (i < nb) w.trims!.buttons!.setMatrixAt(i, m.makeTranslation(at[0], at[1], at[2])); else w.trims!.lines!.setXYZ(i - nb, at[0], at[1], at[2]) })
-      if (w.trims.buttons) w.trims.buttons.instanceMatrix.needsUpdate = true; if (w.trims.lines) w.trims.lines.needsUpdate = true }
+      w.trims.spots.forEach((s, i) => { const at = [0, 0, 0], n = [0, 0, 0]; for (let k = 0; k < 3; k++) for (let x = 0; x < 3; x++) { n[x] += s.w[k] * N[s.v[k] * 3 + x]; at[x] += s.w[k] * (P[s.v[k] * 3 + x] + N[s.v[k] * 3 + x] * (i < nb ? 0.004 : 0.0015)) }
+        if (i < nb) { w.trims!.buttons!.setMatrixAt(i, m.makeTranslation(at[0], at[1], at[2])); (w.trims!.buttons!.geometry.attributes.faces as THREE.BufferAttribute).setXYZ(i, n[0], n[1], n[2]) } else { w.trims!.lines!.setXYZ(i - nb, at[0], at[1], at[2]); w.trims!.faces!.setXYZ(i - nb, n[0], n[1], n[2]) } })
+      if (w.trims.buttons) w.trims.buttons.instanceMatrix.needsUpdate = w.trims.buttons.geometry.attributes.faces.needsUpdate = true; if (w.trims.lines) w.trims.lines.needsUpdate = w.trims.faces!.needsUpdate = true }
   }
   repaint(id: string, side: 'front' | 'back', c: HTMLCanvasElement) { const t = this.worn.get(id)?.textures[side === 'front' ? 0 : 1]; if (t) { t.image = c; t.needsUpdate = true } }
   remove(id: string) { const w = this.worn.get(id); if (!w) return; this.scene.remove(...w.parts); w.geo.dispose(); w.textures.forEach((t) => t.dispose()); this.worn.delete(id) }
@@ -160,7 +163,7 @@ export class Stage {
   /** Where on which garment is the pen? Lets people draw on cloth from any angle. */
   pick(ndcX: number, ndcY: number): { piece: string; side: 'front' | 'back'; uv: [number, number] } | undefined {
     this.ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera)
-    const meshes = [...this.worn.values()].map((w) => w.mesh).filter((m) => m.visible); for (const m of meshes) { m.geometry.computeBoundingSphere() }
+    const meshes = [...this.worn.values()].flatMap((w) => (w.inside ? [w.mesh, w.inside] : [w.mesh])).filter((m) => m.visible); for (const m of meshes) { m.geometry.computeBoundingSphere() }
     const h = this.ray.intersectObjects(meshes, false)[0]
     return h && { piece: h.object.userData.piece, side: h.face!.materialIndex === 0 ? 'front' : 'back', uv: [h.uv!.x, h.uv!.y] }
   }
@@ -193,8 +196,8 @@ function laidOut(g: GarmentMesh) {
   })
   return { from: new Uint32Array(from), index, uvs: new Float32Array(uvs), grain: new Float32Array(grain), first, of }
 }
-function clothMaterial(map: THREE.Texture, tile: THREE.Texture | undefined, { shine, sheer }: Stuff, back: number, paint?: THREE.Texture) {
-  const o = { map, side: THREE.DoubleSide, ...(sheer && { transparent: true, opacity: 1 - sheer }) }
+function clothMaterial(map: THREE.Texture, tile: THREE.Texture | undefined, { shine, sheer }: Stuff, back: number, paint?: THREE.Texture, side: THREE.Side = THREE.DoubleSide) {
+  const o = { map, side, ...(sheer && { transparent: true, opacity: 1 - sheer }) }
   const m = setBack(shine ? new THREE.MeshPhongMaterial({ ...o, specular: 0x777777, shininess: 24 }) : new THREE.MeshLambertMaterial(o), back); if (!tile && !paint) return m
   const before = m.onBeforeCompile; m.customProgramCacheKey = () => `cloth${back}${tile ? 't' : ''}${paint ? 'p' : ''}`
   m.onBeforeCompile = (s, r) => {
@@ -239,8 +242,10 @@ function formLines(mat: THREE.MeshBasicMaterial, line: THREE.Color) {
 
 /** Compare depth as if the surface were `m` metres further away, without moving it on screen. Keeps skin from poking through cloth. */
 const pushBack = (m: number) => `{ vec4 q = projectionMatrix * (p - vec4(0., 0., ${m.toFixed(4)}, 0.)); gl_Position.z = q.z / q.w * gl_Position.w; }`
-function setBack<M extends THREE.Material>(mat: M, m: number) {
-  mat.customProgramCacheKey = () => `back${m}` // three compares only the function's text, which is the same for every m
-  mat.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 p = mvPosition; ${pushBack(m)} }`) }
+/** With `inside` the surface has a `faces`, which way its cloth faces: where that is away from the eye it is moved by `inside` instead. For what is sewn on, which has no inside of its own. */
+function setBack<M extends THREE.Material>(mat: M, m: number, inside = m) {
+  const both = inside !== m
+  mat.customProgramCacheKey = () => `back${m},${inside}` // three compares only the function's text, which is the same for every m
+  mat.onBeforeCompile = (s) => { s.vertexShader = (both ? 'attribute vec3 faces;\n' : '') + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 p = mvPosition; ${both ? `if (dot(normalMatrix * faces, -p.xyz) > 0.) ${pushBack(m)} else ${pushBack(inside)}` : pushBack(m)} }`) }
   return mat
 }
