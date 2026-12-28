@@ -1,0 +1,35 @@
+import { expect, test } from 'vitest'
+import * as B from '../src/core/book.ts'
+import { PLAIN } from '../src/core/cloth.ts'
+import { pinned } from '../src/core/edge.ts'
+import type { Pt } from '../src/core/geom.ts'
+import { backTo, key, name, step, there, up, type Stop } from '../src/core/trail.ts'
+
+const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
+const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]]), 'skirt')
+function notebook() {
+  const a = B.addSheet(B.emptyBook<string>(), 'ink', 'lines'), g = B.addGarment(a.book, a.id, 'skirt', SKIRT, PLAIN, 'f', 'b'), t = B.addTry(g.book, g.id, g.first, 'f', 'b'), book = B.cutPattern(t.book, g.id, t.id)
+  const sketch: Stop = { place: 'sketch', sheet: a.id, outfit: a.outfit }, trace: Stop = { place: 'trace', garment: g.id, attempt: t.id, sheet: a.id, outfit: a.outfit }, pattern: Stop = { place: 'pattern', garment: g.id, outfit: a.outfit }
+  return { book, bare: g.book, sketch, trace, first: { ...trace, attempt: g.first }, pattern, pieces: { ...pattern, place: 'pieces' } as Stop, figure: { place: 'figure', outfit: a.outfit } as Stop, garment: g.id }
+}
+
+test('a move is a step on the way, staying is not, and tracing paper only laid down is not one to come back to', () => {
+  const n = notebook(), pick: Stop = { ...n.sketch, place: 'pick' }
+  let way = step([], n.sketch, pick); expect(way).toEqual([]); way = step(way, pick, n.trace); expect(way).toEqual([n.sketch])
+  way = step(way, n.trace, { ...n.trace, side: 'back', tool: 'pin' }); expect(way).toEqual([n.sketch]) // turned over, another tool: the same sheet
+  way = step(way, n.trace, n.pattern); way = step(way, n.pattern, n.trace); way = step(way, n.trace, n.pattern); expect(way.map(key)).toEqual([key(n.sketch), key(n.trace), key(n.pattern), key(n.trace)]) // the way you really went: a sheet twice is on it twice
+  expect(step(Array<Stop>(70).fill(n.sketch), n.trace, n.pattern)).toHaveLength(60); expect(key(n.pattern)).not.toBe(key(n.pieces)); expect(key(n.figure)).not.toBe(key({ place: 'figure', outfit: 'other' }))
+})
+test('back goes to a step as you left it and drops the steps after it, and a step whose sheet is gone is passed over', () => {
+  const n = notebook(), held: Stop = { ...n.trace, side: 'back', tool: 'edge' }, way = [n.sketch, held, n.pattern]
+  expect(backTo(n.book, way)).toEqual({ to: n.pattern, trail: [n.sketch, held] }); expect(backTo(n.book, way, 1)).toEqual({ to: held, trail: [n.sketch] }); expect(backTo(n.book, [])).toBeUndefined()
+  expect(backTo(n.bare, way)).toEqual({ to: n.sketch, trail: [] }) // in a notebook where that try and that pattern are not
+  expect(there(n.bare, n.pattern)).toBe(false); expect(there(n.bare, n.first)).toBe(true); expect(there(n.book, { place: 'figure', outfit: 'zz' })).toBe(false); expect(there(n.book, { place: 'book' })).toBe(true)
+})
+test('in a notebook only just opened, back leads up the line to the notebook', () => {
+  const n = notebook(), line: string[] = []; let s: Stop | undefined = n.pieces
+  while (s) { line.push(name(n.book, s)); expect(there(n.book, s)).toBe(true); s = up(n.book, s) }
+  expect(line).toEqual(['Skirt 1, pieces', 'Skirt 1, pattern', 'Skirt 1, try 2', 'Outfit 1, sketch', 'Outfit 1', 'Notebook'])
+  expect(name(n.book, n.first)).toBe('Skirt 1'); expect(up(n.book, { place: 'pattern', garment: 'gone' })).toEqual({ place: 'book' })
+  const two = B.addSheet(n.book, 'i', 'l', undefined, n.figure.outfit); expect(name(two.book, { place: 'sketch', sheet: two.id })).toBe('Outfit 1, sketch 2')
+})

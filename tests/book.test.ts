@@ -96,3 +96,16 @@ test('a piece takes something of its own, keeps it when written down, and gives 
   expect(of(B.dressPiece(b, o.top, 'sleeve'))).toBeUndefined(); expect('pieces' in JSON.parse(JSON.stringify(await B.saved(B.dressPiece(b, o.top, 'sleeve'), async (x) => x))).garments[0]).toBe(false)
   const old = (await B.opened({ ...JSON.parse(JSON.stringify(await B.saved(o.book, async (x) => x))), version: 7 }, async (x) => x))!; expect(old.garments.every((g) => !g.pieces)).toBe(true)
 })
+
+test('one change is taken back out of a later book, and what changed elsewhere since stays', () => {
+  const o = outfit(), top = (b: B.Book<string>) => b.garments.find((g) => g.id === o.top)!, skirt = (b: B.Book<string>) => b.garments.find((g) => g.id === o.skirt)!
+  const dyed = B.edit(o.book, o.top, { made: { ...PLAIN, colour: '#00ff00' } }), drawn = B.inkSheet(dyed, o.sheet, 'more ink'), shaped = B.editTry(drawn, o.top, o.first, { edge: SKIRT }), named = B.edit(shaped, o.skirt, { name: 'Wrap' })
+  expect(B.takeBack(dyed, o.book, dyed)).toBe(o.book) // nothing since: the book before, itself
+  const undyed = B.takeBack(named, o.book, dyed); expect(top(undyed).made.colour).toBe('#e07020'); expect(top(undyed).tries[0].edge).toBe(SKIRT); expect(undyed.sheets[0].ink).toBe('more ink'); expect(skirt(undyed).name).toBe('Wrap'); expect(top(named).made.colour).toBe('#00ff00')
+  const unshaped = B.takeBack(named, drawn, shaped); expect(top(unshaped).tries[0].edge).toBe(TOP); expect(top(unshaped).made.colour).toBe('#00ff00'); expect(B.takeBack(named, dyed, drawn).sheets[0].ink).toBe('sketch')
+  const again = B.addTry(named, o.top, o.first, 'f2', 'b2'), inked = B.editTry(again.book, o.top, again.id, { ink: { front: 'pencil', back: 'b2' } }), first = B.editTry(inked, o.top, o.first, { ink: { front: 'more', back: 'blank' } })
+  const back = B.takeBack(first, again.book, inked); expect(top(back).tries.map((t) => t.ink.front)).toEqual(['more', 'f2']) // one try taken back leaves the other
+  expect(top(B.takeBack(first, named, again.book)).tries.map((t) => t.id)).toEqual([o.first]) // what a change added goes
+  const cut = B.cutPattern(first, o.top, o.first), worn = B.takeBack(B.edit(cut, o.top, { name: 'Blouse' }), first, cut); expect(top(worn).cut).toBeUndefined(); expect(B.worn(worn, o.outfit)).toEqual([]); expect(top(worn).name).toBe('Blouse')
+  const piece = B.dressPiece(cut, o.top, 'sleeve', { colour: '#ff0000' }); expect('pieces' in top(B.takeBack(B.edit(piece, o.top, { name: 'B' }), cut, piece))).toBe(false)
+})

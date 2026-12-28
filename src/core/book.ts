@@ -126,6 +126,25 @@ export function cutPattern<I>(b: Book<I>, garment: string, from: string): Book<I
 export const fresh = <I>(g: Garment<I>, t: Try<I>) => !!g.cut && g.cut.from === t.id && g.cut.of === t.edge
 /** Back to the pattern before this one, which becomes the one before. */
 export const swapCut = <I>(b: Book<I>, garment: string): Book<I> => { const g = b.garments.find((x) => x.id === garment)!; return edit(b, garment, { cut: g.was, was: g.cut }) }
+/**
+ * Take one change back out of a later book. Whatever that change made different is put as it was before it; what has changed elsewhere since stays.
+ * It is done thing by thing and part by part: a garment's dye taken back leaves its shape, and one try taken back leaves the others.
+ */
+export function takeBack<I>(cur: Book<I>, was: Book<I>, now: Book<I>): Book<I> {
+  if (cur === now) return was
+  type Thing = { id: string }
+  const part = <T extends object>(x: T, a: T, b: T): T => {
+    const out = { ...x } as Record<string, unknown>
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const p = (a as Record<string, unknown>)[k], q = (b as Record<string, unknown>)[k], r = out[k]; if (p === q) continue; if (things(p) && things(q) && things(r)) out[k] = list(r, p, q); else if (k in a) out[k] = p; else delete out[k] }
+    return out as T
+  }
+  const things = (v: unknown): v is Thing[] => Array.isArray(v) && v.every((x) => x && typeof x === 'object' && 'id' in x)
+  const list = <T extends Thing>(c: readonly T[], w: readonly T[], n: readonly T[]): T[] => {
+    if (w === n) return [...c]; const W = new Map(w.map((x) => [x.id, x])), N = new Map(n.map((x) => [x.id, x]))
+    return [...c.flatMap((x) => { const a = W.get(x.id), b = N.get(x.id); return b && !a ? [] : !a || !b || a === b ? [x] : [part(x, a, b)] }), ...w.filter((x) => !N.has(x.id) && !c.some((y) => y.id === x.id))] // what the change added goes, what it took away comes back
+  }
+  return { sheets: list(cur.sheets, was.sheets, now.sheets), garments: list(cur.garments, was.garments, now.garments), outfits: list(cur.outfits, was.outfits, now.outfits) }
+}
 /** What goes over what: one garment of what is worn moves, counted from the outermost. Only this outfit changes. */
 export function relayer<I>(b: Book<I>, outfit: string, from: number, to: number): Book<I> {
   const o = worn(b, outfit).toReversed().map((g) => g.id); if (!o[from] || to < 0 || to >= o.length || from === to) return b

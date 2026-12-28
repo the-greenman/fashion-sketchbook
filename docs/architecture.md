@@ -125,7 +125,11 @@ Book
 <half> = { pins: [{ id, p: [x, y] }], runs: [[[x, y]]] }                                       metres on the body
 ```
 
-**In memory**, a `Session` (`core/session.ts`) holds the open book and what a book does not: `revision`, which goes up with every change, and `log`, the last two hundred changes with who made each (`you` or `assistant`) and the command it was. Neither is saved. It has no screen: the state class is told of each new book and shows it.
+**In memory**, a `Session` (`core/session.ts`) holds the open book and what a book does not: `revision`, which goes up with every change; `log`, the last two hundred changes with who made each (`you` or `assistant`) and the command it was; and the steps that can be taken back, each with the sheet it was made on. None of it is saved.
+
+**Undo** takes back the last change made on the sheet in front of you. `takeBack(current, before, after)` in `core/book.ts` puts back only what that change made different, thing by thing and part by part, so what was changed on other sheets since stays.
+
+**Where you are** is a `Stop` (`core/trail.ts`): a place, and the outfit, sheet, garment and try in front of you, with the side up and the tool in hand. The way you came is a list of stops. `step` adds to it, `backTo` goes back along it, `up` leads up the line in a notebook only just opened, and `name` is what a stop is called on its tag. The state class keeps the list; it is not saved. It has no screen: the state class is told of each new book and shows it.
 
 ```
 Command   { do: 'dress_piece', garment, piece, colour }     plain data; `apply(book, command, world)` gives a new book or throws `Refused`
@@ -174,7 +178,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 - A pin can be pulled past its neighbour, which tangles the thread. Undo puts it back.
 - On a phone the pins of a small top crowd, so a line is hard to begin between them.
 - The house cutter refuses little: a shape far too small for its kind is still cut, into something odd.
-- Undo lives in the state class and not in the session, so an assistant cannot take a step back, and going to another sheet forgets the steps.
+- An assistant has no tool to take a step back. A new sheet, a new try and a garment just traced are not steps Undo takes back.
 - A garment from a pattern costs the solver about twice as much as two flat panels did.
 - Hands pass through sleeveless garments, and arms through wide skirts. Sleeved garments worn with them still meet the arms.
 - A slit is not possible yet: every seam is sewn to its end.

@@ -35,6 +35,7 @@
   import Swatch from '../ui/Swatch.svelte'
   import Tag from '../ui/Tag.svelte'
   import Tool from '../ui/Tool.svelte'
+  import Trail from '../ui/Trail.svelte'
   import { CRAYONS } from './crayons.ts'
   import { PhotoImport } from './photo-import.svelte.ts'
   import PhotoFit from './PhotoFit.svelte'
@@ -42,18 +43,18 @@
   import Thread from './Thread.svelte'
   /** The one screen: a sheet in the middle, tools on one side, slips on the other, piles and pads at the near edge. Which sheet it is decides the rest. */
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
-  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'door' | ''>(''), more = $state(false), photo = $state.raw<PhotoImport>()
+  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'door' | ''>(''), more = $state(false), photo = $state.raw<PhotoImport>()
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
   const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'Drag a blue pin, and the thread comes along as far as the next pins. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } }, KIND: { id: Kind; name: string }[] = [{ id: 'top', name: 'Top' }, { id: 'skirt', name: 'Skirt' }, { id: 'dress', name: 'Dress' }]
   /** Turn the sheet over, as you would to look through it from behind. */
   function turnOver() { const to = t!.side === 'front' ? 'back' : 'front', still = matchMedia('(prefers-reduced-motion: reduce)').matches; if (still) return t!.look(to); void leaf.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 130).finished.then(() => { t!.look(to); leaf.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 160) }) }
   /** Everything has its spot (I37): what is left in the middle goes to the sheet, and on the mat to the sheet and the figure. */
   function layout() {
-    const W = host.clientWidth, H = host.clientHeight, p = t?.place; narrow = W < 760; tall = !narrow && W < 1000; const x0 = narrow ? 12 : tall ? 84 : 290, x1 = W - (narrow ? 12 : tall ? 296 : 290), y0 = narrow ? 124 : 34, y1 = H - (narrow ? 256 : t?.mat ? 74 : 26) - (tall ? (t?.place === 'figure' ? 190 : 124) : 0)
+    const W = host.clientWidth, H = host.clientHeight, p = t?.place; narrow = W < 760; tall = !narrow && W < 1000; const x0 = narrow ? 12 : tall ? 84 : 290, x1 = W - (narrow ? 12 : tall ? 296 : 290), y0 = narrow ? 124 : 66, y1 = H - (narrow ? 256 : t?.mat ? 74 : 26) - (tall ? (t?.place === 'figure' ? 190 : 124) : 0)
     const fit = (ratio: number, a: number, b: number, c: number, e: number) => { const h = Math.max(40, Math.min(e - b, (c - a) / ratio)), w = h * ratio; return { x: (a + c - w) / 2, y: (b + e - h) / 2, w, h } }, page = PAGE.w / PAGE.h, v = t?.view
     let fig = fit(page, x0, y0, x1, y1); rect = fig
     if ((p === 'pattern' || p === 'pieces') && v) { const beside = x1 - x0 > (y1 - y0) * 0.8; if (beside) { const m = x0 + (x1 - x0) * 0.52; rect = fit(v.w / v.h, x0, y0, m - 8, y1); fig = fit(page, m - 30, y0, x1 + 30, y1) } else { const m = y0 + (y1 - y0) * 0.5; fig = fit(page, x0, y0 - 10, x1, m + 20); rect = fit(v.w / v.h, x0, m + 8, x1, y1) } }
-    t?.layout(W, H, fig)
+    foot = { x: x0 + 14, y: y1 - 22 }; t?.layout(W, H, fig)
   }
   onMount(() => { const r = new ResizeObserver(layout); void Table.open(stageEl, import.meta.env.BASE_URL + 'body.glb').then((x) => { t = x; r.observe(host); layout() }).catch((e) => (error = e.message)); return () => r.disconnect() })
   $effect(() => { if (t) { void [t.drawn, t.place, t.side, t.sheet, t.attempt, t.through, t.book, t.moving]; if (over) t.paint(under, over) } })
@@ -71,10 +72,15 @@
   /** units of the page in one pixel of the screen */
   const units = $derived((t?.view.w ?? INK_W) / rect.w)
   const piles = $derived.by(() => { if (!t) return []; void t.drawn; const s = t
-    const paper = (p: (typeof s.sheets)[number]) => [{ id: 'p' + p.id, name: s.named(p.id), image: s.thumb({ ink: p.ink, pose: p.pose }), kind: 'paper' as const }]
-    const garment = (g: (typeof s.garments)[number]) => [...g.tries.map((x) => ({ id: 't' + x.id, name: x.n > 1 ? `try ${x.n}` : g.name, image: s.thumb({ ink: x.ink.front, edge: frontOf(x.edge), dye: g.made.colour }), kind: 'tracing' as const })), ...(g.cut ? [{ id: 'c' + g.id, name: 'Pattern', image: s.thumb({ edge: frontOf(g.cut.edge), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }, { id: 'q' + g.id, name: 'Pieces', image: s.thumb({ edge: frontOf(g.cut.edge), laid: s.cutUp(g), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }] : [])]
-    // every outfit's paper, and for the outfit on the table a pile for each garment and the figure that wears them
-    return [...s.sheets.flatMap((p) => [paper(p), ...(p.id === s.sheet ? [...s.outfit.map(garment), [{ id: 'f', name: 'Worn', image: s.thumb({ worn: s.wearing }), kind: 'figure' as const }]] : [])])] })
+    const o = s.onTable, own = s.outfit, lent = s.wearing.filter((g) => !own.includes(g)) // garments this outfit wears that were drawn for another
+    const paper = (id: string, i: number) => { const p = s.sheets.find((x) => x.id === id)!; return [{ id: 'p' + id, name: i ? `Sketch ${i + 1}` : 'Sketch', image: s.thumb({ ink: p.ink, pose: p.pose }), kind: 'paper' as const }] }
+    const made = (g: (typeof own)[number]) => (g.cut ? [{ id: 'c' + g.id, name: 'Pattern', image: s.thumb({ edge: frontOf(g.cut.edge), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }, { id: 'q' + g.id, name: 'Pieces', image: s.thumb({ edge: frontOf(g.cut.edge), laid: s.cutUp(g), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }] : [{ id: 'gc' + g.id, name: 'Pattern', kind: 'pattern' as const, ghost: true }])
+    const garment = (g: (typeof own)[number]) => [...g.tries.map((x) => ({ id: 't' + x.id, name: x.n > 1 ? `try ${x.n}` : g.name, image: s.thumb({ ink: x.ink.front, edge: frontOf(x.edge), dye: g.made.colour }), kind: 'tracing' as const })), ...made(g)]
+    // the notebook first, shut. Then only the open outfit: its sketches, a pile for each garment, and the figure that wears them. What could come next lies in its place as an empty outline.
+    return [[{ id: 'b', name: 'Book', kind: 'book' as const }], ...(s.place === 'book' ? [] : [...o.sheets.map(paper), ...(own.length || !o.sheets.length ? [] : [[{ id: 'gt', name: 'A tracing', kind: 'tracing' as const, ghost: true }]]), ...own.map(garment), ...lent.map((g) => made(g).map((x, i) => (i ? x : { ...x, name: g.name }))), [{ id: 'f' + o.id, name: o.name, image: s.thumb({ worn: s.wearing }), kind: 'figure' as const }]])] })
+  /** the outfits of the notebook and the garments of the wardrobe, each with its picture */
+  const outfits = $derived.by(() => { if (!t || t.place !== 'book') return []; void t.drawn; const s = t; return s.outfits.map((o) => ({ id: o.id, name: o.name, image: s.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) })) })
+  const wardrobe = $derived.by(() => { if (!t || t.place !== 'figure') return []; void t.drawn; const s = t; return s.wardrobe.map((w) => ({ ...w, image: s.thumb({ edge: frontOf(w.garment.cut!.edge), dye: w.garment.made.colour }) })) })
   const seenCut = new Map<string, string>(), swatch = (m: Made, x: Partial<Made>) => { const y = { ...m, ...x }, k = [y.cloth, y.colour, y.print].join(); if (!seenCut.has(k)) seenCut.set(k, cutting(y).toDataURL()); return seenCut.get(k)! }
   async function usePhoto(file?: Blob) { if (!file || !t) return; try { photo = new PhotoImport(await createImageBitmap(file), t.still.joints) } catch { t.say('That picture could not be read. A JPEG or PNG works best.') } }
 </script>
@@ -83,6 +89,8 @@
 <main bind:this={host} class={{ narrow, tall }}>
   <h1>Fashion sketchbook</h1>
   <canvas class="stage" bind:this={stageEl} aria-label="The figure" style:visibility={t?.mat ? 'visible' : 'hidden'} onpointerdown={(e) => (from = [e.clientX, e.clientY])} onpointerup={tapped}></canvas>
+  <!-- the way back: it names where it goes, in full where there is room -->
+  {#snippet wayBack(short: boolean)}{#if t?.wayBack}{const b = $derived(t.wayBack)}<Next back onclick={b.go}>{#if short}<span aria-label={b.says}>Go back</span>{:else}{b.says}{/if}</Next>{/if}{/snippet}
   <!-- what a garment, or one piece of it, is made of: the same three choices wherever they are made -->
   {#snippet stuff(m: Made, pick: (x: PieceMade) => void)}
     <Segments flat label="What it is made of" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(k) => (part = k as typeof part)} />
@@ -93,7 +101,7 @@
   {#if t}{const s = $derived(t)}{const g = $derived(t.now)}{const tr = $derived(t.tr)}{const v = $derived(t.view)}{const box = $derived(`left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`)}{const thin = $derived(s.place === 'pick' || s.place === 'trace')}{const back = $derived(s.place !== 'sketch' && s.place !== 'pick' && s.side === 'back')}{const cutting = $derived(s.place === 'pattern' || s.place === 'pieces')}
     <div class="leaf page under" hidden={!thin} style={box}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div bind:this={leaf} class={{ leaf: !cutting, page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure'} style={box} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+    <div bind:this={leaf} class={{ leaf: !cutting, page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure' || s.place === 'book'} style={box} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
       {#if s.pieces}{const l = $derived(s.pieces)}<svg class="pieces" viewBox="0 0 {l.w} {l.h}" role="img" aria-label="The cut pieces of {g?.name}: {l.pieces.map((p) => p.name).join(', ')}">{#each l.pieces as p, i (i)}{const picked = $derived(twins(p.key) === s.piece)}<g role="button" tabindex="0" aria-pressed={picked} aria-label={p.name} class={{ picked }} onpointerdown={(e) => e.stopPropagation()} onclick={() => { s.choose(p.key); rolled = false }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.choose(p.key) } }}>{#each p.lines as line, j (j)}<path d={d(line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={p.made.colour} />{/each}<text x={p.x + p.w / 2} y={p.y + p.h + l.w * 0.04} font-size={l.w * 0.03}>{p.name}</text></g>{/each}</svg>{/if}
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true" style:display={s.place === 'pieces' ? 'none' : undefined}>{#each s.forms as l, i (i)}<path class="body form" d={d(l.map(toInk), false)} />{/each}<g transform={back ? `translate(${INK_W}) scale(-1 1)` : undefined}><path class="body" d={d(s.croquis.map(toInk))} /></g>{#if back}<path class="body spine" d="M{INK_W / 2} 300V690" />{/if}</svg>
       <canvas bind:this={under} width={INK_W} height={INK_H} hidden={cutting}></canvas><canvas bind:this={over} width={INK_W} height={INK_H} hidden={cutting} aria-label="Your drawing"></canvas>
@@ -102,18 +110,30 @@
         {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} /><path class="found" d={d(s.found.outline.map(toInk))} />{/if}
         {#if s.live.length > 2}<path class={s.place === 'pick' ? 'wide' : 'redrawn'} d={d(s.live, false)} />{/if}
       </svg>
-      <div class="tag"><Tag>{s.place === 'sketch' ? s.onTable.name : s.place === 'pick' ? (s.found ? `${s.found.kind === 'trousers' ? 'Trousers' : `A ${s.found.kind}`}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : ''}`}</Tag></div>
+      <div class="tag"><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? (s.found ? `${s.found.kind === 'trousers' ? 'Trousers' : `A ${s.found.kind}`}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : ''}`}</Tag></div>
       {#if s.place === 'trace' || s.place === 'pattern'}<button class="corner" aria-label="Turn over to the {s.side === 'front' ? 'back' : 'front'}" onpointerdown={(e) => e.stopPropagation()} onclick={turnOver}><span>{s.side === 'front' ? 'Back' : 'Front'}</span></button>{/if}
-      {#if s.next}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class={{ on: true, there: !!n.at }} style={n.at ? `left:${((n.at[0] - v.x) / v.w) * 100}%;top:${((n.at[1] - v.y) / v.h) * 100}%` : undefined} onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
+      {#if s.next?.at}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on there" style="left:{((n.at![0] - v.x) / v.w) * 100}%;top:{((n.at![1] - v.y) / v.h) * 100}%" onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
+      <!-- the foot of the sheet: the way back on the left, pointing left, and the way on beside it, pointing right -->
+      {#if s.place !== 'figure' && s.place !== 'book'}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on" onpointerdown={(e) => e.stopPropagation()}>{@render wayBack(narrow || tall || cutting)}{#if s.next && !s.next.at}{const n = $derived(s.next)}<Next disabled={!!n.no} onclick={n.go}>{n.says}</Next>{/if}</div>{/if}
     </div>
 
-    {#if s.tools.length || s.pieces}<div class="tools">{#if s.tools.length}<Bar label="Tools" flat={narrow}>
+    {#if s.place === 'book'}
+      <div class="book" style="left:{rect.x + rect.w / 2}px;top:{rect.y}px">
+        <div class="head"><Tag>Notebook</Tag></div>
+        <Shelf label="Outfits" across={narrow ? 2 : 3}>{#each outfits as o (o.id)}<Tile tall name={o.name} image={o.image} onclick={() => s.toOutfit(o.id)} />{/each}<Tile tall name="A new outfit" onclick={() => s.newOutfit()} /></Shelf>
+        <p>Every outfit in this notebook. Tap one to open it: its figure, and the wardrobe to dress it from.</p>
+      </div>
+    {/if}
+    {#if !narrow}<div class="trail"><Trail label="The way you came" steps={s.way} show={tall ? 3 : 4} onback={(n) => s.back(n)} /></div>{/if}
+    {#if s.place === 'figure' || s.place === 'book'}<div class="wayback" style="left:{foot.x}px;top:{foot.y}px">{@render wayBack(narrow || tall)}</div>{/if}
+
+    {#if s.place !== 'book'}<div class="tools">{#if s.tools.length}<Bar label="Tools" flat={narrow}>
       {#each s.tools as id (id)}{#if id === 'pin' && s.tools.length > 2}<hr />{/if}<Tool icon={TOOLS[id].icon} label={TOOLS[id].name} on={s.tool === id} onclick={() => { s.tool = id; rolled = false }} />{/each}
     </Bar>{/if}<Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} /></Bar></div>{/if}
 
     <div class="near">
       <div class="piles"><Sheets label="Your sheets" {piles} here={s.here} onpick={(id) => s.goto(id)} /></div>
-      {#if !s.mat}<div class="pads"><Pad name="Paper" onclick={() => s.add()} /><Pad name="Tracing paper" tracing on={s.place === 'pick'} onclick={() => s.go(s.place === 'pick' ? 'sketch' : 'pick')} /></div>{/if}
+      {#if !s.mat && s.place !== 'book'}<div class="pads"><Pad name="Paper" onclick={() => s.add()} /><Pad name="Tracing paper" tracing on={s.place === 'pick'} onclick={() => s.go(s.place === 'pick' ? 'sketch' : 'pick')} /></div>{/if}
     </div>
 
     <div class={{ slip: true, trace: s.place === 'trace' }}>
@@ -159,8 +179,9 @@
         <Card title="{s.onTable.name}, worn" bind:rolled>
           {#if s.worn.length}<Order label="What goes over what" first="Outermost" last="Next to the skin" items={s.worn.toReversed().map((x) => ({ id: x.id, name: x.name, image: s.thumb({ edge: frontOf(x.cut!.edge), dye: x.made.colour }) }))} chosen={s.garment} onpick={(id) => (s.garment = id)} onmove={(a, b) => s.relayer(a, b)} />
             {#if g?.cut && s.onTable.wears.includes(g.id)}<div class="row"><Button onclick={() => s.toPattern(g.id)}>To its pattern</Button><Button onclick={() => s.wear(g, false)}>Take off</Button></div>{/if}
-          {:else}<p>{s.off.length ? 'Nothing is on.' : 'Nothing is cut yet. Trace a garment and cut its pattern, and the figure wears it.'}</p>{/if}
-          {#each s.off as x (x.id)}<Button onclick={() => s.wear(x, true)}>Put {x.name} on</Button>{/each}
+          {:else if wardrobe.length}<p>Nothing is on.</p>{/if}
+          {#if wardrobe.length}<Shelf label="Wardrobe" across={3}>{#each wardrobe as w (w.garment.id)}<Tile name={w.garment.name} image={w.image} on={w.on} onclick={() => s.wear(w.garment, !w.on)} />{/each}</Shelf><p class="does">The wardrobe: every garment that has a pattern. Tap one to put it on, and again to take it off. It is the same garment in every outfit that wears it.</p>
+          {:else}<p>The wardrobe is empty. Trace a garment and cut its pattern, and it hangs here for any outfit.</p>{/if}
           {#if s.walking}<Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(x) => s.setAir(x / 100)} />{/if}
         </Card>
       {/if}
@@ -187,8 +208,11 @@
   main { position: relative; height: 100%; overflow: hidden; background: var(--top); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
   .stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none } .page { position: absolute; touch-action: none; cursor: crosshair } .page > :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none } .page > svg { overflow: visible } .pattern > svg { overflow: hidden }
   svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke } .body { stroke: var(--guide); stroke-width: 1.5 } .form { stroke-width: 1.2; opacity: .8 } .spine { stroke-dasharray: 3 6 } svg .glow { fill: var(--glow) } .found { stroke: var(--seam); stroke-width: 2.2; stroke-dasharray: 9 4 } .wide { stroke: var(--glow); stroke-width: 42 } .redrawn { stroke: var(--seam); stroke-width: 3.2 } svg .cloth { opacity: .8 }
+  .book { position: absolute; translate: -50% 0; width: min(460px, calc(100% - 24px)); box-sizing: border-box; padding: 44px 18px 18px; border-radius: 2px; background: var(--grain), var(--paper); color: var(--ink); box-shadow: var(--lift); display: grid; gap: 14px } .book .head { position: absolute; inset: 0 0 auto; display: grid; justify-items: center; translate: 0 -40% }
+  .trail { position: absolute; left: 290px; right: 290px; top: 8px; display: flex; justify-content: center; pointer-events: none } .trail > :global(*) { pointer-events: auto } .tall .trail { left: 84px; right: 296px }
+  .wayback { position: absolute; translate: 0 -50%; z-index: 1 }
   .tag { position: absolute; top: 0; left: 50%; transform: translate(-50%, -55%); width: max-content; max-width: 100%; pointer-events: none }
-  .on { position: absolute; left: 50%; top: 100%; translate: -50% -50%; z-index: 1 } .on.there { translate: -50% 10px }
+  .on { position: absolute; left: 50%; top: 100%; translate: -50% -50%; z-index: 1; display: flex; align-items: center; gap: 10px; width: max-content } .on.there { translate: -50% 10px } .on :global(.back), .wayback :global(.back) { min-height: 40px; font-size: .95rem }
   .tracing { background: var(--tracing); box-shadow: 0 0 0 .5px var(--edge), var(--lift); translate: 7px -7px } .tracing::before { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .6; pointer-events: none }
   .pattern { background: var(--leaf); box-shadow: 0 0 0 .5px var(--edge), var(--lift) } .pattern .body { opacity: .45 } .pattern .form { opacity: .36 }
   .pieces { padding: 34px 8px 52px; box-sizing: border-box } .pieces g { pointer-events: auto; cursor: pointer; outline: none } .pieces path { stroke: var(--mark); stroke-width: 1.5 } .pieces .picked path { stroke: var(--seam); stroke-width: 3; stroke-dasharray: 9 4 } .pieces g:focus-visible path { stroke: var(--seam); stroke-width: 3 } .pieces text { fill: var(--mark); font-family: var(--hand); text-anchor: middle }

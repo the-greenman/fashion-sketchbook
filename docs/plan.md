@@ -6,11 +6,11 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Reviewed against the code on 2026-12-28: 45 rules and parts are as the guide says, 25 partly, 12 not built, 2 wait for a test on the tablet.
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28: 50 rules and parts are as the guide says, 28 partly, 4 not built, 2 wait for a test on the tablet.
 
 ## Where it stands
 
-Built and on the screen: the four places (sketch, tracing, pattern, figure) and the Pieces sheet; photos lifted onto a sheet; poses for sketching; patterns for dresses, tops, skirts and trousers, with sleeves; cloth, dye and print for a garment and for a piece; what goes over what; a picture and a 3D file out; the notebook kept in the browser; an assistant through the relay.
+Built and on the screen: the notebook open at its outfits; the four places (sketch, tracing, pattern, figure) and the Pieces sheet; the way you came, the way back, and the sheets that could come next; the wardrobe, from which any outfit wears any cut garment; photos lifted onto a sheet; poses for sketching; patterns for dresses, tops, skirts and trousers, with sleeves; cloth, dye and print for a garment and for a piece; what goes over what; a picture and a 3D file out; the notebook kept in the browser; an assistant through the relay.
 
 Built underneath (2026-12-28): the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down.
 
@@ -20,23 +20,23 @@ In this order. Each stage starts in the guide (B10), and ends with the walk-thro
 
 ### 1. The notebook's shape, and the way about
 
-The guide's *Finding your way* (rules I39 to I45, I15, I18; parts P11, P18, P25, P26). It is mocked up in the style guide. This is the largest change to saved work, so it goes first: everything after it is built on outfits and shared garments.
+Built on 2026-12-28, but for the last two lines: saved work version 9 (outfits wear garments), the trail and Back, an undo that stays with its sheet, the notebook page, the wardrobe, the empty outlines.
 
-1. **Saved work, version 9.** An outfit becomes a thing of its own: a name, its sketch sheets, and the garments it wears, in order. A garment belongs to the notebook and is worn in any outfit once it is cut (owner, 2026-12-27: "Garments can be mixed and matched once cut"). Change it and it changes in every outfit that wears it, unless a copy is asked for (I18). Old notebooks open as one outfit a sketch, wearing what was worn. `wear` and `layer` become commands on an outfit.
-2. **A trail** of where you were (place, sheet, garment, try, side), as a small tested part of the core. `go`, `turn`, `open` and `toPattern` move through it, and Back pops it.
-3. **Undo that moving does not forget.** Undo moves from the state class into the session: a step is the book before it. Pixels are the hard part: a pen stroke's undo is a picture, kept beside the step.
-4. **The trail at the head of the table, the way back at the foot, the empty outlines in the piles** (owner, 2026-12-27: "lets try to show our actual path").
-5. **The notebook page and the outfit page**, each a shelf of tiles: every outfit, and beside the figure the wardrobe of every cut garment (owner, 2026-12-27: "a dressup page that allows us to manage outfits and garments ... a way to browse our outfits. This was the original notebook").
-6. **Throwing away** a sheet, a garment, an outfit. Taken back with Undo.
+Left of it:
+
+1. **Throwing away** a sheet, a try, a garment, an outfit. Taken back with Undo. Until then a new sheet or a traced garment cannot be undone either.
+2. **A name of your own** for an outfit (an assistant can give one; the screen cannot), and **a copy** of a garment.
+3. **At a garment, the outfits that wear it**, in the pile beside it (I18).
+4. A phone has no room for the way you came; it shows only the way back.
 
 ### 2. Making
 
 | What | Guide | Waits for |
 |---|---|---|
-| Layers that sit right: an inner garment is held close where an outer one covers it | I26 | Test A |
-| A piece's own cloth in the fall | I12, I19 | Test B |
-| Cuts of your own: a line across the pattern parts its pieces. Scissors on the mat use the same line. | I12, I23, P1 | Test C |
-| Paint on cloth | I21, I23 | Test D |
+| Layers that sit right: an inner garment is held close where an outer one covers it | I26 | Test A is back: build it for a tucked top first, acting only where cloth comes through; a full skirt under a top needs the owner's eye |
+| A piece's own cloth in the fall | I12, I19 | nothing: Test B says yes |
+| Cuts of your own: a line across the pattern parts its pieces. Scissors on the mat use the same line. | I12, I23, P1 | nothing: Test C says yes, from the front |
+| Paint on cloth | I21, I23 | nothing: Test D says yes, with two changes |
 | Pins put in and taken out, and moved with the keys | P21 | nothing |
 | A slit: a pin of its own kind on a side seam | note *Slits* | cuts of your own |
 | The sheet shows a piece's print; twins told apart | I19 | nothing |
@@ -57,9 +57,9 @@ Offers (changes shown in chalk and not done, taken or left as one step); the lis
 
 | | Question | How it is tried | Where it stands |
 |---|---|---|---|
-| A | Does holding an inner garment close, where an outer one covers it, stop it showing through? | Two outfits sewn in Node, counted before and after | TEST_A |
+| A | Does holding an inner garment close, where an outer one covers it, stop it showing through? | Five pairs of garments sewn in Node, standing and walking, counted before and after (`lab/private/exp-held-in`) | **Partly** (2026-12-28). A top tucked into a skirt: yes, what showed through fell from 13 cm² to almost none, and a step takes no longer. A very full skirt under a top: it no longer comes through, but it becomes a skirt gathered at the top's hem, which is not the skirt as drawn. A skirt that already sat well is made narrower for nothing, so the rule needs to act only where cloth does come through. Below the hips nothing holds, so a skirt under a tunic still shows. Lumps of 1 to 2.5 cm stay, hidden by drawing the outer garment in front. Seen only in a flat picture made for the test, never on the screen |
 | B | Can one garment fall as two cloths? | A denim bodice on a chiffon skirt and the reverse, standing and walking, in a copy of the solver's adapter in Node (`lab/private/exp-piece-cloth`) | **Yes** (2026-12-28). Weight, stretch and stiffness can be set for each piece; each part then falls as its own cloth, and a step takes no longer. Every mix tried stayed whole. A heavy skirt on a light bodice pulls the waist down 15 mm when walking, and one thread at the seam stretches for a moment: true to cloth, but it may look poor. How long a cloth swings, and how it grips, stay one number a garment. Not tried: in the browser, sleeves, trousers, two garments at once |
-| C | Can a line drawn on the figure be laid onto the flat pieces? | Lines across a skirt, a bodice and a sleeve, there and back | TEST_C |
+| C | Can a line drawn on the figure be laid onto the flat pieces? | Fifteen lines across skirts, bodices and sleeves, each sewn to a finished garment (`lab/private/exp-seam-line`) | **Yes** (2026-12-28), for a line drawn from the front on the garment at rest. The cut lands within 1 mm of the drawn line on a skirt and 2 to 5 mm on a bodice or sleeve; it crosses seams and darts cleanly; the halves come out as pieces of their own with names that stay when the line is redrawn; the garment hangs as before. To watch: at the side of the body, where cloth turns away, the line is carried straight on unseen; a wavy line is smoothed; two lines that cross are not handled. Not tried: from behind, trousers, a line drawn on cloth that has fallen |
 | D | Can paint put on the dressed figure stay on the cloth and show on the flat pieces? | One picture a garment in the layout of its pieces, tried in Node and on the real stage in a browser (`lab/private/exp-paint`) | **Yes, with two changes** (2026-12-28). Every triangle has one place on the sheet, to scale, in dresses, tops, skirts, sleeves and trousers. Paint stays on through hanging and walking. Change 1: a touch near a seam must also leave a dab on the piece sewn to it, or a stroke along a seam loses up to 8 mm on the far side. Change 2: the pen paints through a hanging arm, so something must stop it at the body. A picture at a millimetre a dot is 11 to 18 MB a garment in memory, about 115 kB saved. Not tried: a real tablet, the eraser, saving, the 3D file, paint after a pattern is cut again (pieces move on the sheet, so where each lay must be kept) |
 | E | Does an assistant get in with the code from the drawer? | A script that knows only the address, and does what an MCP client does: finds the sign-in, registers, gives the code, takes a token, calls | **Yes** (2026-12-28). A wrong code is turned away. Found on the way: the relay gives one code until its ten minutes end, so the drawer's "A new code" button was taken out; and the relay's sign-in page speaks of "your editor" and "the Agents panel", which are srs-web's words. Not tried with Claude Code itself |
 | F | Can a finger hold while the pen draws, on the real tablet? | The practice sheet in the guide | Made, waiting for the owner |
