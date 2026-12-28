@@ -1,5 +1,5 @@
 // Drafts src/library/blocks/trousers.json: FreeSewing's trouser block (Titan, MIT) for the figure in public/body.glb.
-// usage, from the project folder: node scripts/build-trouser-block.ts waistbandWidth=0
+// usage, from the project folder: node scripts/draft.mjs scripts/build-trouser-block.ts waistbandWidth=0
 // Draft it again whenever the figure, LEG_PADDING or LEG_GAP change.
 import { readFileSync, writeFileSync } from 'node:fs'
 // @ts-expect-error it comes without types
