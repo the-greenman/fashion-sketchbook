@@ -32,10 +32,10 @@ const filesOf = (v: Values) => [...PICTURES.flatMap((k) => (typeof v[k] === 'str
 
 /** A notebook kept as an SRS repository: one record for each sketch, tracing, pattern, garment and outfit, and a container for each outfit. Only what changed is written. */
 export async function srsStore(engine: Engine, types: string, files: Files): Promise<SrsStore> {
-  const kept = await files.open(), pictures = new Set(kept.pictures), fresh = !Object.keys(kept.files).length
-  const repo = fresh ? engine.create(J({ namespace: 'org.greenman.sketchbook.notebook', title: 'Notebook' })) : engine.load_tree(kept.files)
+  const kept = await files.open(), pictures = new Set(kept.pictures), fresh = !Object.keys(kept.files).length, you = J({ kind: 'human', id: 'you' })
+  let repo = fresh ? engine.create(J({ namespace: 'org.greenman.sketchbook.notebook', title: 'Notebook' })) : engine.load_tree(kept.files)
   if (fresh) { repo.install_package_bundle(types, '{}'); repo.set_ai_guidance(J({ summary: GUIDE })) }
-  repo.set_actor(J({ kind: 'human', id: 'you' }))
+  repo.set_actor(you)
   const typeId = new Map<string, string>(plain(repo.list_types('{}')).filter((t: { namespace: string }) => t.namespace === OURS).map((t: { name: string; id: string }) => [t.name, t.id]))
   /** what is on the disk now, so that only what differs is written */
   let disk = kept.files
@@ -59,6 +59,7 @@ export async function srsStore(engine: Engine, types: string, files: Files): Pro
     const live = new Set([...inks.values()].map((x) => x.path)), drop = [...Object.keys(disk).filter((p) => !(p in now)), ...[...pictures].filter((p) => !live.has(p))]
     if (Object.keys(put).length || drop.length) await files.write(put, drop)
     for (const p of Object.keys(put)) if (isPicture(p)) pictures.add(p); for (const p of drop) pictures.delete(p); disk = Object.fromEntries(Object.entries(now).filter(([p]) => !isPicture(p)))
+    if (Object.keys(now).some(isPicture)) { const light = engine.load_tree(disk); repo.free(); repo = light; repo.set_actor(you) } // the pictures are on the disk now, and the engine lets go of them
   }
 
   const store: SrsStore = {

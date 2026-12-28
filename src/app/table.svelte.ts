@@ -1,6 +1,8 @@
 import { fetchBody, figureIn, pagePose, snapshot, type Body } from '../adapters/figure-gltf.ts'
 import { saveFile } from '../adapters/save-file.ts'
 import { createJoltSim } from '../adapters/sim-jolt.ts'
+import { beside } from '../adapters/beside.ts'
+import { openSrs } from '../adapters/srs/open.ts'
 import { idbStore } from '../adapters/store-idb.ts'
 import { Walker } from '../adapters/walker.ts'
 import * as B from '../core/book.ts'
@@ -30,7 +32,6 @@ import { bend, poseKey, POSES, samePose, shift, straighten, type Pose } from '..
 import { jointsOf, type Joints } from '../core/register.ts'
 import type { ClothSim } from '../core/sim.ts'
 import { mainColour } from '../core/smooth.ts'
-import type { BookStore } from '../core/store.ts'
 import { backTo, key, name as nameOf, step, there, up, type Place, type Stop } from '../core/trail.ts'
 import { fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
 import { Stage } from '../stage/stage.ts'
@@ -45,6 +46,8 @@ type C = HTMLCanvasElement; type Book = B.Book<C>; type Sheet = B.Sheet<C>; expo
 export interface View { x: number; y: number; w: number; h: number }
 /** dots of paint to a metre of cloth: the same as the page, so a nib is as wide on cloth as on paper */
 const PAINT = INK_W / PAGE.w
+/** the notebook in this browser, with SRS following behind it */
+type Kept = ReturnType<typeof beside<Awaited<ReturnType<typeof openSrs>>>>
 const FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern', 'pieces', 'figure']
 
 /**
@@ -63,12 +66,12 @@ export class Table {
   readonly fig: Figure; readonly body: Pt[]; /** the notebook is kept in this browser */ readonly kept: boolean
   /** what was chosen under tracing paper, step by step: taken back there, and forgotten when the paper is lifted */ private picks: (() => void)[] = []; private stroke?: Stroke; private line: Pt[] = []; private held?: string; private glow = sheet()
   private stage: Stage; private canvas: C; private walker: Walker; private room: Workroom; private sim?: ClothSim; private cloths = new Map<string, number>(); /** what each worn garment is made of: its own cloth first, then each that a piece has of its own, as the figure was given them */ private stuffs = new Map<string, Made[]>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
-  private store?: BookStore; private ids: WeakMap<C, string>; private timer = 0; private writing = Promise.resolve()
+  private store?: Kept; private ids: WeakMap<C, string>; private timer = 0; private writing = Promise.resolve()
   private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints; fig: Figure }>(); private inner = new Map<string, Pt[][]>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
 
   /** Fetch the figure, and open the notebook kept in this browser if there is one. */
   static async open(canvas: C, bodyUrl: string): Promise<Table> {
-    const body = await fetchBody(bodyUrl), ids = new WeakMap<C, string>(); let store = await Promise.race([idbStore(), new Promise<undefined>((ok) => setTimeout(ok, 3000))]).catch(() => undefined), // some frames neither open a store nor refuse one
+    const body = await fetchBody(bodyUrl), ids = new WeakMap<C, string>(); let store = await Promise.race([idbStore().then((s) => beside(s, openSrs)), new Promise<undefined>((ok) => setTimeout(ok, 3000))]).catch(() => undefined), // some frames neither open a store nor refuse one
       book: Book | undefined, told = ''
     try { const json = store && (await store.load()); if (json) book = await B.opened(json, async (id) => { const b = await store!.getInk(id), c = b ? await inkFrom(b) : sheet(); ids.set(c, id); return c }) }
     catch (e) { told = `${e instanceof Error ? e.message : 'The notebook could not be read.'} It is left as it is, and nothing is saved this time.`; store = undefined } // never write over what could not be read
@@ -76,7 +79,7 @@ export class Table {
     if (new URLSearchParams(location.search).has('desk')) (globalThis as { desk?: unknown }).desk = t.assistant // a door for trying the assistant's side by hand, until a relay is joined to it
     return t
   }
-  constructor(canvas: C, bodyIn: Body, book?: Book, store?: BookStore, ids = new WeakMap<C, string>()) {
+  constructor(canvas: C, bodyIn: Body, book?: Book, store?: Kept, ids = new WeakMap<C, string>()) {
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
     this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig), { blank: () => sheet(), drawnOn: (ink) => this.inked(ink as C) }); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
     if (book?.sheets.length) this.book = book; else { const s = sampleSheet(); this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
@@ -509,6 +512,12 @@ export class Table {
   async out(kind: 'png' | 'glb') {
     this.busy = kind === 'png' ? 'Making the picture' : 'Making the 3D model'
     try { await saveFile(`${this.onTable.name}.${kind}`, await (kind === 'png' ? this.picture() : this.model())); this.say('Saved.') } catch (e) { this.say(e instanceof Error ? e.message : 'The file was not saved.') }
+    this.busy = ''
+  }
+  /** The whole notebook as one file, which any SRS tool can open. */
+  async takeAlong() {
+    if (!this.store) return; this.busy = 'Packing the notebook'
+    try { clearTimeout(this.timer); await (this.writing = this.writing.then(() => this.write())); const s = await this.store.level(); await saveFile('Notebook.srs', new Blob([(await s.archive()) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
     this.busy = ''
   }
   /** The figure and what it wears, for any 3D program. */

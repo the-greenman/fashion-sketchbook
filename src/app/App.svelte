@@ -222,7 +222,7 @@
           {:else}<Field label="Relay key, if this page needs one" bind:value={d.key} secret /><Button onclick={() => void d.open()}>Open the door</Button><p>A relay passes the assistant’s messages to this page and keeps none of them. The key stays in this browser.</p>{/if}
         {:else}
         <label class="file"><input type="file" accept="image/*" onchange={(e) => { void usePhoto(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /><span>Add a photo of your notebook</span></label>
-        <Button onclick={() => s.out('png')}>Save a picture</Button><Button onclick={() => s.out('glb')}>Save a 3D model</Button><p>{s.kept ? 'Your sheets are kept in this browser.' : 'Your sheets cannot be kept here. They last until you close the page.'}</p>{/if}{/snippet}</Drawers></div>
+        <Button onclick={() => s.out('png')}>Save a picture</Button><Button onclick={() => s.out('glb')}>Save a 3D model</Button>{#if s.kept}<Button onclick={() => s.takeAlong()}>Save the whole notebook</Button>{/if}<p>{s.kept ? 'Your sheets are kept in this browser.' : 'Your sheets cannot be kept here. They last until you close the page.'}</p>{/if}{/snippet}</Drawers></div>
     </div>
 
     {#if s.place === 'figure'}<div class="foot"><Segments big label="How the figure moves" options={[{ id: 'stand', name: 'Stand' }, { id: 'walk', name: 'Walk' }]} value={s.walking ? 'walk' : 'stand'} onpick={(x) => (s.walking = x === 'walk')} /></div>{/if}

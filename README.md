@@ -6,12 +6,12 @@ It runs in a browser, on a tablet with a pen or on a computer. Nothing is sent a
 
 **State:** a prototype on code meant to last. The limits are in [docs/architecture.md](docs/architecture.md#known-limits), and what may come next is in [docs/plan.md](docs/plan.md).
 
-**Where it is going:** a demonstration of SRS, the Semantic Record System, with a notebook as a repository. None of that is in the app yet; the order of work is in the plan.
+**Where it is going:** a demonstration of SRS, the Semantic Record System, with a notebook as a repository. The notebook can be saved as one `.srs` file that any SRS tool opens; the rest is in the plan, in order.
 
 ## Run it
 
 ```bash
-npm install
+npm install      # npm run also fetches the SRS engine, a pinned build, into vendor/
 npm run dev      # the sketchbook; /styleguide.html is the style guide
 npm test         # core, physics and layer checks
 npm run check    # types
@@ -36,7 +36,7 @@ A notebook holds outfits. Open one and there are four places, on two tables, and
 - On the sheet of pieces, the pen, crayon and eraser paint the cloth, and the figure wears the paint.
 - On a pattern, the scissors cut a seam of your own: draw a line from edge to edge, and the pieces it crosses are two, each with its own cloth, dye or print. Tap a seam to take it out.
 - Throw away, on the slip of a sketch, a try, a garment or an outfit, puts it in the basket, a drawer. Tap it there and it is back where it was. Undo takes a throw back too.
-- **In and out**, the drawer under the slips: add a photo of a notebook page (tap the garments, stand the blue figure under the drawing, lift them onto a new sheet), save a picture, save a 3D model (GLB).
+- **In and out**, the drawer under the slips: add a photo of a notebook page (tap the garments, stand the blue figure under the drawing, lift them onto a new sheet), save a picture, save a 3D model (GLB), save the whole notebook (`.srs`).
 - **Assistant**, the drawer below it: open the door and an assistant (an MCP client) can read the notebook and do the changes it is asked to, by the same steps as you. It needs the address and the code the drawer shows. Shut the door and it is out. Its tools are listed in [docs/assistant-tools.json](docs/assistant-tools.json).
 - Dresses, tops, skirts and trousers have patterns so far. A gap drawn up the middle of the front is cut as an opening: it hangs open, and cannot be buttoned or wrapped yet. Cloth drawn down a hanging arm is cut as a sleeve; a pattern can also be told it has sleeves or none (**More**, on its slip).
 

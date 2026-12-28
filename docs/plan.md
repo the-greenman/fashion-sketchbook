@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 76 rules (its parts are not counted here): 32 are as the guide says, 31 partly, 9 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63), notes on anything (I64). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 77 rules (its parts are not counted here): 32 are as the guide says, 32 partly, 9 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63), notes on anything (I64). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -22,7 +22,7 @@ The owner's direction, 2026-12-28. It replaces the order this plan had before.
 8. **An iPad with a pen and a finger is what it is made for** (B19).
 9. **Architecture is written down and kept true** (B18), and every change to a screen goes through the guide first (B10), which lists its pictures too (S12).
 
-How each is meant to work is in [architecture](architecture.md#where-this-is-going). What a person sees of it is in the guide: I55 to I64.
+How each is meant to work is in [architecture](architecture.md#where-this-is-going). What a person sees of it is in the guide: I55 to I65.
 
 ## Where it stands
 
@@ -53,13 +53,18 @@ Each stage leaves an app that works. Standing rule: the guide first (B10), then 
 
 First, because every later stage adds something to keep, and it should be a type once and not a saved shape now and a type later.
 
-1. **The types**, as a package of our own: notebook, outfit, garment, drawing, tracing, pattern, and the relations between them. Written in the repository as data.
-2. **The adapter**: `adapters/store-srs`, which compares the book before and after a command and writes only what changed. Tested in Node against the same trials as `BookStore`.
-3. **Drawings as attached files**, named by their record.
-4. **In the browser**: the engine is fetched after the first screen is drawn, never before. Kept in the browser's own files. Until it has been seen to be as quick as today on the tablet (Test J), it runs beside the store there is.
-5. **Old notebooks** are read once and written across; the old copy is kept until the new one has been opened again.
-6. **Out and in**: a whole notebook as one `.srs` file, opened again here or by any SRS tool. This is stage *Keeping* of the older road.
-7. **Seen**: a quiet place to look at the records behind the sheet in front of you. A demonstration has to show what it demonstrates. Starts in the guide.
+1. **The types.** **Built** (2026-12-28): `src/adapters/srs/notebook.srspkg.json`, an SRS package with a sentence on every type and field.
+2. **The store.** **Built**: `adapters/srs/store.ts` behind `BookStore`. It writes only what changed; after a dye is changed, one record differs. What another SRS tool adds stays. Tested with everything a notebook can hold, the basket too.
+3. **Drawings as attached files.** **Built.** The engine does not hold them in memory.
+4. **In the browser.** **Built, beside the store there is**: the engine is fetched the first time it is asked for, and follows every save from then on. SRS becomes the store that is read once it has been seen to be quick and sound on the iPad (Test J).
+5. **Out.** **Built**: *Save the whole notebook*, in the drawer In and out, gives one `.srs` file. Checked with SRS's own command line: no errors.
+6. **In.** **Next.** Opening such a file, as a second notebook beside the first (I65). Needs a shelf of notebooks, in the guide first.
+7. **Who made it.** Every record says "you" today, since a save gathers up changes by you and by an assistant. The session knows who did what, and has to pass it on.
+8. **Where it came from**, as relations: a tracing from its sketch, a pattern from its tracing. Today these are fields.
+9. **Old notebooks** need nothing: they are opened as before and written across.
+10. **Seen**: a quiet place to look at the records behind the sheet in front of you. A demonstration has to show what it demonstrates. Starts in the guide.
+
+Found on the way, to take back to SRS: a list of attachments leaves out those whose bytes are not loaded, though their notes are there; attention stops at a field.
 
 Done when a notebook made today opens from SRS with nothing lost, `validate` finds no errors, and the walk-through passes at three sizes.
 
@@ -156,7 +161,7 @@ Known rough edges, all small: a piece with a slit shows as two parts on the Piec
 
 ## Moving to another machine
 
-Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`. Checks: `npx vitest run` (221 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
+Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`, which also fetches the SRS engine (a pinned build, checked by its sha256) into `vendor/`. Before using `npx vitest` or `npx vite` directly, run `node scripts/fetch-srs.mjs` once. Checks: `npx vitest run` (229 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
 
 What did **not** come along, because `lab/private` is git-ignored and lived only in the cloud session:
 
@@ -220,7 +225,7 @@ Offers (changes shown in chalk and not done, taken or left as one step); the lis
 | F | Can a finger hold while the pen draws, on the real tablet? | The practice sheet in the guide | Made, waiting for the owner |
 | H | Are the board's strokes kept as lines or as pixels? | A board with 200 drawings on the tablet, both ways: moving about, pulling closer, the crayon, the eraser, picking a garment out of a drawing | To do. Lines stay sharp when pulled closer and are small to keep; the crayon, the eraser and picking a garment all work on pixels today |
 | I | Does moving a drawing under the tracing feel natural, beside moving the sheet itself with the same two fingers? | The trials page | To do |
-| J | Is SRS quick enough in the browser on the tablet? | The adapter behind the real app, with a notebook of 20 outfits, 60 garments and 280 drawings | **In Node, yes** (2026-12-28): a moved pin is kept in 1 ms, a drawing of 100 kB in 1 ms, the notebook opens in 4 ms and is written to one file in half a second. The engine is 10.8 MB, about 2.4 MB sent. Not tried in a browser |
+| J | Is SRS quick enough in the browser on the tablet? | The adapter behind the real app, with a notebook of 20 outfits, 60 garments and 280 drawings | **In Node, yes** (2026-12-28): a moved pin is kept in 1 ms, a drawing of 100 kB in 1 ms, the notebook opens in 4 ms and is written to one file in half a second. The engine is 10.8 MB, about 2.4 MB sent. In a desktop browser, with a small notebook, the first file was made in 1.3 s, fetching the engine from the same machine. Not tried in Safari or on the iPad |
 | K | Can a piece's edge be moved by hand and the garment still be sewn well? | In Node first: edges of a bodice and a sleeve moved by 5 to 30 mm | To do |
 | L | Is a chalk in the roll the right way to point, or is choosing a thing enough? | The trials page: ten things to point out, with the chalk and by choosing | To do |
 | M | Can a printed figure be known again under a drawing? | The nine photos: ten or more figures whose joints are first set by hand, then found by the machine | To do |

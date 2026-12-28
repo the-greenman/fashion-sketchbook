@@ -25,7 +25,7 @@ Nothing flows backwards: making never changes a sketch, and a pattern never chan
 |---|---|---|
 | `src/library` | What there is: kinds of garment, makings, shapes, sleeves, cloths, prints, poses and the pattern blocks. Data only, no code. | nothing |
 | `src/core` | The notebook and every decision about clothes: edges, patterns, seams, photo reading. Runs in Node, no browser. | itself, library |
-| `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files, an assistant's messages (MCP), the relay that carries them (`relay-*.ts`, copied from srs-web) | core |
+| `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, SRS, GLB export, saving files, an assistant's messages (MCP), the relay that carries them (`relay-*.ts`, copied from srs-web) | core |
 | `src/stage` | Drawing: three.js scene, ink canvases | core |
 | `src/ui` | Components and tokens. No knowledge of clothes. | itself |
 | `src/app` | State classes (`*.svelte.ts`): what is on the table, no markup. Components (`*.svelte`): markup, no decisions. The guide. | all |
@@ -190,37 +190,48 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 | Meshing | Delaunator + Constrainautor | own triangulator |
 | Pen | perfect-freehand on a canvas | a whiteboard SDK |
 
-## Where this is going
+## The notebook as an SRS repository
 
-Agreed on 2026-12-28 and **not built**. The order is in the [plan](plan.md). When a part is built it moves up this page and leaves this section.
-
-### The notebook is an SRS repository
-
-SRS (the Semantic Record System) keeps typed records, the relations between them and the files that belong to them, and refuses what does not fit its type. The sketchbook becomes a demonstration of it with drawings, geometry and cloth in place of text.
+**Built**, and running beside the first store. The notebook is read from IndexedDB as before (`store-idb.ts`). `beside.ts` lets SRS follow it: started when first asked for, then after every save, and never in the way if something goes wrong there. SRS is not yet what the notebook is opened from.
 
 ```
-the screen, an assistant ─> Session ─> Command ─> Book (a value, as now)
-                                                    │ what changed, before and after
+the screen, an assistant ─> Session ─> Command ─> Book (a value)
+                                                    │ saved(): SavedBook
                                                     ▼
-                              adapters/store-srs ─> SRS engine (WebAssembly) ─> files in the browser, or one .srs file
+                                    beside ──> store-idb        read and written
+                                      └──────> srs/store ──> SRS engine (WebAssembly) ──> files in IndexedDB, or one .srs file
 ```
+
+| File | Does |
+|---|---|
+| `adapters/srs/notebook.srspkg.json` | the types, as an SRS package. The source of what a record may hold |
+| `adapters/srs/shape.ts` | a `SavedBook` as records and back. No engine, no files |
+| `adapters/srs/store.ts` | the `BookStore`: which records, containers and pictures changed, and what files that makes. Takes the engine and the files as arguments, so it runs in Node |
+| `adapters/srs/open.ts` | the only file that fetches the engine, and the files in this browser |
+| `scripts/fetch-srs.mjs` | the engine's build and checksum, pinned |
 
 | Sketchbook | SRS |
 |---|---|
-| Notebook | a repository |
-| Outfit | a container, headed by an outfit record whose ordered `wears` names garments |
-| Garment | a record, listed in every outfit that wears it: one garment, many places |
-| Drawing, tracing, pattern, piece | records under their garment or outfit |
-| Pins, notches, seams | typed values inside a record. Never JSON in a text field, and no list of lists: a point is `{x, y}` |
-| A thread's runs | not kept: they follow from the pins |
-| Pixels and strokes | attached files. The record says which file is which, since an attachment has no role of its own |
-| Traced from, cut from, drafted from | relations |
-| Who made it | `createdBy`: you, or the assistant |
+| Notebook | a repository, with one `notebook` record that lists what there is in order |
+| Outfit | an `outfit` record and a container built round it: its sketches, the garments traced from them with their tracings and patterns under them, and what it wears from elsewhere |
+| Garment | one `garment` record, a member of every outfit that wears it |
+| Sketch, tracing, pattern | a record each |
+| Something in the basket | the thing's own record, and a `thrown` record that says where it was |
+| Pins, seams, what pieces are made of | typed values inside a record. Never JSON in a text field. A point is `{x, y}` |
+| A thread's runs | not kept: `taut` makes them from the pins |
+| Drawings and paint | attached files. The field says which file is which (`ink`, `lines`, `front`, `back`) |
 
-- **The `Book` stays.** SRS sits behind it as storage, in an adapter. Core, engine and screen do not know of it. Undo stays in the session, since SRS has none.
-- **One door for changes stays (B14).** An assistant that wrote records directly would pass by the checks a command makes. So the SRS door is for reading, until a command can stand behind each write.
-- **Ids**: the engine gives its own and did not keep one it was handed, so the notebook takes SRS ids for new things.
-- **Deleting**: the engine let a garment be deleted that an outfit still wore, which leaves the notebook with an error. Only the basket may delete.
+- **Core does not know of SRS.** Undo stays in the session.
+- **`key` is the notebook's own id**, kept on each record, since the engine gives ids of its own. Commands take keys.
+- **Only records of our own types are changed or deleted.** A note from another SRS tool stays, also inside an outfit.
+- **The engine does not hold drawings.** It opens a notebook without them, and lets go of a new one once it is on the disk. They are put back for a `.srs` file.
+- **Cloths, kinds and prints are ids of the library**, as plain text. They are not a closed list in the type, or every new cloth would be a new version of it. They become references when the library is an SRS repository.
+- **A change to the types** is a new version of the package, and raises `VERSION` with it (B7).
+- **An assistant changes things by commands only** (B14). SRS's own door is for reading.
+
+## Where this is going
+
+Agreed on 2026-12-28 and **not built**. The order is in the [plan](plan.md). When a part is built it moves up this page and leaves this section.
 
 ### The library is an SRS repository too
 
@@ -301,7 +312,8 @@ photo ─> the page, flat ─> its figures ─> each known by its printed lines 
 
 ## Known limits
 
-- The notebook is kept in the browser it was drawn in, and nowhere else, and there is one notebook.
+- The notebook is kept in the browser it was drawn in. It can be saved as one file, which cannot be opened here again yet. There is one notebook.
+- Records in SRS all say they were made by you, also what an assistant did.
 - One figure, standing straight. Dresses, tops, skirts and trousers have a pattern, and only what has a pattern can be cut and worn. No coats, and no gathers, pleats or thickness anywhere.
 - Trousers need a gap drawn between the legs. They fit loosely, because the cloth has to clear legs the solver pads by 30%; wide legs in limp cloth bunch at the hem; hems are level and the hips are cut from the block (FreeSewing's Titan, `src/library/blocks/trousers.json`, drafted by `scripts/build-trouser-block.ts`), whatever was drawn. Nothing drawn for the back is read.
 - Sleeves are read only round an arm that hangs with a gap to the body. They cannot be puffed, cuffed or off the shoulder, a loose cuff can sit astride the wrist while walking, and a long-sleeved dress takes about twice the time of a sleeveless one to work out.
