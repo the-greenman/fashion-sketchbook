@@ -194,7 +194,9 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 | Meshing | Delaunator + Constrainautor | own triangulator |
 | Pen | perfect-freehand on a canvas | a whiteboard SDK |
 
-## The notebook as an SRS repository
+## The notebook at rest: SRS
+
+**The app does not think in SRS.** It is how a notebook is kept and handed over (owner, 2026-12-28). `core` holds garments, patterns and commands in the shape the work needs; `src/adapters/srs` alone says them as records and reads them back. A shape in the core is never chosen because a record would like it, and a transform into another format reads the file from outside and needs nothing from the app.
 
 **Built**, and running beside the first store. The notebook is read from IndexedDB as before (`store-idb.ts`). `beside.ts` lets SRS follow it: started when first asked for, then after every save, and never in the way if something goes wrong there. SRS is not yet what the notebook is opened from.
 
@@ -240,7 +242,7 @@ the screen, an assistant ─> Session ─> Command ─> Book (a value)
 - **`key` is the notebook's own id**, kept on each record, since the engine gives ids of its own. Commands take keys.
 - **Only records of our own types are changed or deleted.** A note from another SRS tool stays, also inside an outfit.
 - **The engine does not hold drawings.** It opens a notebook without them, and lets go of a new one once it is on the disk. They are put back for a `.srs` file.
-- **Cloths, kinds and prints are ids of the library**, as plain text. They are not a closed list in the type, or every new cloth would be a new version of it. They become references when the library is an SRS repository.
+- **Cloths, kinds and prints are ids of the library**, as plain text. They are not a closed list in the type, or every new cloth would be a new version of it. What a notebook uses is to go along in the file, so that a reader outside knows what it names.
 - **A change to the types** is a new version of the package, and raises `VERSION` with it (B7). A notebook kept with older types is given the new ones when it is next opened (`upgrade_package_bundle`), so a published type or field is never changed, only added to. `tests/notebook-1.0.0.srspkg.json` is the first version, kept to test that.
 - **An assistant changes things by commands only** (B14). SRS's own door is for reading.
 
@@ -259,9 +261,9 @@ Words laid on a thing (`core/note.ts`, I64). They are a list beside the drawings
 
 Agreed on 2026-12-28 and **not built**. The order is in the [plan](plan.md). When a part is built it moves up this page and leaves this section.
 
-### The library is an SRS repository too
+### A part moves between a notebook and the library
 
-The same types serve the library that comes with the sketchbook and the parts a person makes, so a part can move from a notebook into the library and back. The library is written in SRS, and a build step hands it to `readLibrary` as the plain shelves it reads now. So core stays plain, tests need no engine, and nothing waits for the engine before the first stroke. Parts in a notebook come through the same reader.
+The library is plain JSON read by `readLibrary`, and stays so. A part a person makes comes through the same reader, so it can move from a notebook into the library and back. In the `.srs` file the parts a notebook uses are records of the types the notebook has.
 
 ### The cut pattern is the centre
 

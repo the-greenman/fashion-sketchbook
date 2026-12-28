@@ -12,7 +12,7 @@ What the sketchbook does today is in the [README](../README.md), and how it is m
 
 The owner's direction, 2026-12-28. It replaces the order this plan had before.
 
-1. **The sketchbook becomes a demonstration of SRS**, with rich media and another way of working than text. It is this app, not a second one. A notebook is a repository, an outfit a container, and garments, sketches and patterns are records.
+1. **The sketchbook becomes a demonstration of SRS**, with rich media and another way of working than text. It is this app, not a second one. A notebook at rest is a repository, an outfit a container, and garments, sketches and patterns are records. The app itself does not think in SRS (see "For others to read").
 2. **Designing is many drawings, not one.** Several angles, close-ups, many variations, on a board without an edge. Parts are then traced one by one, with the drawings moved about under the tracing paper.
 3. **The cut pattern is the centre of the work.** The library of parts is cut pieces, not shapes of pins.
 4. **Data and code are apart.** Garments are data, read by one library reader.
@@ -56,7 +56,7 @@ First, because every later stage adds something to keep, and it should be a type
 1. **The types.** **Built** (2026-12-28): `src/adapters/srs/notebook.srspkg.json`, an SRS package with a sentence on every type and field.
 2. **The store.** **Built**: `adapters/srs/store.ts` behind `BookStore`. It writes only what changed; after a dye is changed, one record differs. What another SRS tool adds stays. Tested with everything a notebook can hold, the basket too.
 3. **Drawings as attached files.** **Built.** The engine does not hold them in memory.
-4. **In the browser.** **Built, beside the store there is**: the engine is fetched the first time it is asked for, and follows every save from then on. SRS becomes the store that is read once it has been seen to be quick and sound on the iPad (Test J).
+4. **In the browser.** **Built, beside the store there is**: the engine is fetched the first time it is asked for, and follows every save from then on. Whether a notebook is also opened from SRS is a question of speed and safety (Test J), not of design: the app sees a `BookStore` either way.
 5. **Out.** **Built**: *Save the whole notebook*, in the drawer In and out, gives one `.srs` file. Checked with SRS's own command line: no errors.
 6. **In.** **Built**: *Open a notebook file* on the notebook's own page, where a shelf holds every notebook in this browser (I65). A file is always a new notebook. SRS can also join two copies of one (`merge_preview`, `merge_apply`), which is what working on two iPads needs: a later step.
 7. **Who made it.** **Built**: what an assistant makes is signed as it is made.
@@ -150,19 +150,19 @@ So the demonstration is a tool for one craft whose work joins a wider conversati
 
 What stays true when it is an exchange format: work comes back as well as going out, so ids stay the same from one export to the next, and what a tool does not understand it leaves alone. The store already leaves the records of others as they are.
 
-Open, for the owner: whether the app goes on keeping its notebooks in SRS, or keeps its own shape and writes SRS to hand over. Nothing is taken out until that is said.
+**Decided** (owner, 2026-12-28): "We can use SRS as a storage format as needed. We can use it at rest. We just don't have to think in SRS." So the store and the `.srs` file stay, and nothing above `src/adapters/srs` takes its shape from SRS: a garment, a pattern and a command are what the work needs, and the adapter says them as records. If something is awkward as a record, the adapter carries the awkwardness.
 
 **The demonstration**: a small repository of a team (house style, cloths, a theme, some decisions with their reasons); an outfit exported with its pieces and linked to that theme; a script that shares no code with the app and turns a pattern into SVG at full size, then DXF; and an assistant asked "does this outfit follow our house style?", answering from the records alone.
 
-### Stage 7. The library is an SRS repository, and yours to add to
+### Stage 7. The library is yours to add to
 
-1. The library written in SRS with the types of stages 2 and 6, and a build step that hands it to `readLibrary`. Tried 2026-12-28 for everything but pieces: it goes in and comes out the same.
+1. The library stays plain JSON, read by `readLibrary`. What a notebook uses from it goes along in the `.srs` file, so a reader outside knows what a cloth or a sleeve is. That the library can be said in SRS was tried 2026-12-28 for everything but pieces: it goes in and comes out the same. It is not turned into a repository of its own unless someone needs one.
 2. A part of your own put into the drawer (I58), and used in the next notebook.
 3. Pictures for the parts, listed under Assets (S12).
 
-### Stage 8. The assistant works on records
+### Stage 8. The assistant at the table
 
-It reads the notebook over SRS's own door, and changes it by the sketchbook's commands. Pointing and offers are there since stage 3; what is left of the older plan is a list of changes on the screen, and undo for the assistant.
+In the app it reads and changes the notebook by the sketchbook's own tools, which speak of garments and pins. An assistant that has only the file reads its records, with any SRS tool. Pointing and offers are there since stage 3; what is left of the older plan is a list of changes on the screen, and undo for the assistant.
 
 ### Later: hair and shoes
 
@@ -277,7 +277,7 @@ Work does not wait on these: each has the choice that will be built unless told 
 3. A relay key for each person, until the sketchbook has an address of its own that the relay can know.
 4. The nose line on the blue figure stays out.
 5. **A neckline or a hem is a line, not a part.** It shapes the edge of pieces that are there; sleeves, collars, cuffs, waistbands and pockets are parts with pieces.
-6. **An assistant reads records directly and changes them only by commands**, so nothing gets in that the sketchbook would refuse.
+6. **An assistant may read the records of a file directly, and changes a notebook only by commands**, so nothing gets in that the sketchbook would refuse.
 7. **SRS comes before the board and the pieces.** The other order would show the new way of designing sooner, and keep each new thing twice.
 8. **Chalk is not kept, notes are.** A chalk mark goes when the page closes; one tap makes a note of it.
 9. **An assistant sees what is in front of you whenever its door is open**, and the drawer says so. There is no separate switch.
@@ -298,7 +298,7 @@ Work does not wait on these: each has the choice that will be built unless told 
 | Found | What to do |
 |---|---|
 | A print can only repeat, so seams were cut to place a picture | placed pictures: stage 3, item 6.3 |
-| No notes, so nothing says why it is flames | ask an assistant, in what its tools tell it, to leave a note of what is wanted and why when it designs something (I64) |
+| No notes, so nothing says why it is flames | ask an assistant, in what its tools tell it, to leave a note of what is wanted and why when it designs something (I64). **Built**, not yet tried with a real assistant |
 | New colours, cuts and sleeves lie on records that say you made them | checked, and so: only who made a record is saved (`createdBy`); who changed it later is in the session's list, which is not saved. To keep with the record: who changed what, and when. A published type gets no new fields, so this is a record of its own beside it |
 | Prints are paths already, patterns are named points in metres | both stay as they are. As SVG a pattern would lose which pin is the waist and what is sewn to what |
 | Pen and crayon are pixels, which an assistant can neither read nor change | strokes as data: points, tool, colour, pressure. The crayon, the eraser and picking a garment out of a sketch work on pixels, so Test H comes first |

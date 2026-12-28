@@ -23,7 +23,7 @@ An outfit is a sketch on paper. A garment is traced from it, and its pattern is 
 Lengths are metres on the body: x from the middle (as seen from the side named), y up from the floor. The figure is about 1.75 tall.
 Change only what you were asked to change. Every change you make is seen at once and the person can take it back with Undo. You cannot draw, and a sketch is never changed.
 Nothing is told to you when the person changes something: call changes with the last revision you saw. A refusal says why in plain words: read it before trying again.
-People lay notes on things: what they are after (aim), a question, something decided. Before you say or do anything about an outfit or a garment, read the notes on it and on its outfit, and say which of their words you went by. Your own words go in a note, with write_note or answer_note, and carry your name. To point at a pin or a piece, lay a note on it.`
+People lay notes on things: what they are after (aim), a question, something decided. Before you say or do anything about an outfit or a garment, read the notes on it and on its outfit, and say which of their words you went by. Your own words go in a note, with write_note or answer_note, and carry your name. When you have designed something and not only carried out a word, lay one short note on it: what was wanted, and why you made it so. To point at a pin or a piece, lay a note on it.`
 
 const text = (v: unknown): Answer => ({ text: JSON.stringify(v) })
 const form = (properties: Record<string, object>, required: string[] = []) => ({ type: 'object', additionalProperties: false, properties, required })
