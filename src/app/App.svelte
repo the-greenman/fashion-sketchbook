@@ -71,10 +71,10 @@
   /** units of the page in one pixel of the screen */
   const units = $derived((t?.view.w ?? INK_W) / rect.w)
   const piles = $derived.by(() => { if (!t) return []; void t.drawn; const s = t
-    const paper = (p: (typeof s.sheets)[number]) => [{ id: 'p' + p.id, name: p.name, image: s.thumb({ ink: p.ink, pose: p.pose }), kind: 'paper' as const }]
+    const paper = (p: (typeof s.sheets)[number]) => [{ id: 'p' + p.id, name: s.named(p.id), image: s.thumb({ ink: p.ink, pose: p.pose }), kind: 'paper' as const }]
     const garment = (g: (typeof s.garments)[number]) => [...g.tries.map((x) => ({ id: 't' + x.id, name: x.n > 1 ? `try ${x.n}` : g.name, image: s.thumb({ ink: x.ink.front, edge: frontOf(x.edge), dye: g.made.colour }), kind: 'tracing' as const })), ...(g.cut ? [{ id: 'c' + g.id, name: 'Pattern', image: s.thumb({ edge: frontOf(g.cut.edge), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }, { id: 'q' + g.id, name: 'Pieces', image: s.thumb({ edge: frontOf(g.cut.edge), laid: s.cutUp(g), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }] : [])]
     // every outfit's paper, and for the outfit on the table a pile for each garment and the figure that wears them
-    return [...s.sheets.flatMap((p) => [paper(p), ...(p.id === s.sheet ? [...s.outfit.map(garment), [{ id: 'f', name: 'Worn', image: s.thumb({ worn: s.outfit.filter((g) => g.cut && g.worn).sort((a, b) => a.layer - b.layer) }), kind: 'figure' as const }]] : [])])] })
+    return [...s.sheets.flatMap((p) => [paper(p), ...(p.id === s.sheet ? [...s.outfit.map(garment), [{ id: 'f', name: 'Worn', image: s.thumb({ worn: s.wearing }), kind: 'figure' as const }]] : [])])] })
   const seenCut = new Map<string, string>(), swatch = (m: Made, x: Partial<Made>) => { const y = { ...m, ...x }, k = [y.cloth, y.colour, y.print].join(); if (!seenCut.has(k)) seenCut.set(k, cutting(y).toDataURL()); return seenCut.get(k)! }
   async function usePhoto(file?: Blob) { if (!file || !t) return; try { photo = new PhotoImport(await createImageBitmap(file), t.still.joints) } catch { t.say('That picture could not be read. A JPEG or PNG works best.') } }
 </script>
@@ -102,7 +102,7 @@
         {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} /><path class="found" d={d(s.found.outline.map(toInk))} />{/if}
         {#if s.live.length > 2}<path class={s.place === 'pick' ? 'wide' : 'redrawn'} d={d(s.live, false)} />{/if}
       </svg>
-      <div class="tag"><Tag>{s.place === 'sketch' ? s.page.name : s.place === 'pick' ? (s.found ? `${s.found.kind === 'trousers' ? 'Trousers' : `A ${s.found.kind}`}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : ''}`}</Tag></div>
+      <div class="tag"><Tag>{s.place === 'sketch' ? s.onTable.name : s.place === 'pick' ? (s.found ? `${s.found.kind === 'trousers' ? 'Trousers' : `A ${s.found.kind}`}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : ''}`}</Tag></div>
       {#if s.place === 'trace' || s.place === 'pattern'}<button class="corner" aria-label="Turn over to the {s.side === 'front' ? 'back' : 'front'}" onpointerdown={(e) => e.stopPropagation()} onclick={turnOver}><span>{s.side === 'front' ? 'Back' : 'Front'}</span></button>{/if}
       {#if s.next}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class={{ on: true, there: !!n.at }} style={n.at ? `left:${((n.at[0] - v.x) / v.w) * 100}%;top:${((n.at[1] - v.y) / v.h) * 100}%` : undefined} onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
     </div>
@@ -156,9 +156,9 @@
           <Fold name="More" bind:open={more}>{#if !HUNG.includes(g.kind)}<Segments flat label="Sleeves" options={[{ id: 'drawn', name: 'As drawn' }, { id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'None' }]} value={g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no'} onpick={(k) => s.sleeved(k === 'drawn' ? undefined : k === 'yes')} />{/if}{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{#if s.side === 'back' && !g.was}<p>Nothing more from behind.</p>{/if}</Fold>
         </Card>
       {:else if s.place === 'figure'}
-        <Card title="{s.page.name}, worn" bind:rolled>
+        <Card title="{s.onTable.name}, worn" bind:rolled>
           {#if s.worn.length}<Order label="What goes over what" first="Outermost" last="Next to the skin" items={s.worn.toReversed().map((x) => ({ id: x.id, name: x.name, image: s.thumb({ edge: frontOf(x.cut!.edge), dye: x.made.colour }) }))} chosen={s.garment} onpick={(id) => (s.garment = id)} onmove={(a, b) => s.relayer(a, b)} />
-            {#if g?.worn && g.cut}<div class="row"><Button onclick={() => s.toPattern(g.id)}>To its pattern</Button><Button onclick={() => s.wear(g, false)}>Take off</Button></div>{/if}
+            {#if g?.cut && s.onTable.wears.includes(g.id)}<div class="row"><Button onclick={() => s.toPattern(g.id)}>To its pattern</Button><Button onclick={() => s.wear(g, false)}>Take off</Button></div>{/if}
           {:else}<p>{s.off.length ? 'Nothing is on.' : 'Nothing is cut yet. Trace a garment and cut its pattern, and the figure wears it.'}</p>{/if}
           {#each s.off as x (x.id)}<Button onclick={() => s.wear(x, true)}>Put {x.name} on</Button>{/each}
           {#if s.walking}<Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(x) => s.setAir(x / 100)} />{/if}

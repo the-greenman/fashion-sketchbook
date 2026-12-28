@@ -77,6 +77,8 @@ export class Table {
   }
   get sheets() { return this.book.sheets }
   get garments() { return this.book.garments }
+  /** the name of the outfit a sketch belongs to */
+  named(sheet: string) { return B.outfitOf(this.book, sheet)?.name ?? '' }
   get page() { return this.sheets.find((s) => s.id === this.sheet)! }
   get now() { return this.garments.find((g) => g.id === this.garment) }
   get tr() { return this.now?.tries.find((t) => t.id === this.attempt) }
@@ -85,8 +87,12 @@ export class Table {
   get tools() { return HAS[this.place] }
   /** the tool in hand makes marks */
   get marks() { return this.tool !== 'pin' && this.tool !== 'edge' }
-  /** the garments of the outfit on the table */
-  get outfit() { return B.outfit(this.book, this.sheet) }
+  /** the outfit on the table: the one the sheet in front of you belongs to */
+  get onTable() { return B.outfitOf(this.book, this.sheet)! }
+  /** the garments traced from that outfit's own sketches */
+  get outfit() { return B.own(this.book, this.onTable.id) }
+  /** what that outfit's figure has on, from the skin out */
+  get wearing() { return B.worn(this.book, this.onTable.id) }
   /** the edge being worked on: a try's on tracing paper, the pattern's own on the mat */
   private get base() { return this.place === 'pattern' ? this.now?.cut?.edge : this.tr?.edge }
   get shape() { return this.moving ?? this.base }
@@ -250,7 +256,7 @@ export class Table {
     if (this.place === 'sketch') return this.inked(this.page.ink) ? { says: 'Trace a garment', go: () => this.go('pick') } : undefined
     if (this.place === 'pick') { if (!f) return; const l = f.outline.map(toInk), xs = l.map((p) => p[0]); return { says: f.kind === 'trousers' ? 'Trace these trousers' : `Trace this ${f.kind}`, go: () => this.pick(), at: [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...l.map((p) => p[1]))] } }
     if (this.place === 'trace' && g) return this.why ? { says: 'Cut the pattern', go: () => {}, no: this.why } : this.fresh ? { says: 'To its pattern', go: () => this.toPattern(g.id) } : { says: g.cut ? 'Cut it again' : 'Cut the pattern', go: () => this.cut() }
-    if ((this.place === 'pattern' || this.place === 'pieces') && g) return { says: 'See it worn', go: () => { if (!g.worn) this.put(B.edit(this.book, g.id, { worn: true })); this.go('figure') } } // a garment that was taken off is put back on: the step says worn
+    if ((this.place === 'pattern' || this.place === 'pieces') && g) return { says: 'See it worn', go: () => { const b = B.wear(this.book, this.onTable.id, g.id, true); if (b !== this.book) this.put(b); this.go('figure') } } // a garment that was taken off is put back on: the step says worn
   }
   private marked = new WeakMap<C, boolean>()
   private inked(c: C) { let m = this.marked.get(c); if (m === undefined) { const s = sheet(c, 24, 36); m = s.getContext('2d')!.getImageData(0, 0, 24, 36).data.some((v, i) => i % 4 === 3 && v > 8); this.marked.set(c, m) } return m }
@@ -287,8 +293,9 @@ export class Table {
 
   // --- the figure
   /** what the figure has on, from the skin out. While you are at a pattern, it wears that too. */
-  get worn() { return this.outfit.filter((g) => g.cut && (g.worn || ((this.place === 'pattern' || this.place === 'pieces') && g.id === this.garment))).sort((a, b) => a.layer - b.layer) }
-  get off() { return this.outfit.filter((g) => g.cut && !g.worn) }
+  get worn() { const o = this.onTable.id, g = this.now; return B.worn((this.place === 'pattern' || this.place === 'pieces') && g?.cut ? B.wear(this.book, o, g.id, true) : this.book, o) }
+  /** the wardrobe: every garment with a pattern that this outfit does not have on, its own first */
+  get off() { const on = this.onTable, own = (g: Garment) => on.sheets.includes(g.sheet); return this.garments.filter((g) => g.cut && !on.wears.includes(g.id)).sort((a, b) => +own(b) - +own(a)) }
   private mesh(g: Garment, layer: number) { return this.room.made(g.cut!, layer) }
   /** Say whether the pattern has sleeves, or leave it to the drawing. */
   sleeved(v?: boolean) { this.ask({ do: 'sleeves', garment: this.garment, sleeves: v === undefined ? 'drawn' : v ? 'yes' : 'no' }) }
@@ -301,9 +308,9 @@ export class Table {
   /** Give the chosen piece something of its own, or with nothing given make it as its garment again. */
   dressPiece(m?: PieceMade) { this.ask(m ? { do: 'dress_piece', garment: this.garment, piece: this.piece, ...m } : { do: 'piece_as_garment', garment: this.garment, piece: this.piece }) }
   dress(m: PieceMade) { this.ask({ do: 'dress', garment: this.garment, ...m }) }
-  wear(g: Garment, on: boolean) { if (this.ask({ do: 'wear', garment: g.id, on }) && !on && this.garment === g.id && this.place === 'figure') this.garment = '' }
+  wear(g: Garment, on: boolean) { if (this.ask({ do: 'wear', garment: g.id, on, outfit: this.onTable.id }) && !on && this.garment === g.id && this.place === 'figure') this.garment = '' }
   /** The order of what is worn, counted from the outermost. */
-  relayer(from: number, to: number) { const g = this.worn.toReversed()[from]; if (g) this.ask({ do: 'layer', garment: g.id, to }) }
+  relayer(from: number, to: number) { const g = this.worn.toReversed()[from]; if (g) this.ask({ do: 'layer', garment: g.id, to, outfit: this.onTable.id }) }
   /** A tap on the figure: the garment under it. */
   tap(x: number, y: number) { const g = this.stage.pick(x, y)?.piece; if (g) this.toPattern(g) }
   setAir(v: number) { this.air = v; this.sim?.setAir(v) }
@@ -361,12 +368,12 @@ export class Table {
   /** Save what is in front of you as a file: a picture, or the figure and what it wears in 3D. */
   async out(kind: 'png' | 'glb') {
     this.busy = kind === 'png' ? 'Making the picture' : 'Making the 3D model'
-    try { await saveFile(`${this.page.name}.${kind}`, await (kind === 'png' ? this.picture() : this.model())); this.say('Saved.') } catch (e) { this.say(e instanceof Error ? e.message : 'The file was not saved.') }
+    try { await saveFile(`${this.onTable.name}.${kind}`, await (kind === 'png' ? this.picture() : this.model())); this.say('Saved.') } catch (e) { this.say(e instanceof Error ? e.message : 'The file was not saved.') }
     this.busy = ''
   }
   /** The figure and what it wears, for any 3D program. */
   async model(): Promise<Blob> {
-    if (!this.outfit.some((g) => g.cut && g.worn)) throw new Error('Nothing is cut yet. Cut a pattern first.'); if (!this.mat) await this.sew()
+    if (!this.wearing.length) throw new Error('Nothing is cut yet. Cut a pattern first.'); if (!this.mat) await this.sew()
     const { toGlb } = await import('../adapters/export-glb.ts'); return toGlb(this.stage.outfit((g, _, k) => look({}, this.stuffs.get(g)![k], 'cloth')))
   }
 }

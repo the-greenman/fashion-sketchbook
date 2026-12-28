@@ -11,12 +11,12 @@ const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62
 const WORLD: World = { pieces: () => [{ key: 'skirt.front', name: 'Skirt front', wide: 0.31234, tall: 0.7 }, { key: 'skirt.side-front.l', name: 'Side front' }, { key: 'skirt.side-front.r', name: 'Side front' }], fits: () => true }
 function outfit() {
   const a = B.addSheet(B.emptyBook<object>(), {}, {}), s = B.addGarment(a.book, a.id, 'skirt', SKIRT, PLAIN, {}, {}), t = B.addGarment(s.book, a.id, 'top', TOP, PLAIN, {}, {})
-  return { book: [s.id, t.id].reduce((b, g) => apply(b, { do: 'cut_pattern', garment: g }, WORLD), t.book), sheet: a.id, skirt: s.id, top: t.id }
+  return { book: [s.id, t.id].reduce((b, g) => apply(b, { do: 'cut_pattern', garment: g }, WORLD), t.book), sheet: a.id, outfit: a.outfit, skirt: s.id, top: t.id }
 }
 
 test('the outline is plain data that names every outfit and garment by the id a command takes', () => {
   const o = outfit(), r = outline(o.book); expect(JSON.parse(JSON.stringify(r))).toEqual(r)
-  expect(r.outfits).toEqual([{ id: o.sheet, name: 'Outfit 1', garments: [o.skirt, o.top], worn: [o.top, o.skirt] }]); expect(r.garments.map((g) => [g.id, g.name, g.kind, g.pattern, g.worn])).toEqual([[o.skirt, 'Skirt 1', 'skirt', true, true], [o.top, 'Top 1', 'top', true, true]])
+  expect(r.outfits).toEqual([{ id: o.outfit, name: 'Outfit 1', sketches: [o.sheet], garments: [o.skirt, o.top], worn: [o.top, o.skirt] }]); expect(r.garments.map((g) => [g.id, g.name, g.kind, g.pattern, g.outfit, g.wornIn])).toEqual([[o.skirt, 'Skirt 1', 'skirt', true, o.outfit, [o.outfit]], [o.top, 'Top 1', 'top', true, o.outfit, [o.outfit]]])
   expect(r.choices.cloths).toContain('satin'); expect(apply(o.book, { do: 'wear', garment: r.outfits[0].worn[0], on: false }, WORLD)).not.toBe(o.book)
 })
 test('a garment read in full gives pins a command can move, and what each piece is made of', () => {

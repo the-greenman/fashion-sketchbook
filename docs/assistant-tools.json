@@ -160,7 +160,7 @@
     },
     {
       "name": "wear",
-      "description": "Put a garment on the figure of its outfit, or take it off.",
+      "description": "Put a garment on the figure of an outfit, or take it off. Any outfit may wear any garment that has a pattern: it is the same garment in each.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -172,6 +172,10 @@
           "on": {
             "type": "boolean",
             "description": "true to put it on, false to take it off"
+          },
+          "outfit": {
+            "type": "string",
+            "description": "the id of the outfit. Left out: the outfit the garment was traced in"
           }
         },
         "required": [
@@ -182,7 +186,7 @@
     },
     {
       "name": "layer",
-      "description": "Say what a worn garment goes over and under.",
+      "description": "Say what a worn garment goes over and under, in one outfit.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -194,11 +198,52 @@
           "to": {
             "type": "number",
             "description": "its place among what is worn, counted from the outermost: 0 is on top"
+          },
+          "outfit": {
+            "type": "string",
+            "description": "the id of the outfit. Left out: the outfit the garment was traced in"
           }
         },
         "required": [
           "garment",
           "to"
+        ]
+      }
+    },
+    {
+      "name": "new_outfit",
+      "description": "Begin an outfit with no sketch, to dress from garments that are already cut.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "what to call it"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "name_outfit",
+      "description": "Call an outfit something else.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "outfit": {
+            "type": "string",
+            "description": "the id of the outfit"
+          },
+          "name": {
+            "type": "string",
+            "description": "the new name"
+          }
+        },
+        "required": [
+          "outfit",
+          "name"
         ]
       }
     },

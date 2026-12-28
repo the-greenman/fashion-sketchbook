@@ -90,14 +90,14 @@ The notebook is a `Book` (`src/core/book.ts`). While it is open its pixels are c
 
 ```
 Book
-├─ sheets[]      Sheet     id, name, ink, lines, pose?   a whole outfit on paper; `lines` is the pen alone, which parts garments; `pose` is how its figure stands
-└─ garments[]    Garment   id, name, kind, sheet         belongs to the sheet it was traced from
+├─ outfits[]     Outfit    id, name, sheets[], wears[]   its sketches, and the garments its figure has on, from the skin out. It may wear a garment traced in another outfit
+├─ sheets[]      Sheet     id, ink, lines, pose?         a whole outfit on paper; `lines` is the pen alone, which parts garments; `pose` is how its figure stands
+└─ garments[]    Garment   id, name, kind, sheet         knows the sheet it was traced from, and belongs to the notebook: one thing in every outfit that wears it
                  ├─ tries[]  Try    id, n, edge, ink{front, back}     one sheet of tracing paper each
                  ├─ made     Made   cloth, colour, print              what it is made of, apart from its shape
                  ├─ pieces?  { [piece key]: cloth?, colour?, print? } only the pieces of its pattern that differ from `made`, and only in what differs
                  ├─ cut?     Cut    kind, edge, from, of              the pattern: its own edge, and the try it came from
                  ├─ was?     Cut                                      the pattern before this one
-                 ├─ worn, layer                                       on the figure or off, and from the skin out
                  └─ fit?     Fit    arm_l, arm_r, legs                traced off a posed sheet: the limbs its drawing followed there
 ```
 
@@ -110,12 +110,13 @@ Book
 | `Cut` | a pattern. Its edge starts as its try's and is refined apart from it | pixels |
 | `Sheet` | ink | what the ink shows |
 
-**Saved work** is `SavedBook`, version 8 (version 5, without `sleeves`, version 6, without `pose` and `fit`, and version 7, without `pieces`, still open):
+**Saved work** is `SavedBook`, version 9. Versions 5 to 8 still open: 5 is without `sleeves`, 6 without `pose` and `fit`, 7 without `pieces`. Up to 8 there were no outfits: a sheet had a name and a garment said `worn` and `layer`, and such a notebook opens as one outfit a sketch, wearing what was worn in that order.
 
 ```
-{ version: 8,
-  sheets:   [{ id, name, ink: <id>, lines: <id>, pose?: { hips, back, shoulders, arm_l, … } }],
-  garments: [{ id, name, kind, sheet, worn, layer, fit?: { arm_l, arm_r, legs },
+{ version: 9,
+  outfits:  [{ id, name, sheets: [<sheet id>], wears: [<garment id>] }],
+  sheets:   [{ id, ink: <id>, lines: <id>, pose?: { hips, back, shoulders, arm_l, … } }],
+  garments: [{ id, name, kind, sheet, fit?: { arm_l, arm_r, legs },
                made: { cloth, colour, print, sketch },
                pieces?: { "skirt.side-front": { colour }, "bodice.front": { cloth, print } },
                tries: [{ id, n, ink: { front: <id>, back: <id> }, edge: <edge> }],

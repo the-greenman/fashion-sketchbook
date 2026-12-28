@@ -24,6 +24,9 @@ const no = (why: string): never => { throw new Refused(why) }
 const garment = (b: Book, id: string) => b.garments.find((g) => g.id === id) ?? no(`There is no garment ${id}. The outline lists them.`)
 const cutOf = (g: Garment) => g.cut ?? no(`${g.name} has no pattern. Cut one first.`)
 const GARMENT: Need = { is: 'text', says: 'the id of the garment' }
+const OUTFIT: Need = { is: 'text', says: 'the id of the outfit. Left out: the outfit the garment was traced in', may: true }
+/** the outfit a command means: the one it names, or the one its garment was traced in */
+const outfit = (b: Book, g: Garment, id?: string) => (id ? b.outfits.find((o) => o.id === id) : B.outfitOf(b, g.sheet)) ?? no(id ? `There is no outfit ${id}. The outline lists them.` : `${g.name} has no outfit of its own. Name one.`)
 const MADE: Record<string, Need> = {
   cloth: { is: 'text', says: 'how it falls and how its surface looks', one: CLOTHS.map((c) => c.id), may: true },
   colour: { is: 'text', says: 'the dye, as #rrggbb', may: true },
@@ -43,10 +46,14 @@ export const COMMANDS: Record<string, Spec> = {
     run: (b, x, w) => { const g = garment(b, x.garment); return B.dressPiece(b, g.id, piece(g, x.piece, w), made(x)) } },
   piece_as_garment: { says: 'Take away what a piece has of its own, so that it is made as its garment again.', needs: { garment: GARMENT, piece: { is: 'text', says: 'the key of the piece' } },
     run: (b, x, w) => { const g = garment(b, x.garment); return B.dressPiece(b, g.id, piece(g, x.piece, w)) } },
-  wear: { says: 'Put a garment on the figure of its outfit, or take it off.', needs: { garment: GARMENT, on: { is: 'yes-no', says: 'true to put it on, false to take it off' } },
-    run: (b, x) => { const g = garment(b, x.garment); cutOf(g); return B.edit(b, g.id, { worn: x.on }) } },
-  layer: { says: 'Say what a worn garment goes over and under.', needs: { garment: GARMENT, to: { is: 'number', says: 'its place among what is worn, counted from the outermost: 0 is on top' } },
-    run: (b, x) => { const g = garment(b, x.garment), o = B.worn(b, g.sheet).toReversed(), from = o.indexOf(g); if (from < 0) no(`${g.name} is not worn.`); if (!Number.isInteger(x.to) || x.to < 0 || x.to >= o.length) no(`There are ${o.length} garments worn: a place is 0 to ${o.length - 1}.`); return B.relayer(b, g.sheet, from, x.to) } },
+  wear: { says: 'Put a garment on the figure of an outfit, or take it off. Any outfit may wear any garment that has a pattern: it is the same garment in each.', needs: { garment: GARMENT, on: { is: 'yes-no', says: 'true to put it on, false to take it off' }, outfit: OUTFIT },
+    run: (b, x) => { const g = garment(b, x.garment); cutOf(g); return B.wear(b, outfit(b, g, x.outfit).id, g.id, x.on) } },
+  layer: { says: 'Say what a worn garment goes over and under, in one outfit.', needs: { garment: GARMENT, to: { is: 'number', says: 'its place among what is worn, counted from the outermost: 0 is on top' }, outfit: OUTFIT },
+    run: (b, x) => { const g = garment(b, x.garment), in_ = outfit(b, g, x.outfit), o = B.worn(b, in_.id).toReversed(), from = o.indexOf(g); if (from < 0) no(`${in_.name} does not wear ${g.name}.`); if (!Number.isInteger(x.to) || x.to < 0 || x.to >= o.length) no(`${in_.name} wears ${o.length}: a place is 0 to ${o.length - 1}.`); return B.relayer(b, in_.id, from, x.to) } },
+  new_outfit: { says: 'Begin an outfit with no sketch, to dress from garments that are already cut.', needs: { name: { is: 'text', says: 'what to call it', may: true } },
+    run: (b, x) => B.addOutfit(b, x.name === undefined ? undefined : String(x.name).trim().slice(0, 40)).book },
+  name_outfit: { says: 'Call an outfit something else.', needs: { outfit: { is: 'text', says: 'the id of the outfit' }, name: { is: 'text', says: 'the new name' } },
+    run: (b, x) => { const o = b.outfits.find((o) => o.id === x.outfit) ?? no(`There is no outfit ${x.outfit}. The outline lists them.`), name = String(x.name).trim().slice(0, 40); if (!name) no('A name has at least one letter.'); return B.nameOutfit(b, o.id, name) } },
   sleeves: { says: 'Say whether a pattern has sleeves, or leave it to the drawing.', needs: { garment: GARMENT, sleeves: { is: 'text', says: 'drawn: cloth drawn down an arm is a sleeve', one: ['drawn', 'yes', 'no'] } },
     run: (b, x, w) => { const g = garment(b, x.garment), cut = { ...cutOf(g), sleeves: x.sleeves === 'drawn' ? undefined : x.sleeves === 'yes' }; if (HUNG.includes(g.kind)) no(`A ${g.kind === 'skirt' ? 'skirt has' : 'pair of trousers has'} no sleeves.`); if (!w.fits({ ...g, cut })) no('No pattern fits that.'); return B.edit(b, g.id, { cut }) } },
   cut_pattern: { says: 'Cut a garment’s pattern from one of its tracings. The pattern before it is kept, and its cloth, dye and print come along.', needs: { garment: GARMENT, try: { is: 'text', says: 'the id of the tracing; left out, the newest', may: true } },
@@ -73,12 +80,12 @@ export function apply<I>(b: B.Book<I>, c: Command, w: World): B.Book<I> {
   }
   const next = spec.run(b as Book, given as Record<string, never>, w); return (alike(b as Book, next) ? b : next) as B.Book<I>
 }
-/** A command that leaves every garment as it was has changed nothing, and gives the same book back. Pixels are not looked at: no command changes them. */
-const alike = (a: Book, b: Book) => a === b || (a.garments.length === b.garments.length && a.garments.every((g, i) => g === b.garments[i] || shape(g) === shape(b.garments[i])))
+/** A command that leaves every garment and outfit as it was has changed nothing, and gives the same book back. Pixels are not looked at: no command changes them. */
+const alike = (a: Book, b: Book) => a === b || ((a.outfits === b.outfits || JSON.stringify(a.outfits) === JSON.stringify(b.outfits)) && a.garments.length === b.garments.length && a.garments.every((g, i) => g === b.garments[i] || shape(g) === shape(b.garments[i])))
 const shape = (g: Garment) => JSON.stringify(g, (k, v) => (k === 'ink' ? undefined : v))
 
 /** Whether a change could move cloth on the figure: a new shape, another cloth, another order. A dye or a print only changes how it looks. */
-export const moves = (was: Book, now: Book) => now.garments.length !== was.garments.length || now.garments.some((g, i) => { const o = was.garments[i]; return g !== o && (g.id !== o.id || g.cut !== o.cut || g.worn !== o.worn || g.layer !== o.layer || g.made.cloth !== o.made.cloth) })
+export const moves = (was: Book, now: Book) => now.garments.length !== was.garments.length || now.garments.some((g, i) => { const o = was.garments[i]; return g !== o && (g.id !== o.id || g.cut !== o.cut || g.made.cloth !== o.made.cloth) }) || (now.outfits !== was.outfits && now.outfits.map((o) => o.wears.join()).join('|') !== was.outfits.map((o) => o.wears.join()).join('|'))
 
 /** Every command as a form to fill in, in the words of JSON Schema: what an assistant is shown. */
 export const forms = () => Object.entries(COMMANDS).map(([name, s]) => ({ name, description: s.says, inputSchema: { type: 'object' as const, additionalProperties: false,
