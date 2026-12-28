@@ -24,7 +24,12 @@ export interface GarmentMesh {
   stride: number
   /** only if it was cut from one */
   pattern?: Pattern
+  /** what is sewn on and not cut: buttons, and lines of stitching such as a zip. Each is a spot on the cloth, and moves with it. */
+  trims?: Trims
 }
+/** A spot on the cloth: a triangle of its points, and how much of each. */
+export interface Spot { v: [number, number, number]; w: [number, number, number]; side: 'front' | 'back' }
+export interface Trims { buttons: Spot[]; lines: Spot[][] }
 
 /** What the cloth was like before it was sewn. */
 export interface Pattern {

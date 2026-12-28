@@ -173,7 +173,7 @@ What the pen is for on a tracing: the tracing is the garment drawn again on the 
 
 Each kind of garment has standard elements, and each element belongs to a side. They are the makings of rule I52, kept in `core/kind.ts`: one list, and each kind names its own. A new kind (a cloak, a jacket) is one more entry that names its elements, its shelves of shapes, and whether it is cut.
 
-Three steps for each element: **said** (kept on the garment, offered on the slip of its side), **marked** (a quiet mark on the sheet), **cut** (the cloth is cut for it, and the figure shows it).
+Three steps for each element: **said** (kept on the garment, offered on the slip of its side), **marked** (a quiet mark on the sheet), **cut** (the cloth is cut for it, and the figure shows it). Between marked and cut there is **sewn on** (built 2026-12-28): every element that is marked and not cut shows on the figure as buttons and lines of stitching that move with the cloth (`trimsOf` in `core/making.ts`, drawn by the stage). So "no" in the Cut column below means sewn on, except *At the neck*, which is only said.
 
 | Element | Kinds | Side | Choices | Said | Marked | Cut |
 |---|---|---|---|---|---|---|
@@ -193,7 +193,7 @@ Three steps for each element: **said** (kept on the garment, offered on the slip
 
 What each uncut one needs, cheapest first:
 
-1. **Buttons, a zip, a fly, turned hems**: looks, not cloth. A relief or a print on the figure along the marked line. No engine change.
+1. ~~Buttons, a zip, a fly, turned hems~~: **built** as things sewn on. Left: they are plain dots and lines (no button shape, no zip teeth, no relief), and they are not in the pictures or 3D files sent out.
 2. **Panel lines**: a seam of one's own (already built for the scissors) laid along the marked line, so the pieces can take their own cloth.
 3. **A waistband, a cuff, a collar**: a second piece sewn to an edge. Needs more than one piece per edge in the engine (the sleeve plan's step 3), and uses the gathering fix.
 4. **Darts and pleats**: cloth taken in or folded. Darts change the flat piece; pleats need gathering at the waist. An engine test first.

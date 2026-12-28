@@ -1,14 +1,14 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Body } from '../adapters/figure-gltf.ts'
-import type { GarmentMesh } from '../core/garment.ts'
+import type { GarmentMesh, Spot } from '../core/garment.ts'
 import { PAGE } from '../core/figure.ts'
 import { REPEAT } from './ink.ts'
 
 /** The cloth itself, apart from what lies over it. `tile` is one repeat that follows the grain. */
 interface Stuff { tile?: HTMLCanvasElement; shine?: boolean; sheer?: number }
 export interface Skin extends Stuff { front: HTMLCanvasElement; back: HTMLCanvasElement; /** pieces of the pattern made of something else: which panels, and of what */ own?: (Stuff & { panels: number[] })[]; /** what is painted on the cloth: one picture of the pieces lying flat, and for each panel of the pattern where its box is in that picture, as parts of the whole (x to the right, y down). It lies over everything else. */ paint?: { picture: HTMLCanvasElement; boxes: ({ x: number; y: number; w: number; h: number } | undefined)[] } }
-interface Worn { parts: THREE.Object3D[]; mesh: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** how many cloths it is made of */ stuffs: number; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry }
+interface Worn { parts: THREE.Object3D[]; mesh: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** how many cloths it is made of */ stuffs: number; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry; /** what is sewn on: where each button and each point of a line of stitching sits on the cloth */ trims?: { spots: Spot[]; buttons?: THREE.InstancedMesh; lines?: THREE.BufferAttribute } }
 
 const BEHIND = -0.3 // metres from the figure back to the page
 const cssColor = (el: Element, name: string) => new THREE.Color(getComputedStyle(el).getPropertyValue(name).trim() || '#888')
@@ -132,8 +132,15 @@ export class Stage {
       const seams = new THREE.BufferGeometry(); seams.setAttribute('position', geo.attributes.position); seams.setIndex(g.pattern.seams.flatMap(([a, b]) => [first[a], first[b]]))
       parts.push(new THREE.LineSegments(seams, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.35 }), nearer - 0.004)))
     }
+    let trims: Worn['trims']
+    if (g.trims) { // buttons first, then every point of every line; a line is drawn from point to point
+      const B = g.trims.buttons, L = g.trims.lines, spots = [...B, ...L.flat()]; trims = { spots }
+      if (B.length) { trims.buttons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.007, 10, 8), setBack(new THREE.MeshBasicMaterial({ color: lineColor }), nearer - 0.006), B.length); parts.push(trims.buttons) }
+      if (L.length) { const sewn = new THREE.BufferGeometry(), idx: number[] = []; let at = 0; for (const l of L) { for (let k = 0; k + 1 < l.length; k++) idx.push(at + k, at + k + 1); at += l.length }
+        trims.lines = new THREE.BufferAttribute(new Float32Array(at * 3), 3).setUsage(THREE.DynamicDrawUsage); sewn.setAttribute('position', trims.lines); sewn.setIndex(idx); parts.push(new THREE.LineSegments(sewn, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.7 }), nearer - 0.006))) }
+    }
     for (const p of parts) p.frustumCulled = false; mesh.userData.piece = id
-    this.scene.add(...parts); this.worn.set(id, { parts, mesh, geo, textures, stuffs: own.length + 1, from, whole }); this.move(id, g.positions)
+    this.scene.add(...parts); this.worn.set(id, { parts, mesh, geo, textures, stuffs: own.length + 1, from, whole, trims }); this.move(id, g.positions)
   }
   /** `carry` takes the cloth from where it was worked out to where the figure is. */
   move(id: string, positions: Float32Array, carry = new THREE.Matrix4()) {
@@ -141,6 +148,10 @@ export class Stage {
     for (const m of w.parts) carry.decompose(m.position, m.quaternion, m.scale)
     ;(w.whole.attributes.position as THREE.BufferAttribute).copyArray(positions); w.whole.computeVertexNormals()
     for (const k of ['position', 'normal']) { const to = w.geo.attributes[k], a = to.array, b = w.whole.attributes[k].array; w.from.forEach((v, i) => { a[i * 3] = b[v * 3]; a[i * 3 + 1] = b[v * 3 + 1]; a[i * 3 + 2] = b[v * 3 + 2] }); to.needsUpdate = true }
+    if (w.trims) { // what is sewn on goes where its cloth went, lifted a little off it
+      const P = w.whole.attributes.position.array, N = w.whole.attributes.normal.array, nb = w.trims.buttons?.count ?? 0, m = new THREE.Matrix4()
+      w.trims.spots.forEach((s, i) => { const at = [0, 0, 0]; for (let k = 0; k < 3; k++) for (let x = 0; x < 3; x++) at[x] += s.w[k] * (P[s.v[k] * 3 + x] + N[s.v[k] * 3 + x] * (i < nb ? 0.004 : 0.0015)); if (i < nb) w.trims!.buttons!.setMatrixAt(i, m.makeTranslation(at[0], at[1], at[2])); else w.trims!.lines!.setXYZ(i - nb, at[0], at[1], at[2]) })
+      if (w.trims.buttons) w.trims.buttons.instanceMatrix.needsUpdate = true; if (w.trims.lines) w.trims.lines.needsUpdate = true }
   }
   repaint(id: string, side: 'front' | 'back', c: HTMLCanvasElement) { const t = this.worn.get(id)?.textures[side === 'front' ? 0 : 1]; if (t) { t.image = c; t.needsUpdate = true } }
   remove(id: string) { const w = this.worn.get(id); if (!w) return; this.scene.remove(...w.parts); w.geo.dispose(); w.textures.forEach((t) => t.dispose()); this.worn.delete(id) }

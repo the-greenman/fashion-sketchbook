@@ -1,3 +1,4 @@
+import type { GarmentMesh, Spot, Trims } from './garment.ts'
 import { inside, type Pt } from './geom.ts'
 import { HUNG, saidOf, type Kind, type Side } from './kind.ts'
 
@@ -37,4 +38,22 @@ export function marksOf(kind: Kind, said: Record<string, string> | undefined, si
   if (made.fastening === 'side') flank(-turn, high - 0.2, high - 0.012)
   if (made.hems === 'turned') for (const s of [1, -1]) { const v = up(outline, s * wide * 0.5); if (v) line([s * wide * 0.5 - 0.05, v[0] + 0.035], [s * wide * 0.5, v[0] + 0.035], [s * wide * 0.5 + 0.05, v[0] + 0.035]) }
   return m
+}
+
+/** These are cut into the cloth, so nothing is sewn on for them. */
+const CUT_FOR: Record<string, string[]> = { front: ['open'], slit: ['left', 'right', 'both'], vent: ['vent'] }
+/**
+ * What is sewn on to a cut garment for the makings the cloth is not cut for: a button at every dot, a line of stitching along every line.
+ * Each lands on the outermost cloth under its mark, seen from the side it is on. `back` is the outline seen from behind; left out, the back is as the front.
+ */
+export function trimsOf(g: GarmentMesh, kind: Kind, said: Record<string, string> | undefined, front: Pt[], back?: Pt[]): Trims | undefined {
+  const sewn = Object.fromEntries(Object.entries(said ?? {}).filter(([k, v]) => !CUT_FOR[k]?.includes(v))), t: Trims = { buttons: [], lines: [] }, P = g.positions; if (!Object.keys(sewn).length) return
+  for (const side of ['front', 'back'] as const) { const m = marksOf(kind, sewn, side, side === 'front' ? front : (back ?? front.map(([x, y]): Pt => [-x, y]))), T = g[side], turn = side === 'front' ? 1 : -1; if (!m.lines.length && !m.dots.length) continue
+    const spot = ([mx, y]: Pt): Spot | undefined => { const x = mx * turn; let best: Spot | undefined, far = -Infinity
+      for (let i = 0; i < T.length; i += 3) { const a = T[i], b = T[i + 1], c = T[i + 2], ax = P[a * 3], ay = P[a * 3 + 1], bx = P[b * 3], by = P[b * 3 + 1], cx = P[c * 3], cy = P[c * 3 + 1], den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(den) < 1e-12) continue
+        const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / den, v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / den, w = 1 - u - v; if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue
+        const z = (u * P[a * 3 + 2] + v * P[b * 3 + 2] + w * P[c * 3 + 2]) * turn; if (z > far) { far = z; best = { v: [a, b, c], w: [u, v, w], side } } }
+      return best }
+    t.buttons.push(...m.dots.map(spot).filter((s) => !!s)); for (const l of m.lines) { const on = l.map(spot).filter((s) => !!s); if (on.length > 1) t.lines.push(on) } }
+  return t.buttons.length || t.lines.length ? t : undefined
 }

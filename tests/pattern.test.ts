@@ -9,7 +9,7 @@ import { ARMS, pierced, type GarmentMesh } from '../src/core/garment.ts'
 import { area, type Pt } from '../src/core/geom.ts'
 import type { Kind } from '../src/core/kind.ts'
 import { Mould } from '../src/core/mould.ts'
-import { noPattern, tailor } from '../src/core/pattern.ts'
+import { house, noPattern, tailor } from '../src/core/pattern.ts'
 
 ;(globalThis as { self?: unknown }).self ??= globalThis
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter(([x]) => x > 0).map(([x, y]): Pt => [-x, y])]
@@ -102,6 +102,14 @@ test('an open front, a slit and a vent are cut into the cloth', () => {
   expect(rim(both)).toBeGreaterThan(rim(slit) + 6)
   // the slit is on the side that was said
   const lowRim = (g: GarmentMesh, s: number) => { let n = 0; for (let i = 0; i < g.positions.length; i += 3) if (g.positions[i] * s > 0.05 && g.positions[i + 1] < 0.9) n++; return n }; expect(lowRim(slit, 1)).toBeGreaterThan(lowRim(plain, 1)); expect(lowRim(slit, -1)).toBe(lowRim(plain, -1))
+})
+test('buttons and a zip are sewn on to the cloth they were marked on', () => {
+  const [kind, line] = Object.values(SHAPES).find(([k]) => k === 'dress')!, cutter = house(fig), plain = cutter.cut({ kind, front: line }), g = cutter.cut({ kind, front: line, made: { front: 'buttons', back: 'zip', slit: 'both' } }), t = g.trims!
+  expect(plain.trims).toBeUndefined(); expect(cutter.cut({ kind, front: line, made: { slit: 'both' } }).trims).toBeUndefined() // a slit is cut, nothing is sewn on for it
+  expect(t.buttons.length).toBeGreaterThan(4); expect(t.lines.length).toBe(3) // the placket's line on the front, the zip's two on the back
+  const inFront = new Set(g.front), at = (s: (typeof t.buttons)[number], x: number) => s.w.reduce((n, w, k) => n + w * g.positions[s.v[k] * 3 + x], 0)
+  for (const b of t.buttons) { expect(b.side).toBe('front'); expect(b.w.reduce((a, c) => a + c)).toBeCloseTo(1); expect(b.v.every((v) => inFront.has(v))).toBe(true); expect(Math.abs(at(b, 0))).toBeLessThan(0.005); expect(at(b, 2)).toBeGreaterThan(0) }
+  expect(t.lines.filter((l) => l[0].side === 'back')).toHaveLength(2); for (const s of t.lines.filter((l) => l[0].side === 'back').flat()) expect(at(s, 2)).toBeLessThan(0)
 })
 test('a hem drawn on the slant is cut on the slant', () => {
   const g = tailor('skirt', [[-0.152, 1.1], [0.152, 1.1], [0.19, 0.92], [0.17, 0.85], [-0.17, 0.42], [-0.2, 0.5]], mould), P = g.positions, low = (from: number, to: number) => { let y = 9; for (let i = 0; i < P.length; i += 3) if (P[i] > from && P[i] < to) y = Math.min(y, P[i + 1]); return y }

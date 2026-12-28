@@ -1,6 +1,7 @@
 import { dist, even, inside, length, resample, smooth, type Pt } from './geom.ts'
 import { toUV, type Figure, type V3 } from './figure.ts'
 import type { GarmentMesh } from './garment.ts'
+import { trimsOf } from './making.ts'
 import { CUT, HUNG, KINDS, rank, saidOf, type Kind } from './kind.ts'
 import type { Cutter } from './cutter.ts'
 import { along, Mould, type Ring } from './mould.ts'
@@ -132,7 +133,7 @@ function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look
 /** The house cutter: this engine, for one figure. The only thing of the engine that the rest of the sketchbook may hold. */
 export function house(fig: Figure): Cutter {
   const m = new Mould(fig)
-  return { refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: (o) => tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, sleeve: o.sleeve, made: o.made, seams: o.seams }) }
+  return { refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: (o) => { const g = tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, sleeve: o.sleeve, made: o.made, seams: o.seams }), trims = trimsOf(g, o.kind, o.made, o.front, o.back?.map(([x, y]): Pt => [-x, y])); return trims ? { ...g, trims } : g } }
 }
 
 export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined, sleeve = undefined as SleeveCut | undefined, made = undefined as Record<string, string> | undefined, seams = [] as Seam[] } = {}): GarmentMesh {
