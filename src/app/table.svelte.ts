@@ -5,7 +5,7 @@ import { idbStore } from '../adapters/store-idb.ts'
 import { Walker } from '../adapters/walker.ts'
 import * as B from '../core/book.ts'
 import type { Brush, Sample } from '../core/brush.ts'
-import { clothOf, PLAIN, type Made } from '../core/cloth.ts'
+import { clothOf, madeOf, PLAIN, twins, type Made, type PieceMade } from '../core/cloth.ts'
 import { backOf, flip, frontOf, lay, movePin, pinned, pinsOf, type Edge } from '../core/edge.ts'
 import type { Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
@@ -49,7 +49,7 @@ export class Table {
   view = $state.raw<View>(FULL); walking = $state(false); air = $state(0); says = $state(''); fetching = $state(false); busy = $state(''); undoable = $state(0); drawn = $state(0); live = $state.raw<Pt[]>([])
   readonly fig: Figure; readonly body: Pt[]; /** the notebook is kept in this browser */ readonly kept: boolean
   private past: (() => void)[] = []; private stroke?: Stroke; private line: Pt[] = []; private held?: string; private glow = sheet()
-  private stage: Stage; private canvas: C; private walker: Walker; private mould: Mould; private sim?: ClothSim; private cloths = new Map<string, number>(); private meshes = new Map<string, GarmentMesh>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
+  private stage: Stage; private canvas: C; private walker: Walker; private mould: Mould; private sim?: ClothSim; private cloths = new Map<string, number>(); /** what each worn garment is made of: its own cloth first, then each that a piece has of its own, as the figure was given them */ private stuffs = new Map<string, Made[]>(); private meshes = new Map<string, GarmentMesh>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
   private store?: BookStore; private ids: WeakMap<C, string>; private timer = 0; private writing = Promise.resolve()
   private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints; fig: Figure }>(); private inner = new Map<string, Pt[][]>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
 
@@ -88,7 +88,7 @@ export class Table {
   /** which sheet in the piles is in front of you */
   get here() { return this.place === 'figure' ? 'f' : this.place === 'pieces' ? 'q' + this.garment : this.place === 'pattern' ? 'c' + this.garment : this.place === 'trace' ? 't' + this.attempt : 'p' + this.sheet }
   say(t: string) { this.says = t; clearTimeout(this.job); this.job = window.setTimeout(() => (this.says = ''), 5000) }
-  go(p: Place) {
+  go(p: Place) { this.piece = '';
     this.walking = false; this.live = []; this.fetching = false; if (p !== this.place) { this.past = []; this.undoable = 0 } if (p === 'sketch' || p === 'pick') this.wipe()
     this.view = p === 'pattern' ? this.around(this.now!.cut!.edge) : FULL; const shaped = this.place === 'trace' || this.place === 'pattern'; this.place = p; if (HAS[p].length && (!HAS[p].includes(this.tool) || (p === 'trace' && !shaped))) this.tool = HAS[p].includes('pin') ? 'pin' : 'pen' // a garment arrives with its pins showing
     this.drawn++; if (this.mat) void this.sew()
@@ -248,8 +248,8 @@ export class Table {
     this.put(book); if (g.cut) this.say('Cut again. Its cloth, dye and print came along.'); this.toPattern(g.id)
   }
   toPattern(g: string, sheet: 'pattern' | 'pieces' = 'pattern') { const x = this.garments.find((y) => y.id === g); if (!x?.cut) return; this.garment = g; this.sheet = x.sheet; this.side = 'front'; this.go(sheet) }
-  /** The pieces a garment's pattern is cut into, laid flat. Nothing if no pattern fits it. */
-  cutUp(g: Garment) { try { return layOut(this.mesh(g, 0).pattern?.panels ?? []) } catch { return undefined } }
+  /** The pieces a garment's pattern is cut into, laid flat, each with its key and what it is made of. Nothing if no pattern fits it. */
+  cutUp(g: Garment) { try { const panels = (this.mesh(g, 0).pattern?.panels ?? []).filter((p) => p.lines.length), l = layOut(panels); return { ...l, pieces: l.pieces.map((p, i) => ({ ...p, key: panels[i].key, made: madeOf(g.made, g.pieces, panels[i].key) })) } } catch { return undefined } }
   /** the cut pieces of the garment in front of you, on their own sheet */
   get pieces() { const g = this.now; return this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined }
   /** Back to the pattern before this one. The sheets stay as they are. */
@@ -266,6 +266,14 @@ export class Table {
   }
   /** Say whether the pattern has sleeves, or leave it to the drawing. */
   sleeved(v?: boolean) { const g = this.now!, cut = { ...g.cut!, sleeves: v }; try { this.mesh({ ...g, cut }, 0) } catch { return this.say('No pattern fits that.') } this.change(B.edit(this.book, g.id, { cut }), () => void this.sew()); void this.sew() }
+  /** the piece chosen on the pieces sheet, by the name it shares with its twin */
+  piece = $state('')
+  /** what the chosen piece is made of, and whether any of that is its own */
+  get chosen() { const g = this.now; return this.piece && g ? { made: madeOf(g.made, g.pieces, this.piece), own: !!g.pieces?.[this.piece] } : undefined }
+  /** Tap a piece to choose it and its twin; tap it again to let go. */
+  choose(key: string) { const k = twins(key); this.piece = this.piece === k ? '' : k }
+  /** Give the chosen piece something of its own, or with nothing given make it as its garment again. */
+  dressPiece(m?: PieceMade) { const g = this.now!; this.change(B.dressPiece(this.book, g.id, this.piece, m), () => void this.sew(false)); void this.sew(false) }
   dress(m: Partial<Made>) { const g = this.now!; this.change(B.edit(this.book, g.id, { made: { ...g.made, ...m } }), () => void this.sew()); void this.sew(!!m.cloth) }
   wear(g: Garment, on: boolean) { this.change(B.edit(this.book, g.id, { worn: on }), () => void this.sew()); if (!on && this.garment === g.id && this.place === 'figure') this.garment = ''; void this.sew() }
   /** The order of what is worn, counted from the outermost. */
@@ -274,11 +282,16 @@ export class Table {
   tap(x: number, y: number) { const g = this.stage.pick(x, y)?.piece; if (g) this.toPattern(g) }
   setAir(v: number) { this.air = v; this.sim?.setAir(v) }
   private async sew(again = true) {
-    const worn = this.worn, skin = (g: Garment) => { const { shine, sheer } = clothOf(g.made), c = look({}, g.made, 'glass'); return { front: c, back: c, tile: tile(g.made), shine, sheer } }
-    if (!again && this.sim) { worn.forEach((g, i) => this.stage.wear(g.id, this.mesh(g, i), skin(g), i)); return }
+    const worn = this.worn, stuff = (m: Made) => { const { shine, sheer } = clothOf(m); return { tile: tile(m), shine, sheer } }, same = (m: Made) => [m.cloth, m.colour, m.print].join()
+    const skin = (g: Garment, mesh: GarmentMesh) => { // the garment's cloth, and one more for each cloth its pieces have of their own
+      const c = look({}, g.made, 'glass'), own = new Map<string, { made: Made; panels: number[] }>()
+      mesh.pattern?.panels.forEach((p, i) => { const m = madeOf(g.made, g.pieces, p.key), k = same(m); if (k === same(g.made)) return; if (!own.has(k)) own.set(k, { made: m, panels: [] }); own.get(k)!.panels.push(i) })
+      this.stuffs.set(g.id, [g.made, ...[...own.values()].map((o) => o.made)]); return { front: c, back: c, ...stuff(g.made), own: [...own.values()].map((o) => ({ panels: o.panels, ...stuff(o.made) })) }
+    }
+    if (!again && this.sim) { worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g, m), i) }); return }
     const mine = ++this.sewing; this.walker.reset(); this.walker.update(0); const sim = await createJoltSim(this.fig, this.walker.matrices()); if (mine !== this.sewing) return sim.dispose() // a later change is already being sewn
     sim.setAir(this.air); this.sim?.dispose(); this.sim = sim; this.stage.clear(); this.cloths.clear()
-    worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g), i); this.cloths.set(g.id, sim.addGarment(m, clothOf(g.made).fabric)) })
+    worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g, m), i); this.cloths.set(g.id, sim.addGarment(m, clothOf(g.made).fabric)) })
     for (let k = 0; k < 20; k++) sim.step(1 / 60, this.walker.matrices())
   }
   layout(w: number, h: number, page: { x: number; y: number; h: number }) { this.stage.layout(w, h, page); if (!this.stage.handled) this.stage.home(0.35) }
@@ -302,9 +315,9 @@ export class Table {
     u.globalAlpha = 1; o.drawImage(this.stroke?.result ?? t.ink[this.side], 0, 0)
   }
   /** A small picture of a sheet for the piles: paper with its ink, a try with its edge, a pattern piece, or the figure as it is dressed. */
-  thumb(of: { ink?: C; edge?: Pt[]; dye?: string; paper?: string; worn?: Garment[]; pose?: Pose; laid?: Layout }) {
+  thumb(of: { ink?: C; edge?: Pt[]; dye?: string; paper?: string; worn?: Garment[]; pose?: Pose; laid?: Layout & { pieces: { made?: Made }[] } }) {
     const c = sheet(undefined, 200, 300), g = c.getContext('2d')!; g.fillStyle = of.paper ?? '#fff'; g.fillRect(0, 0, 200, 300)
-    if (of.laid?.w) { const l = of.laid, k = Math.min(184 / l.w, 284 / l.h); g.translate(100 - (l.w * k) / 2, 150 - (l.h * k) / 2); g.scale(k, k); g.fillStyle = of.dye!; g.strokeStyle = '#1c2547'; g.lineWidth = 3 / k; for (const p of l.pieces) for (const line of p.lines) { g.fill(path(line)); g.stroke(path(line)) } return c.toDataURL() }
+    if (of.laid?.w) { const l = of.laid, k = Math.min(184 / l.w, 284 / l.h); g.translate(100 - (l.w * k) / 2, 150 - (l.h * k) / 2); g.scale(k, k); g.strokeStyle = '#1c2547'; g.lineWidth = 3 / k; for (const p of l.pieces) for (const line of p.lines) { g.fillStyle = p.made?.colour ?? of.dye!; g.fill(path(line)); g.stroke(path(line)) } return c.toDataURL() }
     g.save(); g.save(); g.scale(200 / INK_W, 300 / INK_H)
     for (const w of of.worn ?? []) { g.fillStyle = w.made.colour; g.fill(path(frontOf(w.cut!.edge).map(toInk))) }
     if (of.edge && of.dye) { g.fillStyle = of.dye; g.fill(path(of.edge.map(toInk))) } g.restore(); if (of.ink) g.drawImage(of.ink, 0, 0, 200, 300); g.scale(200 / INK_W, 300 / INK_H)
@@ -326,7 +339,7 @@ export class Table {
   /** The figure and what it wears, for any 3D program. */
   async model(): Promise<Blob> {
     if (!this.outfit.some((g) => g.cut && g.worn)) throw new Error('Nothing is cut yet. Cut a pattern first.'); if (!this.mat) await this.sew()
-    const { toGlb } = await import('../adapters/export-glb.ts'); return toGlb(this.stage.outfit((g) => look({}, this.garments.find((x) => x.id === g)!.made, 'cloth')))
+    const { toGlb } = await import('../adapters/export-glb.ts'); return toGlb(this.stage.outfit((g, _, k) => look({}, this.stuffs.get(g)![k], 'cloth')))
   }
 }
 const inside = (a: View, b: View) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h

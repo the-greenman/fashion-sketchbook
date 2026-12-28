@@ -7,7 +7,7 @@
   import Spline from '@lucide/svelte/icons/spline'
   import Undo from '@lucide/svelte/icons/undo-2'
   import { onMount, untrack } from 'svelte'
-  import { CLOTHS, PRINTS, type Made } from '../core/cloth.ts'
+  import { CLOTHS, PRINTS, twins, type Made, type PieceMade } from '../core/cloth.ts'
   import { frontOf } from '../core/edge.ts'
   import { PAGE } from '../core/figure.ts'
   import type { Pt } from '../core/geom.ts'
@@ -81,11 +81,18 @@
 <main bind:this={host} class={{ narrow, tall }}>
   <h1>Fashion sketchbook</h1>
   <canvas class="stage" bind:this={stageEl} aria-label="The figure" style:visibility={t?.mat ? 'visible' : 'hidden'} onpointerdown={(e) => (from = [e.clientX, e.clientY])} onpointerup={tapped}></canvas>
+  <!-- what a garment, or one piece of it, is made of: the same three choices wherever they are made -->
+  {#snippet stuff(m: Made, pick: (x: PieceMade) => void)}
+    <Segments flat label="What it is made of" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(k) => (part = k as typeof part)} />
+    {#if part === 'colour'}<div class="colours">{#each CRAYONS as [name, c] (c)}<Swatch small {name} image={swatch(m, { colour: c })} on={m.colour === c} onclick={() => pick({ colour: c })} />{/each}</div>
+    {:else if part === 'cloth'}<div class="cloths">{#each CLOTHS as c (c.id)}<Swatch name={c.name} image={swatch(m, { cloth: c.id })} on={m.cloth === c.id} onclick={() => pick({ cloth: c.id })} />{/each}</div>
+    {:else}<div class="cloths">{#each PRINTS as p (p.id)}<Swatch name={p.name} image={swatch(m, { print: p.id })} on={m.print === p.id} onclick={() => pick({ print: p.id })} />{/each}</div>{/if}
+  {/snippet}
   {#if t}{const s = $derived(t)}{const g = $derived(t.now)}{const tr = $derived(t.tr)}{const v = $derived(t.view)}{const box = $derived(`left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`)}{const thin = $derived(s.place === 'pick' || s.place === 'trace')}{const back = $derived(s.place !== 'sketch' && s.place !== 'pick' && s.side === 'back')}{const cutting = $derived(s.place === 'pattern' || s.place === 'pieces')}
     <div class="leaf page under" hidden={!thin} style={box}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div bind:this={leaf} class={{ leaf: !cutting, page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure'} style={box} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
-      {#if s.pieces}{const l = $derived(s.pieces)}<svg class="pieces" viewBox="0 0 {l.w} {l.h}" role="img" aria-label="The cut pieces of {g?.name}: {l.pieces.map((p) => p.name).join(', ')}">{#each l.pieces as p, i (i)}{#each p.lines as line, j (j)}<path d={d(line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={g?.made.colour} />{/each}<text x={p.x + p.w / 2} y={p.y + p.h + l.w * 0.04} font-size={l.w * 0.03}>{p.name}</text>{/each}</svg>{/if}
+      {#if s.pieces}{const l = $derived(s.pieces)}<svg class="pieces" viewBox="0 0 {l.w} {l.h}" role="img" aria-label="The cut pieces of {g?.name}: {l.pieces.map((p) => p.name).join(', ')}">{#each l.pieces as p, i (i)}{const picked = $derived(twins(p.key) === s.piece)}<g role="button" tabindex="0" aria-pressed={picked} aria-label={p.name} class={{ picked }} onpointerdown={(e) => e.stopPropagation()} onclick={() => { s.choose(p.key); rolled = false }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.choose(p.key) } }}>{#each p.lines as line, j (j)}<path d={d(line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={p.made.colour} />{/each}<text x={p.x + p.w / 2} y={p.y + p.h + l.w * 0.04} font-size={l.w * 0.03}>{p.name}</text></g>{/each}</svg>{/if}
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true" style:display={s.place === 'pieces' ? 'none' : undefined}>{#each s.forms as l, i (i)}<path class="body form" d={d(l.map(toInk), false)} />{/each}<g transform={back ? `translate(${INK_W}) scale(-1 1)` : undefined}><path class="body" d={d(s.croquis.map(toInk))} /></g>{#if back}<path class="body spine" d="M{INK_W / 2} 300V690" />{/if}</svg>
       <canvas bind:this={under} width={INK_W} height={INK_H} hidden={cutting}></canvas><canvas bind:this={over} width={INK_W} height={INK_H} hidden={cutting} aria-label="Your drawing"></canvas>
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true">
@@ -98,9 +105,9 @@
       {#if s.next}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class={{ on: true, there: !!n.at }} style={n.at ? `left:${((n.at[0] - v.x) / v.w) * 100}%;top:${((n.at[1] - v.y) / v.h) * 100}%` : undefined} onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
     </div>
 
-    {#if s.tools.length}<div class="tools"><Bar label="Tools" flat={narrow}>
+    {#if s.tools.length || s.pieces}<div class="tools">{#if s.tools.length}<Bar label="Tools" flat={narrow}>
       {#each s.tools as id (id)}{#if id === 'pin' && s.tools.length > 2}<hr />{/if}<Tool icon={TOOLS[id].icon} label={TOOLS[id].name} on={s.tool === id} onclick={() => { s.tool = id; rolled = false }} />{/each}
-    </Bar><Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} /></Bar></div>{/if}
+    </Bar>{/if}<Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} /></Bar></div>{/if}
 
     <div class="near">
       <div class="piles"><Sheets label="Your sheets" {piles} here={s.here} onpick={(id) => s.goto(id)} /></div>
@@ -127,17 +134,23 @@
           <Fold name="More" bind:open={more}><Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}</Fold>
         </Card>
       {:else if s.pieces && g}
-        <Card yours title="{g.name}, pieces" bind:rolled>
-          <p>What its pattern is cut into, laid flat: {s.pieces.pieces.length} pieces, each as large as its cloth. They are cut again whenever the pattern changes.</p>
-          <p class="does">Nothing can be changed here so far. Cloth, dye and print are chosen on the pattern.</p>
-        </Card>
+        {#if s.chosen}{const mine = $derived(s.pieces.pieces.filter((p) => twins(p.key) === s.piece))}
+          <Card yours title="{g.name}: {mine[0]?.name.toLowerCase()}" bind:rolled>
+            <p>{mine.length > 1 ? 'This piece and its twin are made alike.' : 'One piece.'} {s.chosen.own ? 'What it has of its own stays when the garment is dyed again.' : 'It is made as the garment, until something is chosen here.'}</p>
+            {@render stuff(s.chosen.made, (x) => s.dressPiece(x))}
+            <Button disabled={!s.chosen.own} onclick={() => s.dressPiece()}>As the garment</Button>
+            <p class="does">A piece’s own cloth changes how it looks. How the garment falls is still its own cloth’s.</p>
+          </Card>
+        {:else}
+          <Card yours title="{g.name}, pieces" bind:rolled>
+            <p>What its pattern is cut into, laid flat: {s.pieces.pieces.length} pieces, each as large as its cloth. They are cut again whenever the pattern changes.</p>
+            <p class="does">Tap a piece to give it a cloth, dye or print of its own.</p>
+          </Card>
+        {/if}
       {:else if s.place === 'pattern' && g?.cut}
         <Card yours title="{g.name}, pattern" bind:rolled>
           <p>Cut from {s.cutFrom > 1 ? `try ${s.cutFrom}` : 'its first sheet'}. The figure wears every change.</p>
-          <Segments flat label="What it is made of" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(k) => (part = k as typeof part)} />
-          {#if part === 'colour'}<div class="colours">{#each CRAYONS as [name, c] (c)}<Swatch small {name} image={swatch(g.made, { colour: c })} on={g.made.colour === c} onclick={() => s.dress({ colour: c })} />{/each}</div>
-          {:else if part === 'cloth'}<div class="cloths">{#each CLOTHS as c (c.id)}<Swatch name={c.name} image={swatch(g.made, { cloth: c.id })} on={g.made.cloth === c.id} onclick={() => s.dress({ cloth: c.id })} />{/each}</div>
-          {:else}<div class="cloths">{#each PRINTS as p (p.id)}<Swatch name={p.name} image={swatch(g.made, { print: p.id })} on={g.made.print === p.id} onclick={() => s.dress({ print: p.id })} />{/each}</div>{/if}
+          {@render stuff(g.made, (x) => s.dress(x))}
           <Fold name="More" bind:open={more}>{#if !HUNG.includes(g.kind)}<Segments flat label="Sleeves" options={[{ id: 'drawn', name: 'As drawn' }, { id: 'yes', name: 'Sleeves' }, { id: 'no', name: 'None' }]} value={g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no'} onpick={(k) => s.sleeved(k === 'drawn' ? undefined : k === 'yes')} />{/if}{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{#if s.side === 'back' && !g.was}<p>Nothing more from behind.</p>{/if}</Fold>
         </Card>
       {:else if s.place === 'figure'}
@@ -170,7 +183,7 @@
   .on { position: absolute; left: 50%; top: 100%; translate: -50% -50%; z-index: 1 } .on.there { translate: -50% 10px }
   .tracing { background: var(--tracing); box-shadow: 0 0 0 .5px var(--edge), var(--lift); translate: 7px -7px } .tracing::before { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .6; pointer-events: none }
   .pattern { background: var(--leaf); box-shadow: 0 0 0 .5px var(--edge), var(--lift) } .pattern .body { opacity: .45 } .pattern .form { opacity: .36 }
-  .pieces { padding: 34px 8px 52px; box-sizing: border-box } .pieces path { stroke: var(--mark); stroke-width: 1.5 } .pieces text { fill: var(--mark); font-family: var(--hand); text-anchor: middle }
+  .pieces { padding: 34px 8px 52px; box-sizing: border-box } .pieces g { pointer-events: auto; cursor: pointer; outline: none } .pieces path { stroke: var(--mark); stroke-width: 1.5 } .pieces .picked path { stroke: var(--seam); stroke-width: 3; stroke-dasharray: 9 4 } .pieces g:focus-visible path { stroke: var(--seam); stroke-width: 3 } .pieces text { fill: var(--mark); font-family: var(--hand); text-anchor: middle }
   .corner { position: absolute; right: 0; bottom: 0; width: 92px; height: 92px; border: 0; padding: 0; background: linear-gradient(135deg, transparent 49%, var(--edge) 49% 50.5%, var(--card) 50.5% 74%, var(--tab)); clip-path: polygon(100% 0, 100% 100%, 0 100%); cursor: pointer; color: var(--ink) } .corner span { position: absolute; right: 9px; bottom: 16px; font-weight: 500 } .corner:hover { filter: brightness(1.04) }
   .tools hr { width: 60%; margin: 4px auto; border: 0; border-top: 1px solid var(--thread) } .narrow .tools hr { width: 0; height: 26px; margin: auto 4px; border-top: 0; border-left: 1px solid var(--thread) } .grabs { cursor: grab }
   .tools { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px }

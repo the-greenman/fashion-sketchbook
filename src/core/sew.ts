@@ -5,7 +5,7 @@ import type { V3 } from './figure.ts'
 
 /** A flat piece of cloth. Its edge is a chain of runs, counter-clockwise. Points anywhere that carry the same id are sewn together. */
 export interface Run { pts: Pt[]; ids?: string[] }
-export interface Panel { name: string; side: 'front' | 'back'; /** its right side faces the other way when it is put on */ turned?: true; /** it goes round this arm, not the trunk: 1 where x is positive */ arm?: 1 | -1; runs: Run[]; /** where a flat point goes on the body */ place: (p: Pt) => V3 }
+export interface Panel { /** what it is called in saved work: the same however the pattern is refined. A piece with a twin ends in `.l` or `.r`. */ key: string; name: string; side: 'front' | 'back'; /** its right side faces the other way when it is put on */ turned?: true; /** it goes round this arm, not the trunk: 1 where x is positive */ arm?: 1 | -1; runs: Run[]; /** where a flat point goes on the body */ place: (p: Pt) => V3 }
 /** The sewn garment, and the flat panel every thread of it was cut from. */
 export interface Sewn { pos: number[]; tri: number[]; /** flat place of each corner of each triangle */ flat: Pt[]; panel: number[]; panels: Panel[]; seams: [number, number][] }
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -65,12 +65,12 @@ export function evenCut(s: Sewn, above: number) {
 }
 
 /** Each flat panel as it is after cutting, as closed lines. */
-export const outlinesOf = (s: Sewn): { name: string; lines: Pt[][] }[] => s.panels.map((panel, p) => {
+export const outlinesOf = (s: Sewn): { key: string; name: string; lines: Pt[][] }[] => s.panels.map((panel, p) => {
   const once = new Map<string, [Pt, Pt]>(), k = (q: Pt) => q.map((v) => Math.round(v * 1e5)).join()
   s.panel.forEach((q, t) => { if (q !== p) return; for (let i = 0; i < 3; i++) { const a = s.flat[t * 3 + i], b = s.flat[t * 3 + ((i + 1) % 3)]; if (!once.delete(`${k(b)}|${k(a)}`)) once.set(`${k(a)}|${k(b)}`, [a, b]) } })
   const next = new Map([...once.values()].map(([a, b]) => [k(a), [a, b]])), lines: Pt[][] = []
   while (next.size) { let [at] = next.keys(); const l: Pt[] = []; while (next.has(at)) { const [a, b] = next.get(at)!; next.delete(at); l.push(a); at = k(b) } if (l.length > 3) lines.push(l) }
-  return { name: panel.name, lines }
+  return { key: panel.key, name: panel.name, lines }
 })
 
 /** How long each thread is on the flat, and each pair of points across a fold. Without this the cloth would take the shape it was put on in as its own. */

@@ -69,7 +69,7 @@ export function trouserPanels(d: Forked, { skin, solid }: Lower, h: number, ease
         return [s * Math.max(0.003, lerp(p[0], q[0], f)), Y, lerp(p[1], q[1], f)]
       }
       const turned = s > 0 ? runs.toReversed().map((r) => ({ pts: r.pts.map(([x, y]): Pt => [-x, y]).toReversed(), ids: r.ids?.toReversed() })) : runs
-      return { name: `${side === 'front' ? 'Front' : 'Back'} leg`, side, ...(side === 'back' ? { turned: true as const } : {}), runs: turned, place }
+      return { key: `leg.${side}.${s > 0 ? 'r' : 'l'}`, name: `${side === 'front' ? 'Front' : 'Back'} leg`, side, ...(side === 'back' ? { turned: true as const } : {}), runs: turned, place }
     })
   })
 }

@@ -49,12 +49,12 @@ test('what cannot be read is refused in plain words, and a notebook from before 
 })
 /** Every key a written book has, as paths. If this list changes, the shape of saved work changed: raise VERSION in book.ts and teach `opened` the shape before (rule B7). */
 test('B7: the shape of saved work is the one this version stands for', async () => {
-  const o = outfit(), c = B.cutPattern(o.book, o.top, o.first), b = B.edit(c, o.top, { cut: { ...c.garments.find((g) => g.id === o.top)!.cut!, sleeves: false } }), posed = B.edit(B.poseSheet(b, o.sheet, POSE), o.top, { fit: FIT }), down = await B.saved(posed, async (ink) => ink), keys = new Set<string>()
+  const o = outfit(), c = B.cutPattern(o.book, o.top, o.first), b = B.edit(c, o.top, { cut: { ...c.garments.find((g) => g.id === o.top)!.cut!, sleeves: false } }), posed = B.dressPiece(B.edit(B.poseSheet(b, o.sheet, POSE), o.top, { fit: FIT }), o.top, 'sleeve', { cloth: 'satin', colour: '#ff0000', print: 'dot' }), down = await B.saved(posed, async (ink) => ink), keys = new Set<string>()
   const walk = (v: unknown, at: string) => { if (Array.isArray(v)) v.forEach((x) => walk(x, at + '[]')); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { keys.add(`${at}.${k}`); walk(x, `${at}.${k}`) } }
   walk(JSON.parse(JSON.stringify(down)), 'book'); const edge = (at: string) => ['', '.back', '.left', '.right', '.right.pins', '.right.pins[].id', '.right.pins[].p', '.right.runs'].map((k) => at + k)
-  expect(B.VERSION).toBe(7); expect([...keys].sort()).toEqual([
+  expect(B.VERSION).toBe(8); expect([...keys].sort()).toEqual([
     'book.version', 'book.sheets', ...['id', 'name', 'ink', 'lines', 'pose', ...Object.keys(POSE).map((k) => 'pose.' + k)].map((k) => 'book.sheets[].' + k),
-    'book.garments', ...['id', 'name', 'kind', 'sheet', 'worn', 'layer', 'made', 'made.cloth', 'made.colour', 'made.print', 'made.sketch', 'tries', 'tries[].id', 'tries[].n', 'tries[].ink', 'tries[].ink.front', 'tries[].ink.back', 'cut', 'cut.kind', 'cut.from', 'cut.fresh', 'cut.sleeves', 'fit', 'fit.arm_l', 'fit.arm_r', 'fit.legs'].map((k) => 'book.garments[].' + k),
+    'book.garments', ...['id', 'name', 'kind', 'sheet', 'worn', 'layer', 'made', 'made.cloth', 'made.colour', 'made.print', 'made.sketch', 'pieces', 'pieces.sleeve', 'pieces.sleeve.cloth', 'pieces.sleeve.colour', 'pieces.sleeve.print', 'tries', 'tries[].id', 'tries[].n', 'tries[].ink', 'tries[].ink.front', 'tries[].ink.back', 'cut', 'cut.kind', 'cut.from', 'cut.fresh', 'cut.sleeves', 'fit', 'fit.arm_l', 'fit.arm_r', 'fit.legs'].map((k) => 'book.garments[].' + k),
     ...edge('book.garments[].tries[].edge'), ...edge('book.garments[].cut.edge'),
   ].sort())
 })
@@ -69,4 +69,12 @@ test('a sheet keeps its pose and a garment the limbs its drawing followed, and a
   const down = JSON.parse(JSON.stringify(await B.saved(g.book, async (x) => x))), back = (await B.opened(down, async (x) => x))!, old = (await B.opened({ ...down, version: 6, sheets: down.sheets.map(({ pose: _, ...s }: B.Sheet<string>) => s) }, async (x) => x))!; expect(old.sheets.map((x) => x.pose)).toEqual([undefined, undefined])
   expect(back.sheets.map((x) => x.pose)).toEqual([pose, undefined]); expect(back.garments[0].fit).toEqual(fit); expect('fit' in B.addGarment(s.book, s.id, 'top', TOP, PLAIN, 'f', 'b').book.garments[0]).toBe(false)
   expect(B.poseSheet(g.book, s.id, pose).sheets[1].pose).toEqual(pose); expect(B.poseSheet(g.book, a.id).sheets[0].pose).toBeUndefined(); expect(g.book.sheets[0].pose).toEqual(pose)
+})
+
+test('a piece takes something of its own, keeps it when written down, and gives it up again', async () => {
+  const o = outfit(), a = B.dressPiece(o.book, o.top, 'sleeve', { colour: '#ff0000' }), b = B.dressPiece(a, o.top, 'sleeve', { print: 'dot' }), of = (x: typeof a) => x.garments.find((g) => g.id === o.top)!.pieces
+  expect(of(o.book)).toBeUndefined(); expect(of(b)).toEqual({ sleeve: { colour: '#ff0000', print: 'dot' } }); expect(of(a)).toEqual({ sleeve: { colour: '#ff0000' } })
+  const back = (await B.opened(JSON.parse(JSON.stringify(await B.saved(b, async (x) => x))), async (x) => x))!; expect(of(back as typeof a)).toEqual(of(b))
+  expect(of(B.dressPiece(b, o.top, 'sleeve'))).toBeUndefined(); expect('pieces' in JSON.parse(JSON.stringify(await B.saved(B.dressPiece(b, o.top, 'sleeve'), async (x) => x))).garments[0]).toBe(false)
+  const old = (await B.opened({ ...JSON.parse(JSON.stringify(await B.saved(o.book, async (x) => x))), version: 7 }, async (x) => x))!; expect(old.garments.every((g) => !g.pieces)).toBe(true)
 })

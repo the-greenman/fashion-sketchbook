@@ -84,12 +84,12 @@ function bodice(m: Mould, h: number, off: number, arms: number[] = []): { panels
     return [lerp(q[0], flat[0], k) * s, Y, lerp(q[1], flat[2], k)]
   }
   const stitches = (s: 1 | -1, front: boolean): Stitches => { const pts = front ? [...even(f[8], c.arm1), ...even(f[9], c.arm2).slice(1)] : [...even(b[6], c.b1), ...even(b[7], c.b2).slice(1)], far = [0]; for (let i = 1; i < pts.length; i++) far.push(far[i - 1] + dist(pts[i - 1], pts[i])); return { ids: pts.map((_, i) => `${front ? 'af' : 'ab'}${s}.${i}`), far, at: pts.map(([x, y]) => put(front)([x * s, y])) } }
-  return { waist: [c.w1, c.w2, c.bw2, c.bw1], armhole: (s) => ({ front: stitches(s, true), back: stitches(s, false) }), panels: [{ name: 'Front', side: 'front', runs: whole(FR), place: put(true) }, { name: 'Back', side: 'back', turned: true, runs: whole(BR), place: put(false) }] }
+  return { waist: [c.w1, c.w2, c.bw2, c.bw1], armhole: (s) => ({ front: stitches(s, true), back: stitches(s, false) }), panels: [{ key: 'bodice.front', name: 'Front', side: 'front', runs: whole(FR), place: put(true) }, { key: 'bodice.back', name: 'Back', side: 'back', turned: true, runs: whole(BR), place: put(false) }] }
 }
 
 /** Gores: narrow panels from the waist down, each as wide at every height as its share of the shape that was drawn. */
 function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look): Panel[] {
-  const [w1, w2, bw2, bw1] = waist, F = w1 + w2, H = F + bw2 + bw1, counts = [2 * w1, w2, bw2, 2 * bw1, bw2, w2], names = ['Skirt front', 'Side front', 'Side back', 'Skirt back', 'Side back', 'Side front'], sides = ['front', 'front', 'back', 'back', 'back', 'front'] as const
+  const [w1, w2, bw2, bw1] = waist, F = w1 + w2, H = F + bw2 + bw1, counts = [2 * w1, w2, bw2, 2 * bw1, bw2, w2], names = ['Skirt front', 'Side front', 'Side back', 'Skirt back', 'Side back', 'Side front'], sides = ['front', 'front', 'back', 'back', 'back', 'front'] as const, keys = ['skirt.front', 'skirt.side-front.r', 'skirt.side-back.r', 'skirt.back', 'skirt.side-back.l', 'skirt.side-front.l']
   const low = Math.max(0.015, d.bottom - 0.03), N = Math.ceil((waistY - low) / look.spacing), Y = Array.from({ length: N + 1 }, (_, i) => lerp(waistY, low, i / N))
   const rings = Y.map((y) => m.ring(y, (t) => look.ease + 0.012 + d.off(t, y))), wide = Y.map((y) => m.ring(y, (t) => look.ease + d.off(t, y) * look.fullness).girth) // cloth is cut fuller than it is shown: it falls in folds
   /** from a stitch at the waist to how far round the ring that is */
@@ -104,7 +104,7 @@ function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look
     const flat = (i: number, t: number): Pt => [w[i] * t, -s[i] + (w[i] * lean(i) * t * t) / 2] // a level hem on a flared panel is an arc
     const line = (t: number) => s.map((_, i) => flat(i, t)), ids = (n: string) => s.map((_, i) => `${n}.${i}`), hem = Array.from({ length: 13 }, (_, k) => flat(N, k / 12 - 0.5))
     const place = ([x, y]: Pt): V3 => { let i = 0, t = 0; for (let k = 0; k < 4; k++) { const ww = lerp(w[Math.floor(i)], w[Math.min(N, Math.floor(i) + 1)], i % 1); t = clamp(x / ww, -0.5, 0.5); const ss = -y + (ww * lean(Math.round(i)) * t * t) / 2; let j = 0; while (j < N - 1 && s[j + 1] < ss) j++; i = clamp(j + (ss - s[j]) / (s[j + 1] - s[j]), 0, N) } const j = Math.min(N - 1, Math.floor(i)), f = i - j, p = at(j, t), q = at(j + 1, t); return [lerp(p[0], q[0], f), lerp(Y[j], Y[j + 1], f), lerp(p[1], q[1], f)] }
-    return { name: names[g], side: sides[g], place, runs: [{ pts: line(-0.5), ids: ids(seam[0]) }, { pts: even(hem, Math.max(2, Math.round(length(hem) / look.spacing))) }, { pts: line(0.5).toReversed(), ids: ids(seam[1]).toReversed() },
+    return { key: keys[g], name: names[g], side: sides[g], place, runs: [{ pts: line(-0.5), ids: ids(seam[0]) }, { pts: even(hem, Math.max(2, Math.round(length(hem) / look.spacing))) }, { pts: line(0.5).toReversed(), ids: ids(seam[1]).toReversed() },
       { pts: Array.from({ length: c + 1 }, (_, k) => flat(0, 0.5 - k / c)), ids: Array.from({ length: c + 1 }, (_, k) => 'waist' + ((((b - k) % (2 * H)) + 2 * H) % (2 * H))) }] }
   })
 }

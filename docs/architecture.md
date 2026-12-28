@@ -67,6 +67,7 @@ Book
 └─ garments[]    Garment   id, name, kind, sheet         belongs to the sheet it was traced from
                  ├─ tries[]  Try    id, n, edge, ink{front, back}     one sheet of tracing paper each
                  ├─ made     Made   cloth, colour, print              what it is made of, apart from its shape
+                 ├─ pieces?  { [piece key]: cloth?, colour?, print? } only the pieces of its pattern that differ from `made`, and only in what differs
                  ├─ cut?     Cut    kind, edge, from, of              the pattern: its own edge, and the try it came from
                  ├─ was?     Cut                                      the pattern before this one
                  ├─ worn, layer                                       on the figure or off, and from the skin out
@@ -77,17 +78,19 @@ Book
 |---|---|---|
 | `Edge` (`core/edge.ts`) | a thread held by pins: a right half, a left half (the same object while both sides are alike), and what the back has of its own | colour, cloth, pixels |
 | `Made` (`core/cloth.ts`) | one cloth, one dye, one print | any shape |
+| a piece's own (`PieceMade`) | what one piece has apart from its garment. `madeOf` gives what it is made of; a key without `.l` or `.r` speaks for both twins | the piece's shape: only its key, which the pattern gives (`Panel.key`) and no change to the edge changes |
 | `Try` | one attempt at a garment: an edge, and the pencil marks on both sides of its sheet | the other tries |
 | `Cut` | a pattern. Its edge starts as its try's and is refined apart from it | pixels |
 | `Sheet` | ink | what the ink shows |
 
-**Saved work** is `SavedBook`, version 7 (version 5, without `sleeves`, and version 6, without `pose` and `fit`, still open):
+**Saved work** is `SavedBook`, version 8 (version 5, without `sleeves`, version 6, without `pose` and `fit`, and version 7, without `pieces`, still open):
 
 ```
-{ version: 7,
+{ version: 8,
   sheets:   [{ id, name, ink: <id>, lines: <id>, pose?: { hips, back, shoulders, arm_l, … } }],
   garments: [{ id, name, kind, sheet, worn, layer, fit?: { arm_l, arm_r, legs },
                made: { cloth, colour, print, sketch },
+               pieces?: { "skirt.side-front": { colour }, "bodice.front": { cloth, print } },
                tries: [{ id, n, ink: { front: <id>, back: <id> }, edge: <edge> }],
                cut?:  { kind, from: <try id>, fresh, sleeves?, edge: <edge> },   was?: the same }] }
 <edge> = { right: <half>, left: <half> | null, back: { mid?: [[x, y]], low?: [[x, y]] } }     left null: both sides alike

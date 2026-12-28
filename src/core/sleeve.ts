@@ -130,5 +130,5 @@ export function sleevePanel(sl: Sleeve, front: Stitches, back: Stitches, m: Moul
     const out = unit(add(at, frame(pit - c[1]).p, -1)), under = (p: V3) => p[2] < m.shoulder.front(p[0], p[1]) && p[2] > m.shoulder.back(p[0], p[1]); if (under(at)) for (let k = 1; k <= 25; k++) { const q = add(at, out, k * 0.002); if (!under(q)) { at = add(q, out, ease); break } }
     return at }
   // drafted with its front to the right, which is the arm where x is negative; the other arm's is its mirror image
-  return { name: 'Sleeve', side: 'front', arm: s, place, runs: s > 0 ? runs.toReversed().map((r) => ({ pts: r.pts.map(([x, y]): Pt => [-x, y]).toReversed(), ids: r.ids?.toReversed() })) : runs }
+  return { key: `sleeve.${s > 0 ? 'r' : 'l'}`, name: 'Sleeve', side: 'front', arm: s, place, runs: s > 0 ? runs.toReversed().map((r) => ({ pts: r.pts.map(([x, y]): Pt => [-x, y]).toReversed(), ids: r.ids?.toReversed() })) : runs }
 }
