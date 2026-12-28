@@ -3,11 +3,7 @@
  * `mcp` answers them for a desk: one message in, the reply out, or nothing for a message that wants no reply.
  * It keeps nothing between messages, so a page that was closed and opened again answers as before.
  */
-export interface Tool { name: string; description: string; inputSchema: object }
-/** What a call comes back with: words, and maybe a picture as a data URL. `failed` says the thing asked for was not done; the words say why. */
-export interface Answer { text: string; picture?: string; failed?: true }
-/** What an assistant is shown and may ask for. `call` may throw: that is an answer too, and is told as one. */
-export interface Desk { name: string; version: string; /** what an assistant is told first */ says: string; tools(): Tool[]; call(name: string, input: Record<string, unknown>): Answer }
+import type { Answer, Desk } from '../core/desk.ts'
 
 const VERSION = '2025-06-18'
 export function mcp(desk: Desk): { handle(text: string): string | undefined } {

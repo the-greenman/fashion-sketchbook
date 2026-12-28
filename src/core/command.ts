@@ -71,8 +71,11 @@ export function apply<I>(b: B.Book<I>, c: Command, w: World): B.Book<I> {
     if (typeof v !== (n.is === 'text' ? 'string' : n.is === 'number' ? 'number' : 'boolean') || (typeof v === 'number' && !Number.isFinite(v))) no(`${k} is ${n.is === 'text' ? 'text' : n.is === 'number' ? 'a number' : 'true or false'}: ${n.says}.`)
     if (n.one && !n.one.includes(v as string)) no(`${k} is one of ${n.one.join(', ')}.`)
   }
-  return spec.run(b as Book, given as Record<string, never>, w) as B.Book<I>
+  const next = spec.run(b as Book, given as Record<string, never>, w); return (alike(b as Book, next) ? b : next) as B.Book<I>
 }
+/** A command that leaves every garment as it was has changed nothing, and gives the same book back. Pixels are not looked at: no command changes them. */
+const alike = (a: Book, b: Book) => a === b || (a.garments.length === b.garments.length && a.garments.every((g, i) => g === b.garments[i] || shape(g) === shape(b.garments[i])))
+const shape = (g: Garment) => JSON.stringify(g, (k, v) => (k === 'ink' ? undefined : v))
 
 /** Whether a change could move cloth on the figure: a new shape, another cloth, another order. A dye or a print only changes how it looks. */
 export const moves = (was: Book, now: Book) => now.garments.length !== was.garments.length || now.garments.some((g, i) => { const o = was.garments[i]; return g !== o && (g.id !== o.id || g.cut !== o.cut || g.worn !== o.worn || g.layer !== o.layer || g.made.cloth !== o.made.cloth) })

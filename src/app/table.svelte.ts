@@ -6,19 +6,21 @@ import { Walker } from '../adapters/walker.ts'
 import * as B from '../core/book.ts'
 import type { Brush, Sample } from '../core/brush.ts'
 import { clothOf, madeOf, PLAIN, twins, type Made, type PieceMade } from '../core/cloth.ts'
-import { apply, moves, Refused, type Command, type Who, type World } from '../core/command.ts'
+import { moves, Refused, type Command, type Who } from '../core/command.ts'
+import { Workroom } from '../core/cutter.ts'
+import { deskOf } from '../core/desk.ts'
+import { Session } from '../core/session.ts'
 import { mcp } from '../adapters/mcp.ts'
-import { deskOf } from './desk.ts'
+import { eyesOf } from './desk.ts'
 import { Door } from './door.svelte.ts'
 import { backOf, flip, frontOf, lay, movePin, pinned, pinsOf, type Edge } from '../core/edge.ts'
 import type { Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
 import { area, resample, type Pt } from '../core/geom.ts'
 import { guessKind, type Kind } from '../core/kind.ts'
-import { Mould } from '../core/mould.ts'
-import { noPattern, tailor } from '../core/pattern.ts'
+import { house } from '../core/pattern.ts'
 import { silhouette, touched } from '../core/photo.ts'
-import { layOut, type Layout } from '../core/pieces.ts'
+import type { Layout } from '../core/pieces.ts'
 import { formLines } from '../core/relief.ts'
 import { highlighted } from '../core/pick.ts'
 import { bend, poseKey, POSES, samePose, shift, straighten, type Pose } from '../core/pose.ts'
@@ -53,7 +55,7 @@ export class Table {
   view = $state.raw<View>(FULL); walking = $state(false); air = $state(0); says = $state(''); fetching = $state(false); busy = $state(''); undoable = $state(0); drawn = $state(0); live = $state.raw<Pt[]>([])
   readonly fig: Figure; readonly body: Pt[]; /** the notebook is kept in this browser */ readonly kept: boolean
   private past: (() => void)[] = []; private stroke?: Stroke; private line: Pt[] = []; private held?: string; private glow = sheet()
-  private stage: Stage; private canvas: C; private walker: Walker; private mould: Mould; private sim?: ClothSim; private cloths = new Map<string, number>(); /** what each worn garment is made of: its own cloth first, then each that a piece has of its own, as the figure was given them */ private stuffs = new Map<string, Made[]>(); private meshes = new Map<string, GarmentMesh>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
+  private stage: Stage; private canvas: C; private walker: Walker; private room: Workroom; private sim?: ClothSim; private cloths = new Map<string, number>(); /** what each worn garment is made of: its own cloth first, then each that a piece has of its own, as the figure was given them */ private stuffs = new Map<string, Made[]>(); private owed = 0; private then = 0; private job = 0; private sewing = 0
   private store?: BookStore; private ids: WeakMap<C, string>; private timer = 0; private writing = Promise.resolve()
   private rig: Body; private stands = new Map<string, { outline: Pt[]; joints: Joints; fig: Figure }>(); private inner = new Map<string, Pt[][]>(); private faces = new Map<string, string>(); private under = new WeakMap<C, Map<string, C>>()
 
@@ -69,9 +71,9 @@ export class Table {
   }
   constructor(canvas: C, bodyIn: Body, book?: Book, store?: BookStore, ids = new WeakMap<C, string>()) {
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
-    this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.mould = new Mould(this.fig); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
+    this.walker = new Walker(bodyIn); this.walker.update(0); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig)); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
     if (book?.sheets.length) this.book = book; else { const s = sampleSheet(); this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
-    this.sheet = this.book.sheets.at(-1)!.id; requestAnimationFrame(this.frame)
+    this.session = new Session<C>(this.book, this.room.world, (b) => this.shown(b)); this.sheet = this.book.sheets.at(-1)!.id; requestAnimationFrame(this.frame)
   }
   get sheets() { return this.book.sheets }
   get garments() { return this.book.garments }
@@ -110,25 +112,29 @@ export class Table {
   }
 
   // --- the notebook: every change is a new book, an earlier book is an undo step, and each is written down a moment later
-  /** what a command cannot work out from the book alone */
-  readonly world: World = { pieces: (g) => this.cutUp(g as Garment)?.pieces.map((p) => ({ key: p.key, name: p.name, wide: p.w, tall: p.h })) ?? [], fits: (g) => { try { this.mesh(g as Garment, 0); return true } catch { return false } } }
-  /** how many times the notebook has changed, and the last of those changes: who made each, and what it was */
-  revision = 0; log: { revision: number; by: Who; what: Command | string }[] = []
+  /** The notebook with no screen: the book, its count of changes and who made them. Every change goes through it, and it tells this class of each new book. */
+  private session!: Session<C>
+  get revision() { return this.session.revision }
+  get log() { return this.session.log }
   /**
    * Do a command, whoever asks, or throw `Refused` with the reason. Undo takes it back. The figure is sewn again if cloth could have moved, and only dressed again if not.
    */
   run(c: Command, by: Who = 'you') {
-    const was = this.book, now = apply(was, c, this.world); if (now === was) return; this.change(now, () => void this.sew(), by, c); if (this.mat) void this.sew(moves(was, now))
+    const was = this.book; if (!this.session.run(c, by)) return false; const now = this.book
+    this.keep(() => { this.put(was, 'you', 'taken back'); void this.sew() }); if (this.mat) void this.sew(moves(was, now))
     if (by === 'assistant') this.say(`The assistant changed ${now.garments.find((g) => g.id === c.garment)?.name ?? 'the notebook'}. Undo takes it back.`)
+    return true
   }
   private desk?: ReturnType<typeof mcp>
   /** Where an assistant's messages are answered: the notebook read, and changed by the same commands as from the screen. */
-  get assistant() { return (this.desk ??= mcp(deskOf(this))) }
+  get assistant() { return (this.desk ??= mcp(deskOf(this.session as Session<unknown>, { eyes: eyesOf(this), run: (c, by) => this.run(c, by) }))) }
   /** The door an assistant comes in by, shut until you open it. */
   readonly door = new Door(() => this.assistant)
   /** The same from the screen: a refusal is said, not thrown. True if it was done. */
   private ask(c: Command) { try { this.run(c); return true } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
-  private put(b: Book, by: Who = 'you', what: Command | string = 'by hand') { this.book = b; this.drawn++; this.log = [...this.log.slice(-199), { revision: ++this.revision, by, what }]; if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
+  private put(b: Book, by: Who = 'you', what: Command | string = 'by hand') { this.session.put(b, by, what) }
+  /** the session has a new book: show it, and write it down a moment later */
+  private shown(b: Book) { this.book = b; this.drawn++; if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
   /** A change that Undo takes back. */
   private change(b: Book, also?: () => void, by?: Who, what?: Command | string) { const was = this.book; this.put(b, by, what); this.keep(() => { this.put(was, 'you', 'taken back'); also?.() }) }
   private keep(back: () => void) { this.past.push(back); if (this.past.length > 40) this.past.shift(); this.undoable = this.past.length; this.drawn++ }
@@ -223,7 +229,7 @@ export class Table {
     const g = this.now!
     if (this.place !== 'pattern') return this.change(B.editTry(this.book, g.id, this.attempt, { edge }))
     const cut = { ...g.cut!, edge }, fit = () => { const e = this.now?.cut?.edge; if (e && !inside(this.around(e, 0), this.view)) this.view = this.around(e); void this.sew() }
-    try { this.mesh({ ...g, cut }, 0) } catch { return this.say('No pattern fits that shape. Try a simpler edge.') }
+    if (!this.room.world.fits({ ...g, cut })) return this.say('No pattern fits that shape. Try a simpler edge.')
     this.change(B.edit(this.book, g.id, { cut }), fit); fit()
   }
   /** Left becomes what right is, or they go their own ways. */
@@ -261,7 +267,7 @@ export class Table {
   again() { const { book, id } = B.addTry(this.book, this.garment, this.attempt, sheet(), sheet()); this.put(book); this.open(this.garment, id) }
   look(s: B.Side) { this.side = s; this.drawn++ }
   /** why this try cannot be cut, if it cannot */
-  get why() { const g = this.now, t = this.tr; return g && t && noPattern({ kind: g.kind, outlines: [frontOf(t.edge)] }, this.fig) }
+  get why() { const g = this.now, t = this.tr; return g && t && this.room.cutter.refuses({ kind: g.kind, front: frontOf(t.edge) }) }
   /** the pattern was cut from this try as it is now */
   get fresh() { const g = this.now, t = this.tr; return !!g && !!t && B.fresh(g, t) }
   /** which try the pattern in front of you was cut from */
@@ -272,7 +278,7 @@ export class Table {
   }
   toPattern(g: string, sheet: 'pattern' | 'pieces' = 'pattern') { const x = this.garments.find((y) => y.id === g); if (!x?.cut) return; this.garment = g; this.sheet = x.sheet; this.side = 'front'; this.go(sheet) }
   /** The pieces a garment's pattern is cut into, laid flat, each with its key and what it is made of. Nothing if no pattern fits it. */
-  cutUp(g: Garment) { try { const panels = (this.mesh(g, 0).pattern?.panels ?? []).filter((p) => p.lines.length), l = layOut(panels); return { ...l, pieces: l.pieces.map((p, i) => ({ ...p, key: panels[i].key, made: madeOf(g.made, g.pieces, panels[i].key) })) } } catch { return undefined } }
+  cutUp(g: Garment) { const l = g.cut && this.room.laid(g.cut); return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, made: madeOf(g.made, g.pieces, p.key) })) } }
   /** the cut pieces of the garment in front of you, on their own sheet */
   get pieces() { const g = this.now; return this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined }
   /** Back to the pattern before this one. The sheets stay as they are. */
@@ -283,10 +289,7 @@ export class Table {
   /** what the figure has on, from the skin out. While you are at a pattern, it wears that too. */
   get worn() { return this.outfit.filter((g) => g.cut && (g.worn || ((this.place === 'pattern' || this.place === 'pieces') && g.id === this.garment))).sort((a, b) => a.layer - b.layer) }
   get off() { return this.outfit.filter((g) => g.cut && !g.worn) }
-  private mesh(g: Garment, layer: number) {
-    const c = g.cut!, k = [g.id, layer, tag(c.edge), c.kind, c.sleeves].join(); let m = this.meshes.get(k)
-    if (!m) { m = tailor(c.kind, frontOf(c.edge), this.mould, { layer, behind: Object.keys(c.edge.back).length ? backOf(c.edge) : undefined, sleeves: c.sleeves }); this.meshes.set(k, m) } return m
-  }
+  private mesh(g: Garment, layer: number) { return this.room.made(g.cut!, layer) }
   /** Say whether the pattern has sleeves, or leave it to the drawing. */
   sleeved(v?: boolean) { this.ask({ do: 'sleeves', garment: this.garment, sleeves: v === undefined ? 'drawn' : v ? 'yes' : 'no' }) }
   /** the piece chosen on the pieces sheet, by the name it shares with its twin */
@@ -368,7 +371,6 @@ export class Table {
   }
 }
 const inside = (a: View, b: View) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h
-const tags = new WeakMap<object, number>(); let next = 0; const tag = (o: object) => { if (!tags.has(o)) tags.set(o, next++); return tags.get(o)! }
 
 /** A quick sketch to start from: a top tucked into a skirt, so the top's hem is hidden. */
 function sampleSheet(): Pick<Sheet, 'ink' | 'lines'> {

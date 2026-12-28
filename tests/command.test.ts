@@ -21,6 +21,11 @@ test('a command is plain data, and doing it gives a new book and leaves the old 
   const own = apply(red, { do: 'dress_piece', garment: o.top, piece: 'sleeve', print: 'dot' }, WORLD); expect(top(own).pieces).toEqual({ sleeve: { print: 'dot' } }); expect(top(apply(own, { do: 'piece_as_garment', garment: o.top, piece: 'sleeve' }, WORLD)).pieces).toBeUndefined()
   expect(top(apply(own, { do: 'wear', garment: o.top, on: false }, WORLD)).worn).toBe(false); expect(top(apply(own, { do: 'sleeves', garment: o.top, sleeves: 'no' }, WORLD)).cut!.sleeves).toBe(false); expect(top(apply(own, { do: 'rename', garment: o.top, name: '  Blouse ' }, WORLD)).name).toBe('Blouse')
 })
+test('a command that changes nothing gives the same book back', () => {
+  const o = outfit(), cut = apply(o.book, { do: 'cut_pattern', garment: o.top }, WORLD), red = apply(cut, { do: 'dress', garment: o.top, colour: '#ff0000' }, WORLD)
+  expect(apply(red, { do: 'dress', garment: o.top, colour: '#FF0000' }, WORLD)).toBe(red); expect(apply(red, { do: 'wear', garment: o.top, on: true }, WORLD)).toBe(red); expect(apply(red, { do: 'rename', garment: o.top, name: 'Top 1' }, WORLD)).toBe(red)
+  expect(apply(red, { do: 'cut_pattern', garment: o.top }, WORLD)).not.toBe(red) // cutting again keeps the pattern before, so it is a change
+})
 test('what is worn is put in order by the garment, counted from the outermost', () => {
   const o = outfit(), cut = [o.skirt, o.top].reduce((b, g) => apply(b, { do: 'cut_pattern', garment: g }, WORLD), o.book), names = (b: B.Book<string>) => B.worn(b, o.sheet).toReversed().map((g) => g.name)
   expect(names(cut)).toEqual(['Top 1', 'Skirt 1']); expect(names(apply(cut, { do: 'layer', garment: o.skirt, to: 0 }, WORLD))).toEqual(['Skirt 1', 'Top 1']); expect(why(cut, { do: 'layer', garment: o.skirt, to: 2 })).toContain('0 to 1')

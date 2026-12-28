@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { mcp, type Desk } from '../src/adapters/mcp.ts'
+import { mcp } from '../src/adapters/mcp.ts'
+import type { Desk } from '../src/core/desk.ts'
 
 const asked: unknown[] = []
 const DESK: Desk = { name: 'test desk', version: '1', says: 'Start by reading.', tools: () => [{ name: 'read', description: 'Read it.', inputSchema: { type: 'object' } }, { name: 'look', description: 'See it.', inputSchema: { type: 'object' } }, { name: 'burn', description: 'Burn it.', inputSchema: { type: 'object' } }],

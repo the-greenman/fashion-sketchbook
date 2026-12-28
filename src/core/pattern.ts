@@ -2,7 +2,8 @@ import { dist, even, inside, length, resample, smooth, type Pt } from './geom.ts
 import { toUV, type Figure, type V3 } from './figure.ts'
 import type { GarmentMesh } from './garment.ts'
 import type { Kind } from './kind.ts'
-import { along, type Mould, type Ring } from './mould.ts'
+import type { Cutter } from './cutter.ts'
+import { along, Mould, type Ring } from './mould.ts'
 import { evenCut, lerp, outlinesOf, sew, threads, trim, type Panel, type Run, type Sewn } from './sew.ts'
 import { sleevePanel, sleevesOf, type Sleeve, type Stitches } from './sleeve.ts'
 import { lowerOf, trousers } from './trousers.ts'
@@ -110,6 +111,12 @@ function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look
 }
 
 /** Cut and sewn, standing round the body and ready to hang. `layer` counts garments from the skin out. `sleeves` is what somebody said about them: without it, cloth drawn down an arm is a sleeve. */
+/** The house cutter: this engine, for one figure. The only thing of the engine that the rest of the sketchbook may hold. */
+export function house(fig: Figure): Cutter {
+  const m = new Mould(fig)
+  return { refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: (o) => tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves }) }
+}
+
 export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined } = {}): GarmentMesh {
   if (kind === 'trousers') { const g = trousers(outline, m.fig, { layer, spacing }); if (!g) throw new Error('No pattern fits this drawing.'); return g }
   const { waistY } = block, off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }

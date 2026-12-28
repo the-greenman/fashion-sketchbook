@@ -1,0 +1,44 @@
+import { forms } from './command.ts'
+import { garment, outline } from './reading.ts'
+import type { Session } from './session.ts'
+
+/**
+ * What an assistant is shown and may ask for: the notebook's own tools, as plain data. This list is the notebook's outward promise;
+ * `docs/assistant-tools.json` is a copy of it that a test keeps true, so a change to it is always seen.
+ */
+export interface Tool { name: string; description: string; inputSchema: object }
+/** What a call comes back with: words, and maybe a picture as a data URL. `failed` says the thing asked for was not done; the words say why. */
+export interface Answer { text: string; picture?: string; failed?: true }
+/** `call` may throw: that is an answer too, and is told as one. */
+export interface Desk { name: string; version: string; /** what an assistant is told first */ says: string; tools(): Tool[]; call(name: string, input: Record<string, unknown>): Answer }
+/** Pictures need a screen, so whoever has one hands them in. */
+export interface Eyes { tool: Tool; look(input: Record<string, unknown>): Answer }
+
+export const SAYS = `This is a fashion sketchbook, open in a person's browser. You work on their notebook while they watch.
+Start with read_notebook. It lists the outfits and the garments by id. read_garment gives one garment in full: its pins, and the pieces its pattern is cut into.
+An outfit is a sketch on paper. A garment is traced from it, and its pattern is cut from a tracing. Only a garment with a pattern can be worn, dyed piece by piece, or given sleeves.
+Lengths are metres on the body: x from the middle (as seen from the side named), y up from the floor. The figure is about 1.75 tall.
+Change only what you were asked to change. Every change you make is seen at once and the person can take it back with Undo. You cannot draw, and a sketch is never changed.
+Nothing is told to you when the person changes something: call changes with the last revision you saw. A refusal says why in plain words: read it before trying again.`
+
+const text = (v: unknown): Answer => ({ text: JSON.stringify(v) })
+const form = (properties: Record<string, object>, required: string[] = []) => ({ type: 'object', additionalProperties: false, properties, required })
+const READS: Tool[] = [
+  { name: 'read_notebook', description: 'Everything in the notebook, briefly: outfits, garments, what is worn, the cloths and prints there are, and the revision. Start here.', inputSchema: form({}) },
+  { name: 'read_garment', description: 'One garment in full: what it is made of, its tracings and its pattern with their pins, and each piece of the pattern with its key.', inputSchema: form({ garment: { type: 'string', description: 'the id of the garment' } }, ['garment']) },
+  { name: 'changes', description: 'What has changed in the notebook, and who changed it: you or the person. Nothing is told to you unasked.', inputSchema: form({ since: { type: 'number', description: 'the last revision you saw; left out, the last twenty changes' } }) },
+]
+
+/** A session's desk: three reads, every command, and a look if there are eyes. `run` is how a command is done: the session's own way, or the screen's, which also redraws. */
+export function deskOf(s: Session<unknown>, { eyes, run = (c, by) => s.run(c, by) }: { eyes?: Eyes; run?: Session<unknown>['run'] } = {}): Desk {
+  return {
+    name: 'Fashion sketchbook', version: '1', says: SAYS, tools: () => [...READS, ...(eyes ? [eyes.tool] : []), ...forms()],
+    call(name, x) {
+      if (name === 'read_notebook') return text({ revision: s.revision, ...outline(s.book) })
+      if (name === 'read_garment') { const g = garment(s.book, String(x.garment), s.world); if (!g) throw new Error(`There is no garment ${String(x.garment)}. read_notebook lists them.`); return text({ revision: s.revision, ...g }) }
+      if (name === 'changes') return text({ revision: s.revision, changes: s.since(typeof x.since === 'number' ? x.since : undefined) })
+      if (eyes && name === eyes.tool.name) return eyes.look(x)
+      const done = run({ do: name, ...x }, 'assistant'); return text({ done, revision: s.revision, ...(!done && { note: 'It was already so.' }) })
+    },
+  }
+}

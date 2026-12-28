@@ -41,3 +41,21 @@ test('B11: every core module is used by a test of its own, unless it only descri
   const tests = readdirSync('tests').map((f) => readFileSync(`tests/${f}`, 'utf8')).join(), SHAPES = ['brush.ts'], SEWN_WITH_PATTERN = ['sew.ts'] // this list may only get shorter
   expect(read('core').filter(({ f }) => f.endsWith('.ts') && !tests.includes(`src/core/${f}`)).map(({ f }) => f)).toEqual([...SHAPES, ...SEWN_WITH_PATTERN].sort())
 })
+
+/** The pattern engine: the files that know blocks, gores, sleeves and seams. */
+const ENGINE = ['pattern', 'sew', 'sleeve', 'trousers', 'leg', 'mould', 'garment']
+test('B15: the pattern engine is reached only through a Cutter', () => {
+  const wrong: string[] = []
+  for (const layer of Object.keys(MAY)) for (const { f, s } of read(layer)) {
+    if (layer === 'core' && ENGINE.includes(f.replace(/\.ts$/, ''))) continue
+    for (const [, type, names, path] of s.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s+from\s+['"]([^'"]+)['"]/g)) {
+      if (!ENGINE.some((e) => path.endsWith(`/${e}.ts`)) || type) continue
+      const values = names.split(',').map((n) => n.trim()).filter((n) => n && !n.startsWith('type ')); if (values.join() !== 'house') wrong.push(`${layer}/${f} takes ${values.join(', ')} from ${path}`)
+    }
+  }
+  expect(wrong).toEqual([])
+})
+test('B16: what an assistant can do is decided in the core, with no screen', () => {
+  for (const f of ['command', 'reading', 'session', 'desk', 'cutter']) expect(readFileSync(`src/core/${f}.ts`, 'utf8').match(/from\s+['"]\.\.\/(app|stage|adapters|ui)\//)?.[1], f).toBeUndefined()
+  expect(readFileSync('src/app/desk.ts', 'utf8')).not.toMatch(/forms\(|COMMANDS|apply\(/) // the screen adds pictures, and no tool that changes anything
+})

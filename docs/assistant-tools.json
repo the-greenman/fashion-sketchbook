@@ -1,0 +1,335 @@
+{
+  "says": "This is a fashion sketchbook, open in a person's browser. You work on their notebook while they watch.\nStart with read_notebook. It lists the outfits and the garments by id. read_garment gives one garment in full: its pins, and the pieces its pattern is cut into.\nAn outfit is a sketch on paper. A garment is traced from it, and its pattern is cut from a tracing. Only a garment with a pattern can be worn, dyed piece by piece, or given sleeves.\nLengths are metres on the body: x from the middle (as seen from the side named), y up from the floor. The figure is about 1.75 tall.\nChange only what you were asked to change. Every change you make is seen at once and the person can take it back with Undo. You cannot draw, and a sketch is never changed.\nNothing is told to you when the person changes something: call changes with the last revision you saw. A refusal says why in plain words: read it before trying again.",
+  "tools": [
+    {
+      "name": "read_notebook",
+      "description": "Everything in the notebook, briefly: outfits, garments, what is worn, the cloths and prints there are, and the revision. Start here.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "read_garment",
+      "description": "One garment in full: what it is made of, its tracings and its pattern with their pins, and each piece of the pattern with its key.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          }
+        },
+        "required": [
+          "garment"
+        ]
+      }
+    },
+    {
+      "name": "changes",
+      "description": "What has changed in the notebook, and who changed it: you or the person. Nothing is told to you unasked.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "type": "number",
+            "description": "the last revision you saw; left out, the last twenty changes"
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "dress",
+      "description": "Make a whole garment of another cloth, dye or print. Pieces that have their own keep it.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "cloth": {
+            "type": "string",
+            "description": "how it falls and how its surface looks",
+            "enum": [
+              "cotton",
+              "chiffon",
+              "denim",
+              "jersey",
+              "wool",
+              "satin"
+            ]
+          },
+          "colour": {
+            "type": "string",
+            "description": "the dye, as #rrggbb"
+          },
+          "print": {
+            "type": "string",
+            "description": "what is printed on it",
+            "enum": [
+              "none",
+              "stripe",
+              "check",
+              "dot",
+              "tulip"
+            ]
+          }
+        },
+        "required": [
+          "garment"
+        ]
+      }
+    },
+    {
+      "name": "dress_piece",
+      "description": "Give one piece of a pattern a cloth, dye or print of its own. A key without .l or .r is the piece and its twin.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "piece": {
+            "type": "string",
+            "description": "the key of the piece"
+          },
+          "cloth": {
+            "type": "string",
+            "description": "how it falls and how its surface looks",
+            "enum": [
+              "cotton",
+              "chiffon",
+              "denim",
+              "jersey",
+              "wool",
+              "satin"
+            ]
+          },
+          "colour": {
+            "type": "string",
+            "description": "the dye, as #rrggbb"
+          },
+          "print": {
+            "type": "string",
+            "description": "what is printed on it",
+            "enum": [
+              "none",
+              "stripe",
+              "check",
+              "dot",
+              "tulip"
+            ]
+          }
+        },
+        "required": [
+          "garment",
+          "piece"
+        ]
+      }
+    },
+    {
+      "name": "piece_as_garment",
+      "description": "Take away what a piece has of its own, so that it is made as its garment again.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "piece": {
+            "type": "string",
+            "description": "the key of the piece"
+          }
+        },
+        "required": [
+          "garment",
+          "piece"
+        ]
+      }
+    },
+    {
+      "name": "wear",
+      "description": "Put a garment on the figure of its outfit, or take it off.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "on": {
+            "type": "boolean",
+            "description": "true to put it on, false to take it off"
+          }
+        },
+        "required": [
+          "garment",
+          "on"
+        ]
+      }
+    },
+    {
+      "name": "layer",
+      "description": "Say what a worn garment goes over and under.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "to": {
+            "type": "number",
+            "description": "its place among what is worn, counted from the outermost: 0 is on top"
+          }
+        },
+        "required": [
+          "garment",
+          "to"
+        ]
+      }
+    },
+    {
+      "name": "sleeves",
+      "description": "Say whether a pattern has sleeves, or leave it to the drawing.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "sleeves": {
+            "type": "string",
+            "description": "drawn: cloth drawn down an arm is a sleeve",
+            "enum": [
+              "drawn",
+              "yes",
+              "no"
+            ]
+          }
+        },
+        "required": [
+          "garment",
+          "sleeves"
+        ]
+      }
+    },
+    {
+      "name": "cut_pattern",
+      "description": "Cut a garment’s pattern from one of its tracings. The pattern before it is kept, and its cloth, dye and print come along.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "try": {
+            "type": "string",
+            "description": "the id of the tracing; left out, the newest"
+          }
+        },
+        "required": [
+          "garment"
+        ]
+      }
+    },
+    {
+      "name": "move_pin",
+      "description": "Move one pin of a garment’s edge. The thread comes along as far as the next pins, and both sides move while they are alike.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "on": {
+            "type": "string",
+            "description": "the pattern, or the newest tracing",
+            "enum": [
+              "pattern",
+              "tracing"
+            ]
+          },
+          "side": {
+            "type": "string",
+            "description": "the side looked at",
+            "enum": [
+              "front",
+              "back"
+            ]
+          },
+          "half": {
+            "type": "string",
+            "description": "which half the pin is on",
+            "enum": [
+              "right",
+              "left"
+            ]
+          },
+          "pin": {
+            "type": "string",
+            "description": "the id of the pin"
+          },
+          "x": {
+            "type": "number",
+            "description": "metres from the middle of the body, as seen from that side"
+          },
+          "y": {
+            "type": "number",
+            "description": "metres above the floor"
+          }
+        },
+        "required": [
+          "garment",
+          "on",
+          "side",
+          "half",
+          "pin",
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "name": "rename",
+      "description": "Give a garment another name.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "name": {
+            "type": "string",
+            "description": "its new name"
+          }
+        },
+        "required": [
+          "garment",
+          "name"
+        ]
+      }
+    }
+  ]
+}
