@@ -1,0 +1,29 @@
+import * as B from './book.ts'
+import { madeOf, twins } from './cloth.ts'
+import type { World } from './command.ts'
+import { pinsOf } from './edge.ts'
+import { mm } from './reading.ts'
+import { name, there, type Stop } from './trail.ts'
+
+/** What a person is at: the sheet in front of them, and what is chosen on it. Of the moment: never saved, and no change to the notebook. */
+export interface Focus { at: Stop; pin?: { half: string; id: string }; piece?: string; seam?: string }
+
+/**
+ * A focus as an assistant is told it: the sheet by name, and each chosen thing under the names a command takes, with what is there now.
+ * What is no longer in the notebook is left out, not guessed at.
+ */
+export function told(b: B.Book<unknown>, f: Focus, w: World) {
+  const { at } = f; if (!there(b, at)) return { sheet: 'nothing that is still in the notebook', chosen: null }
+  const g = at.garment ? b.garments.find((x) => x.id === at.garment) : undefined, onCloth = at.place === 'pattern' || at.place === 'pieces', side = at.side ?? 'front'
+  const e = at.place === 'pattern' ? g?.cut?.edge : at.place === 'trace' ? g?.tries.find((t) => t.id === at.attempt)?.edge : undefined
+  const pin = f.pin && e && pinsOf(e, side === 'back').find((p) => p.id === f.pin!.id && p.half === f.pin!.half), seam = f.seam ? g?.cut?.seams?.find((s) => s.id === f.seam) : undefined
+  // a piece is chosen with its twin, under the key they share
+  const cut = f.piece && g?.cut && onCloth ? w.pieces(g).filter((p) => p.key === f.piece || twins(p.key) === f.piece) : []
+  return {
+    sheet: name(b, at), place: at.place, ...(at.outfit && { outfit: at.outfit }), ...(at.sheet && { sketch: at.sheet }),
+    ...(g && { garment: g.id, side }), ...(e && { on: at.place === 'pattern' ? 'pattern' : 'tracing' }), ...(at.place === 'trace' && { try: at.attempt }), ...(at.tool && { tool: at.tool }),
+    chosen: pin ? { pin: pin.id, half: pin.half, side, x: mm(pin.at[0]), y: mm(pin.at[1]) }
+      : cut.length ? { piece: f.piece, names: cut.map((p) => p.name), made: madeOf(g!.made, g!.pieces, cut[0].key) }
+      : seam ? { seam: seam.id, side: seam.side, from: seam.line[0].map(mm), to: seam.line.at(-1)!.map(mm) } : null,
+  }
+}

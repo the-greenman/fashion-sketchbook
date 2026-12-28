@@ -249,6 +249,8 @@ You and an assistant share what is looked at (I59) and what is offered (I60). Th
 | **Mark** | a `Spot`, a few words, who made it | chalk, or an assistant's `point` | until rubbed off, or the page is closed |
 | **Offer** | a mark with the commands that would carry it out | an assistant | until taken or left |
 
+Of these, focus is **built** (`core/focus.ts`, told by the tool `looking_at`) for the sheet, a pin, a piece and a seam. Marks, offers and the full `Spot` are not.
+
 All three rest on one value in the core, an address for anything that can be pointed at:
 
 ```

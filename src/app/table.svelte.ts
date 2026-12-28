@@ -9,6 +9,7 @@ import { clothOf, madeOf, PLAIN, twins, type Made, type PieceMade } from '../cor
 import { moves, Refused, type Command, type Who } from '../core/command.ts'
 import { Workroom } from '../core/cutter.ts'
 import { deskOf } from '../core/desk.ts'
+import type { Focus } from '../core/focus.ts'
 import { Session } from '../core/session.ts'
 import { mcp } from '../adapters/mcp.ts'
 import { eyesOf } from './desk.ts'
@@ -126,6 +127,8 @@ export class Table {
   takePin() { const p = this.pin; if (p && this.edit({ do: 'take_pin', half: p.half, pin: p.id })) { this.picked = undefined; this.fitted() } }
   /** where you are, and how you have it */
   get at(): Stop { const p = this.place, g = p === 'trace' || p === 'pattern' || p === 'pieces'; return { place: p, ...(p !== 'book' && { outfit: this.suit }), ...(p !== 'book' && p !== 'figure' && { sheet: this.sheet }), ...(g && { garment: this.garment }), ...(p === 'trace' && { attempt: this.attempt }), ...(g && { side: this.side }), ...(HAS[p].length > 0 && { tool: this.tool }) } }
+  /** what an assistant is told you are at */
+  get focus(): Focus { const p = this.pin; return { at: this.at, ...(p && { pin: { half: p.half, id: p.id } }), ...(this.piece && { piece: this.piece }), ...(this.seam && { seam: this.seam }) } }
   /** which sheet in the piles is in front of you */
   get here() { return key(this.at) }
   /** what the sheet in front of you is called */
@@ -188,7 +191,7 @@ export class Table {
   }
   private desk?: ReturnType<typeof mcp>
   /** Where an assistant's messages are answered: the notebook read, and changed by the same commands as from the screen. */
-  get assistant() { return (this.desk ??= mcp(deskOf(this.session as Session<unknown>, { eyes: eyesOf(this), run: (c, by) => this.run(c, by) }))) }
+  get assistant() { return (this.desk ??= mcp(deskOf(this.session as Session<unknown>, { eyes: eyesOf(this), focus: () => this.focus, run: (c, by) => this.run(c, by) }))) }
   /** The door an assistant comes in by, shut until you open it. */
   readonly door = new Door(() => this.assistant)
   /** The same from the screen: a refusal is said, not thrown. True if it was done. */

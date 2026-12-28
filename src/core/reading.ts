@@ -8,7 +8,7 @@ import { pinsOf, type Edge } from './edge.ts'
  * Lengths are metres on the body: x from the middle, y up from the floor.
  */
 type Book = B.Book<unknown>
-const mm = (v: number) => Math.round(v * 1000) / 1000 + 0 // never minus nought
+export const mm = (v: number) => Math.round(v * 1000) / 1000 + 0 // never minus nought
 const what = (m: { cloth: string; colour: string; print: string }) => ({ cloth: m.cloth, colour: m.colour, print: m.print })
 const pins = (e: Edge) => ({ alike: e.left === e.right, front: pinsOf(e, false).map((p) => ({ pin: p.id, half: p.half, x: mm(p.at[0]), y: mm(p.at[1]) })), back: pinsOf(e, true).filter((p) => p.free).map((p) => ({ pin: p.id, half: p.half, x: mm(p.at[0]), y: mm(p.at[1]) })) })
 

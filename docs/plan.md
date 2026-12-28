@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 72 rules (its parts are not counted here): 32 are as the guide says, 28 partly, 8 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), pointing together (I59), offers in chalk (I60). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 72 rules (its parts are not counted here): 32 are as the guide says, 29 partly, 7 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -64,7 +64,7 @@ Done when a notebook made today opens from SRS with nothing lost, `validate` fin
 
 From the owner, 2026-12-28, learned from working with agents: both must be able to point. "Is this going to work?" "Help me design a detailed sawtooth edge for this cut." "Make a repeating pattern of water for this fabric." And the other way: "this pin could be adjusted to make the flow work." The guide has it as I59 and I60. Items 1 and 2 do not need SRS and may be built before stage 2 is finished.
 
-1. **What is in front of you, told to an assistant**: the `Spot`, the focus, and a tool `looking_at`. Nothing new on the screen but a word in the Assistant drawer that it can see this. Enough for "is this going to work?".
+1. **What is in front of you, told to an assistant**. **Built** (2026-12-28): `core/focus.ts` and the tool `looking_at`, which tells the sheet, its side, and the chosen pin, piece or seam. The Assistant drawer says that it can see this. Not yet tried with a real assistant through the relay. The first step to "is this going to work?".
 2. **An assistant points**: a tool `point`, and the ring of chalk with its words. The mark in the piles when it is on another sheet.
 3. **You point**: the chalk in the roll. Test L first.
 4. **Offers**: commands in chalk, tried on by the figure, taken or left. This takes the place of the offers in *The assistant* further down.
@@ -110,7 +110,7 @@ Known rough edges, all small: a piece with a slit shows as two parts on the Piec
 
 ## Moving to another machine
 
-Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`. Checks: `npx vitest run` (220 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
+Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`. Checks: `npx vitest run` (221 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
 
 What did **not** come along, because `lab/private` is git-ignored and lived only in the cloud session:
 

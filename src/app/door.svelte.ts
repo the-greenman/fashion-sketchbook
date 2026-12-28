@@ -22,7 +22,7 @@ export class Door {
   /** In two or three words, for the front of the drawer. */
   get front() { return this.status === 'online' ? 'Door open' : this.status === 'idle' || this.status === 'error' ? 'Door shut' : this.status === 'connecting' ? 'Opening' : this.status === 'offline' ? 'Waiting' : 'In another tab' }
   get says() {
-    return this.status === 'online' ? 'The door is open. An assistant that has the address and the code can read this notebook and change it, for as long as this page is open.'
+    return this.status === 'online' ? 'The door is open. An assistant that has the address and the code can read this notebook and change it, for as long as this page is open. It is told which sheet is in front of you and what you have chosen on it, so you can say “this”.'
       : this.status === 'connecting' ? 'Opening the door.' : this.status === 'offline' ? 'The relay has gone quiet. Trying again.'
       : this.status === 'replaced' || this.status === 'rejected' ? 'This notebook is open to an assistant in another tab.'
       : this.wrong || 'The door is shut. No assistant can reach this notebook.'

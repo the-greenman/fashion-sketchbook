@@ -1,4 +1,5 @@
 import { forms } from './command.ts'
+import { told, type Focus } from './focus.ts'
 import { garment, outline } from './reading.ts'
 import type { Session } from './session.ts'
 
@@ -29,14 +30,19 @@ const READS: Tool[] = [
   { name: 'changes', description: 'What has changed in the notebook, and who changed it: you or the person. Nothing is told to you unasked.', inputSchema: form({ since: { type: 'number', description: 'the last revision you saw; left out, the last twenty changes' } }) },
 ]
 
-/** A session's desk: three reads, every command, and a look if there are eyes. `run` is how a command is done: the session's own way, or the screen's, which also redraws. */
-export function deskOf(s: Session<unknown>, { eyes, run = (c, by) => s.run(c, by) }: { eyes?: Eyes; run?: Session<unknown>['run'] } = {}): Desk {
+/** Offered where there is a screen, since only a screen knows what is in front of a person. */
+const LOOKING: Tool = { name: 'looking_at', description: 'What the person has in front of them: which sheet, which side of it, and the pin, piece or seam they have chosen, under the names a command takes. Call this first when they say this, here or it. Nothing chosen: ask, or take them to mean the whole sheet.', inputSchema: form({}) }
+const POINTS = '\nWhen the person says this, here or it, call looking_at: it tells which sheet is in front of them and what they have chosen on it. When they ask what you think, answer in words and change nothing.'
+
+/** A session's desk: three reads, every command, what is in front of the person if there is a screen, and a look if there are eyes. `run` is how a command is done: the session's own way, or the screen's, which also redraws. */
+export function deskOf(s: Session<unknown>, { eyes, focus, run = (c, by) => s.run(c, by) }: { eyes?: Eyes; /** what the person is at now */ focus?: () => Focus; run?: Session<unknown>['run'] } = {}): Desk {
   return {
-    name: 'Fashion sketchbook', version: '1', says: SAYS, tools: () => [...READS, ...(eyes ? [eyes.tool] : []), ...forms()],
+    name: 'Fashion sketchbook', version: '1', says: focus ? SAYS + POINTS : SAYS, tools: () => [...READS, ...(focus ? [LOOKING] : []), ...(eyes ? [eyes.tool] : []), ...forms()],
     call(name, x) {
       if (name === 'read_notebook') return text({ revision: s.revision, ...outline(s.book) })
       if (name === 'read_garment') { const g = garment(s.book, String(x.garment), s.world); if (!g) throw new Error(`There is no garment ${String(x.garment)}. read_notebook lists them.`); return text({ revision: s.revision, ...g }) }
       if (name === 'changes') return text({ revision: s.revision, changes: s.since(typeof x.since === 'number' ? x.since : undefined) })
+      if (focus && name === LOOKING.name) return text({ revision: s.revision, ...told(s.book, focus(), s.world) })
       if (eyes && name === eyes.tool.name) return eyes.look(x)
       const done = run({ do: name, ...x }, 'assistant'); return text({ done, revision: s.revision, ...(!done && { note: 'It was already so.' }) })
     },
