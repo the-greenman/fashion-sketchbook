@@ -1,0 +1,110 @@
+import type { SrsRepository } from '../../../vendor/srs-bindings/srs_bindings.js'
+import type { SavedBook } from '../../core/book.ts'
+import type { BookStore } from '../../core/store.ts'
+import { book, contents, records, type Type, type Values } from './shape.ts'
+
+/** The SRS engine, already started. Whoever has it hands it in: a page fetches it, a test reads it from the disk. */
+export type Engine = Pick<typeof SrsRepository, 'create' | 'load_tree'>
+/** Where a repository's files lie. `write` does all of it or nothing. */
+export interface Files {
+  /** every file but the pictures, by its path, and the paths of the pictures */
+  open(): Promise<{ files: Record<string, Uint8Array>; pictures: string[] }>
+  read(path: string): Promise<Uint8Array | undefined>
+  write(put: Record<string, Uint8Array>, drop: string[]): Promise<void>
+}
+/** A picture's file: the engine is not given these when a notebook is opened, or it would hold every drawing in memory. */
+export const isPicture = (path: string) => /^source-documents\/.*\.png$/.test(path)
+/** What the engine makes again by itself. */
+const passing = (path: string) => path.startsWith('.srs/cache/')
+
+export interface SrsStore extends BookStore { /** the whole notebook as one `.srs` file, drawings and all */ archive(): Promise<Uint8Array>; /** what SRS finds wrong with it: nothing, if all is well */ faults(): string[] }
+
+const plain = (x: unknown): any => (x instanceof Map ? Object.fromEntries([...x].map(([k, v]) => [k, plain(v)])) : Array.isArray(x) ? x.map(plain) : x)
+const same = (a?: Uint8Array, b?: Uint8Array) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i])
+const J = JSON.stringify, OURS = 'org.greenman.sketchbook'
+/** values as text, the same whatever order their names come in */
+const textOf = (v: unknown) => J(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
+/** told to any assistant that opens the repository, whatever tool it comes with */
+const GUIDE = 'A fashion sketchbook. The notebook record lists what there is, in order. Each outfit is a container: its sketches, the garments traced from them with their tracings and patterns, and what else its figure wears. A garment is one record, however many outfits wear it. Lengths are metres on the body. Drawings are attached pictures. Cloths, prints, kinds and sleeves are named by their id in the sketchbook’s own library.'
+/** the fields that name a picture’s file */
+const PICTURES = ['ink', 'lines', 'front', 'back']
+const filesOf = (v: Values) => [...PICTURES.flatMap((k) => (typeof v[k] === 'string' ? [v[k] as string] : [])), ...((v.paint as { ink: string }[] | undefined) ?? []).map((p) => p.ink)]
+
+/** A notebook kept as an SRS repository: one record for each sketch, tracing, pattern, garment and outfit, and a container for each outfit. Only what changed is written. */
+export async function srsStore(engine: Engine, types: string, files: Files): Promise<SrsStore> {
+  const kept = await files.open(), pictures = new Set(kept.pictures), fresh = !Object.keys(kept.files).length
+  const repo = fresh ? engine.create(J({ namespace: 'org.greenman.sketchbook.notebook', title: 'Notebook' })) : engine.load_tree(kept.files)
+  if (fresh) { repo.install_package_bundle(types, '{}'); repo.set_ai_guidance(J({ summary: GUIDE })) }
+  repo.set_actor(J({ kind: 'human', id: 'you' }))
+  const typeId = new Map<string, string>(plain(repo.list_types('{}')).filter((t: { namespace: string }) => t.namespace === OURS).map((t: { name: string; id: string }) => [t.name, t.id]))
+  /** what is on the disk now, so that only what differs is written */
+  let disk = kept.files
+  /** each record as it was last written: its id, and its values as text */
+  const known = new Map<string, { id: string; text: string }>(), name = (type: Type, key: string) => `${type} ${key}`
+  /** a picture's own name, which is what the book calls it, to the id and the path of its file, and back */
+  const inks = new Map<string, { id: string; path: string }>(), inkOf = new Map<string, string>()
+  const ink = (id: string, x: { id: string; path: string }) => { inks.set(id, x); inkOf.set(x.id, id) }
+  /** the container of each outfit, by the outfit’s key, with what lies in it as text */
+  const lying = (b: SavedBook, o: SavedBook['outfits'][number]) => J(contents(b, o))
+  const boxes = new Map<string, { id: string; title: string; lies: string }>()
+
+  // read from the notes beside the pictures: the engine lists only the pictures it holds
+  for (const [p, bytes] of Object.entries(kept.files)) if (/^source-documents\/.*\.png\.meta\.json$/.test(p)) { const e = JSON.parse(new TextDecoder().decode(bytes)); ink(e.title, { id: e.documentId, path: p.replace('.meta.json', '') }) }
+  // only records of our own types are ours to change or delete: whatever another SRS tool has put here stays as it is
+  const found = new Map<string, { type: Type; values: Values }>(plain(repo.list_records('{}')).filter((r: any) => r.record.typeNamespace === OURS).map(({ instanceId, record }: any) => [instanceId, { type: record.typeName, values: record.fieldValues }]))
+
+  const write = async () => {
+    const now: Record<string, Uint8Array> = Object.fromEntries(Object.entries(plain(repo.export_tree()) as Record<string, Uint8Array>).filter(([p]) => !passing(p))), put: Record<string, Uint8Array> = {}
+    for (const [p, b] of Object.entries(now)) if (isPicture(p) ? !pictures.has(p) : !same(disk[p], b)) put[p] = b
+    const live = new Set([...inks.values()].map((x) => x.path)), drop = [...Object.keys(disk).filter((p) => !(p in now)), ...[...pictures].filter((p) => !live.has(p))]
+    if (Object.keys(put).length || drop.length) await files.write(put, drop)
+    for (const p of Object.keys(put)) if (isPicture(p)) pictures.add(p); for (const p of drop) pictures.delete(p); disk = Object.fromEntries(Object.entries(now).filter(([p]) => !isPicture(p)))
+  }
+
+  const store: SrsStore = {
+    async load() {
+      const top = [...found.values()].find((r) => r.type === 'notebook'); if (!top) return undefined
+      const b = book(top.values, (id) => { const r = found.get(id); if (!r) throw new Error('This notebook is damaged: something in it is missing.'); return r.values }, (f) => inkOf.get(f) ?? '')
+      // what is there already is known by its values, so the next save writes only what changes
+      for (const [id, r] of found) known.set(name(r.type, String(r.values.key ?? 'notebook')), { id, text: textOf(r.values) })
+      const outfits = new Map([...found].filter(([, r]) => r.type === 'outfit').map(([id, r]) => [id, String(r.values.key)])); for (const c of plain(repo.list_containers('{}'))) { const key = outfits.get(plain(repo.get_container(c.containerId)).anchorInstanceId); if (key) boxes.set(key, { id: c.containerId, title: c.title, lies: '' }) }
+      for (const o of b.outfits) { const c = boxes.get(o.id); if (c) c.lies = lying(b, o) }
+      return b
+    },
+    async save(saved) {
+      const b = JSON.parse(J(saved)) as SavedBook, all = records(b), stay = new Set(all.map((r) => name(r.type, r.key))), id = (type: Type, key: string) => { const r = known.get(name(type, key)); if (!r) throw new Error(`The ${type} ${key} is not in the notebook.`); return r.id }
+      const links = { to: id, file: (i: string) => { const f = inks.get(i); if (!f) throw new Error('A drawing has not been kept yet.'); return f.id } }
+      for (const r of all) {
+        const n = name(r.type, r.key), values = r.values(links), text = textOf(values), was = known.get(n); if (was?.text === text) continue
+        const at = was ? was.id : (plain(repo.create_record(typeId.get(r.type)!, 1, J({ fieldValues: values }))).instanceId as string); if (was) repo.update_record(at, J({ fieldValues: values })); known.set(n, { id: at, text })
+        const had = was ? filesOf(JSON.parse(was.text)) : [], has = filesOf(values); for (const d of has) if (!had.includes(d)) repo.link_attachment(J({ instanceId: at, documentId: d })); for (const d of had) if (!has.includes(d)) repo.unlink_attachment(J({ instanceId: at, documentId: d }))
+      }
+      const outfits = new Set(b.outfits.map((o) => o.id)); for (const [key, c] of boxes) if (!outfits.has(key)) { repo.delete_container(c.id); boxes.delete(key) }
+      for (const o of b.outfits) {
+        const lie = contents(b, o).map((m) => ({ id: id(m.type, m.key), depth: m.depth })), lies = lying(b, o); let c = boxes.get(o.id)
+        if (!c) { const made = plain(repo.create_container(J({ title: o.name, anchorInstanceId: lie[0].id, memberInstanceIds: [{ instanceId: lie[0].id }] }))); boxes.set(o.id, (c = { id: (made.container ?? made).containerId, title: o.name, lies: '' })) }
+        if (c.title !== o.name) { repo.update_container(c.id, J({ title: o.name })); c.title = o.name }
+        if (c.lies !== lies) {
+          const ours = new Set([...known.values()].map((r) => r.id)), others = plain(repo.get_container_outline(c.id)).entries.map((e: { instanceId: string }) => e.instanceId).filter((i: string) => !ours.has(i)) // a note someone left here comes after what is ours
+          repo.update_container(c.id, J({ memberInstanceIds: [{ instanceId: lie[0].id }] })); for (const [i, m] of lie.entries()) if (i) repo.add_container_member(c.id, m.id, i, m.depth); others.forEach((o: string, i: number) => repo.add_container_member(c.id, o, lie.length + i, 0)); c.lies = lies
+        }
+      }
+      for (const n of [...known.keys()].reverse()) if (!stay.has(n)) { repo.delete_record(known.get(n)!.id, true); known.delete(n) }
+      const used = new Set([...known.values()].flatMap((r) => filesOf(JSON.parse(r.text))))
+      for (const [i, f] of inks) if (!used.has(f.id)) { repo.remove_attachment(J({ documentId: f.id })); inks.delete(i); inkOf.delete(f.id) }
+      await write()
+    },
+    async getInk(i) { const f = inks.get(i), b = f && (await files.read(f.path)); return b && new Blob([b as Uint8Array<ArrayBuffer>], { type: 'image/png' }) },
+    async putInk(i, png) {
+      if (inks.has(i)) return
+      const a = plain(repo.add_attachment(J({ fileName: `${i}.png`, title: i, contentType: 'image/png' }), new Uint8Array(await png.arrayBuffer())))
+      ink(i, { id: a.documentId, path: `source-documents/${a.contentPath}` }); await write()
+    },
+    async archive() {
+      const whole = { ...disk }; for (const p of pictures) { const b = await files.read(p); if (b) whole[p] = b }
+      const r = engine.load_tree(whole); try { return r.export_archive() } finally { r.free() }
+    },
+    faults: () => plain(repo.validate()).diagnostics.filter((d: { severity: string }) => d.severity === 'error').map((d: { path: string; message: string }) => `${d.path}: ${d.message}`),
+  }
+  return store
+}

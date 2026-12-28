@@ -1,0 +1,2500 @@
+{
+  "$schema": "https://srs.semanticops.com/schema/2.0/package-bundle.json",
+  "dataModelRevision": 12,
+  "dependencyRefs": [
+    {
+      "definitionType": "type",
+      "id": "004aa32b-cd30-5d4d-9844-024aca62c178",
+      "name": "edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "0318e0ee-9451-5ded-a692-5755cfac3ba4",
+      "name": "place",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "06db05ad-f1f0-58fd-96d1-35e57c0556ca",
+      "name": "pattern_before",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "0a0ab8cd-4655-51e8-846d-5fa1848edd44",
+      "name": "what",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "0c9988a8-c790-55f3-a8c2-3b1e8995e4b3",
+      "name": "seams",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "name",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "0fcc1de4-4913-5038-82a1-cffa244684e0",
+      "name": "worn_in",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "15b7a763-d394-5941-a1dd-b49d728e1704",
+      "name": "pieces",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "198b16f1-d2aa-5c00-bbd3-85c619d72e8f",
+      "name": "sketch_through",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "1ad16211-b0df-5d70-a142-26a71ea157ba",
+      "name": "choice",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "1f3069ba-db57-5e46-9d88-f7df11f6f34e",
+      "name": "kind",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "22d21d47-10cc-5db9-9730-9f4ca8c94587",
+      "name": "turn_shoulders",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "230141fc-6427-5b83-a276-248a34093b37",
+      "name": "y",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "26487f34-add3-5b24-b25e-e464f683e119",
+      "name": "sleeves",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "2cf1ea39-502d-523f-b3df-11cd4a610faf",
+      "name": "garment_key",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "2f46043e-ecd6-5848-9734-e77f29a5a0da",
+      "name": "making-said",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "32d2ecb1-a5ce-539d-a71c-3dbbd58c4315",
+      "name": "pattern",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "331ca466-4502-5061-8c86-68f70d026fa3",
+      "name": "line",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "35320ef5-8424-5c73-9979-e4b582c3f13a",
+      "name": "pin_id",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "36b88ba8-1a5d-5e50-ae59-36cd2432afbe",
+      "name": "turn_back",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "37562a4f-e8c4-5190-9d1b-db0f16de3a5b",
+      "name": "thrown_garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "38975ab0-6efe-5fe6-ba98-f00c971e5976",
+      "name": "made",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "3ad72442-add4-57e7-a68d-8bb6311f1300",
+      "name": "made_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "3c628ea5-9180-5346-934d-168cf27eb24e",
+      "name": "turn_fore_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "463c33fc-14f1-56e3-ba6d-5e1751a43558",
+      "name": "lines",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "4a3db114-8c02-5e6f-81db-c7c39f0a2129",
+      "name": "basket",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "4d342163-9444-5f21-b9cf-76b8d20a17c3",
+      "name": "point",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "4df89444-1b17-57e2-8115-e63e8dba61b0",
+      "name": "outfit",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "4e5bf09a-4611-55fa-9342-eaab02ba7f95",
+      "name": "cloth",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "57fdbc6a-0af1-5cdf-9b2f-aab031db9dd8",
+      "name": "paint",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "585459ce-464c-56f1-bd1c-20f40da0569b",
+      "name": "sleeve",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "5a75e974-33bd-56c4-86a3-a6e7adcda162",
+      "name": "sketches",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "5c9c6451-4d61-5580-a4a8-fa69a1e3a9fe",
+      "name": "thrown_sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "5e570c32-280e-5496-968b-09d612d70ac1",
+      "name": "thrown_outfit",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "5eb83687-ae06-5d45-9dd6-3f04aa8d9ced",
+      "name": "turn_calf_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "6238480d-729c-58d1-93f7-8c24d20fcf25",
+      "name": "turn_thigh_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "63dcfe65-586f-5702-afa5-b07ca94226bc",
+      "name": "pose",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "6918dac8-83cd-58c2-869a-da15cfcc6ed5",
+      "name": "thrown",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "69bafeb7-807b-5553-901a-64eea5fd687a",
+      "name": "outfits",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "69efaf98-c69f-59a0-ae27-252a3d20c691",
+      "name": "piece",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "6fd9cf24-a55e-5064-a9cd-be770a8c7332",
+      "name": "edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "7156bd77-d13e-5073-9f12-f3cac4fd4724",
+      "name": "pin",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "74bb32b7-7e61-5a0c-945a-dd6ec427d672",
+      "name": "garments",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "78335436-85f2-5bc1-b29f-9f1106d083e9",
+      "name": "sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "790b6cbc-bcf0-54e8-a8d1-1beb6b32c1bc",
+      "name": "corner",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "7b1edf16-e353-51ad-a67d-c66e95a64f4f",
+      "name": "ink",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "801092ea-4fab-5b0e-90f4-04975be9e10c",
+      "name": "sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "817a075b-bd69-59e8-8519-acb862e1b086",
+      "name": "makings",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+      "name": "key",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "8462c816-0548-53a4-ae42-5fd1cdef5138",
+      "name": "front",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "8727a9a8-ceee-51e4-9c44-de68f289a85b",
+      "name": "making",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "87f95677-9a4d-5059-a9e3-445d1f4152c2",
+      "name": "turn_arm_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "89d97026-94cc-55b9-9864-ac7a288aacbd",
+      "name": "outfit_key",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "908db8a8-c5eb-5065-b289-4fc0c80c772a",
+      "name": "follows_arm_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "9243848a-e590-5643-82fe-20b4b5a07a68",
+      "name": "turn_hips",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "94615d8c-b5e9-5af9-9106-3c0fc89ea0e8",
+      "name": "piece-made",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "9729856a-974f-5482-841a-78721b744b2b",
+      "name": "piece-paint",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "97c0b6e0-4a31-5007-b2c9-90cd57e92621",
+      "name": "colour",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "9895bb7a-f8bd-5659-a7f0-430db94d1ee7",
+      "name": "tracings",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "99b5347c-46a6-5555-aca7-46d16076dffd",
+      "name": "pose",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "9bee0620-e86b-55ca-be53-ce467ad10c6a",
+      "name": "seam",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "9d2f47dd-6292-575b-850d-9e9e0e0805fc",
+      "name": "back_top",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "a0a0f293-81cc-5ab0-af14-8020454b05b4",
+      "name": "turn_calf_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "a5401357-2f3c-5db4-8a46-b5b366c405a8",
+      "name": "left",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "a8dc662c-6b92-5968-82d9-daf2febe3d7e",
+      "name": "turn_arm_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "a9767739-e755-589b-89f6-0f8cd96bc89f",
+      "name": "thrown_tracing",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "ae3a1564-be36-5524-a3f0-684eff299069",
+      "name": "x",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "aeaff2ce-b475-5010-88be-79ffe7aa0442",
+      "name": "back_hem",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "b39eaebd-29f6-57d1-b6c9-06e35aae3f32",
+      "name": "limbs",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "b410647d-5617-5278-ba72-3d5c122d0417",
+      "name": "limbs-followed",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "bfc63510-1311-543c-abb2-5f4e11068599",
+      "name": "turn_thigh_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "d33c6ac6-ce4e-50d4-ae44-49118ec7155b",
+      "name": "saved_version",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "d4a92d22-b93d-5986-8367-8253cadfbf89",
+      "name": "garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "d540bed1-e6fb-555d-a28b-fdab385453b4",
+      "name": "follows_arm_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "d81c8fad-e175-567f-afa7-312a0a71701e",
+      "name": "side",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "d9746f23-2d3e-5186-a0b0-dd4d047fe05e",
+      "name": "right",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "e0bec3e3-f7c0-5664-bb11-a04c52783859",
+      "name": "wears",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "e354634d-b7b5-5cf8-bd12-3315a438250a",
+      "name": "tracing_unchanged",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "e5360e0f-9918-5ce8-b2b9-ae2929508d23",
+      "name": "traced_from",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "e53b26b8-3a14-5ce2-a5fa-fbe7c62e98c9",
+      "name": "worn-in",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+      "name": "pattern",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "ed23dd69-fd97-524a-9cbe-cba580f2c801",
+      "name": "turn_fore_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "f6802550-278f-5344-8131-2178414b8990",
+      "name": "print",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "f7a3a0c2-4a3e-5067-a248-7130e58ff098",
+      "name": "number",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "fa2bfcd9-5b86-54cc-845d-f0715634ef6f",
+      "name": "follows_legs",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "fa783252-9786-5ffd-aca0-fba4323abbb1",
+      "name": "tracing",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "fbdf85c0-c19a-5973-8e2c-ef89e293e899",
+      "name": "back",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    }
+  ],
+  "description": "",
+  "fields": [
+    {
+      "aiGuidance": {
+        "purpose": "Its place in the list it came from, from 0."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Its place in the list it came from, from 0.",
+      "fieldType": {
+        "datatype": "integer"
+      },
+      "id": "0318e0ee-9451-5ded-a692-5755cfac3ba4",
+      "name": "place",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The pattern it had before this one."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The pattern it had before this one.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+          "typeVersion": 1
+        }
+      },
+      "id": "06db05ad-f1f0-58fd-96d1-35e57c0556ca",
+      "name": "pattern_before",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What kind of thing was thrown away."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What kind of thing was thrown away.",
+      "fieldType": {
+        "allowedValues": [
+          "sketch",
+          "try",
+          "garment",
+          "outfit"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "0a0ab8cd-4655-51e8-846d-5fa1848edd44",
+      "name": "what",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Seams of one’s own, in the order they were cut."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Seams of one’s own, in the order they were cut.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "9bee0620-e86b-55ca-be53-ce467ad10c6a",
+          "typeVersion": 1
+        }
+      },
+      "id": "0c9988a8-c790-55f3-a8c2-3b1e8995e4b3",
+      "name": "seams",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What it is called on the screen."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What it is called on the screen.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "name",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The outfits that wore it."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The outfits that wore it.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "e53b26b8-3a14-5ce2-a5fa-fbe7c62e98c9",
+          "typeVersion": 1
+        }
+      },
+      "id": "0fcc1de4-4913-5038-82a1-cffa244684e0",
+      "name": "worn_in",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The pieces made of something else than the garment."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The pieces made of something else than the garment.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "94615d8c-b5e9-5af9-9106-3c0fc89ea0e8",
+          "typeVersion": 1
+        }
+      },
+      "id": "15b7a763-d394-5941-a1dd-b49d728e1704",
+      "name": "pieces",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How strongly the sketch shows on the cloth, from 0 to 1."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How strongly the sketch shows on the cloth, from 0 to 1.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "198b16f1-d2aa-5c00-bbd3-85c619d72e8f",
+      "name": "sketch_through",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What was chosen for it, by its id in the library."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What was chosen for it, by its id in the library.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "1ad16211-b0df-5d70-a142-26a71ea157ba",
+      "name": "choice",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What kind of garment it is, by its id in the sketchbook’s library: top, dress, skirt, trousers."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What kind of garment it is, by its id in the sketchbook’s library: top, dress, skirt, trousers.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "1f3069ba-db57-5e46-9d88-f7df11f6f34e",
+      "name": "kind",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the shoulders is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the shoulders is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "22d21d47-10cc-5db9-9730-9f4ca8c94587",
+      "name": "turn_shoulders",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Metres above the floor."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Metres above the floor.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "230141fc-6427-5b83-a276-248a34093b37",
+      "name": "y",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Whether it has sleeves, where that was said. Left out, the drawing decides."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Whether it has sleeves, where that was said. Left out, the drawing decides.",
+      "fieldType": {
+        "datatype": "boolean"
+      },
+      "id": "26487f34-add3-5b24-b25e-e464f683e119",
+      "name": "sleeves",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The key of the garment it belongs to."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The key of the garment it belongs to.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "2cf1ea39-502d-523f-b3df-11cd4a610faf",
+      "name": "garment_key",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The pattern it is cut by. Left out, it is not cut yet and cannot be worn."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The pattern it is cut by. Left out, it is not cut yet and cannot be worn.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+          "typeVersion": 1
+        }
+      },
+      "id": "32d2ecb1-a5ce-539d-a71c-3dbbd58c4315",
+      "name": "pattern",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The line, from edge to edge of the cloth."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The line, from edge to edge of the cloth.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "4d342163-9444-5f21-b9cf-76b8d20a17c3",
+          "typeVersion": 1
+        }
+      },
+      "id": "331ca466-4502-5061-8c86-68f70d026fa3",
+      "name": "line",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The pin’s name within its half: in (where the neck ends), hem, or one of its own."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The pin’s name within its half: in (where the neck ends), hem, or one of its own.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "35320ef5-8424-5c73-9979-e4b582c3f13a",
+      "name": "pin_id",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the back is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the back is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "36b88ba8-1a5d-5e50-ae59-36cd2432afbe",
+      "name": "turn_back",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The garment."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The garment.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "d4a92d22-b93d-5986-8367-8253cadfbf89",
+          "typeVersion": 1
+        }
+      },
+      "id": "37562a4f-e8c4-5190-9d1b-db0f16de3a5b",
+      "name": "thrown_garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What it is made of."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What it is made of.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "38975ab0-6efe-5fe6-ba98-f00c971e5976",
+          "typeVersion": 1
+        }
+      },
+      "id": "3ad72442-add4-57e7-a68d-8bb6311f1300",
+      "name": "made_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the left forearm is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the left forearm is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "3c628ea5-9180-5346-934d-168cf27eb24e",
+      "name": "turn_fore_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The document id of the attached picture of the pen’s lines alone, which part one garment from the next."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The document id of the attached picture of the pen’s lines alone, which part one garment from the next.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "463c33fc-14f1-56e3-ba6d-5e1751a43558",
+      "name": "lines",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What was thrown away, the last first."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What was thrown away, the last first.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "6918dac8-83cd-58c2-869a-da15cfcc6ed5",
+          "typeVersion": 1
+        }
+      },
+      "id": "4a3db114-8c02-5e6f-81db-c7c39f0a2129",
+      "name": "basket",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The cloth, by its id in the library."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The cloth, by its id in the library.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "4e5bf09a-4611-55fa-9342-eaab02ba7f95",
+      "name": "cloth",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What is painted on its pieces."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What is painted on its pieces.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "9729856a-974f-5482-841a-78721b744b2b",
+          "typeVersion": 1
+        }
+      },
+      "id": "57fdbc6a-0af1-5cdf-9b2f-aab031db9dd8",
+      "name": "paint",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The sleeve it is cut with instead of the drawn one, by its id in the library."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The sleeve it is cut with instead of the drawn one, by its id in the library.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "585459ce-464c-56f1-bd1c-20f40da0569b",
+      "name": "sleeve",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The sketches, in order."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The sketches, in order.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "801092ea-4fab-5b0e-90f4-04975be9e10c",
+          "typeVersion": 1
+        }
+      },
+      "id": "5a75e974-33bd-56c4-86a3-a6e7adcda162",
+      "name": "sketches",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The sketch."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The sketch.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "801092ea-4fab-5b0e-90f4-04975be9e10c",
+          "typeVersion": 1
+        }
+      },
+      "id": "5c9c6451-4d61-5580-a4a8-fa69a1e3a9fe",
+      "name": "thrown_sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The outfit."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The outfit.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "4df89444-1b17-57e2-8115-e63e8dba61b0",
+          "typeVersion": 1
+        }
+      },
+      "id": "5e570c32-280e-5496-968b-09d612d70ac1",
+      "name": "thrown_outfit",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the left calf is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the left calf is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "5eb83687-ae06-5d45-9dd6-3f04aa8d9ced",
+      "name": "turn_calf_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the right thigh is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the right thigh is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "6238480d-729c-58d1-93f7-8c24d20fcf25",
+      "name": "turn_thigh_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How the figure stands. Left out, it stands straight."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How the figure stands. Left out, it stands straight.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "99b5347c-46a6-5555-aca7-46d16076dffd",
+          "typeVersion": 1
+        }
+      },
+      "id": "63dcfe65-586f-5702-afa5-b07ca94226bc",
+      "name": "pose",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The outfits, in order."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The outfits, in order.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "4df89444-1b17-57e2-8115-e63e8dba61b0",
+          "typeVersion": 1
+        }
+      },
+      "id": "69bafeb7-807b-5553-901a-64eea5fd687a",
+      "name": "outfits",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The piece of the pattern, by its key. A key without .l or .r is the piece and its twin."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The piece of the pattern, by its key. A key without .l or .r is the piece and its twin.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "69efaf98-c69f-59a0-ae27-252a3d20c691",
+      "name": "piece",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The shape."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The shape.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "004aa32b-cd30-5d4d-9844-024aca62c178",
+          "typeVersion": 1
+        }
+      },
+      "id": "6fd9cf24-a55e-5064-a9cd-be770a8c7332",
+      "name": "edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The garments that are not in the basket, in order."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The garments that are not in the basket, in order.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "d4a92d22-b93d-5986-8367-8253cadfbf89",
+          "typeVersion": 1
+        }
+      },
+      "id": "74bb32b7-7e61-5a0c-945a-dd6ec427d672",
+      "name": "garments",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The sketch it was traced from."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The sketch it was traced from.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "801092ea-4fab-5b0e-90f4-04975be9e10c",
+          "typeVersion": 1
+        }
+      },
+      "id": "78335436-85f2-5bc1-b29f-9f1106d083e9",
+      "name": "sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The thread turns sharply here. Left out, it runs smoothly through."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The thread turns sharply here. Left out, it runs smoothly through.",
+      "fieldType": {
+        "datatype": "boolean"
+      },
+      "id": "790b6cbc-bcf0-54e8-a8d1-1beb6b32c1bc",
+      "name": "corner",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The document id of the attached picture of everything drawn."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The document id of the attached picture of everything drawn.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "7b1edf16-e353-51ad-a67d-c66e95a64f4f",
+      "name": "ink",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What was said of its standard elements. One left out is plain."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What was said of its standard elements. One left out is plain.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "2f46043e-ecd6-5848-9734-e77f29a5a0da",
+          "typeVersion": 1
+        }
+      },
+      "id": "817a075b-bd69-59e8-8519-acb862e1b086",
+      "name": "makings",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The sketchbook’s own id for it. The sketchbook’s commands take this id."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The sketchbook’s own id for it. The sketchbook’s commands take this id.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+      "name": "key",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The document id of the attached picture drawn on the front."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The document id of the attached picture drawn on the front.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "8462c816-0548-53a4-ae42-5fd1cdef5138",
+      "name": "front",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The standard element, by its id in the library: the front, a slit, the waist."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The standard element, by its id in the library: the front, a slit, the waist.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "8727a9a8-ceee-51e4-9c44-de68f289a85b",
+      "name": "making",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the right upper arm is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the right upper arm is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "87f95677-9a4d-5059-a9e3-445d1f4152c2",
+      "name": "turn_arm_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The key of the outfit it belongs to."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The key of the outfit it belongs to.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "89d97026-94cc-55b9-9864-ac7a288aacbd",
+      "name": "outfit_key",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The drawing followed the right arm of the posed figure."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The drawing followed the right arm of the posed figure.",
+      "fieldType": {
+        "datatype": "boolean"
+      },
+      "id": "908db8a8-c5eb-5065-b289-4fc0c80c772a",
+      "name": "follows_arm_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the hips is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the hips is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "9243848a-e590-5643-82fe-20b4b5a07a68",
+      "name": "turn_hips",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The dye, as #rrggbb."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The dye, as #rrggbb.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "97c0b6e0-4a31-5007-b2c9-90cd57e92621",
+      "name": "colour",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Its tries, the first one first."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Its tries, the first one first.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "fa783252-9786-5ffd-aca0-fba4323abbb1",
+          "typeVersion": 1
+        }
+      },
+      "id": "9895bb7a-f8bd-5659-a7f0-430db94d1ee7",
+      "name": "tracings",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The top edge of the back where it is not the front’s, middle first."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The top edge of the back where it is not the front’s, middle first.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "4d342163-9444-5f21-b9cf-76b8d20a17c3",
+          "typeVersion": 1
+        }
+      },
+      "id": "9d2f47dd-6292-575b-850d-9e9e0e0805fc",
+      "name": "back_top",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the right calf is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the right calf is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "a0a0f293-81cc-5ab0-af14-8020454b05b4",
+      "name": "turn_calf_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The pins of the left half, as if it were a right one. Left out, the left is the same as the right and stays so."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The pins of the left half, as if it were a right one. Left out, the left is the same as the right and stays so.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "7156bd77-d13e-5073-9f12-f3cac4fd4724",
+          "typeVersion": 1
+        }
+      },
+      "id": "a5401357-2f3c-5db4-8a46-b5b366c405a8",
+      "name": "left",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the left upper arm is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the left upper arm is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "a8dc662c-6b92-5968-82d9-daf2febe3d7e",
+      "name": "turn_arm_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The try."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The try.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "fa783252-9786-5ffd-aca0-fba4323abbb1",
+          "typeVersion": 1
+        }
+      },
+      "id": "a9767739-e755-589b-89f6-0f8cd96bc89f",
+      "name": "thrown_tracing",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Metres from the middle of the body, as seen from the side it is on."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Metres from the middle of the body, as seen from the side it is on.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "ae3a1564-be36-5524-a3f0-684eff299069",
+      "name": "x",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The hem of the back where it is not the front’s, middle first."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The hem of the back where it is not the front’s, middle first.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "4d342163-9444-5f21-b9cf-76b8d20a17c3",
+          "typeVersion": 1
+        }
+      },
+      "id": "aeaff2ce-b475-5010-88be-79ffe7aa0442",
+      "name": "back_hem",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Which limbs its drawing followed on a posed sheet."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Which limbs its drawing followed on a posed sheet.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "b410647d-5617-5278-ba72-3d5c122d0417",
+          "typeVersion": 1
+        }
+      },
+      "id": "b39eaebd-29f6-57d1-b6c9-06e35aae3f32",
+      "name": "limbs",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the left thigh is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the left thigh is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "bfc63510-1311-543c-abb2-5f4e11068599",
+      "name": "turn_thigh_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The version of the sketchbook’s own saved shape these records stand for."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The version of the sketchbook’s own saved shape these records stand for.",
+      "fieldType": {
+        "datatype": "integer"
+      },
+      "id": "d33c6ac6-ce4e-50d4-ae44-49118ec7155b",
+      "name": "saved_version",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The drawing followed the left arm of the posed figure."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The drawing followed the left arm of the posed figure.",
+      "fieldType": {
+        "datatype": "boolean"
+      },
+      "id": "d540bed1-e6fb-555d-a28b-fdab385453b4",
+      "name": "follows_arm_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The side a line was drawn on."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The side a line was drawn on.",
+      "fieldType": {
+        "allowedValues": [
+          "front",
+          "back"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "d81c8fad-e175-567f-afa7-312a0a71701e",
+      "name": "side",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The pins of the right half, from the middle of the top round the side to the middle of the hem. x is from 0 up."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The pins of the right half, from the middle of the top round the side to the middle of the hem. x is from 0 up.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "7156bd77-d13e-5073-9f12-f3cac4fd4724",
+          "typeVersion": 1
+        }
+      },
+      "id": "d9746f23-2d3e-5186-a0b0-dd4d047fe05e",
+      "name": "right",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What its figure has on, from the skin out."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What its figure has on, from the skin out.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "d4a92d22-b93d-5986-8367-8253cadfbf89",
+          "typeVersion": 1
+        }
+      },
+      "id": "e0bec3e3-f7c0-5664-bb11-a04c52783859",
+      "name": "wears",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The tracing has not changed since the pattern was cut."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The tracing has not changed since the pattern was cut.",
+      "fieldType": {
+        "datatype": "boolean"
+      },
+      "id": "e354634d-b7b5-5cf8-bd12-3315a438250a",
+      "name": "tracing_unchanged",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The key of the tracing it was cut from. That tracing may be in the basket."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The key of the tracing it was cut from. That tracing may be in the basket.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "e5360e0f-9918-5ce8-b2b9-ae2929508d23",
+      "name": "traced_from",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far the right forearm is turned from the straight figure, in degrees."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How far the right forearm is turned from the straight figure, in degrees.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "ed23dd69-fd97-524a-9cbe-cba580f2c801",
+      "name": "turn_fore_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The print, by its id in the library. none is no print."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The print, by its id in the library. none is no print.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "f6802550-278f-5344-8131-2178414b8990",
+      "name": "print",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Which try at the garment it is, from 1."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Which try at the garment it is, from 1.",
+      "fieldType": {
+        "datatype": "integer"
+      },
+      "id": "f7a3a0c2-4a3e-5067-a248-7130e58ff098",
+      "name": "number",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The drawing followed the legs of the posed figure."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The drawing followed the legs of the posed figure.",
+      "fieldType": {
+        "datatype": "boolean"
+      },
+      "id": "fa2bfcd9-5b86-54cc-845d-f0715634ef6f",
+      "name": "follows_legs",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The document id of the attached picture drawn on the back."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The document id of the attached picture drawn on the back.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "fbdf85c0-c19a-5973-8e2c-ef89e293e899",
+      "name": "back",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    }
+  ],
+  "mode": "bundled",
+  "packageDependencies": [],
+  "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
+  "packageName": "notebook",
+  "packageNamespace": "org.greenman.sketchbook",
+  "packageVersion": "1.0.0",
+  "publishedAt": "2026-12-28T00:00:00Z",
+  "schemaVersion": "2.0",
+  "types": [
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "The shape of a garment: a taut thread held by pins. The thread between them is not kept, since it follows from the pins."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The shape of a garment: a taut thread held by pins. The thread between them is not kept, since it follows from the pins.",
+      "fields": [
+        {
+          "fieldId": "d9746f23-2d3e-5186-a0b0-dd4d047fe05e",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "a5401357-2f3c-5db4-8a46-b5b366c405a8",
+          "order": 1,
+          "required": false
+        },
+        {
+          "fieldId": "9d2f47dd-6292-575b-850d-9e9e0e0805fc",
+          "order": 2,
+          "required": false
+        },
+        {
+          "fieldId": "aeaff2ce-b475-5010-88be-79ffe7aa0442",
+          "order": 3,
+          "required": false
+        }
+      ],
+      "id": "004aa32b-cd30-5d4d-9844-024aca62c178",
+      "name": "edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "What was said of one standard element of a garment."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What was said of one standard element of a garment.",
+      "fields": [
+        {
+          "fieldId": "8727a9a8-ceee-51e4-9c44-de68f289a85b",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "1ad16211-b0df-5d70-a142-26a71ea157ba",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "id": "2f46043e-ecd6-5848-9734-e77f29a5a0da",
+      "name": "making-said",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "What a garment is made of."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What a garment is made of.",
+      "fields": [
+        {
+          "fieldId": "4e5bf09a-4611-55fa-9342-eaab02ba7f95",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "97c0b6e0-4a31-5007-b2c9-90cd57e92621",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "f6802550-278f-5344-8131-2178414b8990",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "198b16f1-d2aa-5c00-bbd3-85c619d72e8f",
+          "order": 3,
+          "required": true
+        }
+      ],
+      "id": "38975ab0-6efe-5fe6-ba98-f00c971e5976",
+      "name": "made",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A place on the body, seen from the front or the back."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "A place on the body, seen from the front or the back.",
+      "fields": [
+        {
+          "fieldId": "ae3a1564-be36-5524-a3f0-684eff299069",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "230141fc-6427-5b83-a276-248a34093b37",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "id": "4d342163-9444-5f21-b9cf-76b8d20a17c3",
+      "name": "point",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "An outfit: its sketches, and what its figure wears."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "An outfit: its sketches, and what its figure wears.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "5a75e974-33bd-56c4-86a3-a6e7adcda162",
+          "order": 2,
+          "required": false
+        },
+        {
+          "fieldId": "e0bec3e3-f7c0-5664-bb11-a04c52783859",
+          "order": 3,
+          "required": false
+        }
+      ],
+      "id": "4df89444-1b17-57e2-8115-e63e8dba61b0",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "outfit",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "Something in the basket, with what it takes to put it back where it was."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Something in the basket, with what it takes to put it back where it was.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "0a0ab8cd-4655-51e8-846d-5fa1848edd44",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "0318e0ee-9451-5ded-a692-5755cfac3ba4",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "89d97026-94cc-55b9-9864-ac7a288aacbd",
+          "order": 4,
+          "required": false
+        },
+        {
+          "fieldId": "2cf1ea39-502d-523f-b3df-11cd4a610faf",
+          "order": 5,
+          "required": false
+        },
+        {
+          "fieldId": "5c9c6451-4d61-5580-a4a8-fa69a1e3a9fe",
+          "order": 6,
+          "required": false
+        },
+        {
+          "fieldId": "a9767739-e755-589b-89f6-0f8cd96bc89f",
+          "order": 7,
+          "required": false
+        },
+        {
+          "fieldId": "37562a4f-e8c4-5190-9d1b-db0f16de3a5b",
+          "order": 8,
+          "required": false
+        },
+        {
+          "fieldId": "5e570c32-280e-5496-968b-09d612d70ac1",
+          "order": 9,
+          "required": false
+        },
+        {
+          "fieldId": "0fcc1de4-4913-5038-82a1-cffa244684e0",
+          "order": 10,
+          "required": false
+        }
+      ],
+      "id": "6918dac8-83cd-58c2-869a-da15cfcc6ed5",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "thrown",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A pin that holds the thread of an edge."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "A pin that holds the thread of an edge.",
+      "fields": [
+        {
+          "fieldId": "35320ef5-8424-5c73-9979-e4b582c3f13a",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "ae3a1564-be36-5524-a3f0-684eff299069",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "230141fc-6427-5b83-a276-248a34093b37",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "790b6cbc-bcf0-54e8-a8d1-1beb6b32c1bc",
+          "order": 3,
+          "required": false
+        }
+      ],
+      "id": "7156bd77-d13e-5073-9f12-f3cac4fd4724",
+      "name": "pin",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A sheet of paper with an outfit drawn on it."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "A sheet of paper with an outfit drawn on it.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "7b1edf16-e353-51ad-a67d-c66e95a64f4f",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "463c33fc-14f1-56e3-ba6d-5e1751a43558",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "63dcfe65-586f-5702-afa5-b07ca94226bc",
+          "order": 4,
+          "required": false
+        }
+      ],
+      "id": "801092ea-4fab-5b0e-90f4-04975be9e10c",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "The notebook: what is in it, in order. There is one in a repository."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "The notebook: what is in it, in order. There is one in a repository.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "d33c6ac6-ce4e-50d4-ae44-49118ec7155b",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "69bafeb7-807b-5553-901a-64eea5fd687a",
+          "order": 2,
+          "required": false
+        },
+        {
+          "fieldId": "5a75e974-33bd-56c4-86a3-a6e7adcda162",
+          "order": 3,
+          "required": false
+        },
+        {
+          "fieldId": "74bb32b7-7e61-5a0c-945a-dd6ec427d672",
+          "order": 4,
+          "required": false
+        },
+        {
+          "fieldId": "4a3db114-8c02-5e6f-81db-c7c39f0a2129",
+          "order": 5,
+          "required": false
+        }
+      ],
+      "id": "90c39c4e-5480-56f2-b14e-7acd89877580",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "notebook",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "What one piece is made of, where it differs from its garment."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What one piece is made of, where it differs from its garment.",
+      "fields": [
+        {
+          "fieldId": "69efaf98-c69f-59a0-ae27-252a3d20c691",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "4e5bf09a-4611-55fa-9342-eaab02ba7f95",
+          "order": 1,
+          "required": false
+        },
+        {
+          "fieldId": "97c0b6e0-4a31-5007-b2c9-90cd57e92621",
+          "order": 2,
+          "required": false
+        },
+        {
+          "fieldId": "f6802550-278f-5344-8131-2178414b8990",
+          "order": 3,
+          "required": false
+        }
+      ],
+      "id": "94615d8c-b5e9-5af9-9106-3c0fc89ea0e8",
+      "name": "piece-made",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "What is painted on one piece."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What is painted on one piece.",
+      "fields": [
+        {
+          "fieldId": "69efaf98-c69f-59a0-ae27-252a3d20c691",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "7b1edf16-e353-51ad-a67d-c66e95a64f4f",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "id": "9729856a-974f-5482-841a-78721b744b2b",
+      "name": "piece-paint",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "How the figure stands on a sheet."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "How the figure stands on a sheet.",
+      "fields": [
+        {
+          "fieldId": "9243848a-e590-5643-82fe-20b4b5a07a68",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "36b88ba8-1a5d-5e50-ae59-36cd2432afbe",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "22d21d47-10cc-5db9-9730-9f4ca8c94587",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "a8dc662c-6b92-5968-82d9-daf2febe3d7e",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "3c628ea5-9180-5346-934d-168cf27eb24e",
+          "order": 4,
+          "required": true
+        },
+        {
+          "fieldId": "87f95677-9a4d-5059-a9e3-445d1f4152c2",
+          "order": 5,
+          "required": true
+        },
+        {
+          "fieldId": "ed23dd69-fd97-524a-9cbe-cba580f2c801",
+          "order": 6,
+          "required": true
+        },
+        {
+          "fieldId": "bfc63510-1311-543c-abb2-5f4e11068599",
+          "order": 7,
+          "required": true
+        },
+        {
+          "fieldId": "5eb83687-ae06-5d45-9dd6-3f04aa8d9ced",
+          "order": 8,
+          "required": true
+        },
+        {
+          "fieldId": "6238480d-729c-58d1-93f7-8c24d20fcf25",
+          "order": 9,
+          "required": true
+        },
+        {
+          "fieldId": "a0a0f293-81cc-5ab0-af14-8020454b05b4",
+          "order": 10,
+          "required": true
+        }
+      ],
+      "id": "99b5347c-46a6-5555-aca7-46d16076dffd",
+      "name": "pose",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A seam of one’s own, cut across a pattern."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "A seam of one’s own, cut across a pattern.",
+      "fields": [
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "d81c8fad-e175-567f-afa7-312a0a71701e",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "331ca466-4502-5061-8c86-68f70d026fa3",
+          "order": 2,
+          "required": true
+        }
+      ],
+      "id": "9bee0620-e86b-55ca-be53-ce467ad10c6a",
+      "name": "seam",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "Which limbs of a posed figure a garment was drawn along."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "Which limbs of a posed figure a garment was drawn along.",
+      "fields": [
+        {
+          "fieldId": "d540bed1-e6fb-555d-a28b-fdab385453b4",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "908db8a8-c5eb-5065-b289-4fc0c80c772a",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "fa2bfcd9-5b86-54cc-845d-f0715634ef6f",
+          "order": 2,
+          "required": true
+        }
+      ],
+      "id": "b410647d-5617-5278-ba72-3d5c122d0417",
+      "name": "limbs-followed",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A garment. It is one thing, whichever outfits wear it."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "A garment. It is one thing, whichever outfits wear it.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "1f3069ba-db57-5e46-9d88-f7df11f6f34e",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "78335436-85f2-5bc1-b29f-9f1106d083e9",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "9895bb7a-f8bd-5659-a7f0-430db94d1ee7",
+          "order": 4,
+          "required": true
+        },
+        {
+          "fieldId": "3ad72442-add4-57e7-a68d-8bb6311f1300",
+          "order": 5,
+          "required": true
+        },
+        {
+          "fieldId": "817a075b-bd69-59e8-8519-acb862e1b086",
+          "order": 6,
+          "required": false
+        },
+        {
+          "fieldId": "15b7a763-d394-5941-a1dd-b49d728e1704",
+          "order": 7,
+          "required": false
+        },
+        {
+          "fieldId": "57fdbc6a-0af1-5cdf-9b2f-aab031db9dd8",
+          "order": 8,
+          "required": false
+        },
+        {
+          "fieldId": "32d2ecb1-a5ce-539d-a71c-3dbbd58c4315",
+          "order": 9,
+          "required": false
+        },
+        {
+          "fieldId": "06db05ad-f1f0-58fd-96d1-35e57c0556ca",
+          "order": 10,
+          "required": false
+        },
+        {
+          "fieldId": "b39eaebd-29f6-57d1-b6c9-06e35aae3f32",
+          "order": 11,
+          "required": false
+        }
+      ],
+      "id": "d4a92d22-b93d-5986-8367-8253cadfbf89",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "An outfit a garment was worn in, and where among what it wore."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "An outfit a garment was worn in, and where among what it wore.",
+      "fields": [
+        {
+          "fieldId": "89d97026-94cc-55b9-9864-ac7a288aacbd",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "0318e0ee-9451-5ded-a692-5755cfac3ba4",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "id": "e53b26b8-3a14-5ce2-a5fa-fbe7c62e98c9",
+      "name": "worn-in",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "What the cloth is cut by: an edge of its own, which can be refined after it was cut from a tracing."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "What the cloth is cut by: an edge of its own, which can be refined after it was cut from a tracing.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "1f3069ba-db57-5e46-9d88-f7df11f6f34e",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "6fd9cf24-a55e-5064-a9cd-be770a8c7332",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "e5360e0f-9918-5ce8-b2b9-ae2929508d23",
+          "order": 4,
+          "required": true
+        },
+        {
+          "fieldId": "e354634d-b7b5-5cf8-bd12-3315a438250a",
+          "order": 5,
+          "required": true
+        },
+        {
+          "fieldId": "26487f34-add3-5b24-b25e-e464f683e119",
+          "order": 6,
+          "required": false
+        },
+        {
+          "fieldId": "585459ce-464c-56f1-bd1c-20f40da0569b",
+          "order": 7,
+          "required": false
+        },
+        {
+          "fieldId": "0c9988a8-c790-55f3-a8c2-3b1e8995e4b3",
+          "order": 8,
+          "required": false
+        }
+      ],
+      "id": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "pattern",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "One try at a garment on its own sheet of tracing paper: its edge, and what is drawn on it."
+      },
+      "createdAt": "2026-12-28T00:00:00Z",
+      "description": "One try at a garment on its own sheet of tracing paper: its edge, and what is drawn on it.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "f7a3a0c2-4a3e-5067-a248-7130e58ff098",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "6fd9cf24-a55e-5064-a9cd-be770a8c7332",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "8462c816-0548-53a4-ae42-5fd1cdef5138",
+          "order": 4,
+          "required": true
+        },
+        {
+          "fieldId": "fbdf85c0-c19a-5973-8e2c-ef89e293e899",
+          "order": 5,
+          "required": true
+        }
+      ],
+      "id": "fa783252-9786-5ffd-aca0-fba4323abbb1",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "tracing",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    }
+  ]
+}

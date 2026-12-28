@@ -6,3 +6,6 @@ out
 
 # notebook photos to try the import on: private, never committed
 /input/
+
+# the SRS engine, fetched by scripts/fetch-srs.mjs
+/vendor/

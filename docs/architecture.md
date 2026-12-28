@@ -266,6 +266,23 @@ Spot   sheet, side, and one of:
 - **Nothing is pushed.** An assistant sees focus and marks when it asks. So the question is put to it where you talk to it, and "this" is looked up.
 - **What an assistant makes is data** (B17). A sawtooth is an entry for an edge: one tooth, repeated along it. Water is an entry for a print: one repeat, made of lines and flat shapes from a closed list. Never code, and never a picture file from outside. Both are read by `readLibrary`, which refuses a wrong one in words the assistant can act on.
 
+### What was meant, and where things came from
+
+A drawing says what a garment looks like, not what it is for. SRS keeps both, and keeps them joined, which is what lets an assistant or another person work on it with understanding (I64).
+
+| | In SRS | Seen as |
+|---|---|---|
+| **A note** | an untyped note, written or spoken, `about` one record | a paper label on the thing |
+| **What it turned out to be** | the same note *graduated* to a type: `aim` (what is wanted, the feeling, the effect), `question` with its answers, `decision` with its why | the same label, with its kind |
+| **Finer than a record** | the note keeps a `Spot`: this pin, this piece, this place | a label at that place |
+| **Where a thing came from** | relations: a tracing `derived-from` a drawing, a drawing from a photo, a pattern from a tracing, a version from the one before | the way back, and the versions |
+| **Who** | `createdBy` on every record: you, or which assistant | a name on the label |
+
+- **Notes are not part of the `Book`'s drawing and cutting.** They are a list beside it, `notes`, changed by commands like everything else (B14), so undo and the basket hold for them.
+- **An aim is read first.** `read_garment` and `looking_at` give the aims and open questions of the garment and its outfit before its pins, so advice is measured against what is wanted.
+- **An offer names the aim it serves**, and when it is taken or left that can be kept as a decision with its reason. So the next assistant does not offer the same thing again.
+- **Others may write too.** The store changes and deletes only records of the sketchbook's own types. A note left in the repository with another SRS tool stays, also where it lies in an outfit (tested).
+
 ### From paper
 
 ```

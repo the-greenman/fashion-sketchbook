@@ -4,9 +4,13 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
+    "predev": "node scripts/fetch-srs.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/fetch-srs.mjs",
     "build": "vite build",
+    "pretest": "node scripts/fetch-srs.mjs",
     "test": "vitest run",
+    "precheck": "node scripts/fetch-srs.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "body": "node scripts/build-body.ts",
     "look": "node scripts/walk.mjs out"

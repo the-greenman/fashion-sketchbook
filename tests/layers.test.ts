@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path/posix'
 import { expect, test } from 'vitest'
 import { COMMANDS } from '../src/core/command.ts'
 import { CUT, KINDS } from '../src/core/kind.ts'
@@ -6,18 +7,19 @@ import { CUT, KINDS } from '../src/core/kind.ts'
 /** Who may import whom. Each layer lists the folders it may use, and the packages it owns. */
 const MAY: Record<string, { from: string[]; packages: RegExp }> = {
   core: { from: ['core', 'library'], packages: /^(delaunator|@kninnug\/constrainautor|d3-contour|perfect-freehand)$/ },
-  adapters: { from: ['core', 'adapters'], packages: /^(three|three\/addons\/.*|jolt-physics\/.*|idb)$/ },
+  adapters: { from: ['core', 'adapters'], packages: /^(three|three\/addons\/.*|jolt-physics\/.*|idb|vendor\/srs-bindings\/.*)$/ },
   stage: { from: ['core', 'stage'], packages: /^(three|three\/addons\/.*)$/ },
   ui: { from: ['ui'], packages: /^(svelte|@lucide\/svelte\/.*|@fontsource-variable\/.*)$/ },
   app: { from: ['core', 'adapters', 'stage', 'ui', 'app'], packages: /^(svelte|@lucide\/svelte\/.*)$/ },
 }
-const read = (d: string) => readdirSync(`src/${d}`).map((f) => ({ f, s: readFileSync(`src/${d}/${f}`, 'utf8') }))
+/** every file of a layer that is code, also in its folders */
+const read = (d: string) => (readdirSync(`src/${d}`, { recursive: true }) as string[]).filter((f) => /\.(ts|svelte|css)$/.test(f)).map((f) => ({ f, s: readFileSync(`src/${d}/${f}`, 'utf8') }))
 
 test.each(Object.keys(MAY))('%s only reaches where it may', (layer) => {
   const wrong: string[] = []
   for (const { f, s } of read(layer)) for (const [, type, path] of s.matchAll(/(?:import|export)\s+(type\s+)?[^'"\n]*?from\s+['"]([^'"]+)['"]/g)) {
-    const to = path.startsWith('../') ? path.split('/')[1] : path.startsWith('./') ? layer : undefined
-    if (to ? !MAY[layer].from.includes(to) && !type : !MAY[layer].packages.test(path)) wrong.push(`${f} -> ${path}`)
+    const at = path.startsWith('.') ? join('src', layer, dirname(f), path) : path, to = at.startsWith('src/') ? at.split('/')[1] : undefined // what lies outside src is a package
+    if (to ? !MAY[layer].from.includes(to) && !type : !MAY[layer].packages.test(at)) wrong.push(`${f} -> ${path}`)
   }
   expect(wrong).toEqual([])
 })

@@ -1,0 +1,69 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, test } from 'vitest'
+import { isPicture, srsStore, type Engine, type Files } from '../src/adapters/srs/store.ts'
+import * as B from '../src/core/book.ts'
+import { PLAIN } from '../src/core/cloth.ts'
+import { pinned, pull } from '../src/core/edge.ts'
+import { ORDERS } from './cutter-contract.ts'
+
+const wasm = 'vendor/srs-bindings/srs_bindings_bg.wasm', types = readFileSync('src/adapters/srs/notebook.srspkg.json', 'utf8')
+/** a disk, and what was done to it last */
+function disk() {
+  const all = new Map<string, Uint8Array>(), last = { put: [] as string[], drop: [] as string[] }
+  const files: Files = { async open() { return { files: Object.fromEntries([...all].filter(([p]) => !isPicture(p))), pictures: [...all.keys()].filter(isPicture) } }, async read(p) { return all.get(p) }, async write(put, drop) { for (const [p, b] of Object.entries(put)) all.set(p, b.slice()); for (const p of drop) all.delete(p); last.put = Object.keys(put); last.drop = drop } }
+  return { files, all, last }
+}
+/** a notebook with something of everything in it. Its drawings are words. */
+function full() {
+  const a = B.addSheet(B.emptyBook<string>(), 'ink a', 'lines a'), b = B.addSheet(a.book, 'ink b', 'lines b'), posed = B.poseSheet(b.book, b.id, { hips: 1, back: -2, shoulders: 3.5, arm_l: 4, fore_l: 5, arm_r: 6, fore_r: 7, thigh_l: 8, calf_l: 9, thigh_r: 10, calf_r: 11 })
+  const d = B.addGarment(posed, a.id, 'dress', pinned(ORDERS.dress.front, 'dress'), PLAIN, 'df', 'db'), s = B.addGarment(d.book, b.id, 'skirt', pinned(ORDERS.skirt.front, 'skirt'), { ...PLAIN, cloth: 'denim', colour: '#24305e' }, 'sf', 'sb')
+  const of = (k: B.Book<string>, id: string) => k.garments.find((g) => g.id === id)!, e = of(s.book, d.id).tries[0].edge, uneven = { ...e, left: pull(e.left, 'hem', [0, e.left.pins.at(-1)!.p[1] - 0.1]), back: { mid: [[0, 1.4], [0.04, 1.41], [0.08, 1.42]] as [number, number][] } }
+  let k = B.edit(s.book, d.id, { makings: { slit: 'left' }, fit: { arm_l: true, arm_r: false, legs: true } }); k = B.cutPattern(k, d.id, of(k, d.id).tries[0].id); k = B.edit(k, d.id, { cut: { ...of(k, d.id).cut!, edge: uneven, sleeves: true, sleeve: 'puff' } }); k = B.cutPattern(k, d.id, of(k, d.id).tries[0].id); k = B.cutPattern(k, s.id, of(k, s.id).tries[0].id)
+  k = B.addSeam(B.dressPiece(k, d.id, 'skirt.front', { cloth: 'satin' }), d.id, 'front', [[-0.2, 1], [0.2, 1.05]]).book; k = B.paintPieces(k, d.id, { 'skirt.front': 'paint' })
+  const [one, two] = k.outfits; k = { ...k, outfits: [{ ...one, wears: [d.id, s.id] }, { ...two, wears: [s.id] }] } // the skirt is worn in both
+  return { book: k, dress: d.id, skirt: s.id, sheet: a.id }
+}
+const J = (x: unknown) => JSON.parse(JSON.stringify(x))
+
+test('the SRS engine is here to be tested with', () => { expect(existsSync(wasm), 'run: node scripts/fetch-srs.mjs').toBe(true) })
+describe.runIf(existsSync(wasm))('a notebook kept in SRS', () => {
+  let engine: Engine
+  beforeAll(async () => { const m = await import('../vendor/srs-bindings/srs_bindings.js'); m.initSync({ module: readFileSync(wasm) }); engine = m.SrsRepository })
+  const put = async (store: Awaited<ReturnType<typeof srsStore>>, book: B.Book<string>) => { const down = await B.saved(book, async (ink) => { await store.putInk(ink, new Blob([ink])); return ink }); await store.save(down); return J(down) }
+
+  test('comes back the same, with everything there can be in it, and SRS finds nothing wrong', async () => {
+    const d = disk(), store = await srsStore(engine, types, d.files); expect(await store.load()).toBeUndefined()
+    const down = await put(store, full().book); expect(store.faults()).toEqual([])
+    const again = await srsStore(engine, types, d.files); expect(J(await again.load())).toEqual(down); expect(await (await again.getInk('paint'))!.text()).toBe('paint'); expect(await again.getInk('nothing')).toBeUndefined(); expect(again.faults()).toEqual([])
+    const book = (await B.opened(await again.load(), async (id) => id))!; expect(J(await B.saved(book, async (x) => x))).toEqual(down)
+  })
+  test('writes only what changed, before and after it is opened again', async () => {
+    const d = disk(), store = await srsStore(engine, types, d.files), f = full(); await put(store, f.book); d.last.put = []; await put(store, f.book); expect(d.last.put).toEqual([])
+    const next = B.edit(f.book, f.skirt, { made: { ...PLAIN, colour: '#ff0000' } }), again = await srsStore(engine, types, d.files); await again.load(); d.last.put = []; await put(again, next)
+    expect(d.last.put.filter((p) => p.startsWith('records/'))).toEqual([expect.stringMatching(/garment/)]); expect(d.last.put.some(isPicture)).toBe(false); expect(d.last.drop).toEqual([]); expect(d.last.put.length).toBeLessThan(4)
+  })
+  test('follows what is thrown away, taken out and forgotten, and leaves no picture behind', async () => {
+    const d = disk(), f = full(), first = await srsStore(engine, types, d.files); await put(first, f.book); const store = await srsStore(engine, types, d.files); await store.load()
+    let k = B.addTry(f.book, f.dress, f.book.garments.find((g) => g.id === f.dress)!.tries[0].id, 'f2', 'b2').book; k = B.throwAway(k, 'try', k.garments.find((g) => g.id === f.dress)!.tries[1].id); k = B.throwAway(k, 'garment', f.skirt); k = B.throwAway(k, 'sketch', f.sheet); k = B.throwAway(k, 'outfit', k.outfits[1].id)
+    const down = await put(store, k); expect(store.faults()).toEqual([]); expect(J(await (await srsStore(engine, types, d.files)).load())).toEqual(down)
+    const back = B.takeOut(k, f.skirt), up = await put(store, back); expect(store.faults()).toEqual([]); expect(J(await (await srsStore(engine, types, d.files)).load())).toEqual(up)
+    const { basket: _, ...bare } = k, few = await put(store, { ...bare, garments: [], sheets: k.sheets.slice(1), outfits: [{ ...k.outfits[0], sheets: [k.sheets[1].id], wears: [] }] }); expect(store.faults()).toEqual([]); expect([...d.all.keys()].filter(isPicture)).toHaveLength(2); expect(J(await (await srsStore(engine, types, d.files)).load())).toEqual(few)
+  })
+  test('leaves alone what another SRS tool has put in the repository', async () => {
+    const d = disk(), f = full(), store = await srsStore(engine, types, d.files); await put(store, f.book)
+    const m = await import('../vendor/srs-bindings/srs_bindings.js'), r = m.SrsRepository.load_archive(await store.archive()), before = new Set(d.all.keys())
+    const o = f.book.outfits[0], list = (r.list_containers('{}') as Map<string, string>[]).map((c) => Object.fromEntries(c instanceof Map ? c : Object.entries(c))), box = list.find((c) => c.title === o.name)!.containerId
+    const talk = r.open_mcp_session(); talk.handle(JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'another tool', version: '1' } } }))
+    const said = JSON.parse(talk.handle(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'note_create', arguments: { title: 'Ask about the hem', sections: [{ name: 'body', content: 'Is it long enough?' }], containerId: box } } }))!), ask = JSON.parse(said.result.content[0].text).instanceId as string
+    const tree = r.export_tree(), files: [string, Uint8Array][] = (tree instanceof Map ? [...tree] : Object.entries(tree)).filter(([p]) => !p.startsWith('.srs/cache/')), note = files.map(([p]) => p).filter((p) => !before.has(p)); expect(note.length).toBeGreaterThan(0); await d.files.write(Object.fromEntries(files), [])
+    const again = await srsStore(engine, types, d.files); await again.load(); await put(again, B.addTry(f.book, f.dress, f.book.garments.find((g) => g.id === f.dress)!.tries[0].id, 'f2', 'b2').book); expect([...d.all].some(([p, b]) => p.startsWith('records/') && new TextDecoder().decode(b).includes(ask))).toBe(true)
+    expect([...d.all.keys()].some((p) => p.startsWith(`containers/${box}/`) && p.includes(ask))).toBe(true) // still in its outfit, though what lies there has changed; expect(again.faults()).toEqual([])
+  })
+  test('is a repository any SRS tool can read: an outfit is a container, a garment is in each that wears it, and one file holds it all', async () => {
+    const d = disk(), store = await srsStore(engine, types, d.files), f = full(); await put(store, f.book)
+    const m = await import('../vendor/srs-bindings/srs_bindings.js'), r = m.SrsRepository.load_archive(await store.archive()), plain = (x: unknown): any => (x instanceof Map ? Object.fromEntries([...x].map(([k, v]) => [k, plain(v)])) : Array.isArray(x) ? x.map(plain) : x)
+    expect(plain(r.validate()).summary).toMatchObject({ errors: 0, warnings: 0 })
+    const skirt = plain(r.list_records('{}')).find((x: any) => x.record.typeName === 'garment' && x.record.fieldValues.key === f.skirt); expect(plain(r.list_containers('{}')).map((c: any) => c.title)).toEqual(expect.arrayContaining(f.book.outfits.map((o) => o.name))); expect(plain(r.containers_for_instance(skirt.instanceId))).toHaveLength(2)
+    expect(plain(r.list_attachments('{}')).entries).toHaveLength(B.inkIds(await B.saved(f.book, async (x) => x)).size)
+  })
+})
