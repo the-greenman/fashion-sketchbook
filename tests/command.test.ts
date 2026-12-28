@@ -96,3 +96,12 @@ test('a piece of another cloth moves cloth, and a dye does not', () => {
   const o = outfit(), cut = B.cutPattern(o.book, o.top, o.book.garments.find((g) => g.id === o.top)!.tries[0].id)
   expect(moves(cut, apply(cut, { do: 'dress_piece', garment: o.top, piece: 'sleeve', cloth: 'satin' }, WORLD))).toBe(true); expect(moves(cut, apply(cut, { do: 'dress_piece', garment: o.top, piece: 'sleeve', colour: '#ff0000' }, WORLD))).toBe(false)
 })
+
+test('pins go in, turn a corner and come out through commands, from the front only', () => {
+  const o = outfit(), on = { garment: o.skirt, on: 'tracing', side: 'front' }, pins = (b: B.Book<string>) => b.garments.find((g) => g.id === o.skirt)!.tries.at(-1)!.edge.right.pins, n = pins(o.book).length
+  const b1 = apply(o.book, { do: 'add_pin', ...on, x: 0.2, y: 0.95 }, WORLD); expect(pins(b1).length).toBe(n + 1)
+  const id = pins(b1).find((p) => !pins(o.book).some((q) => q.id === p.id))!.id
+  expect(pins(apply(b1, { do: 'pin_corner', ...on, half: 'right', pin: id, corner: true }, WORLD)).find((p) => p.id === id)!.corner).toBe(true)
+  expect(pins(apply(b1, { do: 'take_pin', ...on, half: 'right', pin: id }, WORLD)).length).toBe(n)
+  expect(why(b1, { do: 'take_pin', ...on, half: 'right', pin: 'mid' })).toContain('stays'); expect(why(o.book, { do: 'add_pin', ...on, side: 'back', x: 0.2, y: 0.95 })).toContain('front'); expect(why(o.book, { do: 'add_pin', ...on, x: 0.6, y: 0.95 })).toContain('on the thread')
+})

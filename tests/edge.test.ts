@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { backOf, frontOf, lay, movePin, pinned, pinsOf, pull, pullBack } from '../src/core/edge.ts'
+import { addPin, backOf, frontOf, lay, movePin, pinCorner, pinned, pinsOf, pull, pullBack, takePin, taut, tautEdge } from '../src/core/edge.ts'
 import { area, dist, type Pt } from '../src/core/geom.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
@@ -9,7 +9,7 @@ const off = (l: Pt[], p: Pt) => Math.min(...l.map((q) => dist(p, q))), gap = (l:
 const top = pinned(TOP, 'top'), skirt = pinned(SKIRT, 'skirt')
 
 test('pins go where a dressmaker would put them, and both sides are one', () => {
-  expect(top.right.pins.map((p) => p.id)).toEqual(['mid', 'in', 'out', 'arm', 'hem', 'low']); expect(skirt.right.pins.map((p) => p.id)).toEqual(['mid', 'in', 'hem', 'low'])
+  const named = (e: typeof top) => e.right.pins.map((p) => p.id).filter((id) => !/^p\d+$/.test(id)); expect(named(top)).toEqual(['mid', 'in', 'out', 'arm', 'hem', 'low']); expect(named(skirt)).toEqual(['mid', 'in', 'hem', 'low'])
   expect(top.right).toBe(top.left); expect(gap(frontOf(top))).toBeLessThan(0.03); expect(gap(backOf(top))).toBeLessThan(0.03)
 })
 test('a pin takes its thread along, as far as the next pins', () => {
@@ -21,7 +21,7 @@ test('a stretch drawn again replaces that stretch on both sides, whichever way i
     const f = frontOf(lay(skirt, l, false)!); expect(off(f, [0.25, 1.05])).toBeLessThan(0.02); expect(off(f, [-0.25, 1.05])).toBeLessThan(0.02); expect(off(f, [0.18, 1.05])).toBeGreaterThan(0.04); expect(gap(f)).toBeLessThan(0.03)
     for (const p of [[0.115, 1.366], [0.275, 0.62], [0, 0.6], [0.13, 1.3], [0.25, 0.73]] as Pt[]) expect(off(f, p), String(p)).toBeLessThan(0.012)
   }
-  const e = lay(skirt, bulge, false)!; expect(e.right).toBe(e.left); expect(e.right.pins.map((p) => p.id)).toEqual(['mid', 'in', 'hem', 'low'])
+  const e = lay(skirt, bulge, false)!; expect(e.right).toBe(e.left); expect(e.right.pins.map((p) => p.id).filter((id) => !/^p\d+$/.test(id))).toEqual(['mid', 'in', 'hem', 'low'])
 })
 test('a line across the middle is a new neck or a new hem', () => {
   const hem = frontOf(lay(skirt, through([-0.27, 0.63], [0, 0.4], [0.27, 0.63]), false)!); expect(off(hem, [0, 0.42])).toBeLessThan(0.03); expect(off(hem, [0, 0.6])).toBeGreaterThan(0.1); expect(off(hem, [0.115, 1.366])).toBeLessThan(0.012)
@@ -58,4 +58,13 @@ test('no stretch drawn along the edge folds a garment flat, wherever it starts, 
     }
   }
   expect(taken).toBeGreaterThan(1200)
+})
+
+test('the thread is taut: it follows from its pins alone, and a pin can be put in, made a corner and taken out', () => {
+  expect(taut(skirt.right.pins).runs).toEqual(skirt.right.runs); expect(tautEdge(skirt)).toEqual(skirt)
+  const n = skirt.right.pins.length, more = addPin(skirt, [-0.2, 0.95])!; expect(more.right).toBe(more.left); expect(more.right.pins.length).toBe(n + 1); expect(gap(frontOf(more))).toBeLessThan(0.03)
+  for (const p of [[0.115, 1.366], [0.275, 0.62], [0.2, 0.95]] as Pt[]) expect(off(frontOf(more), p), String(p)).toBeLessThan(0.012)
+  expect(addPin(skirt, [0.6, 1])).toBeUndefined(); expect(addPin(more, [0.2, 0.95])).toBeUndefined() // off the thread, and on a pin
+  const id = more.right.pins.find((p) => !skirt.right.pins.some((q) => q.id === p.id))!.id, sharp = pinCorner(more, 'right', id, true)!; expect(pinsOf(sharp, false).find((p) => p.id === id)!.corner).toBe(true); expect(frontOf(sharp)).not.toEqual(frontOf(more))
+  expect(takePin(sharp, 'left', id)!.right.pins.map((p) => p.id)).toEqual(skirt.right.pins.map((p) => p.id)); expect(takePin(skirt, 'right', 'mid')).toBeUndefined()
 })

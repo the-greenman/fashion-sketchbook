@@ -136,11 +136,12 @@ Painting straight onto the garment on the figure was liked in the screen before 
 
 #### The tracing stage: what is being tested
 
-Three trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
+Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 
-1. **Only the page (I50).** A turned corner lays the page out; two fingers pull it larger and move it. On a tablet on its side, laying out alone gains about a tenth; pulling larger is what makes the paper big.
-2. **A cleaner thread.** Today the thread keeps the pencil's wobble between pins. In the trial the thread is one smooth curve held only by its pins: a tap on the thread puts a pin in, a pin can be a corner or be taken out, and pins that lie under one finger are ringed.
-3. **Makings.** How a garment opens (closed, buttons, zip, open) and where it is slit, said on the tracing's slip instead of drawn.
+1. **Only the page (I50).** Pulling the page larger with two fingers slides the table away; a strip of the colours last used stays by the tools; Whole page brings the table back. The corner is not used: it already turns a sheet over. **Test**, liked; to build on every sheet alike (I53).
+2. **A cleaner thread (I34).** **Built** after the trial: the thread is one smooth curve held by its pins, a tap on the thread puts a pin in, and a pin's slip makes it a corner or takes it out. Still to build: a ring on pins that lie under one finger, and moving pins with the keys.
+3. **Makings (I52).** Things of their own that fit some garments only. The list is in `core/kind.ts` (`makingsFor`): front, neck, waist, fastening, slit, hems. **To build**: a garment keeps its makings, its slip offers them, the tracing marks them, the pattern cuts them. A front that opens and a side slit come first, since the engine can already leave a seam open.
+4. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
 
 What the pen is for on a tracing: the tracing is the garment drawn again on the straight figure, front and back, with only its own lines. The pen there is for what a thread cannot hold: seams, panels, pockets, trims, where a print sits. With a taut thread the pen no longer has to carry the outline as well.
 

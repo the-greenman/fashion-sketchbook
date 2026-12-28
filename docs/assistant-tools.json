@@ -359,6 +359,166 @@
       }
     },
     {
+      "name": "add_pin",
+      "description": "Put a pin in a garment’s edge, on the thread. The thread keeps its shape, and the pin can then be moved. From the front only.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "on": {
+            "type": "string",
+            "description": "the pattern, or a tracing",
+            "enum": [
+              "pattern",
+              "tracing"
+            ]
+          },
+          "try": {
+            "type": "string",
+            "description": "with a tracing: its id. Left out: the newest"
+          },
+          "side": {
+            "type": "string",
+            "description": "the side looked at",
+            "enum": [
+              "front",
+              "back"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "description": "metres from the middle of the body"
+          },
+          "y": {
+            "type": "number",
+            "description": "metres above the floor"
+          }
+        },
+        "required": [
+          "garment",
+          "on",
+          "side",
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "name": "take_pin",
+      "description": "Take a pin out of a garment’s edge. The thread closes smoothly over the gap. The two pins on the middle line stay.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "on": {
+            "type": "string",
+            "description": "the pattern, or a tracing",
+            "enum": [
+              "pattern",
+              "tracing"
+            ]
+          },
+          "try": {
+            "type": "string",
+            "description": "with a tracing: its id. Left out: the newest"
+          },
+          "side": {
+            "type": "string",
+            "description": "the side looked at",
+            "enum": [
+              "front",
+              "back"
+            ]
+          },
+          "half": {
+            "type": "string",
+            "description": "which half the pin is on",
+            "enum": [
+              "right",
+              "left"
+            ]
+          },
+          "pin": {
+            "type": "string",
+            "description": "the id of the pin"
+          }
+        },
+        "required": [
+          "garment",
+          "on",
+          "side",
+          "half",
+          "pin"
+        ]
+      }
+    },
+    {
+      "name": "pin_corner",
+      "description": "Say whether the thread turns a corner at a pin, or runs smoothly through it.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "on": {
+            "type": "string",
+            "description": "the pattern, or a tracing",
+            "enum": [
+              "pattern",
+              "tracing"
+            ]
+          },
+          "try": {
+            "type": "string",
+            "description": "with a tracing: its id. Left out: the newest"
+          },
+          "side": {
+            "type": "string",
+            "description": "the side looked at",
+            "enum": [
+              "front",
+              "back"
+            ]
+          },
+          "half": {
+            "type": "string",
+            "description": "which half the pin is on",
+            "enum": [
+              "right",
+              "left"
+            ]
+          },
+          "pin": {
+            "type": "string",
+            "description": "the id of the pin"
+          },
+          "corner": {
+            "type": "boolean",
+            "description": "true: a corner. false: smooth"
+          }
+        },
+        "required": [
+          "garment",
+          "on",
+          "side",
+          "half",
+          "pin",
+          "corner"
+        ]
+      }
+    },
+    {
       "name": "redraw_edge",
       "description": "Draw a stretch of a garment’s edge again. The line starts and ends on the edge, and only the stretch between is replaced. From behind, only the top edge or the hem, right across.",
       "inputSchema": {

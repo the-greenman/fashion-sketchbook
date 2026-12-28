@@ -54,7 +54,7 @@ export class Table {
   /** the sheets you came through, oldest first. Where you are now is not on it. */
   trail = $state.raw<Stop[]>([])
   /** the shape the highlighter found, not yet a garment */
-  found = $state.raw<{ outline: Pt[]; kind: Kind }>(); through = $state(35); /** the edge while a pin is being moved */ moving = $state.raw<Edge>(); 
+  found = $state.raw<{ outline: Pt[]; kind: Kind }>(); through = $state(35); /** the edge while a pin is being moved */ moving = $state.raw<Edge>(); /** the pin last tapped: "half id" */ picked = $state<string>(); 
   /** the part of the page a pattern sheet shows */
   view = $state.raw<View>(FULL); walking = $state(false); air = $state(0); says = $state(''); fetching = $state(false); busy = $state(''); drawn = $state(0); live = $state.raw<Pt[]>([])
   readonly fig: Figure; readonly body: Pt[]; /** the notebook is kept in this browser */ readonly kept: boolean
@@ -103,7 +103,11 @@ export class Table {
   get shape() { return this.moving ?? this.base }
   /** the edge on the side in front of you, as seen on it */
   get edge() { const e = this.shape; return e && (this.side === 'front' ? frontOf(e) : flip(backOf(e))) }
-  get pins() { const e = this.shape; return e ? pinsOf(e, this.side === 'back') : [] }
+  get pins() { const e = this.shape; return e ? pinsOf(e, this.side === 'back').map((p) => ({ ...p, picked: `${p.half} ${p.id}` === this.picked })) : [] }
+  /** the pin that was tapped, while it is still there */
+  get pin() { return this.tool === 'pin' ? this.pins.find((p) => p.picked) : undefined }
+  pinCorner(corner: boolean) { const p = this.pin; if (p && this.edit({ do: 'pin_corner', half: p.half, pin: p.id, corner })) this.fitted() }
+  takePin() { const p = this.pin; if (p && this.edit({ do: 'take_pin', half: p.half, pin: p.id })) { this.picked = undefined; this.fitted() } }
   /** where you are, and how you have it */
   get at(): Stop { const p = this.place, g = p === 'trace' || p === 'pattern' || p === 'pieces'; return { place: p, ...(p !== 'book' && { outfit: this.suit }), ...(p !== 'book' && p !== 'figure' && { sheet: this.sheet }), ...(g && { garment: this.garment }), ...(p === 'trace' && { attempt: this.attempt }), ...(g && { side: this.side }), ...(HAS[p].length > 0 && { tool: this.tool }) } }
   /** which sheet in the piles is in front of you */
@@ -277,7 +281,7 @@ export class Table {
     if (this.place === 'figure' || this.place === 'pieces' || (!draws && this.tool !== 'pin' && this.place !== 'pick')) return; if (this.fetching) return this.fetch(p); this.line = [[p[0], p[1]]]; if (this.place === 'pick') { this.live = this.line; return }
     if (this.tool === 'pin') {
       const near = this.pins.filter((q) => q.free).map((q) => ({ q, d: Math.hypot(toInk(q.at)[0] - p[0], toInk(q.at)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0]
-      if (near && near.d < reach * 2.5) this.held = `${near.q.half} ${near.q.id}`; else { this.line = []; this.say(this.side === 'back' ? `From behind, only the pins at the ${topOf(this.now?.kind)} and the hem move.` : 'Take a blue pin to move it.') }
+      if (near && near.d < reach * 2.5) this.held = `${near.q.half} ${near.q.id}`; else if (this.side === 'back') { this.line = []; this.say(`From behind, only the pins at the ${topOf(this.now?.kind)} and the hem move.`) } // off a pin, the touch may be a tap on the thread: `up` knows
       return
     }
     if (this.tool === 'edge' || this.tool === 'scissors') { this.live = this.line; return }
@@ -290,7 +294,8 @@ export class Table {
   }
   up() {
     const l = this.line, st = this.stroke; this.line = []; this.live = []; this.stroke = undefined; if (!l.length) return
-    if (this.held) { const [half, pin] = this.held.split(' '), at = fromInk(l.at(-1)!), moved = !!this.moving; this.held = undefined; this.moving = undefined; if (moved && this.edit({ do: 'move_pin', half, pin, x: at[0], y: at[1] })) this.fitted(); return }
+    if (this.held) { const [half, pin] = this.held.split(' '), at = fromInk(l.at(-1)!), moved = !!this.moving; this.held = undefined; this.moving = undefined; this.picked = moved ? `${half} ${pin}` : this.picked === `${half} ${pin}` ? undefined : `${half} ${pin}`; if (moved && this.edit({ do: 'move_pin', half, pin, x: at[0], y: at[1] })) this.fitted(); return }
+    if (this.tool === 'pin') { const a = l[0], z = l.at(-1)!, at = fromInk(a), was = new Set(this.pins.map((q) => `${q.half} ${q.id}`)); this.picked = undefined; if (Math.hypot(z[0] - a[0], z[1] - a[1]) >= 12) this.say('Take a blue pin to move it, or tap the thread to put a pin in.'); else if (this.edit({ do: 'add_pin', x: at[0], y: at[1] })) { this.picked = this.pins.map((q) => `${q.half} ${q.id}`).find((k) => !was.has(k)); this.fitted() } return }
     if (this.place === 'pick') return this.shine(l)
     if (this.tool === 'scissors') return this.snip(l)
     if (this.tool === 'edge') { if (l.length > 4 && this.edit({ do: 'redraw_edge', line: l.map(fromInk).map((p) => p.map((v) => v.toFixed(4)).join()).join(' ') })) this.fitted(); return }

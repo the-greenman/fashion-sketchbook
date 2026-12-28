@@ -1,5 +1,5 @@
 import { CLOTHS, PLAIN, PRINTS, type Made, type PieceMade } from './cloth.ts'
-import type { Edge, Half } from './edge.ts'
+import { tautEdge, type Edge, type Half } from './edge.ts'
 import type { Pt } from './geom.ts'
 import { KINDS, kindName, rank, type Kind } from './kind.ts'
 import type { Pose } from './pose.ts'
@@ -11,7 +11,7 @@ import type { Fit } from './register.ts'
  * A book is never changed, only replaced, so an earlier book is an undo step and two books can share what did not change.
  */
 /** Version 11 added seams of one's own to a pattern. Version 10 added the basket: what was thrown away, kept so that it can be taken out again. Version 9 made an outfit a thing of its own: a name, its sketches, and what it wears from the skin out. A garment no longer says whether it is worn: any outfit may wear it. Older notebooks open as one outfit a sketch, wearing what was worn. Version 6 added what was said about sleeves, version 7 a sheet's pose and the limbs a garment's drawing followed on it. Version 8 added what single pieces of a pattern are made of. Notebooks from 5 to 8 open: a sheet without a pose stands straight, and every piece is made as its garment. */
-export const VERSION = 12, OLDEST = 5
+export const VERSION = 13, OLDEST = 5
 export type Side = 'front' | 'back'
 /** A sheet of paper with a whole outfit sketched on it. It belongs to one outfit. */
 export interface Sheet<I> { id: string; ink: I; /** the pen's lines alone: they part one garment from the next */ lines: I; /** how the figure stands on it. None is the straight figure. */ pose?: Pose }
@@ -44,7 +44,8 @@ export interface SavedBook { version: typeof VERSION; sheets: Sheet<string>[]; g
 type Before = { sheets: (Sheet<string> & { name?: string })[]; garments: (SavedGarment & { worn?: boolean; layer?: number })[] }
 
 const packEdge = (e: Edge): SavedEdge => ({ right: e.right, left: e.left === e.right ? null : e.left, back: e.back })
-const openEdge = (s: SavedEdge): Edge => ({ right: s.right, left: s.left ?? s.right, back: s.back ?? {} })
+/** threads kept before version 13 were as drawn: `tautEdge` gives them the pins that hold their shape */
+const openEdge = (s: SavedEdge): Edge => tautEdge({ right: s.right, left: s.left ?? s.right, back: s.back ?? {} })
 /** Write a book down. `inkId` says under which id a sheet's pixels are kept. */
 export async function saved<I>(b: Book<I>, inkId: (ink: I) => Promise<string>): Promise<SavedBook> {
   const cut = (g: Garment<I>, c?: Cut): SavedCut | undefined => c && { kind: c.kind, edge: packEdge(c.edge), from: c.from, fresh: g.tries.some((t) => t.id === c.from && t.edge === c.of), sleeves: c.sleeves, ...(c.seams?.length && { seams: c.seams }) }

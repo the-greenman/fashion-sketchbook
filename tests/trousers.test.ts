@@ -89,3 +89,9 @@ test.each(Object.entries(SHAPES))('%s: hung and walked in, the waist stays up, t
   expect(slid, 'a hem stays where it was drawn on the leg').toBeLessThan(wide ? 0.16 : 0.06)
   expect(off, 'each leg stays in the middle of its own leg of cloth').toBeLessThan(wide ? 0.12 : 0.06); expect(far, 'the cloth stays round the leg').toBeLessThan(wide ? 0.32 : 0.17)
 })
+
+test('every kind a pattern is cut for has makings of its own, and a making only fits kinds that exist', async () => {
+  const { CUT, KINDS, makingsFor } = await import('../src/core/kind.ts')
+  for (const k of CUT) { const m = makingsFor(k); expect(m.length, k).toBeGreaterThan(1); for (const x of m) expect(x.choices.length).toBeGreaterThan(1) }
+  expect(makingsFor('trousers').map((m) => m.id)).not.toContain('slit'); expect(makingsFor('skirt').map((m) => m.id)).toContain('slit'); expect(KINDS.flatMap((k) => makingsFor(k.id)).length).toBeGreaterThan(8)
+})

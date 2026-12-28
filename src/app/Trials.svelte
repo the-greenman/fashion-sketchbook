@@ -4,6 +4,9 @@
   import Pen from '@lucide/svelte/icons/pen'
   import Pin from '@lucide/svelte/icons/pin'
   import { dist, type Pt } from '../core/geom.ts'
+  import { CUT, kindName, makingsFor, type Kind } from '../core/kind.ts'
+  import Paints from '../ui/Paints.svelte'
+  import { CRAYONS } from './crayons.ts'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
   import Card from '../ui/Card.svelte'
@@ -37,14 +40,14 @@
   }
 
   // --- 1. only the page
-  let W = $state(1000), H = $state(700), out = $state(false), finger = $state<'draws' | 'moves'>('draws'), tool = $state<'pen' | 'eraser'>('pen'), rolled = $state(false)
-  const zp = new Zoom(); let paper = $state<HTMLCanvasElement>(), sheetBox = $state<HTMLElement>(), last: Pt | undefined
+  let W = $state(1000), H = $state(700), laid = $state(false), color = $state(CRAYONS[0][1]), used = $state<string[]>([CRAYONS[0][1], CRAYONS[3][1], CRAYONS[9][1]]), finger = $state<'draws' | 'moves'>('draws'), tool = $state<'pen' | 'eraser'>('pen'), rolled = $state(false)
+  const zp = new Zoom(), out = $derived(laid || zp.z > 1), pick = (c: string) => { color = c; used = [c, ...used.filter((x) => x !== c)].slice(0, 5) }; let paper = $state<HTMLCanvasElement>(), sheetBox = $state<HTMLElement>(), last: Pt | undefined
   const rect = $derived.by(() => { const x0 = out ? 84 : Math.min(250, W * 0.24), x1 = W - (out ? 10 : Math.min(290, W * 0.28)), y0 = out ? 10 : 58, y1 = H - (out ? 10 : 22), w = Math.max(60, Math.min(x1 - x0, ((y1 - y0) * 2) / 3)); return { x: (x0 + x1 - w) / 2, y: (y0 + y1 - w * 1.5) / 2, w, h: w * 1.5 } })
   const onPaper = (e: PointerEvent): Pt => { const r = paper!.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * paper!.width, ((e.clientY - r.top) / r.height) * paper!.height] }
   function pdown(e: PointerEvent) { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); zp.down(e, sheetBox!); if (zp.busy || (finger === 'moves' && e.pointerType === 'touch')) { last = undefined; return } last = onPaper(e) }
   function pmove(e: PointerEvent) {
     if (zp.move(e, finger === 'moves') || zp.busy) { last = undefined; return } if (!last) return
-    const g = paper!.getContext('2d')!, p = onPaper(e); g.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over'; g.strokeStyle = '#1c2547'; g.lineWidth = tool === 'eraser' ? 34 : 3 + (e.pressure || 0.5) * 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p
+    const g = paper!.getContext('2d')!, p = onPaper(e); g.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over'; g.strokeStyle = color; g.lineWidth = tool === 'eraser' ? 34 : 3 + (e.pressure || 0.5) * 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p
   }
   function pup(e: PointerEvent) { zp.up(e); last = undefined }
 
@@ -90,7 +93,8 @@
   const d = (l: Pt[], shut = true) => 'M' + l.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L') + (shut ? 'Z' : '')
 
   // --- 3. makings: things said about a garment at its tracing, which the pattern then cuts
-  let front = $state<'closed' | 'buttons' | 'zip' | 'open'>('closed'), slit = $state<'none' | 'left' | 'right' | 'back'>('none'), high = $state<'knee' | 'thigh'>('knee')
+  let kind = $state<Kind>('dress'), made = $state<Record<string, string>>({}), high = $state<'knee' | 'thigh'>('knee')
+  const fits = $derived(makingsFor(kind)), chosen = (id: string) => (fits.some((m) => m.id === id) ? (made[id] ?? fits.find((m) => m.id === id)!.choices[0].id) : ''), front = $derived(chosen('front')), slit = $derived(chosen('slit') || 'none')
   const CLEAN = taut(BASE), top = BASE[0].p[1], hem = BASE.at(-1)!.p[1], slitTop = $derived(high === 'knee' ? hem - 150 : hem - 290)
   const sideAt = (y: number) => CLEAN.reduce((b, q) => (Math.abs(q[1] - y) < Math.abs(b[1] - y) && q[0] > CX + 60 ? q : b), [CX + 110, 9999] as Pt)
 </script>
@@ -100,17 +104,17 @@
     <Segments big label="Which trial" options={TRIALS} value={trial} onpick={(t) => (trial = t)} /></header>
 
   {#if trial === 'page'}
-    <p class="ask">Sketch on the sheet. Turn the corner at its top right to lay the page out, and back. Then put two fingers on it: pull it larger, move it about. <b>What I want to know:</b> is the corner found without being told; is the page large enough laid out, or only once pulled larger; and should one finger draw or move the page when a pen is in the other hand?</p>
+    <p class="ask">Sketch on the sheet. Put two fingers on it and pull it larger: the table slides away, and a strip of the colours last used stays by the tools. Whole page brings the table back. (With a mouse: the label Only the page, or the wheel with Ctrl held.) <b>What I want to know:</b> is pulling the page larger enough to say “only the page”; is a strip of the last colours enough of a palette; and should one finger draw or move the page when a pen is in the other hand?</p>
     <div class="row"><Segments label="One finger" options={[{ id: 'draws', name: 'One finger draws' }, { id: 'moves', name: 'One finger moves the page' }]} value={finger} onpick={(f) => (finger = f)} /></div>
     <div class={{ table: true, wood: true, out }} bind:clientWidth={W} bind:clientHeight={H}>
       <div class="roll"><Bar label="Tools"><Tool icon={Pen} label="Pen" on={tool === 'pen'} onclick={() => (tool = 'pen')} /><Tool icon={Eraser} label="Eraser" on={tool === 'eraser'} onclick={() => (tool = 'eraser')} /></Bar></div>
-      <div class="trail"><Tag>Outfit 1, sketch{zp.z > 1 ? ` · ${zp.z.toFixed(1)} times as large` : ''}</Tag>{#if zp.z > 1}<Button onclick={() => zp.whole()}>Whole page</Button>{/if}</div>
+      <div class="trail"><Tag>Outfit 1, sketch{zp.z > 1 ? ` · ${zp.z.toFixed(1)} times as large` : ''}</Tag>{#if out}<Button onclick={() => { zp.whole(); laid = false }}>Whole page</Button>{:else}<Button onclick={() => (laid = true)}>Only the page</Button>{/if}</div>
+      {#if out}<div class="mini"><Paints colors={CRAYONS.filter((c) => used.includes(c[1]))} {color} onpick={pick} onfetch={() => {}} /></div>{/if}
       <div class="piles away" aria-hidden="true"><span></span><span></span><span></span></div>
-      <div class="slip away"><Card title="Pen" bind:rolled><p>The slip, the piles and the drawers are what slides off the table.</p></Card></div>
+      <div class="slip away"><Card title="Pen" dot={color} bind:rolled><Paints colors={CRAYONS} {color} onpick={pick} onfetch={() => {}} /><p class="does">The slip, the piles and the drawers are what slides off the table.</p></Card></div>
       <div class="chest away" aria-hidden="true"><span>In and out</span><span>Assistant</span><span>Basket</span></div>
       <div class="sheet" bind:this={sheetBox} style="left:{rect.x}px;top:{rect.y}px;width:{rect.w}px;height:{rect.h}px" onwheel={(e) => zp.wheel(e, sheetBox!)}>
         <div class="leaf" style={zp.style}><canvas bind:this={paper} width="1024" height="1536" aria-label="A sheet to sketch on" onpointerdown={pdown} onpointermove={pmove} onpointerup={pup} onpointercancel={pup}></canvas></div>
-        <button class="corner" aria-label={out ? 'Put the table back' : 'Lay the page out'} aria-pressed={out} onclick={() => { out = !out; if (!out) zp.whole() }}></button>
       </div>
     </div>
   {:else if trial === 'thread'}
@@ -122,7 +126,7 @@
         <svg bind:this={cloth} viewBox="0 0 600 900" style={zt.style} role="img" aria-label="A traced dress, its thread and its pins" onpointerdown={tdown} onpointermove={tmove} onpointerup={tup} onpointercancel={tup}>
           <path class="fill" d={d(line)} /><path class="pencil" d={d(DRAWN)} />
           <Thread {line} pins={shown.map((at) => ({ at, free: true }))} {u} hand="pin" />
-          {#if how === 'taut'}{#each pins as q, i (i)}{#if q.corner}<path class="mark" d="M{q.p[0] - 11 * u} {q.p[1] - 11 * u}h{22 * u}v{22 * u}h{-22 * u}Z" />{/if}{#if crowded[i]}<circle class="mark crowd" cx={q.p[0]} cy={q.p[1]} r={15 * u} />{/if}{#if i === picked}<circle class="mark picked" cx={q.p[0]} cy={q.p[1]} r={12 * u} />{/if}{/each}{/if}
+          {#if how === 'taut'}{#each pins as q, i (i)}{#if crowded[i]}<circle class="mark crowd" cx={q.p[0]} cy={q.p[1]} r={15 * u} />{/if}{#if i === picked}<circle class="mark picked" cx={q.p[0]} cy={q.p[1]} r={12 * u} />{/if}{/each}{/if}
         </svg>
       </div>
       <div class="side">
@@ -134,7 +138,7 @@
       </div>
     </div>
   {:else}
-    <p class="ask">Some things about a garment are said, and never drawn well: how it opens, and where it is slit. Here they are choices on the tracing's slip, and the tracing shows them as marks. Nothing is cut from them here. <b>What I want to know:</b> are these the right things to say at the tracing, are any missing, and should they be said here or at the pattern?</p>
+    <p class="ask">Makings are things said about a garment and not drawn. Each is a thing of its own, and each fits some garments only: change what the garment is, and its slip offers other makings. Nothing is cut from them here. <b>What I want to know:</b> is this the right list for each garment, and what is missing?</p>
     <div class="table wood two">
       <div class="sheet still"><svg viewBox="0 0 600 900" role="img" aria-label="A traced dress with its makings marked">
         <path class="fill" d={d(closed(CLEAN))} /><Thread line={closed(CLEAN)} pins={[]} u={1.4} hand="edge" />
@@ -144,11 +148,11 @@
         {#if slit === 'left' || slit === 'right'}{const s = $derived(sideAt(slitTop)), b = $derived(sideAt(hem - 8)), f = $derived((p: Pt) => (slit === 'left' ? mir(p) : p))}<path class="made open" d={d([f(s), f([b[0] - 26, b[1]])], false)} /><circle class="button" cx={f(s)[0]} cy={s[1]} r="4" />{/if}
         {#if slit === 'back'}<path class="made behind" d="M{CX} {slitTop}V{hem}" /><text x={CX + 12} y={slitTop + 4}>at the back</text>{/if}
       </svg></div>
-      <div class="side"><Card yours title="Dress 1: how it is made">
-        <Segments flat label="The front" options={[{ id: 'closed', name: 'Closed' }, { id: 'buttons', name: 'Buttons' }, { id: 'zip', name: 'Zip' }, { id: 'open', name: 'Open' }]} value={front} onpick={(f) => (front = f)} />
-        <Segments flat label="A slit" options={[{ id: 'none', name: 'None' }, { id: 'left', name: 'Left' }, { id: 'right', name: 'Right' }, { id: 'back', name: 'Back' }]} value={slit} onpick={(s) => (slit = s)} />
+      <div class="side"><Card yours title="{kindName(kind)} 1: how it is made">
+        <Segments flat label="What is it?" options={CUT.map((id) => ({ id, name: kindName(id) }))} value={kind} onpick={(k) => (kind = k)} />
+        {#each fits as m (m.id)}<p class="does">{m.name}</p><Segments flat label={m.name} options={m.choices} value={chosen(m.id)} onpick={(c) => (made = { ...made, [m.id]: c })} />{/each}
         {#if slit !== 'none'}<Segments flat label="The slit ends" options={[{ id: 'knee', name: 'At the knee' }, { id: 'thigh', name: 'At the thigh' }]} value={high} onpick={(h) => (high = h)} />{/if}
-        <p class="does">Each is a choice the pattern would cut: a front in two halves that lap over, a side seam left open from the hem up.</p></Card></div>
+        <p class="does">Only the front and the slit are marked on this drawing, and the drawing stays a dress whatever it is called. The list of makings and the garments they fit is the real one.</p></Card></div>
     </div>
   {/if}
 </main>
@@ -167,9 +171,7 @@
   .sheet { position: absolute; background: var(--paper); box-shadow: var(--lift); overflow: hidden; transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease; touch-action: none }
   .sheet.still { position: relative; flex: 1 1 auto; max-width: calc(min(94vh, 900px) * 2 / 3 - 18px); aspect-ratio: 2 / 3; align-self: flex-start; transition: none }
   .leaf { width: 100%; height: 100% } canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair }
-  /* the turned-up corner: the one handle that lays the page out and brings the table back */
-  .corner { position: absolute; right: 0; top: 0; width: var(--touch); height: var(--touch); border: 0; padding: 0; cursor: pointer; background: linear-gradient(225deg, var(--mat-far) 0 50%, var(--leaf) 50% 100%); box-shadow: -2px 2px 4px var(--shade); border-bottom-left-radius: var(--corner) }
-  .corner[aria-pressed='true'] { background: linear-gradient(225deg, var(--mat-far) 0 50%, var(--glow) 50% 100%) } .corner:focus-visible { outline: 3px solid var(--seam) }
+  .mini { position: absolute; left: 12px; top: 128px; z-index: 3; width: 214px; background: var(--card); box-shadow: var(--rest); border-radius: var(--corner); padding: 4px }
   svg { width: 100%; height: 100%; display: block; touch-action: none }
   .fill { fill: var(--leaf); stroke: none } .pencil { fill: none; stroke: rgb(60 60 70 / .45); stroke-width: 5; stroke-linejoin: round }
   .mark { fill: none; stroke: var(--seam); stroke-width: 1.6; vector-effect: non-scaling-stroke } .mark.crowd { stroke: var(--pin); stroke-dasharray: 3 3 } .mark.picked { stroke: var(--pin); stroke-width: 3 }
