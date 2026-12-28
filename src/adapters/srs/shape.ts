@@ -4,12 +4,14 @@ import { taut, type Half } from '../../core/edge.ts'
 import type { Pt } from '../../core/geom.ts'
 import type { Note } from '../../core/note.ts'
 import type { Pose } from '../../core/pose.ts'
+import type { Handed } from '../../core/finished.ts'
+import type { Print } from '../../core/library.ts'
 
 /**
  * A notebook as records, and records as a notebook. Plain data on both sides: no engine and no files.
  * The types are in `notebook.srspkg.json`. A record points at another by the id SRS gave it, and at a picture by the id of its attached file; both are asked for, so this need not know them.
  */
-export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'pattern-makings' | 'moved-edge' | 'placed-print' | 'notebook'
+export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'pattern-makings' | 'moved-edge' | 'placed-print' | 'cut-piece' | 'library-part' | 'notebook'
 export type Values = Record<string, unknown>
 export interface Links { /** the id of a record that comes earlier in the list */ to(type: Type, key: string): string; /** the id of a picture's file */ file(ink: string): string }
 /** `key` names it among its type. `values` is asked for once everything it points at has an id. */
@@ -19,6 +21,22 @@ const LIMBS = ['hips', 'back', 'shoulders', 'arm_l', 'fore_l', 'arm_r', 'fore_r'
 const points = (l: Pt[]) => l.map(([x, y]) => ({ x, y })), pins = (h: Half) => h.pins.map(({ id, p: [x, y], corner }) => ({ pin_id: id, x, y, ...(corner !== undefined && { corner }) }))
 const edge = (e: SavedEdge) => ({ right: pins(e.right), ...(e.left && { left: pins(e.left) }), ...(e.back.mid && { back_top: points(e.back.mid) }), ...(e.back.low && { back_hem: points(e.back.low) }) })
 const some = (name: string, l: unknown[] | undefined) => (l?.length ? { [name]: l } : {})
+
+const marks = (p: Print) => p.marks.map((m) => ({ shape: m.shape, ...(m.at && { at: m.at.map(([across, down]) => ({ across, down })) }), ...(m.shape === 'dot' ? { radius: m.r } : m.shape === 'box' ? { wide: m.w, high: m.h } : { path: m.d }), ...(m.fill && { fill: m.fill }), ...(m.line && { stroke: m.line, stroke_width: m.width }) }))
+
+/** The types written only when a notebook is handed over. The sketchbook does not read them back. */
+export const HANDED: readonly Type[] = ['cut-piece', 'library-part']
+/** What goes along for a reader without the sketchbook, each after what it points at. */
+export function along(h: Handed): Rec[] {
+  const flat = (l: Pt[]) => l.map(([x, y]) => ({ flat_right: +x.toFixed(5), flat_up: +y.toFixed(5) })), part = (shelf: string, x: { id: string; name: string }, more: Values = {}): Rec => ({ type: 'library-part', key: `${shelf}/${x.id}`, ai: false, values: () => ({ name: x.name, key: x.id, shelf, ...more }) })
+  return [
+    ...h.parts.kinds.map((k) => part('kind', k)), ...h.parts.sleeves.map((s) => part('sleeve', s)), ...h.parts.prints.map((p) => part('print', p, { times: p.times, marks: marks(p) })),
+    ...h.parts.cloths.map((c) => part('cloth', c, { surface: c.surface, weight: c.fabric.weight, stretch: c.fabric.stretch, stiffness: c.fabric.stiffness, ...(c.sheer && { see_through: c.sheer }), ...(c.shine && { shiny: true }) })),
+    ...Object.entries(h.pieces).flatMap(([g, l]) => l.map((p, place): Rec => ({ type: 'cut-piece', key: `${g}/now/${p.key}`, ai: false, values: (to) => ({
+      name: p.name, key: `${g}/now/${p.key}`, cut_from: to.to('pattern', `${g}/now`), piece: p.key, place, ...p.made, outlines: p.outlines.map((o) => ({ outline_points: flat(o) })),
+      cut_edges: p.edges.map((e) => ({ piece_edge: e.edge, edge_line: flat(e.line), edge_long: +e.long.toFixed(5), ...some('sewn_to', e.to.map((t) => ({ sewn_piece: t.piece, sewn_edge: t.edge }))) })) }) }))),
+  ]
+}
 
 /** Every record of a notebook, each after what it points at. */
 export function records(b: SavedBook, title = 'Notebook'): Rec[] {
@@ -48,7 +66,7 @@ export function records(b: SavedBook, title = 'Notebook'): Rec[] {
     name: t.name, key: t.id, what: t.what, place: t.at, ...(t.what === 'sketch' && { outfit_key: t.outfit, thrown_sketch: l.to('sketch', t.id) }), ...(t.what === 'outfit' && { thrown_outfit: l.to('outfit', t.id) }), ...(t.what === 'try' && { garment_key: t.garment, thrown_tracing: l.to('tracing', t.id) }),
     ...(t.what === 'garment' && { thrown_garment: l.to('garment', t.id), ...some('worn_in', t.worn.map(([outfit_key, place]) => ({ outfit_key, place }))) }),
   }))
-  for (const [place, p] of (b.prints ?? []).entries()) add('print', p.id, () => ({ name: p.name, key: p.id, place, times: p.times, marks: p.marks.map((m) => ({ shape: m.shape, ...(m.at && { at: m.at.map(([across, down]) => ({ across, down })) }), ...(m.shape === 'dot' ? { radius: m.r } : m.shape === 'box' ? { wide: m.w, high: m.h } : { path: m.d }), ...(m.fill && { fill: m.fill }), ...(m.line && { stroke: m.line, stroke_width: m.width }) })) }), p)
+  for (const [place, p] of (b.prints ?? []).entries()) add('print', p.id, () => ({ name: p.name, key: p.id, place, times: p.times, marks: marks(p) }), p)
   const own = new Set((b.prints ?? []).map((p) => p.id))
   for (const g of [...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))]) for (const [place, p] of (g.placed ?? []).entries()) add('placed-print', `${g.id}/${p.id}`, (l) => ({ name: `Print on ${g.name}`, key: p.id, lies_on: l.to('garment', g.id), place, print: p.print, ...(own.has(p.print) && { own_print: l.to('print', p.print) }), put_on: p.side, x: p.at[0], y: p.at[1], one_wide: p.wide, ...(p.turn && { turned_by: p.turn }), ...(p.row && { in_a_row: p.row }) }), p)
   for (const n of b.notes ?? []) { const { what, id, piece, pin } = n.about, first = n.text.split('\n')[0]
@@ -58,10 +76,10 @@ export function records(b: SavedBook, title = 'Notebook'): Rec[] {
 }
 
 /** What lies in an outfit's container, in order: its sketches, then each garment traced from them with its tracings and patterns under it, and under a pattern how its hem is cut, then what it wears from other outfits. Notes lie under what they are about, and answers under their note. */
-export function contents(b: SavedBook, outfit: SavedBook['outfits'][number]): { type: Type; key: string; depth: number }[] {
+export function contents(b: SavedBook, outfit: SavedBook['outfits'][number], /** the keys of the cut pieces there are, by pattern */ cut: (pattern: string) => string[] = () => []): { type: Type; key: string; depth: number }[] {
   const at = (type: Type, key: string, depth = 0) => ({ type, key, depth }), own = b.garments.filter((g) => outfit.sheets.includes(g.sheet))
   const notes = (what: Note['about']['what'], id: string) => (b.notes ?? []).filter((n) => !n.to && n.about.what === what && n.about.id === id).flatMap((n) => [at('note', n.id, 1), ...b.notes!.filter((a) => a.to === n.id).map((a) => at('note', a.id, 2))])
-  return [at('outfit', outfit.id), ...notes('outfit', outfit.id), ...outfit.sheets.flatMap((s) => [at('sketch', s), ...notes('sketch', s)]), ...own.flatMap((g) => [at('garment', g.id), ...notes('garment', g.id), ...(g.placed ?? []).map((p) => at('placed-print', `${g.id}/${p.id}`, 1)), ...g.tries.map((t) => at('tracing', t.id, 1)), ...([['now', g.cut], ['before', g.was]] as const).flatMap(([k, c]) => (c ? [at('pattern', `${g.id}/${k}`, 1), ...(c.makings ? [at('pattern-makings', `${g.id}/${k}`, 2)] : []), ...(c.moves ?? []).map((m) => at('moved-edge', `${g.id}/${k}/${m.piece}/${m.edge}`, 2)), ...(c.edging ? [at('edging', `${g.id}/${k}`, 2)] : [])] : []))]), ...outfit.wears.filter((w) => !own.some((g) => g.id === w)).map((w) => at('garment', w))]
+  return [at('outfit', outfit.id), ...notes('outfit', outfit.id), ...outfit.sheets.flatMap((s) => [at('sketch', s), ...notes('sketch', s)]), ...own.flatMap((g) => [at('garment', g.id), ...notes('garment', g.id), ...(g.placed ?? []).map((p) => at('placed-print', `${g.id}/${p.id}`, 1)), ...g.tries.map((t) => at('tracing', t.id, 1)), ...([['now', g.cut], ['before', g.was]] as const).flatMap(([k, c]) => (c ? [at('pattern', `${g.id}/${k}`, 1), ...cut(`${g.id}/${k}`).map((p) => at('cut-piece', p, 2)), ...(c.makings ? [at('pattern-makings', `${g.id}/${k}`, 2)] : []), ...(c.moves ?? []).map((m) => at('moved-edge', `${g.id}/${k}/${m.piece}/${m.edge}`, 2)), ...(c.edging ? [at('edging', `${g.id}/${k}`, 2)] : [])] : []))]), ...outfit.wears.filter((w) => !own.some((g) => g.id === w)).map((w) => at('garment', w))]
 }
 
 type Any = any // records are read as they come; `opened` in the core is what decides whether the book is sound

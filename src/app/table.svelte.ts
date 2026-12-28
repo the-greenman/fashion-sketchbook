@@ -4,6 +4,7 @@ import { createJoltSim, joltSimNow } from '../adapters/sim-jolt.ts'
 import { Books } from './books.svelte.ts'
 import { Records } from './records.svelte.ts'
 import { beside } from '../adapters/beside.ts'
+import { handed } from '../core/finished.ts'
 import { openSrs } from '../adapters/srs/open.ts'
 import { idbStore } from '../adapters/store-idb.ts'
 import { Walker } from '../adapters/walker.ts'
@@ -647,7 +648,7 @@ export class Table {
   /** The whole notebook as one file, which any SRS tool can open. */
   async takeAlong() {
     if (!this.store) return; this.busy = 'Packing the notebook'
-    try { await this.saveNow(); const s = await this.store.level(); await saveFile(`${s.title}.srs`, new Blob([(await s.archive()) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
+    try { await this.saveNow(); const s = await this.store.level(); await saveFile(`${s.title}.srs`, new Blob([(await s.archive(handed(this.book, (id) => { const c = this.garments.find((g) => g.id === id)?.cut; try { return c && this.room.made(c).pattern } catch { return undefined /* no pattern fits: it goes along without pieces */ } }))) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
     this.busy = ''
   }
   /** the records the notebook is written down as. None where nothing can be kept. */

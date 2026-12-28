@@ -88,8 +88,22 @@
     },
     {
       "definitionType": "field",
+      "id": "170828d6-3013-5611-a59c-2d3869f79e28",
+      "name": "stiffness",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "198b16f1-d2aa-5c00-bbd3-85c619d72e8f",
       "name": "sketch_through",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "19cd29ad-a014-50af-af05-36a69b015b5c",
+      "name": "cut-edge",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -97,6 +111,13 @@
       "definitionType": "field",
       "id": "1ad16211-b0df-5d70-a142-26a71ea157ba",
       "name": "choice",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "1af05fb0-fca9-58d7-9ea1-6562a59dcc3f",
+      "name": "sewn-to",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -146,6 +167,13 @@
       "definitionType": "field",
       "id": "26c8794a-b9c2-59d9-bffe-7cd24dfb5bf8",
       "name": "about_sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "2cd31781-7587-59af-aa45-2c93f2b1bb96",
+      "name": "shiny",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -228,6 +256,13 @@
     },
     {
       "definitionType": "field",
+      "id": "3df2b39b-7c5c-56e0-bc7f-ff5bc70dfc2f",
+      "name": "cut_edges",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "413ce287-ecd8-5302-92a8-57737c2c53cd",
       "name": "lies_on",
       "namespace": "org.greenman.sketchbook",
@@ -286,6 +321,13 @@
       "definitionType": "field",
       "id": "4e5bf09a-4611-55fa-9342-eaab02ba7f95",
       "name": "cloth",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "5164bf30-7bf3-5ff7-9428-33e105e765c6",
+      "name": "shelf",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -353,6 +395,13 @@
       "version": 1
     },
     {
+      "definitionType": "type",
+      "id": "6612e901-d143-57df-b335-189bdaff9a4d",
+      "name": "cut-outline",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "field",
       "id": "679fbfaf-a033-5975-9b08-5e5e44176d62",
       "name": "one_wide",
@@ -405,6 +454,13 @@
       "definitionType": "field",
       "id": "74bb32b7-7e61-5a0c-945a-dd6ec427d672",
       "name": "garments",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "759222e9-0729-553a-8673-c3ab5461fddb",
+      "name": "see_through",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -529,6 +585,13 @@
     },
     {
       "definitionType": "field",
+      "id": "8d463991-49eb-5f89-b787-c6b8528f5787",
+      "name": "outlines",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "8e8c2013-cfef-5d63-b867-fdeb0abaabc6",
       "name": "put_on",
       "namespace": "org.greenman.sketchbook",
@@ -552,6 +615,13 @@
       "definitionType": "field",
       "id": "940c6c57-1102-5ec9-bcdd-ad2ae29ba385",
       "name": "repeat_deep",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "9410f537-cbc3-5f67-a330-faae8318c3e0",
+      "name": "surface",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -605,6 +675,13 @@
       "version": 1
     },
     {
+      "definitionType": "field",
+      "id": "9add5f8b-43e5-5abf-a5e1-107452e1abe0",
+      "name": "cut_from",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "type",
       "id": "9bee0620-e86b-55ca-be53-ce467ad10c6a",
       "name": "seam",
@@ -620,6 +697,13 @@
     },
     {
       "definitionType": "field",
+      "id": "9f99738d-eabe-5069-a42a-45799dc122f2",
+      "name": "stretch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "a0a0f293-81cc-5ab0-af14-8020454b05b4",
       "name": "turn_calf_r",
       "namespace": "org.greenman.sketchbook",
@@ -627,8 +711,22 @@
     },
     {
       "definitionType": "field",
+      "id": "a4294f31-2df3-5658-9c2a-90aacd1d452a",
+      "name": "sewn_edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "a44d5e46-2a6f-5622-a641-c55cfe2dee7b",
       "name": "answer_to",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "a4633594-4a17-5fc6-a7d4-8c7c7d80728a",
+      "name": "weight",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -795,8 +893,22 @@
     },
     {
       "definitionType": "field",
+      "id": "da7e563f-3351-5c97-bf66-cc21d3f6e494",
+      "name": "sewn_to",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "dbaa2e25-e0c2-5c92-8874-eab3efaa2acd",
       "name": "edge_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "deb8f103-c475-5bc4-a5a2-497a50d5fe5d",
+      "name": "edge_line",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -811,6 +923,13 @@
       "definitionType": "field",
       "id": "e0bec3e3-f7c0-5664-bb11-a04c52783859",
       "name": "wears",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "e20b172e-393f-53ea-a4ca-2d2de42f89db",
+      "name": "edge_long",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -858,6 +977,13 @@
     },
     {
       "definitionType": "field",
+      "id": "e74ab04d-9df9-54b5-a413-56bd0488b460",
+      "name": "sewn_piece",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "e95fb6f7-788c-5641-a8fc-3736466814b6",
       "name": "stroke",
       "namespace": "org.greenman.sketchbook",
@@ -874,6 +1000,34 @@
       "definitionType": "field",
       "id": "ed23dd69-fd97-524a-9cbe-cba580f2c801",
       "name": "turn_fore_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "ee1db084-eb69-5a23-bca0-89da021ffbef",
+      "name": "flat_up",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "f2e90e48-3ffd-5439-8aaf-0c3794394777",
+      "name": "flat-point",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "f2f1cd34-517b-513b-b0f0-d8f6487506df",
+      "name": "flat_right",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "f3424ae0-632e-5024-b18c-c1406aae9953",
+      "name": "outline_points",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1106,6 +1260,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How stiff the cloth is, from 0 for limp to 1."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "How stiff the cloth is, from 0 for limp to 1.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "170828d6-3013-5611-a59c-2d3869f79e28",
+      "name": "stiffness",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "How strongly the sketch shows on the cloth, from 0 to 1."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1238,6 +1406,20 @@
       },
       "id": "26c8794a-b9c2-59d9-bffe-7cd24dfb5bf8",
       "name": "about_sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The cloth shines."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "The cloth shines.",
+      "fieldType": {
+        "datatype": "boolean"
+      },
+      "id": "2cd31781-7587-59af-aa45-2c93f2b1bb96",
+      "name": "shiny",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1390,6 +1572,26 @@
     },
     {
       "aiGuidance": {
+        "purpose": "Its edges that have a name."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "Its edges that have a name.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "19cd29ad-a014-50af-af05-36a69b015b5c",
+          "typeVersion": 1
+        }
+      },
+      "id": "3df2b39b-7c5c-56e0-bc7f-ff5bc70dfc2f",
+      "name": "cut_edges",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The garment it was put on."
       },
       "createdAt": "2026-12-28T23:45:00Z",
@@ -1485,6 +1687,27 @@
       },
       "id": "4e5bf09a-4611-55fa-9342-eaab02ba7f95",
       "name": "cloth",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What it is, and so which fields name it by its key: cloth, print, sleeve or kind."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "What it is, and so which fields name it by its key: cloth, print, sleeve or kind.",
+      "fieldType": {
+        "allowedValues": [
+          "cloth",
+          "print",
+          "sleeve",
+          "kind"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "5164bf30-7bf3-5ff7-9428-33e105e765c6",
+      "name": "shelf",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1711,6 +1934,20 @@
       },
       "id": "74bb32b7-7e61-5a0c-945a-dd6ec427d672",
       "name": "garments",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The share of light the cloth lets through, from 0 to 1. Left out, none."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "The share of light the cloth lets through, from 0 to 1. Left out, none.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "759222e9-0729-553a-8673-c3ab5461fddb",
+      "name": "see_through",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1948,6 +2185,26 @@
     },
     {
       "aiGuidance": {
+        "purpose": "Its outline. More than one, if it is in several parts or has a hole."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "Its outline. More than one, if it is in several parts or has a hole.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "6612e901-d143-57df-b335-189bdaff9a4d",
+          "typeVersion": 1
+        }
+      },
+      "id": "8d463991-49eb-5f89-b787-c6b8528f5787",
+      "name": "outlines",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "Where it is seen. round: on the front, and on through to the back, so that the two meet at the side seams."
       },
       "createdAt": "2026-12-28T23:45:00Z",
@@ -2005,6 +2262,27 @@
       },
       "id": "940c6c57-1102-5ec9-bcdd-ad2ae29ba385",
       "name": "repeat_deep",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How the cloth looks close up."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "How the cloth looks close up.",
+      "fieldType": {
+        "allowedValues": [
+          "smooth",
+          "twill",
+          "knit",
+          "wool"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "9410f537-cbc3-5f67-a330-faae8318c3e0",
+      "name": "surface",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2084,6 +2362,25 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The pattern it is a piece of."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "The pattern it is a piece of.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+          "typeVersion": 1
+        }
+      },
+      "id": "9add5f8b-43e5-5abf-a5e1-107452e1abe0",
+      "name": "cut_from",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The top edge of the back where it is not the front’s, middle first."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -2104,6 +2401,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How far the cloth gives, from 0 for not at all to 1."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "How far the cloth gives, from 0 for not at all to 1.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "9f99738d-eabe-5069-a42a-45799dc122f2",
+      "name": "stretch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "How far the right calf is turned from the straight figure, in degrees."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -2118,6 +2429,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The edge of that piece it is sewn to, by its name (piece_edge)."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "The edge of that piece it is sewn to, by its name (piece_edge).",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "a4294f31-2df3-5658-9c2a-90aacd1d452a",
+      "name": "sewn_edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The key of the note it answers. Left out, it stands by itself."
       },
       "createdAt": "2026-12-28T12:00:00Z",
@@ -2127,6 +2452,20 @@
       },
       "id": "a44d5e46-2a6f-5622-a641-c55cfe2dee7b",
       "name": "answer_to",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How heavy the cloth is, in kilograms for a square metre."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "How heavy the cloth is, in kilograms for a square metre.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "a4633594-4a17-5fc6-a7d4-8c7c7d80728a",
+      "name": "weight",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2466,6 +2805,26 @@
     },
     {
       "aiGuidance": {
+        "purpose": "What it is sewn to. Left out, it is a free edge, such as a cuff or the top of a skirt."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "What it is sewn to. Left out, it is a free edge, such as a cuff or the top of a skirt.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "1af05fb0-fca9-58d7-9ea1-6562a59dcc3f",
+          "typeVersion": 1
+        }
+      },
+      "id": "da7e563f-3351-5c97-bf66-cc21d3f6e494",
+      "name": "sewn_to",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The pattern one of whose pieces has this edge."
       },
       "createdAt": "2026-12-28T23:30:00Z",
@@ -2480,6 +2839,26 @@
       },
       "id": "dbaa2e25-e0c2-5c92-8874-eab3efaa2acd",
       "name": "edge_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The edge, on the outline of the piece."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "The edge, on the outline of the piece.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "f2e90e48-3ffd-5439-8aaf-0c3794394777",
+          "typeVersion": 1
+        }
+      },
+      "id": "deb8f103-c475-5bc4-a5a2-497a50d5fe5d",
+      "name": "edge_line",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2514,6 +2893,20 @@
       },
       "id": "e0bec3e3-f7c0-5664-bb11-a04c52783859",
       "name": "wears",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How long it is, in metres. Of two that are sewn together the longer is eased in."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "How long it is, in metres. Of two that are sewn together the longer is eased in.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "e20b172e-393f-53ea-a4ca-2d2de42f89db",
+      "name": "edge_long",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2581,6 +2974,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The piece it is sewn to, by its key within the same pattern (piece). A dart is sewn to another edge of its own piece."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "The piece it is sewn to, by its key within the same pattern (piece). A dart is sewn to another edge of its own piece.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "e74ab04d-9df9-54b5-a413-56bd0488b460",
+      "name": "sewn_piece",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The colour of the line, said as fill is."
       },
       "createdAt": "2026-12-28T18:00:00Z",
@@ -2618,6 +3025,54 @@
       },
       "id": "ed23dd69-fd97-524a-9cbe-cba580f2c801",
       "name": "turn_fore_r",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Metres up on the flat piece, along the grain of the cloth."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "Metres up on the flat piece, along the grain of the cloth.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "ee1db084-eb69-5a23-bca0-89da021ffbef",
+      "name": "flat_up",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Metres to the right on the flat piece."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "Metres to the right on the flat piece.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "f2f1cd34-517b-513b-b0f0-d8f6487506df",
+      "name": "flat_right",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The line to cut along, from point to point and from the last back to the first."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "The line to cut along, from point to point and from the last back to the first.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "f2e90e48-3ffd-5439-8aaf-0c3794394777",
+          "typeVersion": 1
+        }
+      },
+      "id": "f3424ae0-632e-5024-b18c-c1406aae9953",
+      "name": "outline_points",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2683,8 +3138,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.6.0",
-  "publishedAt": "2026-12-28T23:45:00Z",
+  "packageVersion": "1.7.0",
+  "publishedAt": "2026-12-29T00:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -2793,6 +3248,134 @@
       "id": "05259002-39c3-55f5-a786-0a41b9b7c756",
       "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "placed-print",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A named stretch of the outline of a piece. An edge that something parts, such as a dart, is there as several of the same name. What no edge covers is free: a neck, a hem, an opening."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "A named stretch of the outline of a piece. An edge that something parts, such as a dart, is there as several of the same name. What no edge covers is free: a neck, a hem, an opening.",
+      "fields": [
+        {
+          "fieldId": "33b727bf-45bb-59bf-91c0-b1da5182ba6d",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "deb8f103-c475-5bc4-a5a2-497a50d5fe5d",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "e20b172e-393f-53ea-a4ca-2d2de42f89db",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "da7e563f-3351-5c97-bf66-cc21d3f6e494",
+          "order": 3,
+          "required": false
+        }
+      ],
+      "id": "19cd29ad-a014-50af-af05-36a69b015b5c",
+      "name": "cut-edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "What an edge is sewn to."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "What an edge is sewn to.",
+      "fields": [
+        {
+          "fieldId": "e74ab04d-9df9-54b5-a413-56bd0488b460",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "a4294f31-2df3-5658-9c2a-90aacd1d452a",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "id": "1af05fb0-fca9-58d7-9ea1-6562a59dcc3f",
+      "name": "sewn-to",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "Something from the sketchbook’s own library that this notebook uses, so that its key says something to a reader without the library. It is written down when the notebook is saved as a file."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "Something from the sketchbook’s own library that this notebook uses, so that its key says something to a reader without the library. It is written down when the notebook is saved as a file.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "5164bf30-7bf3-5ff7-9428-33e105e765c6",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "9410f537-cbc3-5f67-a330-faae8318c3e0",
+          "order": 3,
+          "required": false
+        },
+        {
+          "fieldId": "a4633594-4a17-5fc6-a7d4-8c7c7d80728a",
+          "order": 4,
+          "required": false
+        },
+        {
+          "fieldId": "9f99738d-eabe-5069-a42a-45799dc122f2",
+          "order": 5,
+          "required": false
+        },
+        {
+          "fieldId": "170828d6-3013-5611-a59c-2d3869f79e28",
+          "order": 6,
+          "required": false
+        },
+        {
+          "fieldId": "759222e9-0729-553a-8673-c3ab5461fddb",
+          "order": 7,
+          "required": false
+        },
+        {
+          "fieldId": "2cd31781-7587-59af-aa45-2c93f2b1bb96",
+          "order": 8,
+          "required": false
+        },
+        {
+          "fieldId": "b9401578-0c40-5fcc-aa02-23e1f3e36483",
+          "order": 9,
+          "required": false
+        },
+        {
+          "fieldId": "98576685-c85f-5bf8-aa08-4583ce648892",
+          "order": 10,
+          "required": false
+        }
+      ],
+      "id": "2d3ca671-53bd-5e88-b027-50a4b3c95d8d",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "library-part",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3009,6 +3592,25 @@
       "id": "5fbca765-be2f-51f9-9ccb-53c179ac9659",
       "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "print",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A closed line to cut along. There is no cloth to spare in it: what a seam or a hem needs is added by whoever cuts."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "A closed line to cut along. There is no cloth to spare in it: what a seam or a hem needs is added by whoever cuts.",
+      "fields": [
+        {
+          "fieldId": "f3424ae0-632e-5024-b18c-c1406aae9953",
+          "order": 0,
+          "required": true
+        }
+      ],
+      "id": "6612e901-d143-57df-b335-189bdaff9a4d",
+      "name": "cut-outline",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3824,6 +4426,95 @@
       "id": "e81d3d7e-1aef-5642-adb1-aca36f64659c",
       "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "edging",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "One finished piece of a pattern: cut it once, out of flat cloth. Two that end in .l and .r are a pair, each with a record of its own. It follows from the pattern, and is written down when the notebook is saved as a file, as it was then: to change it, change the pattern."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "One finished piece of a pattern: cut it once, out of flat cloth. Two that end in .l and .r are a pair, each with a record of its own. It follows from the pattern, and is written down when the notebook is saved as a file, as it was then: to change it, change the pattern.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "9add5f8b-43e5-5abf-a5e1-107452e1abe0",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "69efaf98-c69f-59a0-ae27-252a3d20c691",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "0318e0ee-9451-5ded-a692-5755cfac3ba4",
+          "order": 4,
+          "required": true
+        },
+        {
+          "fieldId": "4e5bf09a-4611-55fa-9342-eaab02ba7f95",
+          "order": 5,
+          "required": true
+        },
+        {
+          "fieldId": "97c0b6e0-4a31-5007-b2c9-90cd57e92621",
+          "order": 6,
+          "required": true
+        },
+        {
+          "fieldId": "f6802550-278f-5344-8131-2178414b8990",
+          "order": 7,
+          "required": true
+        },
+        {
+          "fieldId": "8d463991-49eb-5f89-b787-c6b8528f5787",
+          "order": 8,
+          "required": true
+        },
+        {
+          "fieldId": "3df2b39b-7c5c-56e0-bc7f-ff5bc70dfc2f",
+          "order": 9,
+          "required": true
+        }
+      ],
+      "id": "ecb4ca2b-ba67-5e31-ab44-e858a0f81d49",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "cut-piece",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A place on a piece of cloth lying flat, its right side up."
+      },
+      "createdAt": "2026-12-29T00:00:00Z",
+      "description": "A place on a piece of cloth lying flat, its right side up.",
+      "fields": [
+        {
+          "fieldId": "f2f1cd34-517b-513b-b0f0-d8f6487506df",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "ee1db084-eb69-5a23-bca0-89da021ffbef",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "id": "f2e90e48-3ffd-5439-8aaf-0c3794394777",
+      "name": "flat-point",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

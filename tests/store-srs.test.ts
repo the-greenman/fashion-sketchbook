@@ -6,6 +6,10 @@ import { PLAIN } from '../src/core/cloth.ts'
 import { pinned, pull } from '../src/core/edge.ts'
 import { addNote, changeNote } from '../src/core/note.ts'
 import { ORDERS } from './cutter-contract.ts'
+import { pagePose, parseBody, snapshot } from '../src/adapters/figure-gltf.ts'
+import { Workroom } from '../src/core/cutter.ts'
+import { handed } from '../src/core/finished.ts'
+import { house } from '../src/core/pattern.ts'
 
 const wasm = 'vendor/srs-bindings/srs_bindings_bg.wasm', types = readFileSync('src/adapters/srs/notebook.srspkg.json', 'utf8')
 /** a disk, and what was done to it last */
@@ -71,6 +75,16 @@ describe.runIf(existsSync(wasm))('a notebook kept in SRS', () => {
     const d = disk(), store = await srsStore(engine, types, d.files, () => 'Summer'), down = await put(store, full().book), other = disk(); await other.files.write(unpack(engine, await store.archive()), [])
     const back = await srsStore(engine, types, other.files); expect(back.title).toBe('Summer'); expect(J(await back.load())).toEqual(down); expect(await (await back.getInk('ink a'))!.text()).toBe('ink a')
     expect(() => unpack(engine, new Uint8Array([1, 2, 3]))).toThrow('has to be a .srs file'); const strange = engine.create(JSON.stringify({ namespace: 'a.b', title: 'Minutes' })); expect(() => unpack(engine, strange.export_archive())).toThrow('no sketchbook in this file')
+  })
+  test('handed over, it has its finished pieces and what it uses of the library with it, and a piece is the same record the next time', async () => {
+    const glb = readFileSync('public/body.glb'), body = await parseBody(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length) as ArrayBuffer); pagePose(body); const room = new Workroom(house(snapshot(body)))
+    const f = full(), d = disk(), store = await srsStore(engine, types, d.files), down = await put(store, f.book), along = (b: B.Book<string>) => handed(b, (id) => room.made(b.garments.find((g) => g.id === id)!.cut!).pattern)
+    const seen = (bytes: Uint8Array) => { const l = Object.entries(unpack(engine, bytes)).filter(([p]) => p.startsWith('records/')).map(([, b]) => JSON.parse(new TextDecoder().decode(b))).filter((r) => r.fieldValues); return { pieces: new Map(l.filter((r) => r.typeName === 'cut-piece').map((r) => [r.fieldValues.key as string, r])), parts: l.filter((r) => r.typeName === 'library-part').map((r) => `${r.fieldValues.shelf} ${r.fieldValues.key}`).sort() } }
+    const one = seen(await store.archive(along(f.book))); expect(store.faults()).toEqual([]); expect(one.parts).toEqual(expect.arrayContaining(['cloth cotton', 'cloth satin', 'kind dress', 'kind skirt', 'sleeve puff']))
+    const front = one.pieces.get(`${f.skirt}/now/skirt.front`)!.fieldValues; expect(front.cloth).toBe('cotton'); expect(front.outlines[0].outline_points.length).toBeGreaterThan(4); expect(front.cut_edges.find((e: any) => e.piece_edge === 'seam.side-front.r').sewn_to).toEqual([{ sewn_piece: 'skirt.side-front.r', sewn_edge: 'seam.front' }])
+    const redyed = B.edit(f.book, f.skirt, { made: { ...PLAIN, colour: '#112233' } }); await put(store, redyed); const two = seen(await store.archive(along(redyed))); expect([...two.pieces].map(([k, r]) => `${k} ${r.instanceId}`).sort()).toEqual([...one.pieces].map(([k, r]) => `${k} ${r.instanceId}`).sort()); expect(two.pieces.get(`${f.skirt}/now/skirt.front`)!.fieldValues.colour).toBe('#112233')
+    const other = disk(); await other.files.write(unpack(engine, await store.archive()), []); const back = await srsStore(engine, types, other.files); await back.load(); await put(back, f.book); expect(J(await (await srsStore(engine, types, other.files)).load())).toEqual(down) // the sketchbook reads its own patterns, not the pieces
+    await put(store, B.throwAway(f.book, 'garment', f.skirt)); expect(store.faults()).toEqual([])
   })
   test('shows a record as it is written, and the way from a pattern to its tracing, its sketch and back', async () => {
     const d = disk(), f = full(), store = await srsStore(engine, types, d.files); await put(store, f.book); const g = f.book.garments.find((x) => x.id === f.dress)!, c = store.card('pattern', `${f.dress}/now`)!

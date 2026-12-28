@@ -165,7 +165,7 @@ export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, l
   s = part(s); evenCut(s, waistY + 0.03); if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) throw new Error('No pattern fits this drawing.'); return s }
   /** the edge goes on last: seams of one's own are laid on the garment without it */
   const hemmed = (s: Sewn) => (edging ? edged(s, edging, waistY + 0.1) : s)
-  const { made: plain, panels, unmoved } = sewnWith(drafted, moves, (p) => finish(sew(p, spacing))), mesh = (s: Sewn) => { const g = toMesh(hemmed(s), m.fig, from, d, !n, arms), left = g.pattern!; left.edges = () => edgesLeft(drafted, panels, left.panels); if (unmoved) left.unmoved = unmoved; return g }
+  const { made: plain, panels, unmoved } = sewnWith(drafted, moves, (p) => finish(sew(p, spacing))), mesh = (s: Sewn) => { const g = toMesh(hemmed(s), m.fig, from, d, !n, arms), left = g.pattern!; left.edges = (all) => edgesLeft(drafted, panels, left.panels, all); if (unmoved) left.unmoved = unmoved; return g }
   if (!seams.length) return mesh(plain)
   // seams of one's own: each line is laid on the garment as it stands, seen from the side it was drawn on, and the pieces are sewn again with the lines in them. A line that cannot be laid is left out, and why is kept.
   const unlaid: Record<string, string> = {}, why = (e: unknown) => { if (e instanceof CannotLay) return e.message; if (e instanceof CannotCut) return 'That line cannot be cut here. Draw it a little to one side.'; throw e }

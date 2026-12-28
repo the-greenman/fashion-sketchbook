@@ -89,15 +89,15 @@ export function sewnWith<T>(drafted: Panel[], moves: Move[], make: (p: Panel[]) 
   return { made, panels, unmoved }
 }
 /** The edges that can be moved and are still there once the garment is cut to its drawing, each with what it is sewn to and how much of it is left. A piece cut in two by a seam of one's own still has its edges: they lie on its parts. */
-export function edgesLeft(drafted: Panel[], panels: Panel[], cut: { key: string; lines: Pt[][] }[]): EdgeOf[] {
+export function edgesLeft(drafted: Panel[], panels: Panel[], cut: { key: string; lines: Pt[][] }[], /** also the waist, which is sewn but not moved */ whole = false): EdgeOf[] {
   const out: (EdgeOf & { ids: Set<string> })[] = [], first = edgesIn(drafted)
   for (const [p, l] of edgesIn(panels)) {
     const lines = cut.filter((c) => c.key === p.key || c.key.startsWith(p.key + '/')).flatMap((c) => c.lines.map((o) => [...o, o[0]])), before = drafted.find((q) => q.key === p.key)!
     const walk = (of: Panel, e: PieceEdge) => { const r = e.runs.map((i) => of.runs[i].pts); return e.turned ? r.toReversed().map((x) => x.toReversed()) : r }
-    for (const e of l) { if (e.fixed) continue; const line = walk(p, e), all = line.reduce((s, r) => s + length(r), 0), ids = new Set(e.runs.flatMap((i) => p.runs[i].ids ?? [])); let long = 0, far = 0, kept: [number, number] | undefined
+    for (const e of l) { if (e.fixed && !(whole && /^waist(#|$)/.test(e.name))) continue; const line = walk(p, e), all = line.reduce((s, r) => s + length(r), 0), ids = new Set(e.runs.flatMap((i) => p.runs[i].ids ?? [])); let long = 0, far = 0, kept: [number, number] | undefined
       for (const r of line) r.forEach((q, k) => { if (!k) return; const d = dist(q, r[k - 1]), a = far / all; far += d; if (lines.length && nearest(lines, [(q[0] + r[k - 1][0]) / 2, (q[1] + r[k - 1][1]) / 2]).d < 0.003) { long += d; kept = [kept?.[0] ?? a, Math.min(1, far / all)] } })
       if (long < 0.02 || !kept) continue; const from = line[0][0], to = line.at(-1)!.at(-1)!, d = dist(from, to) || 1, s = (e.turned ? -1 : 1) / d /* a piece is walked with its cloth on the left */
       out.push({ piece: p.key, edge: e.name, long, from, to, line, drafted: walk(before, first.get(before)!.find((x) => x.name === e.name)!), kept, out: [(to[1] - from[1]) * s, (from[0] - to[0]) * s], ids }) }
   }
-  return out.map(({ ids, ...e }) => { const o = out.find((x) => (x.piece !== e.piece || x.edge !== e.edge) && [...x.ids].filter((i) => ids.has(i)).length > 1); return { ...e, ...(o && { sewnTo: { piece: o.piece, edge: o.edge, long: o.long } }) } })
+  return out.map(({ ids, ...e }) => { const to = out.filter((x) => (x.piece !== e.piece || x.edge !== e.edge) && [...x.ids].filter((i) => ids.has(i)).length > 1 && !(/^waist(#|$)/.test(e.edge) && x.piece.split('.')[0] === e.piece.split('.')[0]) /* round a waist a front meets its back at the corners, and is sewn to the skirt */).map((o) => ({ piece: o.piece, edge: o.edge, long: o.long })); return { ...e, ...(to.length && { sewnTo: to[0] }), ...(to.length > 1 && { sewnToAll: to }) } })
 }

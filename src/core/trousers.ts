@@ -110,7 +110,7 @@ export function trousers(outline: Pt[], fig: Figure, { layer = 0, spacing = 0.02
   if (band < waistY - 0.02) { const P = s.pos; s = trim(s, (v) => band - P[v * 3 + 1], spacing); evenCut(s, d.fork) }
   if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) return
   if (edging) s = edged(s, edging, d.fork)
-  const g = toMesh(s, fig, d, band), left = g.pattern!; left.edges = () => edgesLeft(drafted, panels, left.panels); if (unmoved) left.unmoved = unmoved; return g
+  const g = toMesh(s, fig, d, band), left = g.pattern!; left.edges = (all) => edgesLeft(drafted, panels, left.panels, all); if (unmoved) left.unmoved = unmoved; return g
 }
 
 /** Ready for the solver and the stage. The waistband rests on the hips; each leg of cloth stays near its own leg, as a sleeve stays near its arm. */

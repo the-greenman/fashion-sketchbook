@@ -2,7 +2,7 @@
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.6.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.7.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -99,6 +99,16 @@ field('lies_on',ref('garment'),'The garment it was put on.'); field('own_print',
 field('put_on',en('front','back','round'),'Where it is seen. round: on the front, and on through to the back, so that the two meet at the side seams.'); field('one_wide',N,'How wide one of them is, in metres on the body. It is as high as it is wide.')
 field('turned_by',N,'How far it is turned, in degrees, clockwise as it is seen. Left out, it stands straight.'); field('in_a_row',I,'How many lie side by side, with x and y in the middle of them all. Left out, one.')
 typ('placed-print','A print put on a garment once at a place, and not all over. Its square repeat is the picture. It lies over the cloth and runs on over the seams. x and y are its middle.','name key lies_on place print own_print? put_on x y one_wide turned_by? in_a_row?')
+T='2026-12-29T00:00:00Z' # since 1.7.0: what goes along when a notebook is handed over, for readers without the sketchbook
+field('flat_right',N,'Metres to the right on the flat piece.'); field('flat_up',N,'Metres up on the flat piece, along the grain of the cloth.'); typ('flat-point','A place on a piece of cloth lying flat, its right side up.','flat_right flat_up')
+field('outline_points',many('flat-point'),'The line to cut along, from point to point and from the last back to the first.'); typ('cut-outline','A closed line to cut along. There is no cloth to spare in it: what a seam or a hem needs is added by whoever cuts.','outline_points')
+field('sewn_piece',S,'The piece it is sewn to, by its key within the same pattern (piece). A dart is sewn to another edge of its own piece.'); field('sewn_edge',S,'The edge of that piece it is sewn to, by its name (piece_edge).'); typ('sewn-to','What an edge is sewn to.','sewn_piece sewn_edge')
+field('edge_line',many('flat-point'),'The edge, on the outline of the piece.'); field('edge_long',N,'How long it is, in metres. Of two that are sewn together the longer is eased in.'); field('sewn_to',many('sewn-to'),'What it is sewn to. Left out, it is a free edge, such as a cuff or the top of a skirt.')
+typ('cut-edge','A named stretch of the outline of a piece. An edge that something parts, such as a dart, is there as several of the same name. What no edge covers is free: a neck, a hem, an opening.','piece_edge edge_line edge_long sewn_to?')
+field('cut_from',ref('pattern'),'The pattern it is a piece of.'); field('outlines',many('cut-outline'),'Its outline. More than one, if it is in several parts or has a hole.'); field('cut_edges',many('cut-edge'),'Its edges that have a name.')
+typ('cut-piece','One finished piece of a pattern: cut it once, out of flat cloth. Two that end in .l and .r are a pair, each with a record of its own. It follows from the pattern, and is written down when the notebook is saved as a file, as it was then: to change it, change the pattern.','name key cut_from piece place cloth colour print outlines cut_edges')
+field('shelf',en('cloth','print','sleeve','kind'),'What it is, and so which fields name it by its key: cloth, print, sleeve or kind.'); field('surface',en('smooth','twill','knit','wool'),'How the cloth looks close up.'); field('weight',N,'How heavy the cloth is, in kilograms for a square metre.'); field('stretch',N,'How far the cloth gives, from 0 for not at all to 1.'); field('stiffness',N,'How stiff the cloth is, from 0 for limp to 1.'); field('see_through',N,'The share of light the cloth lets through, from 0 to 1. Left out, none.'); field('shiny',B,'The cloth shines.')
+typ('library-part','Something from the sketchbook’s own library that this notebook uses, so that its key says something to a reader without the library. It is written down when the notebook is saved as a file.','name key shelf surface? weight? stretch? stiffness? see_through? shiny? times? marks?')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))
