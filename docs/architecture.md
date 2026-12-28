@@ -286,6 +286,8 @@ You and an assistant share what is looked at (I59) and what is offered (I60). Th
 
 Of these, focus is **built** (`core/focus.ts`, told by the tool `looking_at`) for the sheet, a pin, a piece and a seam. Marks, offers and the full `Spot` are not.
 
+**A piece changed by hand** (`core/alter.ts`, part of the engine). A `Move` names a piece, one of its edges and how far it goes at places along the way. `alter` applies the moves between drafting and sewing: the stitches keep their names, so every seam holds, the corners take the edges beside them along, and the stitches are spread evenly again. `joins` tells from the flat pieces alone which edges are sewn together and how long each is. `tailor` takes `moves`; nothing on the screen, in saved work or in an `Order` uses them yet.
+
 **A fitting** (`core/hang.ts`, told by the tool `try_on`) is how an assistant judges. The garment is hung by itself in a solver of its own, so the figure on the screen is not disturbed and may be walking. It is measured with a tape at the chest, waist, hips, thighs, knees and calves: the body, the cloth as cut, the cloth as hung. `noticed` puts what stands out into words. It is a fact about the cloth and no verdict: a gathered seam may be what was wanted. The app hands it to the desk, as it does the eyes; without a figure the tool is not offered.
 
 All three rest on one value in the core, an address for anything that can be pointed at:
