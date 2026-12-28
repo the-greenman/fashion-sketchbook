@@ -72,7 +72,7 @@ export function sew(panels: Panel[], h: number, cuts: FlatCut[] = [], { ON_RIM =
       const l = c.line, v = [a]; for (let i = 1; i + 1 < l.length; i++) { v.push(pts.length); pts.push(l[i]) } v.push(b)
       for (let i = 0; i + 1 < v.length; i++) held.push([v[i], v[i + 1]]); walks.push({ seam: c.seam, hand: c.hand, v }) }
     const fixed = pts.slice()
-    for (let y = Math.min(...ys), row = 0; y < Math.max(...ys); y += h * 0.866, row++) for (let x = Math.floor(Math.min(...xs) / h) * h + (row % 2) * h * 0.5; x < Math.max(...xs); x += h) if (inside(rim, x, y) && fixed.every((p) => dist(p, [x, y]) > h * 0.6)) pts.push([x, y])
+    for (let y = Math.min(...ys), row = 0; y < Math.max(...ys); y += h * 0.866, row++) for (let x = Math.floor(Math.min(...xs) / h) * h + (row % 2) * h * 0.5; x < Math.max(...xs); x += h) if (inside(rim, x, y) && fixed.every((p) => dist(p, [x, y]) > h * 0.6) && nearestOn(rim, [x, y]).d > 1e-3 /* a point on the outline itself, between two of its own, cannot be filled round */) pts.push([x, y])
     for (let i = 0; i < nb; i++) for (let j = i + 2; j < nb; j++) { if (!i && j === nb - 1) continue; const [a, b, c, d] = [rim[i], rim[i + 1], rim[j], rim[(j + 1) % nb]]; if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) throw new Error(`${pc.name} crosses itself at ${a} (${tags[i]}) and ${c} (${tags[j]})`) }
     const del = Delaunator.from(pts); try { new Constrainautor(del, held) } catch (e) { throw new CannotCut(`the line cannot be laid on ${pc.key}: ${(e as Error).message}`) }
     const T: [number, number, number][] = []

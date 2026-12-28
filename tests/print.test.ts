@@ -7,7 +7,7 @@ import { outline, print } from '../src/core/reading.ts'
 import { Session } from '../src/core/session.ts'
 import { ORDERS } from './cutter-contract.ts'
 
-const WORLD: World = { pieces: () => [{ key: 'sleeve.l', name: 'Sleeve' }], fits: () => true, lays: () => undefined, blank: () => 'blank', drawnOn: () => false }
+const WORLD: World = { pieces: () => [{ key: 'sleeve.l', name: 'Sleeve' }], fits: () => true, edges: () => ({ edges: [], unmoved: {} }), lays: () => undefined, blank: () => 'blank', drawnOn: () => false }
 const WATER = [{ shape: 'path', d: 'M0 30 C25 10 25 10 50 30 C75 50 75 50 100 30', line: 'light', width: 4 }, { shape: 'dot', r: 3, at: [[20, 70], [70, 80]], fill: '#2b6cb0' }]
 function open() { const a = B.addSheet(B.emptyBook<string>(), 'ink', 'lines'), g = B.addGarment(a.book, a.id, 'dress', pinned(ORDERS.dress.front, 'dress'), PLAIN, 'f', 'b'); return { dress: g.id, s: new Session(g.book, WORLD) } }
 const why = (b: B.Book<string>, c: Command) => { try { apply(b, c, WORLD) } catch (e) { expect(e).toBeInstanceOf(Refused); return (e as Error).message } return 'done' }

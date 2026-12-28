@@ -631,6 +631,41 @@
       }
     },
     {
+      "name": "move_edge",
+      "description": "Move one edge of a cut piece on the flat piece: let a side seam out, take it in, give it a curve. What it is sewn to stays as it is, stays sewn to it, and the longer of the two is eased in; to change the width of a seam evenly, move both. Reading the garment lists the edges, how long each is and what it is sewn to. The neck and the hem are not among them: they follow the pattern’s own edge. What is given takes the place of an earlier move of that edge, and is counted from the piece as drafted.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "piece": {
+            "type": "string",
+            "description": "the key of the piece"
+          },
+          "edge": {
+            "type": "string",
+            "description": "the name of the edge on that piece, as reading the garment gives it"
+          },
+          "pins": {
+            "type": "string",
+            "description": "how far it is moved, as a JSON list of 1 to 8 places [along, x, y]: along from 0 at its one end to 1 at the other, x and y in metres on the flat piece, x to the right and y up, 0.1 at most. Between two places the change runs smoothly; beyond the first and the last it stays the same. Only the middle out by 1 cm is [[0,0,0],[0.5,0.01,0],[1,0,0]]. Left out: the edge goes back to where it was drafted"
+          },
+          "both_sides": {
+            "type": "boolean",
+            "description": "do the same, mirrored, on the other side of the body. Left out: yes"
+          }
+        },
+        "required": [
+          "garment",
+          "piece",
+          "edge"
+        ]
+      }
+    },
+    {
       "name": "redraw_edge",
       "description": "Draw a stretch of a garment’s edge again. The line starts and ends on the edge, and only the stretch between is replaced. From behind, only the top edge or the hem, right across.",
       "inputSchema": {

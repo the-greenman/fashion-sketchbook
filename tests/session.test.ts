@@ -7,7 +7,7 @@ import type { Pt } from '../src/core/geom.ts'
 import { Session } from '../src/core/session.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
-const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]]), 'skirt'), WORLD: World = { pieces: () => [], fits: () => true, lays: () => undefined, blank: () => "blank", drawnOn: (ink) => ink === "drawn" }
+const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]]), 'skirt'), WORLD: World = { pieces: () => [], fits: () => true, edges: () => ({ edges: [], unmoved: {} }), lays: () => undefined, blank: () => "blank", drawnOn: (ink) => ink === "drawn" }
 function open() { const a = B.addSheet(B.emptyBook<string>(), 'ink', 'lines'), g = B.addGarment(a.book, a.id, 'skirt', SKIRT, PLAIN, 'f', 'b'), told: number[] = [], s = new Session(g.book, WORLD, () => told.push(s.revision)); return { s, told, sheet: a.id, skirt: g.id } }
 
 test('every change is counted and listed with who made it, and a command that changes nothing is not one', () => {

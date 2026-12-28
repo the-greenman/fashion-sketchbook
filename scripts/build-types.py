@@ -2,7 +2,7 @@
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.4.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.5.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -88,6 +88,12 @@ typ('edging','How the hem of one pattern is cut: one repeat, said again all alon
 T='2026-12-28T23:00:00Z' # since 1.4.0
 field('cut_for',ref('pattern'),'The pattern that was cut for these makings.')
 typ('pattern-makings','The makings one pattern was cut for: an open front, a slit, a vent. They are the garment’s own as they were when it was cut. A pattern without this record is plain, or was saved before 1.4.0 and is cut as its garment says.','name key cut_for makings')
+T='2026-12-28T23:30:00Z' # since 1.5.0
+field('along',N,'How far along the edge, from 0 at its one end to 1 at the other. On both edges of a seam the same number is the same place.'); field('right_by',N,'How far to the right it was moved on the flat piece, in metres.'); field('up_by',N,'How far up it was moved on the flat piece, in metres.')
+typ('moved-place','A place along an edge, and how far it was moved there.','along right_by up_by')
+field('edge_of',ref('pattern'),'The pattern one of whose pieces has this edge.'); field('piece_edge',S,'The edge, by what it is: side, armhole, shoulder, underarm, cuff, outseam, inseam, middle, bust-dart, waist-dart, or seam and the piece beyond it. It ends in .l or .r where the piece does not say the side.')
+field('moved_by',many('moved-place'),'How far it was moved from where it was drafted, at places along it. Between two places the change runs smoothly, beyond the first and the last it stays the same.')
+typ('moved-edge','One edge of one cut piece, moved by hand. What it is sewn to stays sewn to it, and the longer of the two is eased in.','name key edge_of piece piece_edge moved_by')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))

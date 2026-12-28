@@ -46,6 +46,13 @@
     },
     {
       "definitionType": "field",
+      "id": "0e4848c6-4cf4-56b9-82fd-919ace0dfcd7",
+      "name": "along",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "0fcc1de4-4913-5038-82a1-cffa244684e0",
       "name": "worn_in",
       "namespace": "org.greenman.sketchbook",
@@ -88,8 +95,22 @@
     },
     {
       "definitionType": "field",
+      "id": "1b7e995b-e975-5f06-a7ff-859a1fe3c860",
+      "name": "moved_by",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "1f3069ba-db57-5e46-9d88-f7df11f6f34e",
       "name": "kind",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "20182f7c-71ba-5596-8006-251cfe15fc2c",
+      "name": "right_by",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -151,6 +172,13 @@
     },
     {
       "definitionType": "field",
+      "id": "33b727bf-45bb-59bf-91c0-b1da5182ba6d",
+      "name": "piece_edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "35320ef5-8424-5c73-9979-e4b582c3f13a",
       "name": "pin_id",
       "namespace": "org.greenman.sketchbook",
@@ -202,6 +230,13 @@
       "definitionType": "field",
       "id": "463c33fc-14f1-56e3-ba6d-5e1751a43558",
       "name": "lines",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "48ea1a32-3ae5-5d7a-ac52-92d3826e6167",
+      "name": "up_by",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -689,6 +724,13 @@
       "version": 1
     },
     {
+      "definitionType": "type",
+      "id": "d4bbfad6-c1fe-5374-b063-d6cbd357a366",
+      "name": "moved-place",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "field",
       "id": "d540bed1-e6fb-555d-a28b-fdab385453b4",
       "name": "follows_arm_l",
@@ -706,6 +748,13 @@
       "definitionType": "field",
       "id": "d9746f23-2d3e-5186-a0b0-dd4d047fe05e",
       "name": "right",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "dbaa2e25-e0c2-5c92-8874-eab3efaa2acd",
+      "name": "edge_of",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -907,6 +956,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How far along the edge, from 0 at its one end to 1 at the other. On both edges of a seam the same number is the same place."
+      },
+      "createdAt": "2026-12-28T23:30:00Z",
+      "description": "How far along the edge, from 0 at its one end to 1 at the other. On both edges of a seam the same number is the same place.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "0e4848c6-4cf4-56b9-82fd-919ace0dfcd7",
+      "name": "along",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The outfits that wore it."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1003,6 +1066,26 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How far it was moved from where it was drafted, at places along it. Between two places the change runs smoothly, beyond the first and the last it stays the same."
+      },
+      "createdAt": "2026-12-28T23:30:00Z",
+      "description": "How far it was moved from where it was drafted, at places along it. Between two places the change runs smoothly, beyond the first and the last it stays the same.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "d4bbfad6-c1fe-5374-b063-d6cbd357a366",
+          "typeVersion": 1
+        }
+      },
+      "id": "1b7e995b-e975-5f06-a7ff-859a1fe3c860",
+      "name": "moved_by",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "What kind of garment it is, by its id in the sketchbook’s library: top, dress, skirt, trousers."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1012,6 +1095,20 @@
       },
       "id": "1f3069ba-db57-5e46-9d88-f7df11f6f34e",
       "name": "kind",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far to the right it was moved on the flat piece, in metres."
+      },
+      "createdAt": "2026-12-28T23:30:00Z",
+      "description": "How far to the right it was moved on the flat piece, in metres.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "20182f7c-71ba-5596-8006-251cfe15fc2c",
+      "name": "right_by",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1131,6 +1228,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The edge, by what it is: side, armhole, shoulder, underarm, cuff, outseam, inseam, middle, bust-dart, waist-dart, or seam and the piece beyond it. It ends in .l or .r where the piece does not say the side."
+      },
+      "createdAt": "2026-12-28T23:30:00Z",
+      "description": "The edge, by what it is: side, armhole, shoulder, underarm, cuff, outseam, inseam, middle, bust-dart, waist-dart, or seam and the piece beyond it. It ends in .l or .r where the piece does not say the side.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "33b727bf-45bb-59bf-91c0-b1da5182ba6d",
+      "name": "piece_edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The pin’s name within its half: in (where the neck ends), hem, or one of its own."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1220,6 +1331,20 @@
       },
       "id": "463c33fc-14f1-56e3-ba6d-5e1751a43558",
       "name": "lines",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How far up it was moved on the flat piece, in metres."
+      },
+      "createdAt": "2026-12-28T23:30:00Z",
+      "description": "How far up it was moved on the flat piece, in metres.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "48ea1a32-3ae5-5d7a-ac52-92d3826e6167",
+      "name": "up_by",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2206,6 +2331,25 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The pattern one of whose pieces has this edge."
+      },
+      "createdAt": "2026-12-28T23:30:00Z",
+      "description": "The pattern one of whose pieces has this edge.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+          "typeVersion": 1
+        }
+      },
+      "id": "dbaa2e25-e0c2-5c92-8874-eab3efaa2acd",
+      "name": "edge_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "How wide a box is, in hundredths of the repeat."
       },
       "createdAt": "2026-12-28T18:00:00Z",
@@ -2390,8 +2534,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.4.0",
-  "publishedAt": "2026-12-28T23:00:00Z",
+  "packageVersion": "1.5.0",
+  "publishedAt": "2026-12-28T23:30:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -2804,6 +2948,51 @@
       ],
       "id": "72120f1f-88e8-589e-b326-1873cbe98c85",
       "name": "print-mark",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "One edge of one cut piece, moved by hand. What it is sewn to stays sewn to it, and the longer of the two is eased in."
+      },
+      "createdAt": "2026-12-28T23:30:00Z",
+      "description": "One edge of one cut piece, moved by hand. What it is sewn to stays sewn to it, and the longer of the two is eased in.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "dbaa2e25-e0c2-5c92-8874-eab3efaa2acd",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "69efaf98-c69f-59a0-ae27-252a3d20c691",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "33b727bf-45bb-59bf-91c0-b1da5182ba6d",
+          "order": 4,
+          "required": true
+        },
+        {
+          "fieldId": "1b7e995b-e975-5f06-a7ff-859a1fe3c860",
+          "order": 5,
+          "required": true
+        }
+      ],
+      "id": "7a6b4b30-c639-5f87-ac3e-2a4e748cfc47",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "moved-edge",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3253,6 +3442,35 @@
       "id": "d4a92d22-b93d-5986-8367-8253cadfbf89",
       "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "garment",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A place along an edge, and how far it was moved there."
+      },
+      "createdAt": "2026-12-28T23:30:00Z",
+      "description": "A place along an edge, and how far it was moved there.",
+      "fields": [
+        {
+          "fieldId": "0e4848c6-4cf4-56b9-82fd-919ace0dfcd7",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "20182f7c-71ba-5596-8006-251cfe15fc2c",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "48ea1a32-3ae5-5d7a-ac52-92d3826e6167",
+          "order": 2,
+          "required": true
+        }
+      ],
+      "id": "d4bbfad6-c1fe-5374-b063-d6cbd357a366",
+      "name": "moved-place",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

@@ -31,7 +31,7 @@ test.each(Object.keys(ORDERS).flatMap((k) => EDGES.map((e) => [k, e.id] as const
   for (const p of g.pattern!.panels) expect(p.lines.length, p.key).toBe(plain.pattern!.panels.find((q) => q.key === p.key)!.lines.length)
 })
 
-const WORLD = { fits: () => true, pieces: () => [] } as unknown as Parameters<typeof apply>[2]
+const WORLD = { fits: () => true, pieces: () => [], edges: () => ({ edges: [], unmoved: {} }) } as unknown as Parameters<typeof apply>[2]
 const started = (kind = 'skirt') => { const s = B.addSheet(B.emptyBook<string>(), 'i', 'l'), g = B.addGarment(s.book, s.id, kind as 'skirt', pinned(ORDERS[kind].front, kind as 'skirt'), PLAIN, 'f', 'b'); return { id: g.id, book: B.cutPattern(g.book, g.id, g.book.garments[0].tries[0].id) } }
 const run = (b: B.Book<string>, c: object, by?: 'assistant', w = WORLD) => { const next = apply(b, { do: 'edge_hem', garment: b.garments[0].id, ...c } as unknown as Command, w, by); return by ? B.signed(next, b) : next }, hem = (b: B.Book<string>) => b.garments[0].cut!.edging
 const why = (f: () => unknown) => { try { f() } catch (e) { return (e as Error).message } return 'nothing refused' }

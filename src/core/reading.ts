@@ -32,13 +32,14 @@ export function outline(b: Book) {
 export const print = (b: Book, id: string) => { const own = b.prints?.find((p) => p.id === id), p = own ?? PRINTS.find((q) => q.id === id); return p && { id: p.id, name: p.name, own: !!own, times: p.times, marks: p.marks, ...(own && { printedOn: B.printedWith(b, id) }) } }
 /** One garment in full: its tracings and its pattern with their pins, and what each piece of the pattern is made of. */
 export function garment(b: Book, id: string, w: World) {
-  const g = b.garments.find((x) => x.id === id); if (!g) return undefined; const home = B.outfitOf(b, g.sheet)
+  const g = b.garments.find((x) => x.id === id); if (!g) return undefined; const home = B.outfitOf(b, g.sheet), { edges, unmoved } = w.edges(g), fine = (v: number) => Math.round(v * 1000) / 1000
   return {
     id: g.id, name: g.name, kind: g.kind, outfit: home?.id ?? null, wornIn: B.wornIn(b, g.id).map((o) => o.id), made: what(g.made), notes: notes(b, 'garment', g.id), notesOnOutfit: home ? notes(b, 'outfit', home.id) : [],
     tracings: g.tries.map((t, i) => ({ id: t.id, number: t.n, newest: i === g.tries.length - 1, pins: pins(t.edge) })),
     pattern: g.cut ? {
       cutFrom: g.cut.from, tracingChangedSince: !g.tries.some((t) => B.fresh(g, t)), sleeves: g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no', patternBefore: !!g.was, hem: g.cut.edging ? { name: g.cut.edging.name, wide: g.cut.edging.wide, deep: g.cut.edging.deep, line: g.cut.edging.line } : 'plain', pins: pins(g.cut.edge), seams: (g.cut.seams ?? []).map((s) => ({ id: s.id, side: s.side, from: s.line[0].map(mm), to: s.line.at(-1)!.map(mm), ...(w.lays(g, s) && { notSewn: w.lays(g, s) }) })),
-      pieces: w.pieces(g).map((p) => ({ key: p.key, both: twins(p.key), name: p.name, ...(p.wide && { wide: mm(p.wide), tall: mm(p.tall!) }), made: what(madeOf(g.made, g.pieces, p.key)), own: g.pieces?.[p.key] ?? g.pieces?.[twins(p.key)] ?? null })),
+      movedEdges: (g.cut.moves ?? []).map((m) => ({ piece: m.piece, edge: m.edge, pins: m.pins.map((p) => [p.at, ...p.by]), by: m.by ?? 'person', ...(unmoved[`${m.piece}/${m.edge}`] && { notMoved: unmoved[`${m.piece}/${m.edge}`] }) })),
+      pieces: w.pieces(g).map((p) => ({ key: p.key, both: twins(p.key), name: p.name, ...(p.wide && { wide: mm(p.wide), tall: mm(p.tall!) }), edges: edges.filter((e) => e.piece === p.key).map((e) => ({ edge: e.edge, long: fine(e.long), from: e.from.map(mm), to: e.to.map(mm), ...(e.sewnTo && { sewnTo: `${e.sewnTo.piece}/${e.sewnTo.edge}`, thatIsLong: fine(e.sewnTo.long) }) })), made: what(madeOf(g.made, g.pieces, p.key)), own: g.pieces?.[p.key] ?? g.pieces?.[twins(p.key)] ?? null })),
     } : null,
   }
 }

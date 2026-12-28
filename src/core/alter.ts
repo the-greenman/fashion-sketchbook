@@ -1,5 +1,6 @@
 import type { V3 } from './figure.ts'
 import { dist, even, length, type Pt } from './geom.ts'
+import type { EdgeOf } from './garment.ts'
 import type { Panel, Run } from './sew.ts'
 
 /**
@@ -8,17 +9,17 @@ import type { Panel, Run } from './sew.ts'
  */
 /** One edge of one piece, moved. `pins` say how far, in metres on the flat piece (x to the right, y up), at shares of the way along the edge; between two pins the change runs smoothly from one to the other, and before the first and after the last it stays as it is there. */
 export interface Move { piece: string; edge: string; pins: { at: number; by: Pt }[] }
+/** What an edge is, by the stem of its stitches. In saved work, so a name is never changed: another engine calls its edges the same. */
+const CALLED: Record<string, string> = { side: 'side', af: 'armhole', ab: 'armhole', sh: 'shoulder', db: 'bust-dart', dw: 'waist-dart', dv: 'waist-dart', un: 'underarm', o: 'outseam', i: 'inseam', cf: 'middle', cb: 'middle', waist: 'waist' }
 /** An edge of a piece: the runs it is made of, in the order they are walked. A dart may lie between two of them. `turned` if its stitches count down on the way. */
-export interface PieceEdge { name: string; runs: number[]; turned: boolean }
-/** Two edges that are sewn together, and how long each is where they are. */
-export interface Join { a: { piece: string; edge: string }; b: { piece: string; edge: string }; long: [number, number] }
+export interface PieceEdge { name: string; runs: number[]; turned: boolean; /** it is not moved here: a hem and a neck are cut across the sewn garment by its drawing, and darts lie in between a waist */ fixed?: true }
 /** A change that leaves no piece that can be cut. */
 export class CannotMove extends Error {}
 
 const stem = (id: string) => id.replace(/\.?\d+$/, ''), num = (id: string) => Number(id.match(/\d+$/)![0]), ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u) }
 
-/** The edges of a piece by name. An edge sewn to another of the same piece (a dart, the seam under an arm) is there twice: `un1` and `un1#2`. An edge sewn to nothing is `free`, `free#2`. */
-export function edgesOf(p: Panel): PieceEdge[] {
+/** The edges of a piece by the stem of their stitches. An edge sewn to another of the same piece (a dart, the seam under an arm) is there twice: `un1` and `un1#2`. An edge sewn to nothing is `free`, `free#2`. */
+function edgesOf(p: Panel): PieceEdge[] {
   const out: (PieceEdge & { stem: string; ids: Set<string> })[] = [], count = new Map<string, number>()
   p.runs.forEach((r, i) => {
     const s = r.ids ? stem(r.ids[0]) : 'free', ids = r.ids ?? [], same = r.ids && out.find((e) => e.stem === s && ids.filter((x) => e.ids.has(x)).length < 2) // two runs of one edge share at most the stitch where they meet
@@ -28,13 +29,24 @@ export function edgesOf(p: Panel): PieceEdge[] {
   return out.map(({ name, runs, turned }) => ({ name, runs, turned }))
 }
 
-/** Which edges are sewn together, and how long each is. Known from the flat pieces alone, before anything is sewn. */
-export function joins(panels: Panel[]): Join[] {
-  const seen = new Map<string, { piece: string; edge: string; long: number }[]>()
-  for (const p of panels) for (const e of edgesOf(p)) for (const i of e.runs) { const { pts, ids } = p.runs[i]; if (ids) for (let k = 1; k < ids.length; k++) { const key = [ids[k - 1], ids[k]].sort().join('|'); seen.set(key, [...(seen.get(key) ?? []), { piece: p.key, edge: e.name, long: dist(pts[k - 1], pts[k]) }]) } }
-  const of = new Map<string, Join>()
-  for (const [a, b] of [...seen.values()].filter((l) => l.length === 2)) { const k = [a.piece, a.edge, b.piece, b.edge].join('|'), j = of.get(k) ?? { a: { piece: a.piece, edge: a.edge }, b: { piece: b.piece, edge: b.edge }, long: [0, 0] }; j.long[0] += a.long; j.long[1] += b.long; of.set(k, j) }
-  return [...of.values()]
+/**
+ * Every edge of every piece under the name it has in saved work: what it is, and `.r` or `.l` for the side of the body where the piece itself does not say it.
+ * What is `side.r` here is `side.l` on the other side, for every edge, so one half is mirrored by changing the letter. A seam of a skirt is called by the piece beyond it: `seam.side-front.r`.
+ */
+export function edgesIn(panels: Panel[]): Map<Panel, PieceEdge[]> {
+  const raw = new Map(panels.map((p) => [p, edgesOf(p)])), base = (e: PieceEdge) => e.name.replace(/#\d+$/, ''), kind = (e: PieceEdge) => base(e).replace(/-?1$/, '')
+  return new Map(panels.map((p) => {
+    const all = raw.get(p)!, own = /\.[lr]$/.test(p.key), mid = (e: PieceEdge): Pt => { const l = e.runs.flatMap((i) => p.runs[i].pts); return [l.reduce((s, q) => s + q[0], 0) / l.length, l.reduce((s, q) => s + q[1], 0) / l.length] }, front = all.find((e) => kind(e) === 'af'), half = (e: PieceEdge) => (p.place(mid(e))[0] > 0 ? '.r' : '.l')
+    const named = all.map((e): PieceEdge => {
+      const b = base(e), k = kind(e), c = mid(e), twin = all.find((x) => x !== e && base(x) === b), at = own ? '' : /-1$/.test(b) ? '.l' : '.r', near = (x: PieceEdge) => dist(mid(x), mid(front!))
+      if (b === 'free') { if (!p.arm) return { ...e, fixed: true }; const [i] = e.runs, l = p.runs[i].pts, f = front && mid(front); return { ...e, name: 'cuff', turned: !!f && dist(l[0], f) > dist(l.at(-1)!, f) } }
+      if (/^g\d+$/.test(b)) { const next = panels.find((q) => q !== p && raw.get(q)!.some((x) => base(x) === b)); return { ...e, name: `seam${next ? next.key.replace(/^[^.]*/, '') : half(e)}` } }
+      if (!CALLED[k]) return e
+      const part = !twin ? (p.arm && CALLED[k] === 'armhole' ? (k === 'af' ? '-front' : '-back') : '') : k === 'db' ? (c[1] < mid(twin)[1] ? '-lower' : '-upper') : k === 'un' && front ? (near(e) < near(twin) ? '-front' : '-back') : Math.abs(c[0]) < Math.abs(mid(twin)[0]) ? '-in' : '-out'
+      return { ...e, name: k === 'waist' ? e.name : CALLED[k] + part + at, ...(k === 'waist' && { fixed: true as const }) }
+    })
+    return [p, named.map((e) => (named.some((x) => x !== e && x.name === e.name) ? { ...e, name: e.name + half(e) } : e))] // two pieces that meet on both sides
+  }))
 }
 
 /** How far an edge is moved, `t` of the way along it. */
@@ -45,12 +57,13 @@ function shift(pins: Move['pins'], t: number): Pt {
 
 /** The pieces with these edges moved. Pieces that are not touched are the same objects as before. */
 export function alter(panels: Panel[], moves: Move[]): Panel[] {
+  if (!moves.length) return panels; const edges = edgesIn(panels)
   for (const m of moves) if (!panels.some((p) => p.key === m.piece)) throw new CannotMove(`There is no piece ${m.piece}.`)
   return panels.map((p) => {
     const mine = moves.filter((m) => m.piece === p.key); if (!mine.length) return p
     const by: Pt[][] = p.runs.map((r) => r.pts.map((): Pt => [0, 0])), held = new Set<number>()
     for (const m of mine) {
-      const e = edgesOf(p).find((x) => x.name === m.edge); if (!e) throw new CannotMove(`${p.name} has no edge ${m.edge}.`); if (!m.pins.length) continue
+      const e = edges.get(p)!.find((x) => x.name === m.edge && !x.fixed); if (!e) throw new CannotMove(`${p.name} has no edge ${m.edge} that can be moved.`); if (!m.pins.length) continue
       const L = e.runs.reduce((s, i) => s + length(p.runs[i].pts), 0); let far = 0
       for (const i of e.runs) { held.add(i); p.runs[i].pts.forEach((q, k, l) => { if (k) far += dist(l[k - 1], q); const d = shift(m.pins, e.turned ? 1 - far / L : far / L); by[i][k] = [by[i][k][0] + d[0], by[i][k][1] + d[1]] }) }
     }
@@ -62,6 +75,34 @@ export function alter(panels: Panel[], moves: Move[]): Panel[] {
     const runs = p.runs.map((r, i): Run => { if (!by[i].some(([x, y]) => x || y)) return r; const line = r.pts.map((q, k): Pt => [q[0] + by[i][k][0], q[1] + by[i][k][1]]), pts = even(line, line.length - 1); by[i] = pts.map((q, k): Pt => [q[0] - r.pts[k][0], q[1] - r.pts[k][1]]); return { ...r, pts } })
     // a point of the changed piece goes on the body where the same point of the old one went: cloth that was added starts pushed together, and spreads when it hangs
     const rim = runs.flatMap((r, i) => r.pts.map((at, k) => ({ at, by: by[i][k] }))), place = (q: Pt): V3 => { let x = 0, y = 0, s = 0; for (const r of rim) { const w = 1 / (dist(r.at, q) ** 4 + 1e-14); x += r.by[0] * w; y += r.by[1] * w; s += w } return p.place([q[0] - x / s, q[1] - y / s]) }
+    if (crosses(runs) && !crosses(p.runs)) throw new CannotMove(`${p.name} would run across itself.`)
     return { ...p, runs, place }
   })
+}
+/** Whether the outline of a piece runs across itself. */
+function crosses(runs: Run[]) {
+  const l = runs.flatMap((r) => r.pts.slice(1)), n = l.length, X = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (!i && j === n - 1) continue; const a = l[i], b = l[i + 1], c = l[j], d = l[(j + 1) % n]; if (X(a, b, c) * X(a, b, d) < -1e-12 && X(c, d, a) * X(c, d, b) < -1e-12) return true }
+  return false
+}
+/**
+ * Sew the pieces with their moved edges. A move that cannot be made (its piece is gone since, or nothing can be sewn with it) is left out,
+ * and why is kept under `piece/edge`: a pattern that was changed by hand can always be opened, whatever becomes of its drawing.
+ */
+export function sewnWith<T>(drafted: Panel[], moves: Move[], make: (p: Panel[]) => T): { made: T; panels: Panel[]; unmoved?: Record<string, string> } {
+  try { const panels = alter(drafted, moves); return { made: make(panels), panels } } catch (e) { if (!moves.length) throw e }
+  let panels = drafted, made = make(drafted), good: Move[] = []; const unmoved: Record<string, string> = {}
+  for (const m of moves) try { const next = [...good, m], p = alter(drafted, next); made = make(p); panels = p; good = next } catch (e) { unmoved[`${m.piece}/${m.edge}`] = e instanceof CannotMove ? e.message : 'No pattern can be sewn with that edge there.' }
+  return { made, panels, unmoved }
+}
+/** The edges that can be moved and are still there once the garment is cut to its drawing, each with what it is sewn to and how much of it is left. */
+export function edgesLeft(panels: Panel[], cut: { key: string; lines: Pt[][] }[]): EdgeOf[] {
+  const out: (EdgeOf & { ids: Set<string> })[] = []
+  for (const [p, l] of edgesIn(panels)) {
+    const lines = cut.filter((c) => c.key === p.key).flatMap((c) => c.lines.map((o) => [...o, o[0]])), on = (q: Pt) => lines.some((o) => o.some((b, i) => { if (!i) return false; const a = o[i - 1], u = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1]) / (u[0] ** 2 + u[1] ** 2 || 1))); return dist(q, [a[0] + u[0] * t, a[1] + u[1] * t]) < 0.003 }))
+    for (const e of l) { if (e.fixed) continue; let long = 0; const ids = new Set<string>()
+      for (const i of e.runs) { const r = p.runs[i]; r.ids?.forEach((x) => ids.add(x)); r.pts.forEach((q, k) => { if (k && on([(q[0] + r.pts[k - 1][0]) / 2, (q[1] + r.pts[k - 1][1]) / 2])) long += dist(q, r.pts[k - 1]) }) }
+      if (long < 0.02) continue; const a = p.runs[e.runs[0]].pts[0], b = p.runs[e.runs.at(-1)!].pts.at(-1)!; out.push({ piece: p.key, edge: e.name, long, from: e.turned ? b : a, to: e.turned ? a : b, ids }) }
+  }
+  return out.map(({ ids, ...e }) => { const o = out.find((x) => (x.piece !== e.piece || x.edge !== e.edge) && [...x.ids].filter((i) => ids.has(i)).length > 1); return { ...e, ...(o && { sewnTo: { piece: o.piece, edge: o.edge, long: o.long } }) } })
 }

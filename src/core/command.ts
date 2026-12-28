@@ -3,6 +3,7 @@ import { CLOTHS, PRINTS, twins, type PieceMade } from './cloth.ts'
 import { readEdging, readPrint, type Edging } from './library.ts'
 import { EDGES, putShape, SHAPES, shelf } from './detail.ts'
 import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
+import type { EdgeOf } from './garment.ts'
 import { even, type Pt } from './geom.ts'
 import { addNote, changeNote, NOTE_KINDS, takeNote, type About, type NoteKind } from './note.ts'
 import { CUT, HUNG, KINDS, kindSaid, makingsFor, saidOf, topOf, type Where } from './kind.ts'
@@ -16,7 +17,7 @@ import { POSES, samePose } from './pose.ts'
 export interface Command { do: string; [key: string]: unknown }
 export type Who = 'you' | 'assistant'
 /** What a command cannot work out from the book: what a garment's pattern is cut into, and whether a pattern can be cut for it at all. */
-export interface World { pieces(g: Garment): { key: string; name: string; /** its size as cut, in metres */ wide?: number; tall?: number }[]; fits(g: Garment): boolean; /** why a seam of one's own cannot be cut into a garment's pattern. Nothing if it can. */ lays(g: Garment, seam: B.Seam): string | undefined; /** a blank sheet, as the notebook keeps its pixels */ blank(): unknown; /** whether anything is drawn on a sheet's pixels */ drawnOn(ink: unknown): boolean }
+export interface World { pieces(g: Garment): { key: string; name: string; /** its size as cut, in metres */ wide?: number; tall?: number }[]; fits(g: Garment): boolean; /** the edges of its pieces that can be moved, and the moved ones that were left out, by `piece/edge`, and why */ edges(g: Garment): { edges: EdgeOf[]; unmoved: Record<string, string> }; /** why a seam of one's own cannot be cut into a garment's pattern. Nothing if it can. */ lays(g: Garment, seam: B.Seam): string | undefined; /** a blank sheet, as the notebook keeps its pixels */ blank(): unknown; /** whether anything is drawn on a sheet's pixels */ drawnOn(ink: unknown): boolean }
 /** A change that was not made, in words a person or an assistant can read. */
 export class Refused extends Error {}
 
@@ -117,6 +118,22 @@ export const COMMANDS: Record<string, Spec> = {
       const read = readEdging({ wide: x.wide ?? from?.wide ?? 0.05, deep: x.deep ?? from?.deep ?? 0.04, line }, (why) => no(why.charAt(0).toUpperCase() + why.slice(1))), edging: Edging = { name: x.name === undefined ? (x.line === undefined ? from!.name : 'An edge of its own') : named(x.name), ...read }
       const same = had && JSON.stringify([had.name, had.wide, had.deep, had.line]) === JSON.stringify([edging.name, edging.wide, edging.deep, edging.line]); if (same) return b
       const cut = { ...plain, edging }; if (!w.fits({ ...g, cut })) no('No pattern fits with a hem cut that deep.'); return B.edit(b, g.id, { cut })
+    } },
+  move_edge: { says: 'Move one edge of a cut piece on the flat piece: let a side seam out, take it in, give it a curve. What it is sewn to stays as it is, stays sewn to it, and the longer of the two is eased in; to change the width of a seam evenly, move both. Reading the garment lists the edges, how long each is and what it is sewn to. The neck and the hem are not among them: they follow the pattern’s own edge. What is given takes the place of an earlier move of that edge, and is counted from the piece as drafted.', needs: { garment: GARMENT, piece: { is: 'text', says: 'the key of the piece' }, edge: { is: 'text', says: 'the name of the edge on that piece, as reading the garment gives it' }, pins: { is: 'text', says: 'how far it is moved, as a JSON list of 1 to 8 places [along, x, y]: along from 0 at its one end to 1 at the other, x and y in metres on the flat piece, x to the right and y up, 0.1 at most. Between two places the change runs smoothly; beyond the first and the last it stays the same. Only the middle out by 1 cm is [[0,0,0],[0.5,0.01,0],[1,0,0]]. Left out: the edge goes back to where it was drafted', may: true }, both_sides: { is: 'yes-no', says: 'do the same, mirrored, on the other side of the body. Left out: yes', may: true } },
+    run: (b, x, w) => {
+      const g = garment(b, x.garment), { moves: had = [], ...plain } = cutOf(g), there = w.edges(g).edges, is = (p: string, e: string) => (m: { piece: string; edge: string }) => m.piece === p && m.edge === e, known = (p: string, e: string) => there.some(is(p, e)) || had.some(is(p, e)), piece = String(x.piece), edge = String(x.edge)
+      if (!known(piece, edge)) { const on = there.filter((e) => e.piece === piece).map((e) => e.edge); no(on.length ? `${piece} has no edge ${edge} that can be moved. It has: ${on.join(', ')}.` : `${g.name} has no piece ${piece} with an edge that can be moved. Its pieces are: ${[...new Set(there.map((e) => e.piece))].join(', ')}.`) }
+      let read: unknown = []; if (x.pins !== undefined) try { read = JSON.parse(String(x.pins)) } catch { no('The pins are not a JSON list.') }
+      if (!Array.isArray(read) || (x.pins !== undefined && !read.length) || read.length > 8 || !read.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && p[0] >= 0 && p[0] <= 1)) return no('Pins are 1 to 8 places [along, x, y], along from 0 to 1.')
+      if (read.some((p) => Math.abs(p[1]) > B.FURTHEST || Math.abs(p[2]) > B.FURTHEST)) no('An edge is moved 0.1 m at most. For a larger change, move the pins of the pattern.')
+      const pins = (read as number[][]).toSorted((p, q) => p[0] - q[0]).map(([at, right, up]) => ({ at, by: [right, up] as Pt })); if (pins.some((p, i) => i && p.at - pins[i - 1].at < 0.01)) no('Two pins lie on the same place.')
+      const other = (k: string) => k.replace(/\.([lr])$/, (_, s) => (s === 'l' ? '.r' : '.l')), asked = [{ piece, edge, pins }], [p2, e2] = [other(piece), other(edge)]
+      if (x.both_sides !== false && (p2 !== piece || e2 !== edge) && known(p2, e2)) asked.push({ piece: p2, edge: e2, pins: pins.map((p) => ({ at: p.at, by: [p.by[0] && -p.by[0], p.by[1]] })) })
+      const still = pins.every((p) => !p.by[0] && !p.by[1]), left = had.filter((m) => !asked.some(is(m.piece, m.edge))), now = still ? [] : asked.map((m) => { const was = had.find(is(m.piece, m.edge)); return was && JSON.stringify(was.pins) === JSON.stringify(m.pins) ? was : m })
+      if (left.length + now.length === had.length && now.every((m) => had.includes(m))) return b
+      const moves = [...left, ...now].sort(B.byEdge), cut = moves.length ? { ...plain, moves } : plain, next = { ...g, cut }; if (!w.fits(next)) no('No pattern can be sewn with that edge there.')
+      const { unmoved } = w.edges(next); for (const m of now) { const why = unmoved[`${m.piece}/${m.edge}`]; if (why) no(why) }
+      return B.edit(b, g.id, { cut })
     } },
   redraw_edge: { says: 'Draw a stretch of a garment’s edge again. The line starts and ends on the edge, and only the stretch between is replaced. From behind, only the top edge or the hem, right across.', needs: { garment: GARMENT, ...EDGE, line: LINE },
     run: (b, x, w) => { const e = edgeOf(b, x, w), back = x.side === 'back', edge = lay(e.was, even(points(x.line), 160).map(([px, py]): Pt => [back ? -px : px, py]), back) ?? no(back ? `From behind, draw the ${topOf(e.g.kind)} or the hem again, right across.` : 'Start and end on the thread, and that stretch is replaced.'); return e.put(edge) } },

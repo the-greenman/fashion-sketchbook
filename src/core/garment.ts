@@ -31,6 +31,8 @@ export interface GarmentMesh {
 export interface Spot { v: [number, number, number]; w: [number, number, number]; side: 'front' | 'back' }
 export interface Trims { buttons: Spot[]; lines: Spot[][] }
 
+/** An edge of a cut piece that can be moved by hand. Lengths in metres, as it is cut. */
+export interface EdgeOf { piece: string; edge: string; long: number; /** its two ends on the flat piece, x to the right and y up: 0 and 1 of the way along */ from: Pt; to: Pt; /** what it is sewn to, and how long that is: a longer one is eased in */ sewnTo?: { piece: string; edge: string; long: number } }
 /** What the cloth was like before it was sewn. */
 export interface Pattern {
   /** flat place of each corner of each triangle, front then back, in metres along the grain */
@@ -43,6 +45,10 @@ export interface Pattern {
   panels: { key: string; name: string; lines: Pt[][] }[]
   /** seams of one's own that could not be laid on the pieces, by id, and why */
   unlaid?: Record<string, string>
+  /** the edges of the pieces that can be moved. Worked out when it is asked for. */
+  edges?: () => EdgeOf[]
+  /** moved edges that were left out, by `piece/edge`, and why */
+  unmoved?: Record<string, string>
 }
 
 const SKIN = 0.014 // metres of air between skin and cloth
