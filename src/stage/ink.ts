@@ -37,7 +37,7 @@ export class Stroke {
   private stylus: boolean
   private mirror: boolean
   constructor(base: HTMLCanvasElement | undefined, brush: Brush, stylus: boolean, mirror: boolean) {
-    this.base = base ?? sheet(); this.result = sheet(this.base); this.brush = brush; this.stylus = stylus; this.mirror = mirror
+    this.base = base ?? sheet(); this.result = sheet(this.base, this.base.width, this.base.height); this.brush = brush; this.stylus = stylus; this.mirror = mirror
   }
   add(s: Sample, done = false) {
     this.samples.push(s)
@@ -50,6 +50,8 @@ export class Stroke {
     } else g.fillStyle = this.brush.color
     for (const pts of this.mirror ? [this.samples, mirrored(this.samples, INK_W)] : [this.samples]) g.fill(path(strokeShape(pts, this.brush, this.stylus, done)))
   }
+  /** A whole stroke at once, drawn finished. */
+  run(s: Sample[]) { if (!s.length) return this; this.samples = s.slice(0, -1); this.add(s.at(-1)!, true); return this }
   /** The bare line, for scissors. */
   get line(): Pt[] { return this.samples.map(([x, y]) => [x, y]) }
 }

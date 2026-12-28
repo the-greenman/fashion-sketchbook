@@ -47,6 +47,8 @@
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
   let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'door' | 'basket' | ''>(''), more = $state(false), photo = $state.raw<PhotoImport>()
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
+  /** where a pointer is on the sheet of pieces, in that sheet's metres */
+  const onCloth = (e: PointerEvent): Pt => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform((e.currentTarget as SVGSVGElement).getScreenCTM()!.inverse()); return [q.x, q.y] }
   const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'Drag a blue pin, and the thread comes along as far as the next pins. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
   /** Turn the sheet over, as you would to look through it from behind. */
   function turnOver() { const to = t!.side === 'front' ? 'back' : 'front', still = matchMedia('(prefers-reduced-motion: reduce)').matches; if (still) return t!.look(to); void leaf.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 130).finished.then(() => { t!.look(to); leaf.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 160) }) }
@@ -95,6 +97,9 @@
   {#snippet wayBack(short: boolean)}{#if t?.wayBack}{const b = $derived(t.wayBack)}<Next back onclick={b.go}>{#if short}<span aria-label={b.says}>Go back</span>{:else}{b.says}{/if}</Next>{/if}{/snippet}
   <!-- throwing away the sheet in front of you: on its slip, never among the tools -->
   {#snippet toss()}{#if t?.throwable}<Button onclick={() => t!.throwAway()}>{t.throwable.says}</Button>{/if}{/snippet}
+  <!-- the nib in hand and its colours: the same on paper and on cloth. Only paper has colours to fetch from. -->
+  {#snippet nib(fetches: boolean)}{#if t}<Nib color={t.color} size={t.size[t.tool as 'pen']} scale={rect.w / INK_W} crayon={t.tool === 'crayon'} rubs={t.tool === 'eraser'} onsize={(x) => (t!.size = { ...t!.size, [t!.tool]: x })} />
+    {#if t.tool !== 'eraser'}<Paints colors={CRAYONS} color={t.color} fetching={fetches && t.fetching} onpick={(c) => (t!.color = c)} onfetch={() => fetches && (t!.fetching = !t!.fetching)} />{/if}{/if}{/snippet}
   <!-- what a garment is called, and what kind of thing it is: the same two wherever a garment is in front of you -->
   {#snippet what(g: { name: string; kind: Kind })}<Field label="Its name" value={g.name} onset={(v) => t!.name('garment', v)} /><Segments flat label="What is it?" options={KIND} value={g.kind} onpick={(k) => t!.callIt(k)} />{/snippet}
   <!-- what a garment, or one piece of it, is made of: the same three choices wherever they are made -->
@@ -108,7 +113,7 @@
     <div class="leaf page under" hidden={!thin} style={box}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div bind:this={leaf} class={{ leaf: !cutting, page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure' || s.place === 'book'} style={box} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
-      {#if s.pieces}{const l = $derived(s.pieces)}<svg class="pieces" viewBox="0 0 {l.w} {l.h}" role="img" aria-label="The cut pieces of {g?.name}: {l.pieces.map((p) => p.name).join(', ')}">{#each l.pieces as p, i (i)}{const picked = $derived(twins(p.key) === s.piece)}<g role="button" tabindex="0" aria-pressed={picked} aria-label={p.name} class={{ picked }} onpointerdown={(e) => e.stopPropagation()} onclick={() => { s.choose(p.key); rolled = false }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.choose(p.key) } }}>{#each p.lines as line, j (j)}<path d={d(line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={p.made.colour} />{/each}<text x={p.x + p.w / 2} y={p.y + p.h + l.w * 0.04} font-size={l.w * 0.03}>{p.name}</text></g>{/each}</svg>{/if}
+      {#if s.pieces}{const l = $derived(s.pieces)}<!-- svelte-ignore a11y_no_noninteractive_element_interactions --><svg class="pieces" viewBox="0 0 {l.w} {l.h}" role="img" onpointerdown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); s.paintDown(onCloth(e), e.pressure || 0.5, e.pointerType === 'pen') }} onpointermove={(e) => s.paintMove(onCloth(e), e.pressure || 0.5)} onpointerup={() => { s.paintUp(); if (s.chosen) rolled = false }} onpointercancel={() => s.paintUp()} aria-label="The cut pieces of {g?.name}: {l.pieces.map((p) => p.name).join(', ')}">{#each l.pieces as p, i (i)}{const picked = $derived(twins(p.key) === s.piece)}<g role="button" tabindex="0" aria-pressed={picked} aria-label={p.name} class={{ picked }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.choose(p.key) } }}>{#each p.lines as line, j (j)}<path d={d(line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={p.made.colour} />{/each}{#if p.paint}<image href={p.paint} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" />{/if}<text x={p.x + p.w / 2} y={p.y + p.h + l.w * 0.04} font-size={l.w * 0.03}>{p.name}</text></g>{/each}{#if s.daub}<path class={{ daub: true, rub: !s.daub.colour }} d={d(s.daub.line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={s.daub.colour} />{/if}</svg>{/if}
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true" style:display={s.place === 'pieces' ? 'none' : undefined}>{#each s.forms as l, i (i)}<path class="body form" d={d(l.map(toInk), false)} />{/each}<g transform={back ? `translate(${INK_W}) scale(-1 1)` : undefined}><path class="body" d={d(s.croquis.map(toInk))} /></g>{#if back}<path class="body spine" d="M{INK_W / 2} 300V690" />{/if}</svg>
       <canvas bind:this={under} width={INK_W} height={INK_H} hidden={cutting}></canvas><canvas bind:this={over} width={INK_W} height={INK_H} hidden={cutting} aria-label="Your drawing"></canvas>
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true">
@@ -149,10 +154,9 @@
           {#if s.found}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => (s.found = { ...s.found!, kind: k })} /><Button onclick={() => s.wipe()}>Choose nothing</Button>{/if}
           <p class="does">Tap a garment to choose it, and tap another to change. If a tap takes too much or too little, scribble over just the part you mean: a scribble adds to what is chosen.</p>
         </Card>
-      {:else if s.tools.length}
+      {:else if s.tools.length && !s.pieces}
         <Card title={TOOLS[s.tool].name} dot={s.tool === 'pen' || s.tool === 'crayon' ? s.color : undefined} bind:rolled>
-          {#if s.marks}<Nib color={s.color} size={s.size[s.tool as 'pen']} scale={rect.w / INK_W} crayon={s.tool === 'crayon'} rubs={s.tool === 'eraser'} onsize={(x) => (s.size = { ...s.size, [s.tool]: x })} />
-            {#if s.tool !== 'eraser'}<Paints colors={CRAYONS} color={s.color} fetching={s.fetching} onpick={(c) => (s.color = c)} onfetch={() => (s.fetching = !s.fetching)} />{/if}
+          {#if s.marks}{@render nib(true)}
           {:else if s.tool === 'scissors'}<p class="does">{TOOLS[s.tool].does}</p>{#if s.seam}{const x = $derived(s.seams.find((q) => q.picked))}{#if x?.why}<p>This seam is not sewn. {x.why}</p>{/if}<Button onclick={() => s.takeSeam()}>Take this seam out</Button>{:else if s.seams.some((q) => q.why)}<p>A dotted seam is not sewn: the edge has changed under it. Tap it to see why.</p>{/if}
           {:else}<p class="does">{TOOLS[s.tool].does}</p>{#if s.side === 'back'}<p class="does">From behind, only the {topOf(g?.kind)} and the hem are free. Crosses are sewn to the front.</p>{/if}{/if}
         </Card>
@@ -175,7 +179,8 @@
         {:else}
           <Card yours title="{g.name}, pieces" bind:rolled>
             <p>What its pattern is cut into, laid flat: {s.pieces.pieces.length} pieces, each as large as its cloth. They are cut again whenever the pattern changes.</p>
-            <p class="does">Tap a piece to give it a cloth, dye or print of its own.</p>
+            <p class="does">Tap a piece to give it a cloth, dye or print of its own. Draw on a piece to paint its cloth: the figure wears the paint.</p>
+            {@render nib(false)}
             <Fold name="More" bind:open={more}>{@render toss()}</Fold>
           </Card>
         {/if}
@@ -233,7 +238,7 @@
   .on { position: absolute; left: 50%; top: 100%; translate: -50% -50%; z-index: 1; display: flex; align-items: center; gap: 10px; width: max-content } .on.there { translate: -50% 10px } .narrow .on:not(.there) { translate: -50% 2px } /* on a phone the foot has a lane of its own under the sheet, clear of the corner that turns it over */ .on :global(.back), .wayback :global(.back) { min-height: 40px; font-size: .95rem }
   .tracing { background: var(--tracing); box-shadow: 0 0 0 .5px var(--edge), var(--lift); translate: 7px -7px } .tracing::before { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .6; pointer-events: none }
   .pattern { background: var(--leaf); box-shadow: 0 0 0 .5px var(--edge), var(--lift) } .pattern .body { opacity: .45 } .pattern .form { opacity: .36 }
-  .pieces { padding: 34px 8px 52px; box-sizing: border-box } .pieces g { pointer-events: auto; cursor: pointer; outline: none } .pieces path { stroke: var(--mark); stroke-width: 1.5 } .pieces .picked path { stroke: var(--seam); stroke-width: 3; stroke-dasharray: 9 4 } .pieces g:focus-visible path { stroke: var(--seam); stroke-width: 3 } .pieces text { fill: var(--mark); font-family: var(--hand); text-anchor: middle }
+  .pieces { padding: 34px 8px 52px; box-sizing: border-box; pointer-events: auto; touch-action: none } .pieces image { pointer-events: none } .pieces path.daub { stroke: none } .pieces path.rub { fill: var(--mark); opacity: 0.25 } .pieces g { pointer-events: auto; cursor: pointer; outline: none } .pieces path { stroke: var(--mark); stroke-width: 1.5 } .pieces .picked path { stroke: var(--seam); stroke-width: 3; stroke-dasharray: 9 4 } .pieces g:focus-visible path { stroke: var(--seam); stroke-width: 3 } .pieces text { fill: var(--mark); font-family: var(--hand); text-anchor: middle }
   .corner { position: absolute; right: 0; bottom: 0; width: 92px; height: 92px; border: 0; padding: 0; background: linear-gradient(135deg, transparent 49%, var(--edge) 49% 50.5%, var(--card) 50.5% 74%, var(--tab)); clip-path: polygon(100% 0, 100% 100%, 0 100%); cursor: pointer; color: var(--ink) } .corner span { position: absolute; right: 9px; bottom: 16px; font-weight: 500 } .corner:hover { filter: brightness(1.04) }
   .tools hr { width: 60%; margin: 4px auto; border: 0; border-top: 1px solid var(--thread) } .narrow .tools hr { width: 0; height: 26px; margin: auto 4px; border-top: 0; border-left: 1px solid var(--thread) } .grabs { cursor: grab }
   .tools { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px }

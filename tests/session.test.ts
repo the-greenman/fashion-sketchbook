@@ -24,3 +24,8 @@ test('a change is taken back at the place it was made, whatever has changed else
   expect(s.undo('sketch')).toBe(true); expect(s.book.sheets[0].ink).toBe('ink'); expect(made()).toBe('#ff0000'); expect(s.undo('sketch')).toBe(false)
   expect(s.undo('pattern')).toBe(true); expect(made()).toBe(PLAIN.colour); expect(s.book.garments[0].cut).toBeDefined(); expect(s.undo('trace')).toBe(true); expect(s.book.garments[0].cut).toBeUndefined(); expect(B.worn(s.book, s.book.outfits[0].id)).toEqual([]); expect(s.book.garments[0].name).toBe('Wrap')
 })
+
+test('a session keeps only as many steps to take back as it is told to', () => {
+  const s = new Session(B.emptyBook<string>(), WORLD, () => {}, 3); for (let i = 0; i < 5; i++) s.put(B.addSheet(s.book, 'i' + i, 'l').book, 'you', 'by hand', 'here')
+  expect(s.undoable('here')).toBe(3)
+})

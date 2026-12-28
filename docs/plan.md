@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28: 50 rules and parts are as the guide says, 30 partly, 5 not built, 2 wait for a test on the tablet. The basket (I47) is built but for emptying it, and the scissors (I48) but for seams that cross and trousers. Paint on cloth (I49) is written for review and not built.
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28: 51 rules and parts are as the guide says, 30 partly, 5 not built, 2 wait for a test on the tablet. The basket (I47) is built but for emptying it, and the scissors (I48) but for seams that cross and trousers. Paint on cloth (I49) is built on the sheet of pieces, and not on the figure. Only the page (I50) is written for review and not built.
 
 ## Where it stands
 
@@ -36,7 +36,7 @@ Left of it:
 | Layers that sit right: an inner garment is held close where an outer one covers it | I26 | Test A is back: build it for a tucked top first, acting only where cloth comes through; a full skirt under a top needs the owner's eye |
 | ~~A piece's own cloth in the fall~~ | I12, I19 | built 2026-12-28: a piece of another cloth falls as that cloth (weight, stretch and stiffness; how lively is still one number for the garment) |
 | Cuts of your own: a line across the pattern parts its pieces. Scissors on the mat use the same line. | I12, I23, P1 | nothing: Test C says yes, from the front |
-| Paint on cloth | I21, I23 | nothing: Test D says yes, with two changes |
+| Paint on the figure itself (I49) | I21, I23 | paint on the flat pieces is built; on the figure, Test D's two changes are still to do (a dab across a seam, and stopping the pen at the body) |
 | Pins put in and taken out, and moved with the keys | P21 | nothing |
 | A slit: a pin of its own kind on a side seam | note *Slits* | cuts of your own |
 | The sheet shows a piece's print; twins told apart | I19 | nothing |

@@ -7,7 +7,7 @@ import { REPEAT } from './ink.ts'
 
 /** The cloth itself, apart from what lies over it. `tile` is one repeat that follows the grain. */
 interface Stuff { tile?: HTMLCanvasElement; shine?: boolean; sheer?: number }
-export interface Skin extends Stuff { front: HTMLCanvasElement; back: HTMLCanvasElement; /** pieces of the pattern made of something else: which panels, and of what */ own?: (Stuff & { panels: number[] })[] }
+export interface Skin extends Stuff { front: HTMLCanvasElement; back: HTMLCanvasElement; /** pieces of the pattern made of something else: which panels, and of what */ own?: (Stuff & { panels: number[] })[]; /** what is painted on the cloth: one picture of the pieces lying flat, and for each panel of the pattern where its box is in that picture, as parts of the whole (x to the right, y down). It lies over everything else. */ paint?: { picture: HTMLCanvasElement; boxes: ({ x: number; y: number; w: number; h: number } | undefined)[] } }
 interface Worn { parts: THREE.Object3D[]; mesh: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** how many cloths it is made of */ stuffs: number; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry }
 
 const BEHIND = -0.3 // metres from the figure back to the page
@@ -110,7 +110,7 @@ export class Stage {
   /** `layer` counts outwards from the skin, so outer garments win where cloth touches. */
   wear(id: string, g: GarmentMesh, skin: Skin, layer = 0, lineColor = '#333a66') {
     this.remove(id)
-    const { from, index, uvs, grain, first } = laidOut(g), geo = new THREE.BufferGeometry(), whole = new THREE.BufferGeometry()
+    const { from, index, uvs, grain, first, of } = laidOut(g), geo = new THREE.BufferGeometry(), whole = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(from.length * 3), 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(from.length * 3), 3).setUsage(THREE.DynamicDrawUsage))
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); if (grain) geo.setAttribute('grain', new THREE.BufferAttribute(grain, 2)); geo.setIndex(new THREE.BufferAttribute(index, 1))
     // one group of threads for each cloth on each side: the garment's own first, then each piece that differs
@@ -120,8 +120,14 @@ export class Stage {
     whole.setAttribute('position', new THREE.BufferAttribute(g.positions.slice(), 3)); whole.setIndex([...g.front, ...g.back])
     const paint = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t }
     const textures = [skin.front, skin.back].map(paint), [front, back] = textures, tiled = (s: Stuff) => { const tile = grain && s.tile ? paint(s.tile) : undefined; if (tile) { tile.wrapS = tile.wrapT = THREE.RepeatWrapping; textures.push(tile) } return tile }
+    let daub: THREE.CanvasTexture | undefined
+    if (g.pattern && grain && of && skin.paint) { // where each point lies in the picture of the flat pieces: its place in its own piece's box, as the pieces sheet lays it
+      const ext = g.pattern.panels.map((p) => { const a = p.lines.flat(); if (!a.length) return; const xs = a.map((q) => q[0]), ys = a.map((q) => q[1]), x0 = Math.min(...xs), y1 = Math.max(...ys); return { x0, y1, w: Math.max(...xs) - x0 || 1, h: y1 - Math.min(...ys) || 1 } })
+      const at = new Float32Array(from.length * 2); of.forEach((k, n) => { const e = ext[k], b = skin.paint!.boxes[k]; if (!e || !b) return; at[n * 2] = b.x + ((grain[n * 2] * REPEAT - e.x0) / e.w) * b.w; at[n * 2 + 1] = 1 - (b.y + ((e.y1 - grain[n * 2 + 1] * REPEAT) / e.h) * b.h) })
+      geo.setAttribute('onSheet', new THREE.BufferAttribute(at, 2)); daub = paint(skin.paint.picture); daub.premultiplyAlpha = true; textures.push(daub)
+    }
     const nearer = -0.05 * layer // shortcut: garments do not push each other, so the outer one is simply drawn in front; needs cloth-to-cloth contact when layers should move together
-    const mesh = new THREE.Mesh(geo, [skin, ...own].flatMap((s) => { const tile = tiled(s); return [front, back].map((map) => clothMaterial(map, tile, s, nearer)) })), parts: THREE.Object3D[] = [mesh, new THREE.Mesh(geo, outlineMaterial(new THREE.Color(lineColor), 0.003, false, 0.004 + nearer))]
+    const mesh = new THREE.Mesh(geo, [skin, ...own].flatMap((s) => { const tile = tiled(s); return [front, back].map((map) => clothMaterial(map, tile, s, nearer, daub)) })), parts: THREE.Object3D[] = [mesh, new THREE.Mesh(geo, outlineMaterial(new THREE.Color(lineColor), 0.003, false, 0.004 + nearer))]
     if (g.pattern) { // the stitching, on the same points as the cloth
       const seams = new THREE.BufferGeometry(); seams.setAttribute('position', geo.attributes.position); seams.setIndex(g.pattern.seams.flatMap(([a, b]) => [first[a], first[b]]))
       parts.push(new THREE.LineSegments(seams, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.35 }), nearer - 0.004)))
@@ -167,23 +173,24 @@ export class Stage {
 /** Points where two pieces of a pattern meet are drawn once for each, because each has its own grain. */
 function laidOut(g: GarmentMesh) {
   const index = new Uint32Array(g.front.length + g.back.length); index.set(g.front); index.set(g.back, g.front.length)
-  if (!g.pattern) return { from: Uint32Array.from({ length: g.positions.length / 3 }, (_, i) => i), index, uvs: g.uvs, first: [] }
-  const from: number[] = [], uvs: number[] = [], grain: number[] = [], first: number[] = [], seen = new Map<string, number>(), { grain: flat, panel } = g.pattern
+  if (!g.pattern) return { from: Uint32Array.from({ length: g.positions.length / 3 }, (_, i) => i), index, uvs: g.uvs, first: [], of: undefined, grain: undefined }
+  const from: number[] = [], uvs: number[] = [], grain: number[] = [], first: number[] = [], of: number[] = [], seen = new Map<string, number>(), { grain: flat, panel } = g.pattern
   index.forEach((v, c) => {
     const x = flat[c * 2], y = flat[c * 2 + 1], k = `${v},${panel[(c / 3) | 0]},${Math.round(x * 1e4)},${Math.round(y * 1e4)}`; let n = seen.get(k)
-    if (n === undefined) { seen.set(k, (n = from.length)); first[v] ??= n; from.push(v); uvs.push(g.uvs[v * 2], g.uvs[v * 2 + 1]); grain.push(x / REPEAT, y / REPEAT) }
+    if (n === undefined) { seen.set(k, (n = from.length)); first[v] ??= n; from.push(v); uvs.push(g.uvs[v * 2], g.uvs[v * 2 + 1]); grain.push(x / REPEAT, y / REPEAT); of.push(panel[(c / 3) | 0]) }
     index[c] = n
   })
-  return { from: new Uint32Array(from), index, uvs: new Float32Array(uvs), grain: new Float32Array(grain), first }
+  return { from: new Uint32Array(from), index, uvs: new Float32Array(uvs), grain: new Float32Array(grain), first, of }
 }
-function clothMaterial(map: THREE.Texture, tile: THREE.Texture | undefined, { shine, sheer }: Stuff, back: number) {
+function clothMaterial(map: THREE.Texture, tile: THREE.Texture | undefined, { shine, sheer }: Stuff, back: number, paint?: THREE.Texture) {
   const o = { map, side: THREE.DoubleSide, ...(sheer && { transparent: true, opacity: 1 - sheer }) }
-  const m = setBack(shine ? new THREE.MeshPhongMaterial({ ...o, specular: 0x777777, shininess: 24 }) : new THREE.MeshLambertMaterial(o), back); if (!tile) return m
-  const before = m.onBeforeCompile; m.customProgramCacheKey = () => `grain${back}`
+  const m = setBack(shine ? new THREE.MeshPhongMaterial({ ...o, specular: 0x777777, shininess: 24 }) : new THREE.MeshLambertMaterial(o), back); if (!tile && !paint) return m
+  const before = m.onBeforeCompile; m.customProgramCacheKey = () => `cloth${back}${tile ? 't' : ''}${paint ? 'p' : ''}`
   m.onBeforeCompile = (s, r) => {
-    before.call(m, s, r); s.uniforms.tile = { value: tile }
-    s.vertexShader = 'attribute vec2 grain; varying vec2 vGrain;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvGrain = grain;')
-    s.fragmentShader = 'uniform sampler2D tile; varying vec2 vGrain;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec4 over = texture2D(map, vMapUv); diffuseColor.rgb *= mix(texture2D(tile, vGrain).rgb, over.rgb, over.a);')
+    before.call(m, s, r); if (tile) s.uniforms.tile = { value: tile }; if (paint) s.uniforms.paint = { value: paint }
+    s.vertexShader = (tile ? 'attribute vec2 grain; varying vec2 vGrain;\n' : '') + (paint ? 'attribute vec2 onSheet; varying vec2 vFlat;\n' : '') + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n' + (tile ? 'vGrain = grain;' : '') + (paint ? 'vFlat = onSheet;' : ''))
+    // the cloth's own repeat under the dye, then the paint over both
+    s.fragmentShader = (tile ? 'uniform sampler2D tile; varying vec2 vGrain;\n' : '') + (paint ? 'uniform sampler2D paint; varying vec2 vFlat;\n' : '') + s.fragmentShader.replace('#include <map_fragment>', (tile ? 'vec4 over = texture2D(map, vMapUv); diffuseColor.rgb *= mix(texture2D(tile, vGrain).rgb, over.rgb, over.a);' : '#include <map_fragment>') + (paint ? '\nvec4 daub = texture2D(paint, vFlat); diffuseColor.rgb = diffuseColor.rgb * (1.0 - daub.a) + daub.rgb;' : ''))
   }
   return m
 }
