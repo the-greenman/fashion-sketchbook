@@ -22,7 +22,7 @@ Nothing flows backwards: making never changes a sketch, and a pattern never chan
 | Layer | Holds | May import |
 |---|---|---|
 | `src/core` | The notebook and every decision about clothes: edges, patterns, seams, photo reading. Runs in Node, no browser. | itself |
-| `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files | core |
+| `src/adapters` | One file per outside thing: glTF body, Jolt, animation, IndexedDB, GLB export, saving files, an assistant's messages (MCP) | core |
 | `src/stage` | Drawing: three.js scene, ink canvases | core |
 | `src/ui` | Components and tokens. No knowledge of clothes. | itself |
 | `src/app` | State classes (`*.svelte.ts`): what is on the table, no markup. Components (`*.svelte`): markup, no decisions. The guide. | all |
@@ -54,6 +54,7 @@ Each rule says how it is kept. "Test" means the build fails when it is broken; "
 | B11 | **Every core module has a test of its own.** | test: `layers.test.ts`, with a list of exceptions that may only get shorter |
 | B12 | **Look for a library before writing a tool,** and give it a row under Choices. | review |
 | B13 | **What a person reads is plain words.** Messages, labels and names in the data (`Try`, `Cut`, `Sheet`) are the words on the screen. | review |
+| B14 | **One door for changes.** A change that carries no pixels is a command (`core/command.ts`): plain data naming its garment, checked and done there, refused in words. The screen and an assistant both go through `Table.run`, so neither can do what the other cannot. | test: `command.test.ts`; review |
 
 Before a push: `npm test`, `npm run check`, `npm run build`, and `npm run look` against a preview, which walks all four places at three screen sizes.
 
@@ -96,6 +97,16 @@ Book
 <edge> = { right: <half>, left: <half> | null, back: { mid?: [[x, y]], low?: [[x, y]] } }     left null: both sides alike
 <half> = { pins: [{ id, p: [x, y] }], runs: [[[x, y]]] }                                       metres on the body
 ```
+
+**In memory**, beside the book, the state class keeps what a book does not: `revision`, which goes up with every change, and `log`, the last two hundred changes with who made each (`you` or `assistant`) and the command it was. Neither is saved.
+
+```
+Command   { do: 'dress_piece', garment, piece, colour }     plain data; `apply(book, command, world)` gives a new book or throws `Refused`
+World     pieces(garment), fits(garment)                    what a command cannot work out from the book: the state class answers from the pattern code
+reading   outline(book), garment(book, id, world)           the notebook as plain data with no pixels, under the ids a command takes
+```
+
+An assistant reaches these through `Desk` (`app/desk.ts`: four reads and the commands as tools) and `mcp` (`adapters/mcp.ts`), which answers one MCP message with one reply and keeps nothing in between. `?desk` in the address puts that door on `window.desk`, to try by hand.
 
 - Pixels are PNG files named by the ids, in the store's second box. `inkIds` lists those a book needs; the store throws the rest away.
 - `BookStore` (`core/store.ts`) is four calls: `load`, `save`, `getInk`, `putInk`. IndexedDB fills it today (`adapters/store-idb.ts`); a Worker with R2 can fill it tomorrow without any other file changing.

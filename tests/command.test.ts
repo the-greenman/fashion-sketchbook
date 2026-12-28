@@ -1,0 +1,46 @@
+import { expect, test } from 'vitest'
+import * as B from '../src/core/book.ts'
+import { PLAIN } from '../src/core/cloth.ts'
+import { apply, COMMANDS, forms, Refused, type Command, type World } from '../src/core/command.ts'
+import { pinned, pinsOf } from '../src/core/edge.ts'
+import type { Pt } from '../src/core/geom.ts'
+
+const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
+const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]]), 'skirt'), TOP = pinned(both([[0, 1.5], [0.05, 1.53], [0.075, 1.6], [0.08, 1.69], [0.13, 1.679], [0.125, 1.56], [0.143, 1.47], [0.112, 1.36], [0, 1.352]]), 'top')
+const WORLD: World = { pieces: () => [{ key: 'bodice.front', name: 'Front' }, { key: 'sleeve.l', name: 'Sleeve' }, { key: 'sleeve.r', name: 'Sleeve' }], fits: () => true }
+function outfit() {
+  const a = B.addSheet(B.emptyBook<string>(), 'sketch', 'lines'), s = B.addGarment(a.book, a.id, 'skirt', SKIRT, PLAIN, 'f', 'b'), t = B.addGarment(s.book, a.id, 'top', TOP, PLAIN, 'f', 'b')
+  return { book: t.book, sheet: a.id, skirt: s.id, top: t.id }
+}
+const why = (b: B.Book<string>, c: Command, w = WORLD) => { try { apply(b, c, w) } catch (e) { expect(e).toBeInstanceOf(Refused); return (e as Error).message } return 'done' }
+
+test('a command is plain data, and doing it gives a new book and leaves the old one as it was', () => {
+  const o = outfit(), top = (b: B.Book<string>) => b.garments.find((g) => g.id === o.top)!, c: Command = JSON.parse(JSON.stringify({ do: 'cut_pattern', garment: o.top }))
+  const cut = apply(o.book, c, WORLD); expect(top(cut).cut!.from).toBe(top(cut).tries[0].id); expect(top(o.book).cut).toBeUndefined()
+  const red = apply(cut, { do: 'dress', garment: o.top, colour: '#D8352F', cloth: 'satin' }, WORLD); expect(top(red).made).toMatchObject({ colour: '#d8352f', cloth: 'satin', print: 'none' })
+  const own = apply(red, { do: 'dress_piece', garment: o.top, piece: 'sleeve', print: 'dot' }, WORLD); expect(top(own).pieces).toEqual({ sleeve: { print: 'dot' } }); expect(top(apply(own, { do: 'piece_as_garment', garment: o.top, piece: 'sleeve' }, WORLD)).pieces).toBeUndefined()
+  expect(top(apply(own, { do: 'wear', garment: o.top, on: false }, WORLD)).worn).toBe(false); expect(top(apply(own, { do: 'sleeves', garment: o.top, sleeves: 'no' }, WORLD)).cut!.sleeves).toBe(false); expect(top(apply(own, { do: 'rename', garment: o.top, name: '  Blouse ' }, WORLD)).name).toBe('Blouse')
+})
+test('what is worn is put in order by the garment, counted from the outermost', () => {
+  const o = outfit(), cut = [o.skirt, o.top].reduce((b, g) => apply(b, { do: 'cut_pattern', garment: g }, WORLD), o.book), names = (b: B.Book<string>) => B.worn(b, o.sheet).toReversed().map((g) => g.name)
+  expect(names(cut)).toEqual(['Top 1', 'Skirt 1']); expect(names(apply(cut, { do: 'layer', garment: o.skirt, to: 0 }, WORLD))).toEqual(['Skirt 1', 'Top 1']); expect(why(cut, { do: 'layer', garment: o.skirt, to: 2 })).toContain('0 to 1')
+})
+test('a pin moves on the newest tracing or on the pattern, and each leaves the other as it was', () => {
+  const o = outfit(), cut = apply(o.book, { do: 'cut_pattern', garment: o.skirt }, WORLD), g = (b: B.Book<string>) => b.garments.find((x) => x.id === o.skirt)!, pin = pinsOf(SKIRT, false).find((p) => p.half === 'right' && p.at[1] < 1)!
+  const move = { do: 'move_pin', garment: o.skirt, side: 'front', half: 'right', pin: pin.id, x: pin.at[0] + 0.05, y: pin.at[1] - 0.1 }, on = apply(cut, { ...move, on: 'pattern' }, WORLD), at = (e: typeof SKIRT) => pinsOf(e, false).find((p) => p.id === pin.id && p.half === 'right')!.at
+  expect(at(g(on).cut!.edge)[1]).toBeCloseTo(pin.at[1] - 0.1, 3); expect(g(on).tries[0].edge).toBe(SKIRT); expect(at(g(apply(cut, { ...move, on: 'tracing' }, WORLD)).tries[0].edge)[1]).toBeCloseTo(pin.at[1] - 0.1, 3)
+  expect(why(cut, { ...move, on: 'pattern', pin: 'nowhere' })).toContain('no pin'); expect(why(cut, { ...move, on: 'pattern', y: 3 })).toContain('off the page'); expect(why(cut, { ...move, on: 'pattern' }, { ...WORLD, fits: () => false })).toBe('No pattern fits that.')
+})
+test('what cannot be done is refused in words, and nothing is changed', () => {
+  const o = outfit()
+  expect(why(o.book, { do: 'burn', garment: o.top })).toContain('There is no command burn'); expect(why(o.book, { do: 'wear', garment: 'x', on: true })).toContain('no garment x'); expect(why(o.book, { do: 'wear', garment: o.top, on: true })).toContain('has no pattern')
+  expect(why(o.book, { do: 'wear', garment: o.top })).toContain('needs on'); expect(why(o.book, { do: 'wear', garment: o.top, on: 'yes' })).toContain('true or false'); expect(why(o.book, { do: 'wear', garment: o.top, on: true, loudly: true })).toContain('takes no loudly')
+  expect(why(o.book, { do: 'dress', garment: o.top })).toContain('at least one'); expect(why(o.book, { do: 'dress', garment: o.top, colour: 'red' })).toContain('#rrggbb'); expect(why(o.book, { do: 'dress', garment: o.top, cloth: 'leather' })).toContain('one of cotton')
+  const cut = apply(o.book, { do: 'cut_pattern', garment: o.skirt }, WORLD); expect(why(cut, { do: 'dress_piece', garment: o.skirt, piece: 'collar', colour: '#000000' })).toContain('It has bodice.front, sleeve'); expect(why(cut, { do: 'sleeves', garment: o.skirt, sleeves: 'yes' })).toContain('no sleeves')
+  expect(why(o.book, { do: 'cut_pattern', garment: o.top }, { ...WORLD, fits: () => false })).toContain('No pattern fits'); expect(why(o.book, { do: 'cut_pattern', garment: o.top, try: 'zz' })).toContain('no tracing zz'); expect(why(o.book, { do: 'constructor', garment: o.top })).toContain('no command')
+})
+test('every command is a form an assistant can fill in', () => {
+  const f = forms(); expect(f.map((x) => x.name)).toEqual(Object.keys(COMMANDS)); expect(JSON.parse(JSON.stringify(f))).toEqual(f)
+  for (const x of f) { expect(x.name).toMatch(/^[a-z_]+$/); expect(x.description.length).toBeGreaterThan(20); expect(x.inputSchema.required).toContain('garment'); for (const p of Object.values(x.inputSchema.properties)) expect(p.description.length).toBeGreaterThan(5) }
+  expect(f.find((x) => x.name === 'dress')!.inputSchema.properties.cloth.enum).toContain('satin'); expect(f.find((x) => x.name === 'dress')!.inputSchema.required).toEqual(['garment'])
+})

@@ -116,7 +116,19 @@ Open: when the guess is offered: once, when the pattern is first cut, or wheneve
 
 ### An assistant at the table
 
-A plan, not agreed work: nothing of it is built (owner, 2026-12-28: "in memory data structure that will allow agentic assistance. SRS rust has an in browser Mcp server that we connect with via the semanticops relay").
+Built, without a way in from outside (owner, 2026-12-28: "in memory data structure that will allow agentic assistance"): commands as plain data in core, and the screen's own changes through them; a revision and a log of who changed what; the notebook as plain data to read; and a door that answers an assistant's MCP messages (thirteen tools: four reads, nine commands). Tried by hand in a browser: an assistant's side read the notebook, cut a pattern, dyed pieces, moved the hem, was refused in words, and Undo took its change back.
+
+Left:
+
+- **The way in.** The relay at `relay.semanticops.com` answered a page it does not know with `key_required`, and registering asks for a name, an email and the terms: the owner's to do. srs-web sends no key, so its addresses must be known to the relay. Until the notebook's address is known there, or it has a key and a way to send it, no assistant can reach an open notebook. The relay's own code is public (`the-greenman/browser-executor-relay`) and could run beside the sketchbook on Cloudflare instead.
+- **The relay's client** is four files in srs-web. Copying them into this open repository, or sharing them as a package, is the owner's call.
+- A drawer on the screen to connect an assistant. It needs the two above.
+- A pin dragged by hand and a pen stroke are logged as "by hand", not as commands.
+- Offers (a list of commands shown and not done), for guesses nobody asked for.
+- The log is not saved, and nothing on the screen shows it.
+- Pictures for the assistant are small (200 by 300 for a sheet).
+
+The plan as it was written:
 
 **How srs-web does it**, read from `srs-web/src/lib/mcp` and `srs-rust/crates/srs-mcp-core`. The page holds its document in memory and answers the assistant itself: one function, `handle(text) → text`, takes an MCP message and gives the reply. A relay passes messages between the assistant and the open tab and knows nothing of what they mean. The relay's four client files (505 lines) import only each other, so they would serve a page that is not SRS. What that page must bring is its own tools, its own checks, a count of changes, and what the assistant is told first.
 
@@ -154,11 +166,13 @@ In order:
 
 Steps 2 to 5 are worth having without any assistant: a history, and a place for guesses.
 
-Open:
+Settled (owner, 2026-12-28):
 
-- May the sketchbook use the relay at `relay.semanticops.com`, and may other people's copies of an open sketchbook? If not, the sketchbook runs its own relay beside it on Cloudflare.
-- Does an assistant only offer, or may it also do what can be undone? Planned: it offers, unless you say otherwise for a session.
-- The relay's limits as its README gives them (not checked here): 700 KiB a message, 30 seconds a call, one open tab a channel. Pictures must be small.
+- The notebook may use the relay at `relay.semanticops.com`.
+- An assistant does the changes it has been asked to do. It need not offer them first. Offers stay for guesses nobody asked for.
+- The notebook does not need to be SRS.
+
+Still to learn: the relay's limits as its README gives them (not checked here) are 700 KiB a message, 30 seconds a call, one open tab a channel. Pictures must be small.
 
 ### Pins and curves
 

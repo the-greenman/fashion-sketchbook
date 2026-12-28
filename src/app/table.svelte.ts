@@ -6,6 +6,9 @@ import { Walker } from '../adapters/walker.ts'
 import * as B from '../core/book.ts'
 import type { Brush, Sample } from '../core/brush.ts'
 import { clothOf, madeOf, PLAIN, twins, type Made, type PieceMade } from '../core/cloth.ts'
+import { apply, moves, Refused, type Command, type Who, type World } from '../core/command.ts'
+import { mcp } from '../adapters/mcp.ts'
+import { deskOf } from './desk.ts'
 import { backOf, flip, frontOf, lay, movePin, pinned, pinsOf, type Edge } from '../core/edge.ts'
 import type { Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
@@ -59,7 +62,9 @@ export class Table {
       book: Book | undefined, told = ''
     try { const json = store && (await store.load()); if (json) book = await B.opened(json, async (id) => { const b = await store!.getInk(id), c = b ? await inkFrom(b) : sheet(); ids.set(c, id); return c }) }
     catch (e) { told = `${e instanceof Error ? e.message : 'The notebook could not be read.'} It is left as it is, and nothing is saved this time.`; store = undefined } // never write over what could not be read
-    const t = new Table(canvas, body, book, store, ids); if (told) t.say(told); return t
+    const t = new Table(canvas, body, book, store, ids); if (told) t.say(told)
+    if (new URLSearchParams(location.search).has('desk')) (globalThis as { desk?: unknown }).desk = t.assistant // a door for trying the assistant's side by hand, until a relay is joined to it
+    return t
   }
   constructor(canvas: C, bodyIn: Body, book?: Book, store?: BookStore, ids = new WeakMap<C, string>()) {
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
@@ -104,9 +109,25 @@ export class Table {
   }
 
   // --- the notebook: every change is a new book, an earlier book is an undo step, and each is written down a moment later
-  private put(b: Book) { this.book = b; this.drawn++; if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
+  /** what a command cannot work out from the book alone */
+  readonly world: World = { pieces: (g) => this.cutUp(g as Garment)?.pieces.map((p) => ({ key: p.key, name: p.name, wide: p.w, tall: p.h })) ?? [], fits: (g) => { try { this.mesh(g as Garment, 0); return true } catch { return false } } }
+  /** how many times the notebook has changed, and the last of those changes: who made each, and what it was */
+  revision = 0; log: { revision: number; by: Who; what: Command | string }[] = []
+  /**
+   * Do a command, whoever asks, or throw `Refused` with the reason. Undo takes it back. The figure is sewn again if cloth could have moved, and only dressed again if not.
+   */
+  run(c: Command, by: Who = 'you') {
+    const was = this.book, now = apply(was, c, this.world); if (now === was) return; this.change(now, () => void this.sew(), by, c); if (this.mat) void this.sew(moves(was, now))
+    if (by === 'assistant') this.say(`The assistant changed ${now.garments.find((g) => g.id === c.garment)?.name ?? 'the notebook'}. Undo takes it back.`)
+  }
+  private door?: ReturnType<typeof mcp>
+  /** Where an assistant's messages are answered: the notebook read, and changed by the same commands as from the screen. */
+  get assistant() { return (this.door ??= mcp(deskOf(this))) }
+  /** The same from the screen: a refusal is said, not thrown. True if it was done. */
+  private ask(c: Command) { try { this.run(c); return true } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
+  private put(b: Book, by: Who = 'you', what: Command | string = 'by hand') { this.book = b; this.drawn++; this.log = [...this.log.slice(-199), { revision: ++this.revision, by, what }]; if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
   /** A change that Undo takes back. */
-  private change(b: Book, also?: () => void) { const was = this.book; this.put(b); this.keep(() => { this.put(was); also?.() }) }
+  private change(b: Book, also?: () => void, by?: Who, what?: Command | string) { const was = this.book; this.put(b, by, what); this.keep(() => { this.put(was, 'you', 'taken back'); also?.() }) }
   private keep(back: () => void) { this.past.push(back); if (this.past.length > 40) this.past.shift(); this.undoable = this.past.length; this.drawn++ }
   undo() { this.past.pop()?.(); this.undoable = this.past.length; this.drawn++ }
   private async write() {
@@ -243,9 +264,8 @@ export class Table {
   /** which try the pattern in front of you was cut from */
   get cutFrom() { const g = this.now; return g?.tries.find((t) => t.id === g.cut?.from)?.n ?? 1 }
   cut() {
-    const g = this.now!, book = B.cutPattern(this.book, g.id, this.attempt)
-    try { this.mesh(book.garments.find((x) => x.id === g.id)!, 0) } catch { return this.say('No pattern fits this shape yet. Try a simpler edge.') }
-    this.put(book); if (g.cut) this.say('Cut again. Its cloth, dye and print came along.'); this.toPattern(g.id)
+    const g = this.now!; if (!this.ask({ do: 'cut_pattern', garment: g.id, try: this.attempt })) return
+    if (g.cut) this.say('Cut again. Its cloth, dye and print came along.'); this.toPattern(g.id)
   }
   toPattern(g: string, sheet: 'pattern' | 'pieces' = 'pattern') { const x = this.garments.find((y) => y.id === g); if (!x?.cut) return; this.garment = g; this.sheet = x.sheet; this.side = 'front'; this.go(sheet) }
   /** The pieces a garment's pattern is cut into, laid flat, each with its key and what it is made of. Nothing if no pattern fits it. */
@@ -265,7 +285,7 @@ export class Table {
     if (!m) { m = tailor(c.kind, frontOf(c.edge), this.mould, { layer, behind: Object.keys(c.edge.back).length ? backOf(c.edge) : undefined, sleeves: c.sleeves }); this.meshes.set(k, m) } return m
   }
   /** Say whether the pattern has sleeves, or leave it to the drawing. */
-  sleeved(v?: boolean) { const g = this.now!, cut = { ...g.cut!, sleeves: v }; try { this.mesh({ ...g, cut }, 0) } catch { return this.say('No pattern fits that.') } this.change(B.edit(this.book, g.id, { cut }), () => void this.sew()); void this.sew() }
+  sleeved(v?: boolean) { this.ask({ do: 'sleeves', garment: this.garment, sleeves: v === undefined ? 'drawn' : v ? 'yes' : 'no' }) }
   /** the piece chosen on the pieces sheet, by the name it shares with its twin */
   piece = $state('')
   /** what the chosen piece is made of, and whether any of that is its own */
@@ -273,11 +293,11 @@ export class Table {
   /** Tap a piece to choose it and its twin; tap it again to let go. */
   choose(key: string) { const k = twins(key); this.piece = this.piece === k ? '' : k }
   /** Give the chosen piece something of its own, or with nothing given make it as its garment again. */
-  dressPiece(m?: PieceMade) { const g = this.now!; this.change(B.dressPiece(this.book, g.id, this.piece, m), () => void this.sew(false)); void this.sew(false) }
-  dress(m: Partial<Made>) { const g = this.now!; this.change(B.edit(this.book, g.id, { made: { ...g.made, ...m } }), () => void this.sew()); void this.sew(!!m.cloth) }
-  wear(g: Garment, on: boolean) { this.change(B.edit(this.book, g.id, { worn: on }), () => void this.sew()); if (!on && this.garment === g.id && this.place === 'figure') this.garment = ''; void this.sew() }
+  dressPiece(m?: PieceMade) { this.ask(m ? { do: 'dress_piece', garment: this.garment, piece: this.piece, ...m } : { do: 'piece_as_garment', garment: this.garment, piece: this.piece }) }
+  dress(m: PieceMade) { this.ask({ do: 'dress', garment: this.garment, ...m }) }
+  wear(g: Garment, on: boolean) { if (this.ask({ do: 'wear', garment: g.id, on }) && !on && this.garment === g.id && this.place === 'figure') this.garment = '' }
   /** The order of what is worn, counted from the outermost. */
-  relayer(from: number, to: number) { this.change(B.relayer(this.book, this.sheet, from, to), () => void this.sew()); void this.sew() }
+  relayer(from: number, to: number) { const g = this.worn.toReversed()[from]; if (g) this.ask({ do: 'layer', garment: g.id, to }) }
   /** A tap on the figure: the garment under it. */
   tap(x: number, y: number) { const g = this.stage.pick(x, y)?.piece; if (g) this.toPattern(g) }
   setAir(v: number) { this.air = v; this.sim?.setAir(v) }
@@ -330,6 +350,8 @@ export class Table {
     let c = this.canvas; if (this.mat) this.stage.render(); else { c = sheet(); const g = c.getContext('2d')!, t = this.tr; g.fillStyle = '#fff'; g.fillRect(0, 0, INK_W, INK_H); g.drawImage(t ? t.ink[this.side] : this.page.ink, 0, 0); if (t) { g.strokeStyle = '#1c2547'; g.lineWidth = 4; g.stroke(path(this.edge!.map(toInk))) } }
     return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The picture could not be made.'))), 'image/png'))
   }
+  /** What is in front of you, small, as a picture an assistant can be sent. */
+  seen(): string { let c = this.canvas; if (this.mat) this.stage.render(); else c = sheet(this.tr ? this.tr.ink[this.side] : this.page.ink, INK_W, INK_H); const k = Math.min(1, 640 / c.width), s = sheet(undefined, Math.round(c.width * k), Math.round(c.height * k)), g = s.getContext('2d')!; g.fillStyle = this.mat ? '#2b4a8b' : '#fff'; g.fillRect(0, 0, s.width, s.height); g.drawImage(c, 0, 0, s.width, s.height); return s.toDataURL('image/jpeg', 0.8) }
   /** Save what is in front of you as a file: a picture, or the figure and what it wears in 3D. */
   async out(kind: 'png' | 'glb') {
     this.busy = kind === 'png' ? 'Making the picture' : 'Making the 3D model'
