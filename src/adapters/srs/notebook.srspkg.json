@@ -39,6 +39,13 @@
     },
     {
       "definitionType": "field",
+      "id": "0cf20cd8-651c-5e83-abf3-9fcc0d69d220",
+      "name": "own_print",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "name",
       "namespace": "org.greenman.sketchbook",
@@ -220,6 +227,13 @@
       "version": 1
     },
     {
+      "definitionType": "field",
+      "id": "413ce287-ecd8-5302-92a8-57737c2c53cd",
+      "name": "lies_on",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "type",
       "id": "4192e4a3-48a9-5d1a-b89a-325247996a2c",
       "name": "place-in-repeat",
@@ -318,6 +332,13 @@
       "version": 1
     },
     {
+      "definitionType": "type",
+      "id": "5fbca765-be2f-51f9-9ccb-53c179ac9659",
+      "name": "print",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "field",
       "id": "6238480d-729c-58d1-93f7-8c24d20fcf25",
       "name": "turn_thigh_r",
@@ -328,6 +349,13 @@
       "definitionType": "field",
       "id": "63dcfe65-586f-5702-afa5-b07ca94226bc",
       "name": "pose",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "679fbfaf-a033-5975-9b08-5e5e44176d62",
+      "name": "one_wide",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -496,6 +524,13 @@
       "definitionType": "field",
       "id": "89d97026-94cc-55b9-9864-ac7a288aacbd",
       "name": "outfit_key",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "8e8c2013-cfef-5d63-b867-fdeb0abaabc6",
+      "name": "put_on",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -697,6 +732,13 @@
     },
     {
       "definitionType": "field",
+      "id": "c5dbd2d8-c458-5b8a-89d8-18977941efe2",
+      "name": "in_a_row",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "cd300551-80a9-5fe3-9d48-33c64d217fd1",
       "name": "about_garment",
       "namespace": "org.greenman.sketchbook",
@@ -823,6 +865,13 @@
     },
     {
       "definitionType": "field",
+      "id": "e96fb5ba-522a-5b69-927c-16a8a6caeff4",
+      "name": "turned_by",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "ed23dd69-fd97-524a-9cbe-cba580f2c801",
       "name": "turn_fore_r",
       "namespace": "org.greenman.sketchbook",
@@ -937,6 +986,25 @@
       },
       "id": "0c9988a8-c790-55f3-a8c2-3b1e8995e4b3",
       "name": "seams",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The print, where it is one made in this notebook. Left out, it is one of the library’s, named by print."
+      },
+      "createdAt": "2026-12-28T23:45:00Z",
+      "description": "The print, where it is one made in this notebook. Left out, it is one of the library’s, named by print.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "5fbca765-be2f-51f9-9ccb-53c179ac9659",
+          "typeVersion": 1
+        }
+      },
+      "id": "0cf20cd8-651c-5e83-abf3-9fcc0d69d220",
+      "name": "own_print",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1322,6 +1390,25 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The garment it was put on."
+      },
+      "createdAt": "2026-12-28T23:45:00Z",
+      "description": "The garment it was put on.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "d4a92d22-b93d-5986-8367-8253cadfbf89",
+          "typeVersion": 1
+        }
+      },
+      "id": "413ce287-ecd8-5302-92a8-57737c2c53cd",
+      "name": "lies_on",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The document id of the attached picture of the pen’s lines alone, which part one garment from the next."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1537,6 +1624,20 @@
       },
       "id": "63dcfe65-586f-5702-afa5-b07ca94226bc",
       "name": "pose",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "How wide one of them is, in metres on the body. It is as high as it is wide."
+      },
+      "createdAt": "2026-12-28T23:45:00Z",
+      "description": "How wide one of them is, in metres on the body. It is as high as it is wide.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "679fbfaf-a033-5975-9b08-5e5e44176d62",
+      "name": "one_wide",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1842,6 +1943,26 @@
       },
       "id": "89d97026-94cc-55b9-9864-ac7a288aacbd",
       "name": "outfit_key",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Where it is seen. round: on the front, and on through to the back, so that the two meet at the side seams."
+      },
+      "createdAt": "2026-12-28T23:45:00Z",
+      "description": "Where it is seen. round: on the front, and on through to the back, so that the two meet at the side seams.",
+      "fieldType": {
+        "allowedValues": [
+          "front",
+          "back",
+          "round"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "8e8c2013-cfef-5d63-b867-fdeb0abaabc6",
+      "name": "put_on",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2226,6 +2347,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How many lie side by side, with x and y in the middle of them all. Left out, one."
+      },
+      "createdAt": "2026-12-28T23:45:00Z",
+      "description": "How many lie side by side, with x and y in the middle of them all. Left out, one.",
+      "fieldType": {
+        "datatype": "integer"
+      },
+      "id": "c5dbd2d8-c458-5b8a-89d8-18977941efe2",
+      "name": "in_a_row",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The garment it is laid on."
       },
       "createdAt": "2026-12-28T12:00:00Z",
@@ -2460,6 +2595,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How far it is turned, in degrees, clockwise as it is seen. Left out, it stands straight."
+      },
+      "createdAt": "2026-12-28T23:45:00Z",
+      "description": "How far it is turned, in degrees, clockwise as it is seen. Left out, it stands straight.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "e96fb5ba-522a-5b69-927c-16a8a6caeff4",
+      "name": "turned_by",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "How far the right forearm is turned from the straight figure, in degrees."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -2534,8 +2683,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.5.0",
-  "publishedAt": "2026-12-28T23:30:00Z",
+  "packageVersion": "1.6.0",
+  "publishedAt": "2026-12-28T23:45:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -2569,6 +2718,81 @@
       ],
       "id": "004aa32b-cd30-5d4d-9844-024aca62c178",
       "name": "edge",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A print put on a garment once at a place, and not all over. Its square repeat is the picture. It lies over the cloth and runs on over the seams. x and y are its middle."
+      },
+      "createdAt": "2026-12-28T23:45:00Z",
+      "description": "A print put on a garment once at a place, and not all over. Its square repeat is the picture. It lies over the cloth and runs on over the seams. x and y are its middle.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "413ce287-ecd8-5302-92a8-57737c2c53cd",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "0318e0ee-9451-5ded-a692-5755cfac3ba4",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "f6802550-278f-5344-8131-2178414b8990",
+          "order": 4,
+          "required": true
+        },
+        {
+          "fieldId": "0cf20cd8-651c-5e83-abf3-9fcc0d69d220",
+          "order": 5,
+          "required": false
+        },
+        {
+          "fieldId": "8e8c2013-cfef-5d63-b867-fdeb0abaabc6",
+          "order": 6,
+          "required": true
+        },
+        {
+          "fieldId": "ae3a1564-be36-5524-a3f0-684eff299069",
+          "order": 7,
+          "required": true
+        },
+        {
+          "fieldId": "230141fc-6427-5b83-a276-248a34093b37",
+          "order": 8,
+          "required": true
+        },
+        {
+          "fieldId": "679fbfaf-a033-5975-9b08-5e5e44176d62",
+          "order": 9,
+          "required": true
+        },
+        {
+          "fieldId": "e96fb5ba-522a-5b69-927c-16a8a6caeff4",
+          "order": 10,
+          "required": false
+        },
+        {
+          "fieldId": "c5dbd2d8-c458-5b8a-89d8-18977941efe2",
+          "order": 11,
+          "required": false
+        }
+      ],
+      "id": "05259002-39c3-55f5-a786-0a41b9b7c756",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "placed-print",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

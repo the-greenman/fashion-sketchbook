@@ -1,8 +1,9 @@
 import { strokeShape, mirrored, type Brush, type Sample } from '../core/brush.ts'
 import { fromUV, PAGE, toUV } from '../core/figure.ts'
 import type { Pt } from '../core/geom.ts'
-import { clothOf, printOf, type Cloth, type Made, type Print } from '../core/cloth.ts'
+import { clothOf, printOf, PRINTS, type Cloth, type Made, type Print } from '../core/cloth.ts'
 import { ACROSS } from '../core/library.ts'
+import { affine, seenFrom, type Placed } from '../core/placed.ts'
 import { smoothInk } from '../core/smooth.ts'
 
 /** Every ink layer has this size, whatever the screen. */
@@ -65,13 +66,44 @@ const D = 'rgba(20,25,60,.10)', L = 'rgba(255,255,255,.14)', DYES: Record<string
 /** A print as it lies on a tile. What runs over the edge of a repeat is drawn by its neighbour, and there is a row of neighbours all round. */
 function printed(g: G, p: Print) {
   if (!p.marks.length) return; const one = Math.round(TILE / p.times), px = one * p.times, c = px === TILE ? undefined : sheet(undefined, px, px), k = c ? c.getContext('2d')! : g, u = one / 100 // a repeat is a whole number of pixels, or its edges would show
-  k.save(); k.lineCap = k.lineJoin = 'round'
+  const all = Array.from({ length: p.times + 2 }, (_, i) => i - 1)
+  draw(k, p, u, all.flatMap((i) => all.map((j): Pt => [i * one, j * one]))); if (c) g.drawImage(c, 0, 0, TILE, TILE)
+}
+/** What is drawn in a print's repeat, at each of these places, the lowest mark first in all of them. `u` is a hundredth of the repeat. */
+function draw(k: G, p: Print, u: number, spots: Pt[]) {
+  k.save(); k.lineCap = k.lineJoin = 'round'; const was = k.getTransform()
   for (const m of p.marks) {
     const shape = new Path2D(m.shape === 'path' ? m.d : undefined); if (m.shape === 'dot') shape.arc(0, 0, m.r, 0, 7); if (m.shape === 'box') shape.rect(0, 0, m.w, m.h)
     if (m.fill) k.fillStyle = DYES[m.fill] ?? m.fill; if (m.line) { k.strokeStyle = DYES[m.line] ?? m.line; k.lineWidth = m.width! }
-    for (let i = -1; i <= p.times; i++) for (let j = -1; j <= p.times; j++) for (const [x, y] of m.at ?? [[0, 0]]) { k.setTransform(u, 0, 0, u, i * one + x * u, j * one + y * u); if (m.fill) k.fill(shape); if (m.line) k.stroke(shape) }
+    for (const [i, j] of spots) for (const [x, y] of m.at ?? [[0, 0]]) { k.setTransform(was); k.transform(u, 0, 0, u, i + x * u, j + y * u); if (m.fill) k.fill(shape); if (m.line) k.stroke(shape) }
   }
-  k.restore(); if (c) g.drawImage(c, 0, 0, TILE, TILE)
+  k.restore()
+}
+/** The prints put on a garment once, as they are seen from one side, on a layer the size of a page. From behind the layer is the other way round, as the cloth of the back takes it. */
+function placedOn(g: G, placed: readonly Placed[] | undefined, side: 'front' | 'back', own?: readonly Print[]) {
+  const px = INK_W / PAGE.w
+  for (const { p, over } of seenFrom(placed, side)) {
+    const print = [...(own ?? []), ...PRINTS].find((q) => q.id === p.print); if (!print) continue; const w = p.wide * px, row = p.row ?? 1, [x, y] = toInk(p.at)
+    g.save(); if (side === 'back' && !over) g.transform(-1, 0, 0, 1, INK_W, 0); g.translate(x, y); g.rotate(((p.turn ?? 0) * Math.PI) / 180); draw(g, print, w / 100, Array.from({ length: row }, (_, i): Pt => [(i - row / 2) * w, -w / 2])); g.restore()
+  }
+}
+const pictures = new Map<string, string>()
+/** One print by itself as a picture, with room all round for what runs over its square: three squares wide, the middle one its own. */
+export function alone(p: Print): string {
+  const key = JSON.stringify([p.id, p.marks]); let u = pictures.get(key); if (u) return u
+  const c = sheet(undefined, 768, 768); draw(c.getContext('2d')!, p, 2.56, [[256, 256]]); u = c.toDataURL(); if (pictures.size > 40) pictures.clear(); pictures.set(key, u); return u
+}
+/** One print by itself on a cutting of the garment's dye, to choose by. */
+export function stamp(p: Print, dye: string): string { const c = sheet(undefined, 96, 60), g = c.getContext('2d')!; g.fillStyle = dye === 'drawing' ? '#fff' : dye; g.fillRect(0, 0, 96, 60); g.translate(22, 4); draw(g, p, 0.52, [[0, 0]]); return c.toDataURL() }
+/** What of a page lies on a flat piece: each thread of the piece brings its own bit along, from where it shows on the page to where it lies on the table. `threads` are three places on the page and three on the picture of the piece. */
+export function carried(page: HTMLCanvasElement, w: number, h: number, threads: { from: Pt[]; to: Pt[] }[]): HTMLCanvasElement {
+  const c = sheet(undefined, w, h), g = c.getContext('2d')!
+  for (const { from, to } of threads) {
+    const m = affine(from, to); if (!m) continue; const mid = [0, 1].map((i) => (to[0][i] + to[1][i] + to[2][i]) / 3), wide = to.map(([x, y]): Pt => { const d = Math.hypot(x - mid[0], y - mid[1]) || 1; return [x + ((x - mid[0]) / d) * 0.8, y + ((y - mid[1]) / d) * 0.8] }) // a little over its edge, or the threads would show between two
+    const xs = from.map((q) => q[0]), ys = from.map((q) => q[1]), x0 = Math.max(0, Math.floor(Math.min(...xs)) - 2), y0 = Math.max(0, Math.floor(Math.min(...ys)) - 2), W = Math.min(page.width, Math.ceil(Math.max(...xs)) + 2) - x0, H = Math.min(page.height, Math.ceil(Math.max(...ys)) + 2) - y0; if (W <= 0 || H <= 0) continue
+    g.save(); g.clip(path(wide)); g.transform(...m); g.drawImage(page, x0, y0, W, H, x0, y0, W, H); g.restore()
+  }
+  return c
 }
 const SURFACE: Record<Cloth['surface'], (g: G) => void> = {
   smooth: () => {},
@@ -96,12 +128,12 @@ export function cutting(m: Made, own?: readonly Print[], w = 96, h = 60): HTMLCa
   return c
 }
 /** What was put on a garment by hand: the sketch, and what was painted on its cloth. */
-export interface Marks { ink?: CanvasImageSource; paint?: CanvasImageSource }
+export interface Marks { ink?: CanvasImageSource; paint?: CanvasImageSource; /** prints put on it once, as seen from this side */ placed?: { list?: readonly Placed[]; side: 'front' | 'back' } }
 /**
  * A garment as the page can show it. `drawing`: the sketch on white paper. `cloth`: what it is made of, with the paint on it and
  * as much of the sketch as it asks for. `glass`: only what lies over the cloth, for cloth that has its own grain.
  */
-export function look({ ink, paint }: Marks, m: Made, as: 'drawing' | 'cloth' | 'glass', own?: readonly Print[]): HTMLCanvasElement {
+export function look({ ink, paint, placed }: Marks, m: Made, as: 'drawing' | 'cloth' | 'glass', own?: readonly Print[]): HTMLCanvasElement {
   const c = sheet(), g = c.getContext('2d')!
   if (as !== 'glass') { g.fillStyle = '#fff'; g.fillRect(0, 0, INK_W, INK_H) }
   if (as === 'drawing') { if (ink) g.drawImage(ink, 0, 0); return c }
@@ -110,7 +142,7 @@ export function look({ ink, paint }: Marks, m: Made, as: 'drawing' | 'cloth' | '
     const p = g.createPattern(tile(m, own), 'repeat')!, k = ((REPEAT / PAGE.w) * INK_W) / TILE; p.setTransform(new DOMMatrix([k, 0, 0, k, INK_W / 2, 0])); g.fillStyle = p; g.fillRect(0, 0, INK_W, INK_H)
   }
   if (ink && m.sketch) { g.globalAlpha = m.sketch; g.drawImage(ink, 0, 0); g.globalAlpha = 1 }
-  if (paint) g.drawImage(paint, 0, 0)
+  if (placed) placedOn(g, placed.list, placed.side, own); if (paint) g.drawImage(paint, 0, 0)
   return c
 }
 function smoothed(ink: CanvasImageSource) {

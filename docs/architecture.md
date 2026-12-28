@@ -226,6 +226,7 @@ the screen, an assistant ─> Session ─> Command ─> Book (a value)
 | Print of the notebook's own | a `print` record. A garment names it by its key |
 | What makings a pattern was cut for | a `pattern-makings` record that points at its pattern, for the same reason as `edging` below |
 | An edge of a cut piece moved by hand | a `moved-edge` record for each, which points at its pattern and says who moved it |
+| A print put on a garment once | a `placed-print` record that points at its garment, and at the print if it is the notebook's own |
 | How a pattern's hem is cut | an `edging` record that points at its pattern. A published type gets no new fields, so it is a record beside the pattern, and says who made it |
 | Something in the basket | the thing's own record, and a `thrown` record that says where it was |
 | Pins, seams, what pieces are made of | typed values inside a record. Never JSON in a text field. A point is `{x, y}` |
@@ -287,6 +288,8 @@ You and an assistant share what is looked at (I59) and what is offered (I60). Th
 | **Offer** | a mark with the commands that would carry it out | an assistant | until taken or left |
 
 Of these, focus is **built** (`core/focus.ts`, told by the tool `looking_at`) for the sheet, a pin, a piece and a seam. Marks, offers and the full `Spot` are not.
+
+**A print put on once** (`core/placed.ts`) is kept on the garment, not on a piece: a print's id, a place on the pattern's sheet, a width, a turn, and how many side by side. Every point of a sewn garment knows where it shows on that sheet (`uvs`), so the picture is drawn once on a layer as large as the page (`look` in `stage/ink.ts`) and the cloth takes it from there, over every seam. The flat pieces show the same layer, carried thread by thread to where each lies (`carried`). It lies over the print and under the paint.
 
 **A piece changed by hand** (`core/alter.ts`, part of the engine). A `Move` names a piece, one of its edges and how far it goes at places along the way. `alter` applies the moves between drafting and sewing: the stitches keep their names, so every seam holds, the corners take the edges beside them along, and the stitches are spread evenly again. The moves are kept with the pattern (`cut.moves`), go to the engine in `Order.moves`, and are changed by one command, `move_edge`. What a move is and what comes of it (its pins, how an edge will run while a pin is dragged, the same change for the edge it is sewn to, the words for two lengths) is plain geometry in `core/moved.ts`, outside the engine, so the screen can use it without loading the engine. On the sheet of pieces `app/cut-edges.svelte.ts` holds the chosen edge and turns touches into pins; it has no markup, draws nothing, and changes the notebook only through `move_edge`. While a pin is dragged the edge is only foreseen; the pieces are cut anew when it is let go. A sheet that can be pulled larger is a `Window` on it (`core/window.ts`: plain geometry in the sheet's own measure, so a sheet that is cut again keeps its scale). `app/pull.svelte.ts` tells two fingers from one with `Touches`, moves the window, and hands every other touch to the tool in hand; it knows nothing about pieces, and the other sheets are to use it too. `edgesLeft` in `alter.ts` tells which edges a garment has, where each runs and what it is sewn to.
 

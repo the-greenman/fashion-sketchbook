@@ -39,7 +39,7 @@ const FITTING: Tool = { name: 'try_on', description: 'How a garment hangs on the
 const TRIES = '\nBefore you say whether a garment will work, call try_on, and say which of its numbers you went by. What it notices is not always a fault: read what the person is after first. It cannot tell how a garment looks.'
 
 /** Offered where there is a screen, since only a screen knows what is in front of a person. */
-const LOOKING: Tool = { name: 'looking_at', description: 'What the person has in front of them: which sheet, which side of it, and the pin, piece or seam they have chosen, under the names a command takes. Call this first when they say this, here or it. Nothing chosen: ask, or take them to mean the whole sheet.', inputSchema: form({}) }
+const LOOKING: Tool = { name: 'looking_at', description: 'What the person has in front of them: which sheet, which side of it, and the pin, piece, seam or placed print they have chosen, under the names a command takes. Call this first when they say this, here or it. Nothing chosen: ask, or take them to mean the whole sheet.', inputSchema: form({}) }
 const POINTS = '\nWhen the person says this, here or it, call looking_at: it tells which sheet is in front of them and what they have chosen on it. When they ask what you think, answer in words, or with a note on the pin or piece you mean, and change nothing else.'
 
 /** A session's desk: the reads, every command, what is in front of the person if there is a screen, and a look if there are eyes. `run` is how a command is done: the session's own way, or the screen's, which also redraws. */

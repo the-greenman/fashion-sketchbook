@@ -24,7 +24,7 @@ test('what was read of any print can be given back to make one', () => {
 test('a print is changed for everything that wears it, and stays while something does', () => {
   const { s, dress } = open(); s.run({ do: 'new_print', name: 'Water', times: 4, marks: JSON.stringify(WATER) }); const id = s.book.prints![0].id; s.run({ do: 'dress', garment: dress, print: id })
   s.run({ do: 'change_print', print: id, times: 2, name: 'Sea' }); expect(s.book.prints![0]).toMatchObject({ name: 'Sea', times: 2, marks: WATER }); expect(s.run({ do: 'change_print', print: id, times: 2 })).toBe(false)
-  expect(why(s.book, { do: 'take_out_print', print: id })).toBe('Sea is printed on Dress 1. Give it another print first.'); expect(why(B.throwAway(s.book, 'garment', dress), { do: 'take_out_print', print: id })).toContain('Dress 1') // one in the basket may come back
+  expect(why(s.book, { do: 'take_out_print', print: id })).toBe('Sea is printed on Dress 1. Give it another print first, or take it off.'); expect(why(B.throwAway(s.book, 'garment', dress), { do: 'take_out_print', print: id })).toContain('Dress 1') // one in the basket may come back
   s.run({ do: 'dress', garment: dress, print: 'none' }); s.run({ do: 'take_out_print', print: id }, 'you', 'x'); expect(s.book).not.toHaveProperty('prints'); s.undo('x'); expect(s.book.prints).toHaveLength(1)
 })
 test('a print that cannot be drawn is refused in words that say what to do', () => {

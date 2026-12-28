@@ -2,6 +2,7 @@ import type { Cut, Garment, Seam } from './book.ts'
 import type { Move } from './moved.ts'
 import type { World } from './command.ts'
 import { backOf, frontOf } from './edge.ts'
+import { fromUV } from './figure.ts'
 import type { GarmentMesh } from './garment.ts'
 import type { Pt } from './geom.ts'
 import { SLEEVES } from './detail.ts'
@@ -40,6 +41,7 @@ export class Workroom {
   readonly world: World = {
     pieces: (g: Garment<unknown>) => (g.cut && this.laid(g.cut)?.pieces.map((p) => ({ key: p.key, name: p.name, wide: p.w, tall: p.h }))) || [],
     fits: (g: Garment<unknown>) => { if (!g.cut) return false; try { this.made(g.cut); return true } catch { return false } },
+    reach: (g: Garment<unknown>) => { try { const u = g.cut && this.made(g.cut).uvs; if (!u?.length) return; let [x0, y0, x1, y1] = [9, 9, -9, -9]; for (let i = 0; i < u.length; i += 2) { x0 = Math.min(x0, u[i]); x1 = Math.max(x1, u[i]); y0 = Math.min(y0, u[i + 1]); y1 = Math.max(y1, u[i + 1]) } return [fromUV([x0, y0]), fromUV([x1, y1])] } catch { return undefined } },
     edges: (g: Garment<unknown>) => { try { const p = g.cut && this.made(g.cut).pattern; return { edges: p?.edges?.() ?? [], unmoved: p?.unmoved ?? {} } } catch { return { edges: [], unmoved: {} } } },
     blank: () => this.paper.blank(), drawnOn: (ink: unknown) => this.paper.drawnOn(ink),
     lays: (g: Garment<unknown>, seam: Seam) => { if (!g.cut) return 'It has no pattern.'; try { return this.cutter.cut(orderOf({ ...g.cut, seams: [...(g.cut.seams ?? []), seam] })).pattern?.unlaid?.[seam.id] } catch { return 'No pattern fits this drawing.' } },

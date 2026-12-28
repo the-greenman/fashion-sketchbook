@@ -34,7 +34,7 @@ export const print = (b: Book, id: string) => { const own = b.prints?.find((p) =
 export function garment(b: Book, id: string, w: World) {
   const g = b.garments.find((x) => x.id === id); if (!g) return undefined; const home = B.outfitOf(b, g.sheet), { edges, unmoved } = w.edges(g), fine = (v: number) => Math.round(v * 1000) / 1000
   return {
-    id: g.id, name: g.name, kind: g.kind, outfit: home?.id ?? null, wornIn: B.wornIn(b, g.id).map((o) => o.id), made: what(g.made), notes: notes(b, 'garment', g.id), notesOnOutfit: home ? notes(b, 'outfit', home.id) : [],
+    id: g.id, name: g.name, kind: g.kind, outfit: home?.id ?? null, wornIn: B.wornIn(b, g.id).map((o) => o.id), made: what(g.made), ...(g.placed && { placedPrints: g.placed.map((p) => ({ id: p.id, print: p.print, side: p.side, x: mm(p.at[0]), y: mm(p.at[1]), wide: mm(p.wide), turn: p.turn ?? 0, row: p.row ?? 1, by: p.by ?? 'person' })) }), notes: notes(b, 'garment', g.id), notesOnOutfit: home ? notes(b, 'outfit', home.id) : [],
     tracings: g.tries.map((t, i) => ({ id: t.id, number: t.n, newest: i === g.tries.length - 1, pins: pins(t.edge) })),
     pattern: g.cut ? {
       cutFrom: g.cut.from, tracingChangedSince: !g.tries.some((t) => B.fresh(g, t)), sleeves: g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no', patternBefore: !!g.was, hem: g.cut.edging ? { name: g.cut.edging.name, wide: g.cut.edging.wide, deep: g.cut.edging.deep, line: g.cut.edging.line } : 'plain', pins: pins(g.cut.edge), seams: (g.cut.seams ?? []).map((s) => ({ id: s.id, side: s.side, from: s.line[0].map(mm), to: s.line.at(-1)!.map(mm), ...(w.lays(g, s) && { notSewn: w.lays(g, s) }) })),

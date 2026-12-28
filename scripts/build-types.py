@@ -2,7 +2,7 @@
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.5.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.6.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -94,6 +94,11 @@ typ('moved-place','A place along an edge, and how far it was moved there.','alon
 field('edge_of',ref('pattern'),'The pattern one of whose pieces has this edge.'); field('piece_edge',S,'The edge, by what it is: side, armhole, shoulder, underarm, cuff, outseam, inseam, middle, bust-dart, waist-dart, or seam and the piece beyond it. It ends in .l or .r where the piece does not say the side.')
 field('moved_by',many('moved-place'),'How far it was moved from where it was drafted, at places along it. Between two places the change runs smoothly, beyond the first and the last it stays the same.')
 typ('moved-edge','One edge of one cut piece, moved by hand. What it is sewn to stays sewn to it, and the longer of the two is eased in.','name key edge_of piece piece_edge moved_by')
+T='2026-12-28T23:45:00Z' # since 1.6.0
+field('lies_on',ref('garment'),'The garment it was put on.'); field('own_print',ref('print'),'The print, where it is one made in this notebook. Left out, it is one of the library’s, named by print.')
+field('put_on',en('front','back','round'),'Where it is seen. round: on the front, and on through to the back, so that the two meet at the side seams.'); field('one_wide',N,'How wide one of them is, in metres on the body. It is as high as it is wide.')
+field('turned_by',N,'How far it is turned, in degrees, clockwise as it is seen. Left out, it stands straight.'); field('in_a_row',I,'How many lie side by side, with x and y in the middle of them all. Left out, one.')
+typ('placed-print','A print put on a garment once at a place, and not all over. Its square repeat is the picture. It lies over the cloth and runs on over the seams. x and y are its middle.','name key lies_on place print own_print? put_on x y one_wide turned_by? in_a_row?')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))

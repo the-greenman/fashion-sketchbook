@@ -1,8 +1,9 @@
 import * as B from './book.ts'
+import { frameOf, LONGEST_ROW, MOST_PLACED, NARROWEST, SIDES, WIDEST, type Placed } from './placed.ts'
 import { CLOTHS, PRINTS, twins, type PieceMade } from './cloth.ts'
 import { readEdging, readPrint, type Edging } from './library.ts'
 import { EDGES, putShape, SHAPES, shelf } from './detail.ts'
-import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
+import { backOf, frontOf, addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
 import type { EdgeOf } from './garment.ts'
 import { even, type Pt } from './geom.ts'
 import { addNote, changeNote, NOTE_KINDS, takeNote, type About, type NoteKind } from './note.ts'
@@ -18,7 +19,7 @@ import { POSES, samePose } from './pose.ts'
 export interface Command { do: string; [key: string]: unknown }
 export type Who = 'you' | 'assistant'
 /** What a command cannot work out from the book: what a garment's pattern is cut into, and whether a pattern can be cut for it at all. */
-export interface World { pieces(g: Garment): { key: string; name: string; /** its size as cut, in metres */ wide?: number; tall?: number }[]; fits(g: Garment): boolean; /** the edges of its pieces that can be moved, and the moved ones that were left out, by `piece/edge`, and why */ edges(g: Garment): { edges: EdgeOf[]; unmoved: Record<string, string> }; /** why a seam of one's own cannot be cut into a garment's pattern. Nothing if it can. */ lays(g: Garment, seam: B.Seam): string | undefined; /** a blank sheet, as the notebook keeps its pixels */ blank(): unknown; /** whether anything is drawn on a sheet's pixels */ drawnOn(ink: unknown): boolean }
+export interface World { pieces(g: Garment): { key: string; name: string; /** its size as cut, in metres */ wide?: number; tall?: number }[]; fits(g: Garment): boolean; /** as far as its sewn cloth shows on the pattern’s sheet, from the lowest left to the highest right: a sleeve from the library hangs outside the drawn edge */ reach?(g: Garment): [Pt, Pt] | undefined; /** the edges of its pieces that can be moved, and the moved ones that were left out, by `piece/edge`, and why */ edges(g: Garment): { edges: EdgeOf[]; unmoved: Record<string, string> }; /** why a seam of one's own cannot be cut into a garment's pattern. Nothing if it can. */ lays(g: Garment, seam: B.Seam): string | undefined; /** a blank sheet, as the notebook keeps its pixels */ blank(): unknown; /** whether anything is drawn on a sheet's pixels */ drawnOn(ink: unknown): boolean }
 /** A change that was not made, in words a person or an assistant can read. */
 export class Refused extends Error {}
 
@@ -64,6 +65,15 @@ const own = (b: Book, id: string, by: Who) => { const n = note(b, id); return (n
 
 const PRINT: Need = { is: 'text', says: 'the id of the print' }, TIMES: Need = { is: 'number', says: 'how many repeats go across 40 cm of cloth, 1 to 16. 1 is a repeat of 40 cm, 8 one of 5 cm' }
 const MARKS: Need = { is: 'text', says: 'what is drawn in the repeat, as a JSON list, the lowest first. A place is x to the right and y down, 0 to 100, and what runs over an edge comes in again at the other side. Each mark is {"shape":"dot","r":8,"at":[[50,50]],"fill":"light"}, {"shape":"box","w":20,"h":100,"at":[[0,0]],"fill":"dark"} or {"shape":"path","d":"M0 50 C25 20 25 20 50 50 C75 80 75 80 100 50","line":"#2b6cb0","width":4}. "at" is every place it lies in; a path may leave it out. A mark has a fill, a line with a width, or both. A colour is dark or light, a shade or a tint of the dye, or #rrggbb' }
+const PLACED: Need = { is: 'text', says: 'the id of the print where it lies on the garment. The read of a garment lists them' }
+const PLACE: Record<'side' | 'x' | 'y' | 'wide' | 'turn' | 'row', Need> = { side: { is: 'text', says: 'front, back, or round: on the front and on through to the back, so that the two meet at the side seams. Left out: the front', one: SIDES, may: true }, x: { is: 'number', says: 'its middle: metres from the middle of the body, as seen from that side', may: true }, y: { is: 'number', says: 'its middle: metres above the floor', may: true }, wide: { is: 'number', says: `how wide one of them is, in metres, ${NARROWEST} to ${WIDEST}. It is as high as it is wide`, may: true }, turn: { is: 'number', says: 'degrees clockwise. Left out: straight', may: true }, row: { is: 'number', says: `how many lie side by side, 1 to ${LONGEST_ROW}: a row right across makes a border`, may: true } }
+const placedOn = (g: Garment, id: string) => g.placed?.find((p) => p.id === id) ?? no(`${g.name} has no print ${id} put on once.${g.placed ? ` It has ${g.placed.map((p) => p.id).join(', ')}.` : ''}`)
+/** a print where a command puts it, if it touches the garment there */
+const laid = <P extends Placed>(w: World, g: Garment, was: P, x: { side?: Placed['side']; x?: number; y?: number; wide?: number; turn?: number; row?: number }): P => {
+  const { turn: t, row: r, ...rest } = was, turn = (x.turn ?? t ?? 0) % 360, row = x.row ?? r ?? 1, p = { ...rest, side: x.side ?? was.side, at: [x.x ?? was.at[0], x.y ?? was.at[1]] as Pt, wide: x.wide ?? was.wide, ...(turn && { turn }), ...(row > 1 && { row }) } as P
+  if (Math.abs(p.at[0]) > 0.9 || p.at[1] < 0 || p.at[1] > 2) no(OFF); if (p.wide < NARROWEST || p.wide > WIDEST) no(`One of them is ${NARROWEST} to ${WIDEST} metres wide.`); if (!Number.isInteger(row) || row < 1 || row > LONGEST_ROW) no(`In a row lie 1 to ${LONGEST_ROW}, in whole numbers.`)
+  const e = cutOf(g).edge, back = p.side === 'back', l = [...(back ? backOf(e) : frontOf(e)), ...(w.reach?.(g) ?? [])].map(([a, b]): Pt => [back ? -a : a, b]), f = frameOf(p), beside = ([0, 1] as const).some((i) => { const [a, b] = [l, f].map((k) => k.map((q) => q[i])); return Math.max(...b) < Math.min(...a) || Math.min(...b) > Math.max(...a) }); if (beside) { const [x, y] = ([0, 1] as const).map((i) => l.map((q) => q[i])), m = (v: number) => v.toFixed(2); no(`That is beside ${g.name}. It has to touch the cloth, which lies from ${m(Math.min(...x))} to ${m(Math.max(...x))} across and from ${m(Math.min(...y))} to ${m(Math.max(...y))} up.`) }; return p
+}
 const ownPrint = (b: Book, id: string) => b.prints?.find((p) => p.id === id) ?? no(PRINTS.some((p) => p.id === id) ? 'That print belongs to the library and stays as it is. Make a new one like it.' : `There is no print ${id}. The outline lists them.`)
 const named = (v: unknown) => String(v).trim().slice(0, 40) || no('A name has at least one letter.')
 const drawn = (times: unknown, marks: unknown) => { let l: unknown; try { l = JSON.parse(String(marks)) } catch { no('The marks are not a JSON list.') } const p = readPrint({ times, marks: l }, (why) => no(why.charAt(0).toUpperCase() + why.slice(1))); return p.marks.length ? p : no('A print has at least one mark.') }
@@ -187,7 +197,15 @@ export const COMMANDS: Record<string, Spec> = {
   change_print: { says: 'Change a print of the notebook’s own: its name, how large it is, or what is drawn. Everything printed with it changes too.', needs: { print: PRINT, name: { is: 'text', says: 'its new name', may: true }, times: { ...TIMES, may: true }, marks: { ...MARKS, may: true } },
     run: (b, x) => { const p = ownPrint(b, x.print); return B.changePrint(b, p.id, { ...(x.name !== undefined && { name: named(x.name) }), ...((x.times !== undefined || x.marks !== undefined) && drawn(x.times ?? p.times, x.marks ?? JSON.stringify(p.marks))) }) } },
   take_out_print: { says: 'Take a print of the notebook’s own away. Only one that nothing is printed with.', needs: { print: PRINT },
-    run: (b, x) => { const p = ownPrint(b, x.print), on = B.printedWith(b, p.id); if (on.length) no(`${p.name} is printed on ${on.join(', ')}. Give ${on.length > 1 ? 'them' : 'it'} another print first.`); return B.takePrint(b, p.id) } },
+    run: (b, x) => { const p = ownPrint(b, x.print), on = B.printedWith(b, p.id); if (on.length) no(`${p.name} is printed on ${on.join(', ')}. Give ${on.length > 1 ? 'them' : 'it'} another print first, or take it off.`); return B.takePrint(b, p.id) } },
+  place_print: { says: 'Put a print on a garment once, or some in a row, at a place and a size: a flame at the hem, a flower on the chest. On a sleeve from the library its place is where the arm hangs. It runs on over the seams, so never cut a seam to place a picture. The square of the print, 0 to 100, is the picture. It lies over the cloth and its print, and stays where it is when the pattern changes.', needs: { garment: GARMENT, print: { is: 'text', says: 'the id of the print: one of the library’s or of the notebook’s own' }, ...PLACE },
+    run: (b, x, w) => { const g = garment(b, x.garment), e = cutOf(g).edge, l = [...frontOf(e), ...backOf(e)], [xs, ys] = [0, 1].map((i) => l.map((p) => p[i])), all = g.placed ?? []; if (all.length >= MOST_PLACED) no(`${g.name} has ${MOST_PLACED} of them, and that is the most.`)
+      const p = [...PRINTS, ...(b.prints ?? [])].find((q) => q.id === x.print) ?? no(`There is no print ${x.print}. The outline lists them.`); if (!p.marks.length) no('Nothing is drawn in that print.')
+      return B.setPlaced(b, g.id, [...all, laid(w, g, { id: B.newId(), print: p.id, side: 'front', at: [0, Math.round((Math.max(...ys) * 0.4 + Math.min(...ys) * 0.6) * 1000) / 1000], wide: Math.max(NARROWEST, Math.min(0.2, Math.round((Math.max(...xs) - Math.min(...xs)) * 40) / 100)) }, x)]) } },
+  move_print: { says: 'Move a print that was put on once, or make it larger, turn it, or lay more side by side. What is left out stays as it is.', needs: { garment: GARMENT, placed: PLACED, ...PLACE },
+    run: (b, x, w) => { const g = garment(b, x.garment), p = placedOn(g, x.placed); cutOf(g); return B.setPlaced(b, g.id, g.placed!.map((q) => (q === p ? laid(w, g, p, x) : q))) } },
+  take_off_print: { says: 'Take a print that was put on once off a garment again. The print itself stays in the notebook.', needs: { garment: GARMENT, placed: PLACED },
+    run: (b, x) => { const g = garment(b, x.garment), p = placedOn(g, x.placed); return B.setPlaced(b, g.id, g.placed!.filter((q) => q !== p)) } },
   rename: { says: 'Give a garment another name.', needs: { garment: GARMENT, name: { is: 'text', says: 'its new name' } },
     run: (b, x) => { const name = String(x.name).trim().slice(0, 40); if (!name) no('A name has at least one letter.'); return B.edit(b, garment(b, x.garment).id, { name }) } },
 }

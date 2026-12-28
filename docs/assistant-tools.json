@@ -62,7 +62,7 @@
     },
     {
       "name": "looking_at",
-      "description": "What the person has in front of them: which sheet, which side of it, and the pin, piece or seam they have chosen, under the names a command takes. Call this first when they say this, here or it. Nothing chosen: ask, or take them to mean the whole sheet.",
+      "description": "What the person has in front of them: which sheet, which side of it, and the pin, piece, seam or placed print they have chosen, under the names a command takes. Call this first when they say this, here or it. Nothing chosen: ask, or take them to mean the whole sheet.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1212,6 +1212,130 @@
         },
         "required": [
           "print"
+        ]
+      }
+    },
+    {
+      "name": "place_print",
+      "description": "Put a print on a garment once, or some in a row, at a place and a size: a flame at the hem, a flower on the chest. On a sleeve from the library its place is where the arm hangs. It runs on over the seams, so never cut a seam to place a picture. The square of the print, 0 to 100, is the picture. It lies over the cloth and its print, and stays where it is when the pattern changes.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "print": {
+            "type": "string",
+            "description": "the id of the print: one of the library’s or of the notebook’s own"
+          },
+          "side": {
+            "type": "string",
+            "description": "front, back, or round: on the front and on through to the back, so that the two meet at the side seams. Left out: the front",
+            "enum": [
+              "front",
+              "back",
+              "round"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "description": "its middle: metres from the middle of the body, as seen from that side"
+          },
+          "y": {
+            "type": "number",
+            "description": "its middle: metres above the floor"
+          },
+          "wide": {
+            "type": "number",
+            "description": "how wide one of them is, in metres, 0.02 to 1.2. It is as high as it is wide"
+          },
+          "turn": {
+            "type": "number",
+            "description": "degrees clockwise. Left out: straight"
+          },
+          "row": {
+            "type": "number",
+            "description": "how many lie side by side, 1 to 24: a row right across makes a border"
+          }
+        },
+        "required": [
+          "garment",
+          "print"
+        ]
+      }
+    },
+    {
+      "name": "move_print",
+      "description": "Move a print that was put on once, or make it larger, turn it, or lay more side by side. What is left out stays as it is.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "placed": {
+            "type": "string",
+            "description": "the id of the print where it lies on the garment. The read of a garment lists them"
+          },
+          "side": {
+            "type": "string",
+            "description": "front, back, or round: on the front and on through to the back, so that the two meet at the side seams. Left out: the front",
+            "enum": [
+              "front",
+              "back",
+              "round"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "description": "its middle: metres from the middle of the body, as seen from that side"
+          },
+          "y": {
+            "type": "number",
+            "description": "its middle: metres above the floor"
+          },
+          "wide": {
+            "type": "number",
+            "description": "how wide one of them is, in metres, 0.02 to 1.2. It is as high as it is wide"
+          },
+          "turn": {
+            "type": "number",
+            "description": "degrees clockwise. Left out: straight"
+          },
+          "row": {
+            "type": "number",
+            "description": "how many lie side by side, 1 to 24: a row right across makes a border"
+          }
+        },
+        "required": [
+          "garment",
+          "placed"
+        ]
+      }
+    },
+    {
+      "name": "take_off_print",
+      "description": "Take a print that was put on once off a garment again. The print itself stays in the notebook.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "placed": {
+            "type": "string",
+            "description": "the id of the print where it lies on the garment. The read of a garment lists them"
+          }
+        },
+        "required": [
+          "garment",
+          "placed"
         ]
       }
     },

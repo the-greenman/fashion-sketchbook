@@ -9,7 +9,7 @@ import { idbStore } from '../adapters/store-idb.ts'
 import { Walker } from '../adapters/walker.ts'
 import * as B from '../core/book.ts'
 import { strokeShape, type Brush, type Sample } from '../core/brush.ts'
-import { clothOf, madeOf, PLAIN, twins, type Made, type PieceMade, type Print } from '../core/cloth.ts'
+import { clothOf, madeOf, PLAIN, PRINTS, twins, type Made, type PieceMade, type Print } from '../core/cloth.ts'
 import { moves, Refused, type Command, type Who } from '../core/command.ts'
 import { Workroom } from '../core/cutter.ts'
 import { deskOf } from '../core/desk.ts'
@@ -39,7 +39,9 @@ import { hang } from '../core/hang.ts'
 import type { ClothSim } from '../core/sim.ts'
 import { mainColour } from '../core/smooth.ts'
 import { backTo, key, line, name as nameOf, short, step, there, up, type Place, type Stop } from '../core/trail.ts'
-import { fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
+import { covers, holdsOf, moved as shifted, seenFrom, sized, turned, type Placed } from '../core/placed.ts'
+import { nearest } from '../core/moved.ts'
+import { carried, fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
 import { Stage } from '../stage/stage.ts'
 
 /** Where you are (`core/trail.ts`). The notebook, sketch and tracing are on the wooden table; pattern, pieces and the outfit's figure on the cutting mat. */
@@ -50,6 +52,8 @@ type Marks = 'pen' | 'crayon' | 'eraser'
 const HAS: Record<Place, Tool[]> = { book: [], sketch: ['pen', 'crayon', 'eraser'], pick: [], trace: ['pen', 'crayon', 'eraser', 'pin', 'edge'], pattern: ['pin', 'edge', 'scissors'], pieces: ['pen', 'crayon', 'eraser', 'pin'], figure: [] }
 type C = HTMLCanvasElement; type Book = B.Book<C>; type Sheet = B.Sheet<C>; export type Garment = B.Garment<C>
 export interface View { x: number; y: number; w: number; h: number }
+/** how far above a print the pin that turns it is, in metres */
+export const TURN_PIN = 0.035
 /** dots of paint to a metre of cloth: the same as the page, so a nib is as wide on cloth as on paper */
 const PAINT = INK_W / PAGE.w
 /** the notebook in this browser, with SRS following behind it */
@@ -149,7 +153,7 @@ export class Table {
   /** where you are, and how you have it */
   get at(): Stop { const p = this.place, g = p === 'trace' || p === 'pattern' || p === 'pieces'; return { place: p, ...(p !== 'book' && { outfit: this.suit }), ...(p !== 'book' && p !== 'figure' && { sheet: this.sheet }), ...(g && { garment: this.garment }), ...(p === 'trace' && { attempt: this.attempt }), ...(g && { side: this.side }), ...(HAS[p].length > 0 && { tool: this.tool }) } }
   /** what an assistant is told you are at */
-  get focus(): Focus { const p = this.pin; return { at: this.at, ...(p && { pin: { half: p.half, id: p.id } }), ...(this.piece && { piece: this.piece }), ...(this.seam && { seam: this.seam }), ...(this.cutEdges.on && { edge: this.cutEdges.on }) } }
+  get focus(): Focus { const p = this.pin; return { at: this.at, ...(p && { pin: { half: p.half, id: p.id } }), ...(this.piece && { piece: this.piece }), ...(this.seam && { seam: this.seam }), ...(this.cutEdges.on && { edge: this.cutEdges.on }), ...(this.placedNow && { placed: this.putId }) } }
   /** which sheet in the piles is in front of you */
   get here() { return key(this.at) }
   /** what the sheet in front of you is called */
@@ -181,7 +185,7 @@ export class Table {
   pointed = $state('')
   say(t: string, note = '') { this.says = t; this.pointed = note; clearTimeout(this.job); this.job = window.setTimeout(() => { this.says = ''; this.pointed = '' }, note ? 15000 : 5000) }
   go(p: Place) { this.moved(() => this.arrive(p)) }
-  private arrive(p: Place) { this.cutEdges.letGo(); this.piece = ''; this.seam = ''
+  private arrive(p: Place) { this.cutEdges.letGo(); this.piece = ''; this.seam = ''; this.putId = ''
     this.walking = false; this.live = []; this.fetching = false; if (p === 'sketch' || p === 'pick' || this.place === 'pick') this.wipe()
     if (p === 'figure' && !this.onTable.wears.includes(this.garment)) this.garment = ''
     this.view = p === 'pattern' ? this.around(this.now!.cut!.edge) : FULL; const shaped = this.place === 'trace' || this.place === 'pattern'; this.place = p; if (HAS[p].length && (!HAS[p].includes(this.tool) || (p === 'trace' && !shaped))) this.tool = HAS[p].includes('pin') ? 'pin' : 'pen' // a garment arrives with its pins showing
@@ -225,7 +229,7 @@ export class Table {
   private ask(c: Command, undo: boolean | '' = true) { try { return this.run(c, 'you', undo !== '') } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
   private put(b: Book, by: Who = 'you', what: Command | string = 'by hand', at?: string) { this.session.put(b, by, what, at) }
   /** the session has a new book: show it, and write it down a moment later */
-  private shown(b: Book, was = this.book) { this.book = b; this.drawn++; this.stay(was); if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
+  private shown(b: Book, was = this.book) { this.book = b; this.drawn++; this.stay(was); if (this.place === 'pattern' && !this.moving && this.now?.placed !== was.garments.find((g) => g.id === this.garment)?.placed) this.fit() /* a picture on a sleeve is out past the drawn edge */; if (!this.store) return; clearTimeout(this.timer); this.timer = window.setTimeout(() => (this.writing = this.writing.then(() => this.write())), 800) }
   /** If the sheet in front of you has gone into the basket, whoever threw it, you are at the nearest sheet above it that is still there. The way you came loses the sheets that are gone. */
   private stay(was: Book) { if (there(this.book, this.at) || !this.book.outfits.length) return; let to = up(was, this.at); while (to && !there(this.book, to)) to = up(was, to); this.trail = this.trail.filter((s) => there(this.book, s)); this.restore(to ?? { place: 'book' }) }
   /** What throwing away the sheet in front of you throws: the sketch, the try if the garment has another, else the garment, and at the figure the outfit. Nothing at the notebook, on tracing paper only laid down, or for the notebook's only outfit. */
@@ -326,8 +330,9 @@ export class Table {
   down(p: Sample, stylus: boolean, reach = 30, draws = true) {
     if (this.place === 'figure' || this.place === 'pieces' || (!draws && this.tool !== 'pin' && this.place !== 'pick')) return; if (this.fetching) return this.fetch(p); this.line = [[p[0], p[1]]]; if (this.place === 'pick') { this.live = this.line; return }
     if (this.tool === 'pin') {
+      this.near = reach; if (this.place === 'pattern' && (this.grip = this.gripAt(p, reach))) return
       const near = this.pins.filter((q) => q.free).map((q) => ({ q, d: Math.hypot(toInk(q.at)[0] - p[0], toInk(q.at)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0]
-      if (near && near.d < reach * 2.5) this.held = `${near.q.half} ${near.q.id}`; else if (this.side === 'back') { this.line = []; this.say(`From behind, only the pins at the ${topOf(this.now?.kind)} and the hem move.`) } // off a pin, the touch may be a tap on the thread: `up` knows
+      if (near && near.d < reach * 2.5) this.held = `${near.q.half} ${near.q.id}`; else if (this.side === 'back' && !this.putAt(p)) { this.line = []; this.putId = ''; this.say(`From behind, only the pins at the ${topOf(this.now?.kind)} and the hem move.`) } // off a pin, the touch may be a tap on the thread: `up` knows
       return
     }
     if (this.tool === 'edge' || this.tool === 'scissors') { this.live = this.line; return }
@@ -335,12 +340,15 @@ export class Table {
   }
   move(p: Sample) {
     if (!this.line.length) return
+    if (this.grip) { this.line = [this.line[0], [p[0], p[1]]]; this.shifting = this.gripped(this.line); return }
     if (this.held) { const [half, id] = this.held.split(' ') as ['right' | 'left', string]; this.moving = movePin(this.base!, half, id, fromInk([p[0], p[1]]), this.side === 'back'); this.line = [this.line[0], [p[0], p[1]]]; return } // the line of a held pin is where it was taken and where it is now
     this.line = [...this.line, [p[0], p[1]]]; if (this.stroke) { this.stroke.add(p); this.drawn++ } else this.live = this.line
   }
   up() {
     const l = this.line, st = this.stroke; this.line = []; this.live = []; this.stroke = undefined; if (!l.length) return
-    if (this.held) { const [half, pin] = this.held.split(' '), at = fromInk(l.at(-1)!), moved = !!this.moving; this.held = undefined; this.moving = undefined; this.picked = moved ? `${half} ${pin}` : this.picked === `${half} ${pin}` ? undefined : `${half} ${pin}`; if (moved && this.edit({ do: 'move_pin', half, pin, x: at[0], y: at[1] })) this.fitted(); return }
+    if (this.grip) { const far = Math.hypot(l.at(-1)![0] - l[0][0], l.at(-1)![1] - l[0][1]) > this.near / 4, p = this.gripped(l), all = this.grip.by === 'all'; this.grip = this.shifting = undefined; if (!far) { if (all) this.putId = '' } else this.ask({ do: 'move_print', garment: this.garment, placed: p.id, x: p.at[0], y: p.at[1], wide: p.wide, turn: p.turn ?? 0 }); return }
+    if (this.tool === 'pin' && !this.held) { const on = this.place === 'pattern' ? this.putAt([l[0][0], l[0][1], 0.5]) : undefined, was = this.putId; this.putId = ''; if (Math.hypot(l.at(-1)![0] - l[0][0], l.at(-1)![1] - l[0][1]) < 12) { if (on) return this.choosePut(on); if (was || this.side === 'back') return } } // a tap beside it lets go of it, and does nothing else
+    if (this.held) { this.putId = ''; const [half, pin] = this.held.split(' '), at = fromInk(l.at(-1)!), moved = !!this.moving; this.held = undefined; this.moving = undefined; this.picked = moved ? `${half} ${pin}` : this.picked === `${half} ${pin}` ? undefined : `${half} ${pin}`; if (moved && this.edit({ do: 'move_pin', half, pin, x: at[0], y: at[1] })) this.fitted(); return }
     if (this.tool === 'pin') { const a = l[0], z = l.at(-1)!, at = fromInk(a), was = new Set(this.pins.map((q) => `${q.half} ${q.id}`)); this.picked = undefined; if (Math.hypot(z[0] - a[0], z[1] - a[1]) >= 12) this.say('Take a blue pin to move it, or tap the thread to put a pin in.'); else if (this.edit({ do: 'add_pin', x: at[0], y: at[1] })) { this.picked = this.pins.map((q) => `${q.half} ${q.id}`).find((k) => !was.has(k)); this.fitted() } return }
     if (this.place === 'pick') return this.shine(l)
     if (this.tool === 'scissors') return this.snip(l)
@@ -417,7 +425,42 @@ export class Table {
   /** The pieces a garment's pattern is cut into, laid flat, each with its key and what it is made of. Nothing if no pattern fits it. */
   cutUp(g: Garment) { const l = g.cut && this.room.laid(g.cut); return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, made: madeOf(g.made, g.pieces, p.key) })) } }
   /** the cut pieces of the garment in front of you, on their own sheet */
-  get pieces() { const g = this.now, l = this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined; return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, paint: this.painted(g!.paint?.[p.key]) })) } }
+  get pieces() { const g = this.now, on = g?.placed && this.place === 'pieces' ? this.onPieces(g) : undefined, l = this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined; return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, paint: this.painted(g!.paint?.[p.key]), placed: this.painted(on?.get(p.key)) })) } }
+
+  // --- prints put on a garment once
+  private flats = new WeakMap<readonly Placed[], { of: unknown[]; on: Map<string, C> }>()
+  /** Those prints as they lie on each flat piece, cut apart where the pieces are. */
+  private onPieces(g: Garment): Map<string, C> | undefined {
+    if (!g.cut || !g.placed) return; const l = this.room.laid(g.cut); if (!l) return; const m = this.mesh(g, 0), of = [m, this.book.prints], had = this.flats.get(g.placed); if (had?.of.every((x, i) => x === of[i])) return had.on; if (!m.pattern) return
+    const sides = (['front', 'back'] as const).map((side) => look({ placed: { list: g.placed, side } }, g.made, 'glass', this.book.prints)), on = new Map<string, C>(), { grain, panel, panels } = m.pattern, tri = [...m.front, ...m.back], nF = m.front.length / 3
+    for (const p of l.pieces) { const threads = [[], []] as { from: Pt[]; to: Pt[] }[][], k = panels.findIndex((q) => q.key === p.key)
+      panel.forEach((of, t) => { if (of === k) threads[t < nF ? 0 : 1].push({ from: [0, 1, 2].map((i): Pt => { const v = tri[t * 3 + i]; return [m.uvs[v * 2] * INK_W, (1 - m.uvs[v * 2 + 1]) * INK_H] }), to: [0, 1, 2].map((i): Pt => [(p.off[0] + grain[(t * 3 + i) * 2] - p.x) * PAINT, (p.off[1] - grain[(t * 3 + i) * 2 + 1] - p.y) * PAINT]) }) })
+      const i = threads[0].length ? 0 : 1; if (threads[i].length) on.set(p.key, carried(sides[i], Math.max(1, Math.round(p.w * PAINT)), Math.max(1, Math.round(p.h * PAINT)), threads[i])) }
+    this.flats.set(g.placed, { of, on }); return on
+  }
+  /** the one that was tapped, by its id, and as it is while it is dragged */
+  putId = $state(''); private shifting = $state.raw<Placed>(); private grip?: { by: 'all' | 'size' | 'turn'; was: Placed; over: boolean }; private near = 0
+  private printed = (id: string) => [...(this.book.prints ?? []), ...PRINTS].find((q) => q.id === id)
+  /** Those to be seen on the pattern, on the side in front of you, the lowest first. */
+  get placed(): { p: Placed; over: boolean; print?: Print; picked: boolean }[] { const g = this.place === 'pattern' ? this.now : undefined; return seenFrom(g?.placed, this.side).map(({ p, over }) => ({ p: this.shifting?.id === p.id ? this.shifting : p, over, print: this.printed(p.print), picked: p.id === this.putId })) }
+  /** the one its slip is about, whichever side it lies on */
+  get placedNow() { const p = this.place === 'pattern' ? this.now?.placed?.find((q) => q.id === this.putId) : undefined; return p && { p, name: this.printed(p.print)?.name ?? 'Print' } }
+  /** Put a print on once, in the middle, ready to be moved. */
+  putOn(print: string) { if (this.ask({ do: 'place_print', garment: this.garment, print, side: this.side })) this.choosePut(this.now!.placed!.at(-1)!.id) }
+  choosePut(id: string) { const p = this.now?.placed?.find((q) => q.id === id); this.picked = undefined; this.seam = ''; this.putId = id; if (!p) return; this.tool = 'pin'; if (p.side !== 'round' && p.side !== this.side) this.look(p.side) }
+  /** From its slip. Put on the other side, it stays where it is on the body. */
+  movePut(more: { side?: Placed['side']; turn?: number; row?: number }) { const p = this.placedNow?.p; if (p && this.ask({ do: 'move_print', garment: this.garment, placed: p.id, ...more, ...(more.side && (more.side === 'back') !== (p.side === 'back') && { x: -p.at[0] }) })) this.choosePut(p.id) }
+  takeOff() { if (this.ask({ do: 'take_off_print', garment: this.garment, placed: this.putId })) this.putId = '' }
+  /** a place on the page as a place on a print's own side: seen through the garment, it is the other way round */
+  private onSide(p: ArrayLike<number>, over: boolean): Pt { const [x, y] = fromInk([p[0], p[1]]); return [over ? -x : x, y] }
+  /** what a touch takes hold of on the print that is chosen */
+  private gripAt(p: Sample, reach: number) {
+    const c = this.placed.find((x) => x.picked); if (!c) return; const at = this.onSide(p, c.over), r = (reach * PAGE.w) / INK_W, h = holdsOf(c.p, TURN_PIN), far = (q: Pt) => Math.hypot(q[0] - at[0], q[1] - at[1]), by = far(h.size) < r * 1.5 && far(h.size) <= far(h.turn) ? 'size' : far(h.turn) < r * 1.5 ? 'turn' : covers(c.p, at) ? 'all' : undefined
+    return by && { by, was: c.p, over: c.over } as const
+  }
+  private gripped(l: readonly (readonly number[])[]): Placed { const { by, was, over } = this.grip!, a = this.onSide(l[0] as number[], over), z = this.onSide(l.at(-1) as number[], over), d: Pt = [z[0] - a[0], z[1] - a[1]], h = holdsOf(was, TURN_PIN), to = (q: Pt): Pt => [q[0] + d[0], q[1] + d[1]]; return by === 'all' ? shifted(was, d) : by === 'size' ? sized(was, to(h.size)) : turned(was, to(h.turn)) }
+  /** the uppermost print under a tap, unless the tap is on the thread */
+  private putAt(p: Sample) { const e = this.edge; if (!e || nearest([[...e, e[0]].map(toInk)], [p[0], p[1]]).d < this.near) return; return this.placed.findLast((x) => covers(x.p, this.onSide(p, x.over)))?.p.id }
 
   // --- paint on cloth
   /** a piece's paint as a picture the sheet can show */
@@ -464,7 +507,7 @@ export class Table {
   callIt(kind: Kind) { if (this.ask({ do: 'call_it', garment: this.garment, kind })) this.fitted() }
   /** Give the garment, or the outfit on the table, a name of your own. */
   name(of: 'garment' | 'outfit', name: string) { const n = name.trim(); if (!n) return; if (of === 'garment') this.ask({ do: 'rename', garment: this.garment, name: n }); else this.ask({ do: 'name_outfit', outfit: this.onTable.id, name: n }) }
-  private around(e: Edge, pad = 0.1): View { const l = [...frontOf(e), ...backOf(e)].map(toInk), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), k = pad * (toInk([1, 0])[0] - toInk([0, 0])[0]), x = Math.min(...xs) - k, y = Math.min(...ys) - k; return { x, y, w: Math.max(...xs) + k - x, h: Math.max(...ys) + k - y } }
+  private around(e: Edge, pad = 0.1): View { const g = this.now, l = [...frontOf(e), ...backOf(e), ...((g?.cut?.edge === e && g.cut.sleeve && g.placed?.length && this.room.world.reach!(g)) || [])].map(toInk), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), k = pad * (toInk([1, 0])[0] - toInk([0, 0])[0]), x = Math.min(...xs) - k, y = Math.min(...ys) - k; return { x, y, w: Math.max(...xs) + k - x, h: Math.max(...ys) + k - y } }
 
   // --- notes: words laid on what is in front of you
   /** the note that is open, and whether the fold that holds them is */
@@ -543,9 +586,9 @@ export class Table {
   private async sew(again = true) {
     const worn = this.worn, stuff = (m: Made) => { const { shine, sheer } = clothOf(m); return { tile: tile(m, this.book.prints), shine, sheer } }, same = (m: Made) => [m.cloth, m.colour, m.print].join()
     const skin = (g: Garment, mesh: GarmentMesh) => { // the garment's cloth, and one more for each cloth its pieces have of their own
-      const c = look({}, g.made, 'glass'), own = new Map<string, { made: Made; panels: number[] }>()
+      const [c, behind] = (['front', 'back'] as const).map((side) => look({ placed: { list: g.placed, side } }, g.made, 'glass', this.book.prints)), own = new Map<string, { made: Made; panels: number[] }>()
       mesh.pattern?.panels.forEach((p, i) => { const m = madeOf(g.made, g.pieces, p.key), k = same(m); if (k === same(g.made)) return; if (!own.has(k)) own.set(k, { made: m, panels: [] }); own.get(k)!.panels.push(i) })
-      this.stuffs.set(g.id, [g.made, ...[...own.values()].map((o) => o.made)]); return { front: c, back: c, ...stuff(g.made), own: [...own.values()].map((o) => ({ panels: o.panels, ...stuff(o.made) })), paint: this.paintFor(g, mesh) }
+      this.stuffs.set(g.id, [g.made, ...[...own.values()].map((o) => o.made)]); return { front: c, back: behind, ...stuff(g.made), own: [...own.values()].map((o) => ({ panels: o.panels, ...stuff(o.made) })), paint: this.paintFor(g, mesh) }
     }
     if (!again && this.sim) { worn.forEach((g, i) => { const m = this.mesh(g, i); this.stage.wear(g.id, m, skin(g, m), i) }); return }
     const mine = ++this.sewing; this.walker.reset(); this.walker.update(0); const sim = await createJoltSim(this.fig, this.walker.matrices()); if (mine !== this.sewing) return sim.dispose() // a later change is already being sewn
