@@ -119,3 +119,9 @@ test('a sleeve from the library is chosen on the pattern, for kinds that have sl
   expect(top(apply(bell, { do: 'put_shape', garment: o.top, on: 'pattern', where: 'sleeve', shape: 'drawn' }, WORLD)).sleeve).toBeUndefined()
   expect(why(o.book, { do: 'put_shape', garment: o.top, on: 'tracing', where: 'sleeve', shape: 'bell' })).toContain('on the pattern'); expect(why(cut, { do: 'put_shape', garment: o.top, on: 'pattern', where: 'sleeve', shape: 'bell' }, { ...WORLD, fits: () => false })).toContain('No pattern fits that sleeve')
 })
+
+test('a garment keeps what is said about its standard elements, and only those its kind has', () => {
+  const o = outfit(), top = (b: B.Book<string>) => b.garments.find((g) => g.id === o.top)!, buttons = apply(o.book, { do: 'make', garment: o.top, making: 'front', choice: 'buttons' }, WORLD)
+  expect(top(buttons).makings).toEqual({ front: 'buttons' }); expect(moves(o.book, buttons)).toBe(false); expect(top(apply(buttons, { do: 'make', garment: o.top, making: 'front', choice: 'closed' }, WORLD)).makings).toBeUndefined()
+  expect(why(o.book, { do: 'make', garment: o.top, making: 'fly', choice: 'zip' })).toContain('A top has no fly'); expect(why(o.book, { do: 'make', garment: o.top, making: 'front', choice: 'velcro' })).toContain('closed, buttons, zip, open')
+})

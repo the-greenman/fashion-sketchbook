@@ -51,6 +51,10 @@ export interface Sleeve {
   end: number
   /** half its drawn width, `d` metres down the arm */
   half(d: number): number
+  /** a head cut wider and taller than its armhole, and gathered onto it: times as wide, times as tall */
+  head?: { wide: number; tall: number }
+  /** its end drawn in to the arm, by elastic or a band */
+  drawnIn?: boolean
   /** The spot of the drawing that colours a spot of the sleeve. */
   ink(x: number, y: number): Pt
 }
@@ -104,11 +108,11 @@ export function sleevesOf(outline: Pt[], m: Mould, said = false): { sleeves: Sle
 }
 
 /** A sleeve said instead of drawn: how far down the arm it goes, as a share of shoulder to wrist, and how wide it is on the way, as times the fitted sleeve at shares of its length. */
-export interface SleeveCut { length: number; width: readonly (readonly [share: number, times: number])[] }
+export interface SleeveCut { length: number; width: readonly (readonly [share: number, times: number])[]; /** a head cut wider and taller than its armhole and gathered onto it */ head?: { wide: number; tall: number }; /** the end drawn in to the arm */ drawnIn?: boolean }
 /** Both sleeves cut to a style. A drawn sleeve keeps its place on the drawing, for its colour; where none was drawn there is one all the same. */
 export function styled(found: ReturnType<typeof sleevesOf>, m: Mould, st: SleeveCut): ReturnType<typeof sleevesOf> {
   const times = (t: number) => { const w = st.width, i = Math.max(0, w.findLastIndex((p) => p[0] <= t)), a = w[i], b = w[Math.min(w.length - 1, i + 1)]; return b[0] > a[0] ? lerp(a[1], b[1], clamp((t - a[0]) / (b[0] - a[0]))) : a[1] }
-  return { ...found, sleeves: ([1, -1] as const).map((s): Sleeve => { const drawn = found.sleeves.find((a) => a.arm.s === s), arm = drawn?.arm ?? armOf(m.fig, s), end = Math.max(LEAST + 0.01, clamp(st.length, 0, 1) * arm.at[2]); return { arm, end, half: (d) => Math.min(WIDEST, (arm.radius(Math.min(d, end)) + 0.018) * times(clamp(d / end))), ink: drawn?.ink ?? ((x, y) => [x, y]) } }) }
+  return { ...found, sleeves: ([1, -1] as const).map((s): Sleeve => { const drawn = found.sleeves.find((a) => a.arm.s === s), arm = drawn?.arm ?? armOf(m.fig, s), end = Math.max(LEAST + 0.01, clamp(st.length, 0, 1) * arm.at[2]); return { arm, end, half: (d) => Math.min(WIDEST, (arm.radius(Math.min(d, end)) + 0.018) * times(clamp(d / end))), ink: drawn?.ink ?? ((x, y) => [x, y]), head: st.head, drawnIn: st.drawnIn } }) }
 }
 
 /** One side of an armhole, stitch by stitch from under the arm up to the shoulder: what each stitch is called, where it is on the body, and how far along the flat edge. */
@@ -116,21 +120,21 @@ export interface Stitches { ids: string[]; at: V3[]; far: number[] }
 
 /** The flat sleeve for one arm. `off` is how far out this layer lies. */
 export function sleevePanel(sl: Sleeve, front: Stitches, back: Stitches, m: Mould, h: number, off: number): Panel {
-  const { arm } = sl, s = arm.s, cap = block.sleeve.cap as Pt[], B = block.sleeve.at, W = B.bicepsRight[0] - B.bicepsLeft[0], ease = 0.008 + off
+  const { arm } = sl, s = arm.s, wide = sl.head?.wide ?? 1, tall = sl.head?.tall ?? 1, cap = (block.sleeve.cap as Pt[]).map(([x, y]): Pt => [x * wide, y * tall]), B = block.sleeve.at, W = B.bicepsRight[0] - B.bicepsLeft[0], ease = 0.008 + off
   const frame = (d: number) => { const { p, t } = arm.down(d), k = s * t[0], o = unit([s - t[0] * k, -t[1] * k, -t[2] * k]), f = cross(t, o); return { p, o, f: f[2] < 0 ? add([0, 0, 0], f, -1) : f } }
   // the seam under the arm starts where the armhole is lowest
   const under = (front.at[0][1] + back.at[0][1]) / 2; let pit = 0; for (; pit < 0.3; pit += 0.002) { const { p, o } = frame(pit); if (p[1] - (o[1] * W) / (2 * Math.PI) <= under) break }
   // drawn tight, it is the block's own sleeve, which narrows to the wrist; a hand needs more. Cloth drawn wider than that does not stand round the arm: it lies over the top of it and hangs from there, so it is cut as wide as that takes.
   const long = Math.max(0.02, sl.end - pit), tight = (y: number) => Math.max(lerp(W / 2, B.wristRight[0], clamp(y / B.wristRight[1])), Math.PI * (arm.radius(pit - y) + 0.004)) + Math.PI * off
-  const half = (y: number) => { const t = tight(y); return lerp(W / 2, t + 2 * Math.max(0, sl.half(pit - y) - t / Math.PI), step(0, Math.min(0.06, long), -y)) }
+  const half = (y: number) => { const t = tight(y); return lerp((W / 2) * wide, t + 2 * Math.max(0, sl.half(pit - y) - t / Math.PI), step(0, Math.min(0.06, long), -y)) }
   // --- the head, cut where the shoulder seam meets it, each part with as many stitches as its side of the armhole
   const L = length(cap), split = (L * front.far.at(-1)!) / (front.far.at(-1)! + back.far.at(-1)!), headF = front.far.map((v) => walk(cap, (split * v) / front.far.at(-1)!)), headB = back.far.map((v) => walk(cap, L - ((L - split) * v) / back.far.at(-1)!))
   const K = Math.max(1, Math.round(long / h)), ys = Array.from({ length: K + 1 }, (_, k) => (-long * k) / K), seam = ys.map((_, k) => `un${s}.${k}`), cuff = Math.max(2, Math.round((2 * half(-long)) / h))
   // front of the underarm, over the top, back of the underarm, down, along the cuff, up again
   const runs: Run[] = [{ pts: headF, ids: front.ids }, { pts: headB.toReversed(), ids: back.ids.toReversed() }, { pts: ys.map((y): Pt => [-half(y), y]), ids: seam },
-    { pts: Array.from({ length: cuff + 1 }, (_, k): Pt => [half(-long) * ((2 * k) / cuff - 1), -long]) }, { pts: ys.map((y): Pt => [half(y), y]).toReversed(), ids: seam.toReversed() }]
+    { pts: Array.from({ length: cuff + 1 }, (_, k): Pt => [half(-long) * ((2 * k) / cuff - 1), -long]), ...(sl.drawnIn && { drawn: Math.min(1, (tight(-long) + 0.012) / half(-long)) }) }, { pts: ys.map((y): Pt => [half(y), y]).toReversed(), ids: seam.toReversed() }]
   // --- round the arm: a tube about its middle, the top of the head outermost
-  const tube = ([x, y]: Pt): V3 => { const { p, o, f } = frame(pit - y), r = (y < 0 ? half(y) : W / 2) / Math.PI, a = x / r; return add(add(p, o, r * Math.cos(a)), f, r * Math.sin(a)) }
+  const tube = ([x, y]: Pt): V3 => { const { p, o, f } = frame(pit - (y > 0 ? y / tall : y)), r = (y < 0 ? half(y) : (W / 2) * wide) / Math.PI, a = x / r; return add(add(p, o, r * Math.cos(a)), f, r * Math.sin(a)) }
   // the head goes where its armhole is, and the cloth near it gives way
   const pins = [...headF, ...headB].map((c, i) => ({ c, by: add(i < headF.length ? front.at[i] : back.at[i - headF.length], tube(c), -1) }))
   const place = (q: Pt): V3 => { const c: Pt = [s > 0 ? -q[0] : q[0], q[1]], by: V3 = [0, 0, 0]; let near = 9, sum = 0; for (const p of pins) { const l = dist(p.c, c), k = 1 / (l * l + 1e-9); near = Math.min(near, l); sum += k; for (let x = 0; x < 3; x++) by[x] += p.by[x] * k } let at = add(tube(c), by, (1 - step(0, 0.12, near)) / sum)

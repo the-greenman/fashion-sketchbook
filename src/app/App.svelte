@@ -47,7 +47,7 @@
   import Thread from './Thread.svelte'
   /** The one screen: a sheet in the middle, tools on one side, slips on the other, piles and pads at the near edge. Which sheet it is decides the rest. */
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
-  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | ''>(''), shelf = $state(''), more = $state(false), photo = $state.raw<PhotoImport>()
+  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | ''>(''), shelf = $state(''), more = $state(false), said = $state(true), photo = $state.raw<PhotoImport>()
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
   /** where a pointer is on the sheet of pieces, in that sheet's metres */
   const onCloth = (e: PointerEvent): Pt => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform((e.currentTarget as SVGSVGElement).getScreenCTM()!.inverse()); return [q.x, q.y] }
@@ -103,6 +103,7 @@
   {#snippet nib(fetches: boolean)}{#if t}<Nib color={t.color} size={t.size[t.tool as 'pen']} scale={rect.w / INK_W} crayon={t.tool === 'crayon'} rubs={t.tool === 'eraser'} onsize={(x) => (t!.size = { ...t!.size, [t!.tool]: x })} />
     {#if t.tool !== 'eraser'}<Paints colors={CRAYONS} color={t.color} fetching={fetches && t.fetching} onpick={(c) => (t!.color = c)} onfetch={() => fetches && (t!.fetching = !t!.fetching)} />{/if}{/if}{/snippet}
   <!-- what a garment is called, and what kind of thing it is: the same two wherever a garment is in front of you -->
+  {#snippet makings()}{#if t?.makings.length}<Fold name={t.side === 'back' ? 'What the back has' : 'What the front has'} bind:open={said}>{#each t.makings as m (m.id)}<Segments flat label={m.name} options={m.choices} value={m.value} onpick={(c) => t!.make(m.id, c)} />{/each}</Fold>{/if}{/snippet}
   {#snippet what(g: { name: string; kind: Kind })}<Field label="Its name" value={g.name} onset={(v) => t!.name('garment', v)} /><Segments flat label="What is it?" options={KIND} value={g.kind} onpick={(k) => t!.callIt(k)} />{/snippet}
   <!-- what a garment, or one piece of it, is made of: the same three choices wherever they are made -->
   {#snippet stuff(m: Made, pick: (x: PieceMade) => void)}
@@ -119,7 +120,7 @@
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true" style:display={s.place === 'pieces' ? 'none' : undefined}>{#each s.forms as l, i (i)}<path class="body form" d={d(l.map(toInk), false)} />{/each}<g transform={back ? `translate(${INK_W}) scale(-1 1)` : undefined}><path class="body" d={d(s.croquis.map(toInk))} /></g>{#if back}<path class="body spine" d="M{INK_W / 2} 300V690" />{/if}</svg>
       <canvas bind:this={under} width={INK_W} height={INK_H} hidden={cutting}></canvas><canvas bind:this={over} width={INK_W} height={INK_H} hidden={cutting} aria-label="Your drawing"></canvas>
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true">
-        {#if s.edge && (s.place === 'trace' || s.place === 'pattern')}{#if s.place === 'pattern'}<path class="cloth" d={d(s.edge.map(toInk))} style:fill={g?.made.colour} />{/if}<Thread line={s.edge.map(toInk)} pins={s.pins.map((p) => ({ ...p, at: toInk(p.at) }))} u={units} hand={s.tool === 'pin' || s.tool === 'edge' ? s.tool : 'rest'} />{/if}
+        {#if s.edge && (s.place === 'trace' || s.place === 'pattern')}{#if s.place === 'pattern'}<path class="cloth" d={d(s.edge.map(toInk))} style:fill={g?.made.colour} />{/if}<Thread line={s.edge.map(toInk)} marks={{ lines: s.said.lines.map((l) => l.map(toInk)), dots: s.said.dots.map(toInk) }} pins={s.pins.map((p) => ({ ...p, at: toInk(p.at) }))} u={units} hand={s.tool === 'pin' || s.tool === 'edge' ? s.tool : 'rest'} />{/if}
         {#each s.seams as x (x.id)}<path class={{ stitch: true, loose: !!x.why, picked: x.picked }} d={d(x.line, false)} />{/each}
         {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} /><path class="found" d={d(s.found.outline.map(toInk))} />{/if}
         {#if s.live.length > 2}<path class={s.place === 'pick' ? 'wide' : 'redrawn'} d={d(s.live, false)} />{/if}
@@ -169,7 +170,7 @@
           <Button onclick={() => s.again()}>Try again on a new sheet</Button>
           {#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}
           {#if s.why}<p class="does">{s.why}</p>{/if}
-          <Fold name="More" bind:open={more}><Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{@render what(g)}{@render toss()}</Fold>
+          {@render makings()}<Fold name="More" bind:open={more}><Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{@render what(g)}{@render toss()}</Fold>
         </Card>
       {:else if s.pieces && g}
         {#if s.chosen}{const mine = $derived(s.pieces.pieces.filter((p) => twins(p.key) === s.piece))}
@@ -192,7 +193,7 @@
           <p>Cut from {s.cutFrom > 1 ? `try ${s.cutFrom}` : 'its first sheet'}. The figure wears every change.</p>
           {@render stuff(g.made, (x) => s.dress(x))}
           {#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}
-          <Fold name="More" bind:open={more}>{@render what(g)}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{@render toss()}</Fold>
+          {@render makings()}<Fold name="More" bind:open={more}>{@render what(g)}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{@render toss()}</Fold>
         </Card>
       {:else if s.place === 'figure'}
         <Card title="{s.onTable.name}, worn" bind:rolled>

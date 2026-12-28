@@ -552,7 +552,7 @@
           },
           "shape": {
             "type": "string",
-            "description": "the id of the shape: neck: round, scoop, boat, v, deep-v, square, sweetheart, keyhole. hem: level, curved, shirt, point, arch. sleeve: short, elbow, three-quarter, full, flutter, flared, bell. For sleeves, drawn: as the drawing has them"
+            "description": "the id of the shape: neck: round, scoop, boat, v, deep-v, square, sweetheart, keyhole. hem: level, curved, shirt, point, arch. sleeve: short, elbow, three-quarter, full, flutter, flared, bell, puff, bishop. For sleeves, drawn: as the drawing has them"
           }
         },
         "required": [
@@ -656,6 +656,33 @@
         },
         "required": [
           "garment"
+        ]
+      }
+    },
+    {
+      "name": "make",
+      "description": "Say one of a garment’s standard elements: how it opens, its shaping, a slit. Each kind of garment has its own; the plain choice takes it back.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "making": {
+            "type": "string",
+            "description": "which element: trousers: waist (plain, band, elastic, tie); fly (none, zip, buttons); pleats (plain, pleats, darts); seat (plain, darts); hems (plain, turned). skirt: waist (plain, band, elastic, tie); fastening (none, side, back); pleats (plain, pleats, darts); seat (plain, darts); slit (none, left, right, both); vent (none, vent). top: front (closed, buttons, zip, open); shaping (plain, darts, panels); back (closed, zip, buttons); backShaping (plain, darts, panels); collar (none, collar, hood). dress: front (closed, buttons, zip, open); shaping (plain, darts, panels); back (closed, zip, buttons); backShaping (plain, darts, panels); collar (none, collar, hood); slit (none, left, right, both); vent (none, vent). coat: front (closed, buttons, zip, open); shaping (plain, darts, panels); backShaping (plain, darts, panels); collar (none, collar, hood); vent (none, vent)"
+          },
+          "choice": {
+            "type": "string",
+            "description": "the id of the choice"
+          }
+        },
+        "required": [
+          "garment",
+          "making",
+          "choice"
         ]
       }
     },

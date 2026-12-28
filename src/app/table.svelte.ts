@@ -18,7 +18,8 @@ import { PAGE, type Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
 import { even, area, inside as within, resample, type Pt } from '../core/geom.ts'
 import { putShape, SHAPES, shelf, SLEEVES } from '../core/detail.ts'
-import { CUT, guessKind, kindSaid, topOf, type Kind, type Where } from '../core/kind.ts'
+import { saidOf, makingsFor, CUT, guessKind, kindSaid, topOf, type Kind, type Where } from '../core/kind.ts'
+import { marksOf } from '../core/making.ts'
 import { house } from '../core/pattern.ts'
 import { silhouette, touched } from '../core/photo.ts'
 import type { Layout } from '../core/pieces.ts'
@@ -104,6 +105,11 @@ export class Table {
   get shape() { return this.moving ?? this.base }
   /** the edge on the side in front of you, as seen on it */
   get edge() { const e = this.shape; return e && (this.side === 'front' ? frontOf(e) : flip(backOf(e))) }
+  /** The standard elements offered for the garment in front of you, on the side shown, each with what is said now. */
+  get makings() { const g = this.now; if (!g || (this.place !== 'trace' && this.place !== 'pattern')) return []; const said = saidOf(g.kind, g.makings); return makingsFor(g.kind, this.side).map((m) => ({ ...m, value: said[m.id] })) }
+  make(making: string, choice: string) { this.ask({ do: 'make', garment: this.garment, making, choice }) }
+  /** The quiet marks of what was said, on the side shown. */
+  get said() { const g = this.now, e = this.edge; return g && e ? marksOf(g.kind, g.makings, this.side, e) : { lines: [], dots: [] } }
   get pins() { const e = this.shape; return e ? pinsOf(e, this.side === 'back').map((p) => ({ ...p, picked: `${p.half} ${p.id}` === this.picked })) : [] }
   /** The shelves of shapes that fit the garment in front of you. An edge shape is drawn on this very garment; a sleeve as itself. Sleeves are chosen on the pattern. */
   get shapes() {

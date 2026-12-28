@@ -3,7 +3,7 @@ import { CLOTHS, PRINTS, twins, type PieceMade } from './cloth.ts'
 import { putShape, SHAPES, shelf } from './detail.ts'
 import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
 import { even, type Pt } from './geom.ts'
-import { CUT, HUNG, kindSaid, topOf, type Where } from './kind.ts'
+import { CUT, HUNG, KINDS, kindSaid, makingsFor, topOf, type Where } from './kind.ts'
 import { POSES, samePose } from './pose.ts'
 
 /**
@@ -96,6 +96,11 @@ export const COMMANDS: Record<string, Spec> = {
     run: (b, x, w) => { const e = edgeOf(b, x, w); return (e.was.left === e.was.right) === !!x.alike ? b : e.put({ ...e.was, left: x.alike ? e.was.right : { ...e.was.right } }) } },
   pattern_before: { says: 'Swap a garment’s pattern with the one it had before it was last cut.', needs: { garment: GARMENT },
     run: (b, x) => { const g = garment(b, x.garment); if (!g.was) no(`${g.name} has no pattern before this one.`); return B.swapCut(b, g.id) } },
+  make: { says: 'Say one of a garment’s standard elements: how it opens, its shaping, a slit. Each kind of garment has its own; the plain choice takes it back.', needs: { garment: GARMENT, making: { is: 'text', says: 'which element: ' + KINDS.filter((k) => k.makings.length).map((k) => `${k.id}: ${k.makings.map((m) => `${m.id} (${m.choices.map((c) => c.id).join(', ')})`).join('; ')}`).join('. ') }, choice: { is: 'text', says: 'the id of the choice' } },
+    run: (b, x, w) => { const g = garment(b, x.garment), fits = makingsFor(g.kind), m = fits.find((q) => q.id === x.making) ?? no(fits.length ? `${kindSaid(g.kind).a} has no ${x.making}. It has: ${fits.map((q) => q.id).join(', ')}.` : `${kindSaid(g.kind).a} has nothing to say about it.`)
+      if (!m.choices.some((c) => c.id === x.choice)) no(`${m.name} can be: ${m.choices.map((c) => c.id).join(', ')}.`)
+      const { [m.id]: _, ...rest } = g.makings ?? {}, makings = x.choice === m.choices[0].id ? rest : { ...rest, [m.id]: x.choice }; const now = Object.keys(makings).length ? makings : undefined; if (!g.cut) return B.edit(b, g.id, { makings: now })
+      const { makings: __, ...cut } = g.cut, next = { ...g, makings: now, cut: now ? { ...cut, makings: now } : cut }; if (!w.fits(next)) no('No pattern fits this garment made that way.'); return B.edit(b, g.id, { makings: now, cut: next.cut }) } },
   call_it: { says: 'Say what kind of thing a garment is. Its pattern is cut as that kind.', needs: { garment: GARMENT, kind: { is: 'text', says: 'what it is', one: CUT } },
     run: (b, x, w) => { const g = garment(b, x.garment), next = B.setKind(b, g.id, x.kind); if (g.cut && !w.fits(garment(next, g.id))) no(`No pattern fits this shape as ${kindSaid(x.kind).a.toLowerCase()}.`); return next } },
   pose_sheet: { says: 'Stand the figure of a sketch another way. Only while nothing is drawn on it and nothing is traced from it: a drawing belongs to the pose it was drawn in.', needs: { sheet: { is: 'text', says: 'the id of the sketch' }, pose: { is: 'text', says: 'how it stands', one: POSES.map((p) => p.id) } },

@@ -140,7 +140,7 @@ Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 
 1. **Only the page (I50).** Pulling the page larger with two fingers slides the table away; a strip of the colours last used stays by the tools; Whole page brings the table back. The corner is not used: it already turns a sheet over. **Test**, liked; to build on every sheet alike (I53).
 2. **A cleaner thread (I34).** **Built** after the trial: the thread is one smooth curve held by its pins, a tap on the thread puts a pin in, and a pin's slip makes it a corner or takes it out. Still to build: a ring on pins that lie under one finger, and moving pins with the keys.
-3. **Makings (I52).** Things of their own that fit some garments only. The list is in `core/kind.ts` (`makingsFor`): front, neck, waist, fastening, slit, hems. **To build**: a garment keeps its makings, its slip offers them, the tracing marks them, the pattern cuts them. A front that opens and a side slit come first, since the engine can already leave a seam open.
+3. **Makings (I52).** **Built** as far as the table in *Standard elements, by kind and by side* says: kept on the garment, offered by kind and side, marked on the sheet, and cut for an open front, a slit and a vent.
 5. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`core/detail.ts`), put on by the command `put_shape`. A kind of garment is one whole in `core/kind.ts`: its names, whether it can be cut, its makings and its shelves of shapes. **To build**: shelves for sleeves, cuffs, collars and waists. Sleeves wait for the study in `lab/private/experiments/sleeves`.
 4. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
 
@@ -160,7 +160,7 @@ Known limits from the study: a gathered seam ends 15 to 20% longer than asked, a
 Order of work, smallest first. All **To build**; nothing here is in the sketchbook yet.
 
 1. A shelf of sleeve lengths and flares in the Shapes drawer (I54), for kinds that have sleeves. **Built**: seven sleeves, chosen on the pattern, both alike.
-2. The thread fix, then puff and bishop on the same shelf.
+2. The thread fix, then puff and bishop on the same shelf. **Built**: a seam is as long as its shorter side, a free edge can be drawn in, and Puff and Bishop are on the shelf. A puff is modest in soft cloth, as the study said.
 3. More than one piece for an arm: bands, cuffs, flounces.
 4. A sheet of its own for the sleeve in the garment's pile: the arm held out, with thread and pins. The figure lifts that arm only while that sheet is in front. **Test first**, on the trials page.
 5. Close-up: two fingers enlarge the sheet (I50); a tap on a cuff or collar brings the figure close, and the way back steps out. **Test first.**
@@ -168,6 +168,38 @@ Order of work, smallest first. All **To build**; nothing here is in the sketchbo
 Ruled by the owner: when the page is enlarged the figure stays as a small inset (I50); both sleeves are one until parted.
 
 What the pen is for on a tracing: the tracing is the garment drawn again on the straight figure, front and back, with only its own lines. The pen there is for what a thread cannot hold: seams, panels, pockets, trims, where a print sits. With a taut thread the pen no longer has to carry the outline as well.
+
+### Standard elements, by kind and by side
+
+Each kind of garment has standard elements, and each element belongs to a side. They are the makings of rule I52, kept in `core/kind.ts`: one list, and each kind names its own. A new kind (a cloak, a jacket) is one more entry that names its elements, its shelves of shapes, and whether it is cut.
+
+Three steps for each element: **said** (kept on the garment, offered on the slip of its side), **marked** (a quiet mark on the sheet), **cut** (the cloth is cut for it, and the figure shows it).
+
+| Element | Kinds | Side | Choices | Said | Marked | Cut |
+|---|---|---|---|---|---|---|
+| The front | top, dress, coat | front | closed, buttons, zip, open | yes | yes | open only |
+| Shaping | top, dress, coat | front, back | plain, darts, panel lines | yes | yes | no |
+| The back | top, dress | back | closed, zip, buttons | yes | yes | no |
+| At the neck | top, dress, coat | both | plain, collar, hood | yes | no | no |
+| At the waist | skirt, trousers | both | plain, band, elastic, tie | yes | yes | no |
+| It fastens | skirt | both | pulls on, at the side, at the back | yes | yes | no |
+| The fly | trousers | front | none, zip, buttons | yes | yes | no |
+| Below the waist | skirt, trousers | front, back | plain, pleats, darts | yes | yes | no |
+| A slit | skirt, dress | both | none, one side, the other, both | yes | yes | yes |
+| At the hem | skirt, dress, coat | back | plain, vent | yes | yes | yes |
+| The hems | trousers | both | plain, turned up | yes | yes | no |
+| Sleeves | top, dress, coat | both | a shelf: as drawn, none, 9 styles | yes (on the pattern) | no | yes |
+| Neckline, hem | by kind | front | shelves of shapes | yes | it is the edge | yes |
+
+What each uncut one needs, cheapest first:
+
+1. **Buttons, a zip, a fly, turned hems**: looks, not cloth. A relief or a print on the figure along the marked line. No engine change.
+2. **Panel lines**: a seam of one's own (already built for the scissors) laid along the marked line, so the pieces can take their own cloth.
+3. **A waistband, a cuff, a collar**: a second piece sewn to an edge. Needs more than one piece per edge in the engine (the sleeve plan's step 3), and uses the gathering fix.
+4. **Darts and pleats**: cloth taken in or folded. Darts change the flat piece; pleats need gathering at the waist. An engine test first.
+5. **A hood**: a kind of its own on the head. A note.
+
+Known rough edges (2026-12-28): a slit is cut along the garment's own side, to 30 cm or six tenths of its length, and its height cannot be changed yet; a piece with a slit in it shows on the Pieces sheet as two parts; marks are thin on a small garment; the back's elements can only be said from the back sheet.
 
 ### Pins and curves
 

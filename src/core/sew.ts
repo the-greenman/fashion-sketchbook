@@ -4,7 +4,7 @@ import { area, dist, inside, type Pt } from './geom.ts'
 import type { V3 } from './figure.ts'
 
 /** A flat piece of cloth. Its edge is a chain of runs, counter-clockwise. Points anywhere that carry the same id are sewn together. */
-export interface Run { pts: Pt[]; ids?: string[] }
+export interface Run { pts: Pt[]; ids?: string[]; /** a free edge drawn in, by elastic or a cord, to this share of its cut length */ drawn?: number }
 export interface Panel { /** what it is called in saved work: the same however the pattern is refined. A piece with a twin ends in `.l` or `.r`. */ key: string; name: string; side: 'front' | 'back'; /** its right side faces the other way when it is put on */ turned?: true; /** it goes round this arm, not the trunk: 1 where x is positive */ arm?: 1 | -1; runs: Run[]; /** where a flat point goes on the body */ place: (p: Pt) => V3 }
 /** The sewn garment, and the flat panel every thread of it was cut from. */
 export interface Sewn { pos: number[]; tri: number[]; /** flat place of each corner of each triangle */ flat: Pt[]; panel: number[]; panels: Panel[]; seams: [number, number][] }
@@ -144,11 +144,30 @@ export const outlinesOf = (s: Sewn): { key: string; name: string; lines: Pt[][] 
   return { key: panel.key, name: panel.name, lines }
 })
 
-/** How long each thread is on the flat, and each pair of points across a fold. Without this the cloth would take the shape it was put on in as its own. */
+/**
+ * Part the cloth along a line without taking any away: a slit. `f` is nought on the line, and only the triangles `where` says are parted. Where the line leaves them the cloth is whole again.
+ */
+export function slit(s: Sewn, f: (v: number) => number, where: (tri: number) => boolean): Sewn {
+  const pos = [...s.pos], out: Sewn = { pos, tri: [], flat: [], panel: [], panels: s.panels, seams: s.seams }, F = (v: number) => f(v) || 1e-7, mid = new Map<string, number>()
+  const at = (a: number, b: number, side: number) => { const k = `${Math.min(a, b)},${Math.max(a, b)},${side}`; let i = mid.get(k); if (i === undefined) { const t = F(a) / (F(a) - F(b)); i = pos.length / 3; for (let x = 0; x < 3; x++) pos.push(lerp(pos[a * 3 + x], pos[b * 3 + x], t)); mid.set(k, i) } return i }
+  for (let t = 0; t < s.tri.length; t += 3) { const v = [s.tri[t], s.tri[t + 1], s.tri[t + 2]], p = [s.flat[t], s.flat[t + 1], s.flat[t + 2]], sign = v.map((i) => Math.sign(F(i)))
+    if (!where(t / 3) || (sign[0] === sign[1] && sign[1] === sign[2])) { out.tri.push(...v); out.flat.push(...p); out.panel.push(s.panel[t / 3]); continue }
+    for (const side of [1, -1]) { const poly: [number, Pt][] = []; for (let k = 0; k < 3; k++) { const a = v[k], b = v[(k + 1) % 3]; if (sign[k] === side) poly.push([a, p[k]]); if (sign[k] !== sign[(k + 1) % 3]) { const q = F(a) / (F(a) - F(b)); poly.push([at(a, b, side), [lerp(p[k][0], p[(k + 1) % 3][0], q), lerp(p[k][1], p[(k + 1) % 3][1], q)]]) } }
+      for (let k = 1; k + 1 < poly.length; k++) { for (const [i, q] of [poly[0], poly[k], poly[k + 1]]) { out.tri.push(i); out.flat.push([...q] as Pt) } out.panel.push(s.panel[t / 3]) } } }
+  return out
+}
+
+/**
+ * How long each thread is on the flat, and each pair of points across a fold. Without this the cloth would take the shape it was put on in as its own.
+ * A seam between two pieces is as long as its shorter side: the longer side is gathered onto it. A free edge of a run that is `drawn` in is that much shorter than it was cut.
+ */
 export function threads(s: Sewn) {
-  const len = new Map<number, [number, number]>(), far = new Map<number, number[]>(), N = s.pos.length / 3, key = (a: number, b: number) => Math.min(a, b) * N + Math.max(a, b)
-  for (let t = 0; t < s.tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = t + k, b = t + ((k + 1) % 3), q = key(s.tri[a], s.tri[b]), l = len.get(q) ?? [0, 0]; l[0] += dist(s.flat[a], s.flat[b]); l[1]++; len.set(q, l); far.set(q, [...(far.get(q) ?? []), s.tri[t + ((k + 2) % 3)]]) }
-  const L = new Map([...len].map(([k, [d, n]]) => [k, d / n])), bend = new Map<number, number>()
+  const len = new Map<number, [number, number][]>(), far = new Map<number, number[]>(), N = s.pos.length / 3, key = (a: number, b: number) => Math.min(a, b) * N + Math.max(a, b)
+  const pulls = s.panels.map((p) => p.runs.filter((r) => r.drawn !== undefined && r.pts.length > 1)), pull = (p: number, a: Pt, b: Pt) => pulls[p].find((r) => nearestOn(r.pts, a).d < 1e-4 && nearestOn(r.pts, b).d < 1e-4)?.drawn ?? 1
+  for (let t = 0; t < s.tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = t + k, b = t + ((k + 1) % 3), q = key(s.tri[a], s.tri[b]), l = len.get(q) ?? []; l.push([dist(s.flat[a], s.flat[b]), s.panel[t / 3]]); len.set(q, l); far.set(q, [...(far.get(q) ?? []), s.tri[t + ((k + 2) % 3)]]) }
+  const L = new Map([...len].map(([k, l]) => [k, l.length === 1 ? l[0][0] : l.some((x) => x[1] !== l[0][1]) ? Math.min(...l.map((x) => x[0])) : l.reduce((n, x) => n + x[0], 0) / l.length])), bend = new Map<number, number>()
   for (const [k, v] of far) if (v.length === 2) { const a = Math.floor(k / N), b = k % N, e = L.get(k)!, at = (c: number): Pt => { const p = L.get(key(a, c))!, q = L.get(key(b, c))!, x = (p * p + e * e - q * q) / (2 * e); return [x, Math.sqrt(Math.max(0, p * p - x * x))] }; const p = at(v[0]), q = at(v[1]), w = key(v[0], v[1]); if (!L.has(w)) bend.set(w, Math.hypot(p[0] - q[0], p[1] + q[1])) }
+  // drawn in last, so that the folds beside the edge keep the lengths they were cut to
+  for (let t = 0; t < s.tri.length; t += 3) if (pulls[s.panel[t / 3]].length) for (let k = 0; k < 3; k++) { const a = t + k, b = t + ((k + 1) % 3), q = key(s.tri[a], s.tri[b]); if (len.get(q)!.length === 1) L.set(q, L.get(q)! * pull(s.panel[t / 3], s.flat[a], s.flat[b])) }
   return (a: number, b: number) => L.get(key(a, b)) ?? bend.get(key(a, b))
 }

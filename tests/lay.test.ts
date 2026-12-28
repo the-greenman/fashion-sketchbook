@@ -7,7 +7,7 @@ import type { Pt } from '../src/core/geom.ts'
 import { CannotLay, layLine, viewOf } from '../src/core/lay.ts'
 import { Mould } from '../src/core/mould.ts'
 import { house, tailor } from '../src/core/pattern.ts'
-import { sew, type Panel } from '../src/core/sew.ts'
+import { sew, threads, type Panel, type Sewn } from '../src/core/sew.ts'
 
 const glb = readFileSync('public/body.glb'), body = await parseBody(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length) as ArrayBuffer); pagePose(body)
 const fig = snapshot(body), mould = new Mould(fig)
@@ -40,4 +40,13 @@ test('a seam that cannot be laid is left out, and why is said', () => {
   const p = keys([seam('ok', LEVEL), seam('short', [[-0.33, 0.8], [0.02, 0.8]]), seam('off', [[0.3, 0.3], [0.4, 0.35]])])
   expect(Object.keys(p.unlaid!).sort()).toEqual(['off', 'short']); expect(p.unlaid!.short).toContain('stops in the middle'); expect(p.unlaid!.off).toContain('not on the cloth'); expect(p.panels.some((x) => x.key.includes('/ok.'))).toBe(true)
   expect(house(fig).cut({ kind: 'trousers', front: both([[0, 1.1], [0.16, 1.1], [0.19, 0.2], [0.06, 0.2], [0.02, 0.78], [0, 0.78]]), seams: [seam('s', LEVEL)] }).pattern!.unlaid!.s).toContain('Trousers')
+})
+
+test('a seam is as long as its shorter side, and an edge drawn in is shorter than it was cut', () => {
+  // two squares of cloth sewn along one edge; the second was cut twice as long there. The first square's free edge is drawn in to half.
+  const place = (): [number, number, number] => [0, 0, 0], sq = (w: number, drawn?: number): Panel => ({ key: 'p' + w, name: 'P', side: 'front', place, runs: [{ pts: [[0, 0], [w, 0]] }, { pts: [[w, 0], [w, 1]] }, { pts: [[w, 1], [0, 1]], ...(drawn && { drawn }) }, { pts: [[0, 1], [0, 0]] }] })
+  const s: Sewn = { pos: Array(18).fill(0), panels: [sq(1, 0.5), sq(2)], seams: [], panel: [0, 0, 1, 1], tri: [0, 1, 2, 0, 2, 3, 1, 0, 4, 1, 4, 5],
+    flat: [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1], [2, 0], [0, 0], [0, 1], [2, 0], [0, 1], [2, 1]] }, rest = threads(s)
+  expect(rest(0, 1)).toBeCloseTo(1); expect(rest(4, 5)).toBeCloseTo(2) // sewn: 1 on one piece, 2 on the other. Free: as cut
+  expect(rest(2, 3)).toBeCloseTo(0.5); expect(rest(1, 2)).toBeCloseTo(1); expect(rest(0, 2)).toBeCloseTo(Math.SQRT2) // only the free edge of the run is drawn in
 })

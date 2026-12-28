@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { SLEEVES } from '../src/core/detail.ts'
 import { beforeAll, expect, test } from 'vitest'
 import { pagePose, parseBody, snapshot, type Body } from '../src/adapters/figure-gltf.ts'
 import { createJoltSim } from '../src/adapters/sim-jolt.ts'
@@ -84,6 +85,23 @@ test('a sleeve is as long and as wide as it was drawn', () => {
   expect(long.long - short.long).toBeGreaterThan(0.3); expect(long.long - short.long).toBeLessThan(0.37) // drawn 20 cm and 53 cm down the arm
   expect(long.cuff).toBeLessThan(short.cuff); expect(bell.cuff).toBeGreaterThan(long.cuff * 1.3); expect(Math.abs(bell.long - long.long)).toBeLessThan(0.08)
   expect(cut(SHORT, { sleeves: false })).toBeUndefined()
+})
+test('a gathered sleeve is cut wider than a plain one', () => {
+  const line = both([...NECK, ...SHORT, [0.125, 1.4], [0.136, 1.145], [0, 1.134]]), by = (id: string) => SLEEVES.find((x) => x.id === id)!
+  const plain = tailor('top', line, mould, { sleeve: by('short') }), puff = tailor('top', line, mould, { sleeve: by('puff') }), bishop = tailor('top', line, mould, { sleeve: by('bishop') }), full = tailor('top', line, mould, { sleeve: by('full') })
+  const flat = (g: ReturnType<typeof tailor>) => { const xs = g.pattern!.panels.find((p) => p.name === 'Sleeve')!.lines[0].map((q) => q[0]); return Math.max(...xs) - Math.min(...xs) }
+  expect(flat(puff)).toBeGreaterThan(flat(plain) * 1.25); expect(flat(bishop)).toBeGreaterThan(flat(full) * 1.2)
+  for (const g of [puff, bishop]) expect(g.positions.every(Number.isFinite)).toBe(true)
+})
+test('an open front, a slit and a vent are cut into the cloth', () => {
+  const [kind, line] = SHAPES['dress'] ?? Object.values(SHAPES).find(([k]) => k === 'dress')!, rim = (g: GarmentMesh) => { const once = new Map<string, number>(); for (const l of [g.front, g.back]) for (let t = 0; t < l.length; t++) { const a = l[t], b = l[t % 3 === 2 ? t - 2 : t + 1], k = `${Math.min(a, b)},${Math.max(a, b)}`; once.set(k, (once.get(k) ?? 0) + 1) } return [...once.values()].filter((n) => n === 1).length }
+  const plain = tailor(kind, line, mould), open = tailor(kind, line, mould, { made: { front: 'open' } }), slit = tailor(kind, line, mould, { made: { slit: 'right' } }), both = tailor(kind, line, mould, { made: { slit: 'both' } }), vent = tailor(kind, line, mould, { made: { vent: 'vent' } })
+  expect(tailor(kind, line, mould, { made: { front: 'buttons', collar: 'hood' } }).positions).toEqual(plain.positions) // said and marked, but not cut
+  expect(edges(open)).toBe(edges(plain) - 1) // neck and hem are one edge now
+  for (const g of [slit, both, vent]) { expect(edges(g)).toBe(edges(plain)); expect(rim(g)).toBeGreaterThan(rim(plain) + 6); expect(g.positions.every(Number.isFinite)).toBe(true) }
+  expect(rim(both)).toBeGreaterThan(rim(slit) + 6)
+  // the slit is on the side that was said
+  const lowRim = (g: GarmentMesh, s: number) => { let n = 0; for (let i = 0; i < g.positions.length; i += 3) if (g.positions[i] * s > 0.05 && g.positions[i + 1] < 0.9) n++; return n }; expect(lowRim(slit, 1)).toBeGreaterThan(lowRim(plain, 1)); expect(lowRim(slit, -1)).toBe(lowRim(plain, -1))
 })
 test('a hem drawn on the slant is cut on the slant', () => {
   const g = tailor('skirt', [[-0.152, 1.1], [0.152, 1.1], [0.19, 0.92], [0.17, 0.85], [-0.17, 0.42], [-0.2, 0.5]], mould), P = g.positions, low = (from: number, to: number) => { let y = 9; for (let i = 0; i < P.length; i += 3) if (P[i] > from && P[i] < to) y = Math.min(y, P[i + 1]); return y }

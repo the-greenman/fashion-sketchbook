@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends string">
-  /** Which shelf of a longer list to look at. Stands beside the shelf; lies down and scrolls when there is no room. */
+  /** Which shelf of a longer list to look at. Stands beside the shelf; lies down and folds onto a second line when there is no room. */
   let { options, value, label, flat = false, onpick }: { options: readonly { id: T; name: string }[]; value: T; label: string; flat?: boolean; onpick: (id: T) => void } = $props()
 </script>
 
@@ -8,7 +8,7 @@
 </div>
 
 <style>
-  div { display: flex; flex-direction: column; gap: 4px; overflow: auto; scrollbar-width: none } .flat { flex-direction: row }
+  div { display: flex; flex-direction: column; gap: 4px; overflow: auto; scrollbar-width: none } .flat { flex-direction: row; flex-wrap: wrap } /* lying down, more shelves than fit one line fold onto a second */
   button { flex: none; min-height: var(--touch); padding: 0 12px; border: 0; border-left: 4px solid transparent; border-radius: var(--corner); background: var(--tab); color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer }
   button:hover:not([aria-pressed='true']) { background: var(--hover) }
   button[aria-pressed='true'] { background: var(--held); border-left-color: var(--pin); box-shadow: var(--rest); font-weight: 600 }
