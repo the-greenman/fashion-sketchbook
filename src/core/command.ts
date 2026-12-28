@@ -6,6 +6,7 @@ import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './e
 import type { EdgeOf } from './garment.ts'
 import { even, type Pt } from './geom.ts'
 import { addNote, changeNote, NOTE_KINDS, takeNote, type About, type NoteKind } from './note.ts'
+import { FURTHEST } from './moved.ts'
 import { CUT, HUNG, KINDS, kindSaid, makingsFor, saidOf, topOf, type Where } from './kind.ts'
 import { POSES, samePose } from './pose.ts'
 
@@ -125,7 +126,7 @@ export const COMMANDS: Record<string, Spec> = {
       if (!known(piece, edge)) { const on = there.filter((e) => e.piece === piece).map((e) => e.edge); no(on.length ? `${piece} has no edge ${edge} that can be moved. It has: ${on.join(', ')}.` : `${g.name} has no piece ${piece} with an edge that can be moved. Its pieces are: ${[...new Set(there.map((e) => e.piece))].join(', ')}.`) }
       let read: unknown = []; if (x.pins !== undefined) try { read = JSON.parse(String(x.pins)) } catch { no('The pins are not a JSON list.') }
       if (!Array.isArray(read) || (x.pins !== undefined && !read.length) || read.length > 8 || !read.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && p[0] >= 0 && p[0] <= 1)) return no('Pins are 1 to 8 places [along, x, y], along from 0 to 1.')
-      if (read.some((p) => Math.abs(p[1]) > B.FURTHEST || Math.abs(p[2]) > B.FURTHEST)) no('An edge is moved 0.1 m at most. For a larger change, move the pins of the pattern.')
+      if (read.some((p) => Math.abs(p[1]) > FURTHEST || Math.abs(p[2]) > FURTHEST)) no('An edge is moved 0.1 m at most. For a larger change, move the pins of the pattern.')
       const pins = (read as number[][]).toSorted((p, q) => p[0] - q[0]).map(([at, right, up]) => ({ at, by: [right, up] as Pt })); if (pins.some((p, i) => i && p.at - pins[i - 1].at < 0.01)) no('Two pins lie on the same place.')
       const other = (k: string) => k.replace(/\.([lr])$/, (_, s) => (s === 'l' ? '.r' : '.l')), asked = [{ piece, edge, pins }], [p2, e2] = [other(piece), other(edge)]
       if (x.both_sides !== false && (p2 !== piece || e2 !== edge) && known(p2, e2)) asked.push({ piece: p2, edge: e2, pins: pins.map((p) => ({ at: p.at, by: [p.by[0] && -p.by[0], p.by[1]] })) })

@@ -1,14 +1,13 @@
 import type { V3 } from './figure.ts'
 import { dist, even, length, type Pt } from './geom.ts'
 import type { EdgeOf } from './garment.ts'
+import { nearest, shift, type Move } from './moved.ts'
 import type { Panel, Run } from './sew.ts'
 
 /**
  * Pieces changed by hand. An edge is moved on the flat piece, between drafting and sewing. The stitches keep their names, so what was sewn
  * together stays sewn together, and an edge that has become longer than its partner is eased onto it.
  */
-/** One edge of one piece, moved. `pins` say how far, in metres on the flat piece (x to the right, y up), at shares of the way along the edge; between two pins the change runs smoothly from one to the other, and before the first and after the last it stays as it is there. */
-export interface Move { piece: string; edge: string; pins: { at: number; by: Pt }[] }
 /** What an edge is, by the stem of its stitches. In saved work, so a name is never changed: another engine calls its edges the same. */
 const CALLED: Record<string, string> = { side: 'side', af: 'armhole', ab: 'armhole', sh: 'shoulder', db: 'bust-dart', dw: 'waist-dart', dv: 'waist-dart', un: 'underarm', o: 'outseam', i: 'inseam', cf: 'middle', cb: 'middle', waist: 'waist' }
 /** An edge of a piece: the runs it is made of, in the order they are walked. A dart may lie between two of them. `turned` if its stitches count down on the way. */
@@ -16,7 +15,7 @@ export interface PieceEdge { name: string; runs: number[]; turned: boolean; /** 
 /** A change that leaves no piece that can be cut. */
 export class CannotMove extends Error {}
 
-const stem = (id: string) => id.replace(/\.?\d+$/, ''), num = (id: string) => Number(id.match(/\d+$/)![0]), ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u) }
+const stem = (id: string) => id.replace(/\.?\d+$/, ''), num = (id: string) => Number(id.match(/\d+$/)![0])
 
 /** The edges of a piece by the stem of their stitches. An edge sewn to another of the same piece (a dart, the seam under an arm) is there twice: `un1` and `un1#2`. An edge sewn to nothing is `free`, `free#2`. */
 function edgesOf(p: Panel): PieceEdge[] {
@@ -49,26 +48,20 @@ export function edgesIn(panels: Panel[]): Map<Panel, PieceEdge[]> {
   }))
 }
 
-/** How far an edge is moved, `t` of the way along it. */
-function shift(pins: Move['pins'], t: number): Pt {
-  const l = pins.toSorted((a, b) => a.at - b.at), i = l.findLastIndex((p) => p.at <= t), a = l[Math.max(0, i)], b = l[Math.min(l.length - 1, i + 1)], u = b.at > a.at ? ease((t - a.at) / (b.at - a.at)) : 0
-  return [a.by[0] + (b.by[0] - a.by[0]) * u, a.by[1] + (b.by[1] - a.by[1]) * u]
-}
-
 /** The pieces with these edges moved. Pieces that are not touched are the same objects as before. */
 export function alter(panels: Panel[], moves: Move[]): Panel[] {
   if (!moves.length) return panels; const edges = edgesIn(panels)
   for (const m of moves) if (!panels.some((p) => p.key === m.piece)) throw new CannotMove(`There is no piece ${m.piece}.`)
   return panels.map((p) => {
     const mine = moves.filter((m) => m.piece === p.key); if (!mine.length) return p
-    const by: Pt[][] = p.runs.map((r) => r.pts.map((): Pt => [0, 0])), held = new Set<number>()
+    const by: Pt[][] = p.runs.map((r) => r.pts.map((): Pt => [0, 0])), held = new Map<number, Move>()
     for (const m of mine) {
       const e = edges.get(p)!.find((x) => x.name === m.edge && !x.fixed); if (!e) throw new CannotMove(`${p.name} has no edge ${m.edge} that can be moved.`); if (!m.pins.length) continue
       const L = e.runs.reduce((s, i) => s + length(p.runs[i].pts), 0); let far = 0
-      for (const i of e.runs) { held.add(i); p.runs[i].pts.forEach((q, k, l) => { if (k) far += dist(l[k - 1], q); const d = shift(m.pins, e.turned ? 1 - far / L : far / L); by[i][k] = [by[i][k][0] + d[0], by[i][k][1] + d[1]] }) }
+      for (const i of e.runs) { held.set(i, m); p.runs[i].pts.forEach((q, k, l) => { if (k) far += dist(l[k - 1], q); const d = shift(m.pins, e.turned ? 1 - far / L : far / L); by[i][k] = [by[i][k][0] + d[0], by[i][k][1] + d[1]] }) }
     }
-    // the edges beside it come along at their corner, less and less towards their other end. A corner of two moved edges goes with both.
-    const n = p.runs.length, corner = p.runs.map((r, i): Pt => { const j = (i + 1) % n, a = held.has(i) ? by[i].at(-1)! : undefined, b = held.has(j) ? by[j][0] : undefined; return a && b ? [a[0] + b[0], a[1] + b[1]] : (a ?? b ?? [0, 0]) }) // where run i ends and the next begins
+    // the edges beside it come along at their corner, less and less towards their other end. A corner of two moved edges goes with both; where two stretches of one edge meet, it has moved once.
+    const n = p.runs.length, corner = p.runs.map((r, i): Pt => { const j = (i + 1) % n, a = held.has(i) ? by[i].at(-1)! : undefined, b = held.has(j) ? by[j][0] : undefined; return a && b && held.get(i) !== held.get(j) ? [a[0] + b[0], a[1] + b[1]] : (a ?? b ?? [0, 0]) }) // where run i ends and the next begins
     p.runs.forEach((r, i) => { const from = corner[(i + n - 1) % n], to = corner[i], L = length(r.pts) || 1, own = by[i].slice(), a0 = own[0], b0 = own.at(-1)!; let far = 0; const A: Pt = [from[0] - a0[0], from[1] - a0[1]], B: Pt = [to[0] - b0[0], to[1] - b0[1]]
       by[i] = r.pts.map((q, k, l) => { if (k) far += dist(l[k - 1], q); const t = far / L; return [own[k][0] + A[0] * (1 - t) + B[0] * t, own[k][1] + A[1] * (1 - t) + B[1] * t] }) })
     // the stitches are spread evenly along the new line, so that what it is longer or shorter than its partner is eased in along the whole seam and not in one place
@@ -95,14 +88,16 @@ export function sewnWith<T>(drafted: Panel[], moves: Move[], make: (p: Panel[]) 
   for (const m of moves) try { const next = [...good, m], p = alter(drafted, next); made = make(p); panels = p; good = next } catch (e) { unmoved[`${m.piece}/${m.edge}`] = e instanceof CannotMove ? e.message : 'No pattern can be sewn with that edge there.' }
   return { made, panels, unmoved }
 }
-/** The edges that can be moved and are still there once the garment is cut to its drawing, each with what it is sewn to and how much of it is left. */
-export function edgesLeft(panels: Panel[], cut: { key: string; lines: Pt[][] }[]): EdgeOf[] {
-  const out: (EdgeOf & { ids: Set<string> })[] = []
+/** The edges that can be moved and are still there once the garment is cut to its drawing, each with what it is sewn to and how much of it is left. A piece cut in two by a seam of one's own still has its edges: they lie on its parts. */
+export function edgesLeft(drafted: Panel[], panels: Panel[], cut: { key: string; lines: Pt[][] }[]): EdgeOf[] {
+  const out: (EdgeOf & { ids: Set<string> })[] = [], first = edgesIn(drafted)
   for (const [p, l] of edgesIn(panels)) {
-    const lines = cut.filter((c) => c.key === p.key).flatMap((c) => c.lines.map((o) => [...o, o[0]])), on = (q: Pt) => lines.some((o) => o.some((b, i) => { if (!i) return false; const a = o[i - 1], u = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1]) / (u[0] ** 2 + u[1] ** 2 || 1))); return dist(q, [a[0] + u[0] * t, a[1] + u[1] * t]) < 0.003 }))
-    for (const e of l) { if (e.fixed) continue; let long = 0; const ids = new Set<string>()
-      for (const i of e.runs) { const r = p.runs[i]; r.ids?.forEach((x) => ids.add(x)); r.pts.forEach((q, k) => { if (k && on([(q[0] + r.pts[k - 1][0]) / 2, (q[1] + r.pts[k - 1][1]) / 2])) long += dist(q, r.pts[k - 1]) }) }
-      if (long < 0.02) continue; const a = p.runs[e.runs[0]].pts[0], b = p.runs[e.runs.at(-1)!].pts.at(-1)!; out.push({ piece: p.key, edge: e.name, long, from: e.turned ? b : a, to: e.turned ? a : b, ids }) }
+    const lines = cut.filter((c) => c.key === p.key || c.key.startsWith(p.key + '/')).flatMap((c) => c.lines.map((o) => [...o, o[0]])), before = drafted.find((q) => q.key === p.key)!
+    const walk = (of: Panel, e: PieceEdge) => { const r = e.runs.map((i) => of.runs[i].pts); return e.turned ? r.toReversed().map((x) => x.toReversed()) : r }
+    for (const e of l) { if (e.fixed) continue; const line = walk(p, e), all = line.reduce((s, r) => s + length(r), 0), ids = new Set(e.runs.flatMap((i) => p.runs[i].ids ?? [])); let long = 0, far = 0, kept: [number, number] | undefined
+      for (const r of line) r.forEach((q, k) => { if (!k) return; const d = dist(q, r[k - 1]), a = far / all; far += d; if (lines.length && nearest(lines, [(q[0] + r[k - 1][0]) / 2, (q[1] + r[k - 1][1]) / 2]).d < 0.003) { long += d; kept = [kept?.[0] ?? a, Math.min(1, far / all)] } })
+      if (long < 0.02 || !kept) continue; const from = line[0][0], to = line.at(-1)!.at(-1)!, d = dist(from, to) || 1, s = (e.turned ? -1 : 1) / d /* a piece is walked with its cloth on the left */
+      out.push({ piece: p.key, edge: e.name, long, from, to, line, drafted: walk(before, first.get(before)!.find((x) => x.name === e.name)!), kept, out: [(to[1] - from[1]) * s, (from[0] - to[0]) * s], ids }) }
   }
   return out.map(({ ids, ...e }) => { const o = out.find((x) => (x.piece !== e.piece || x.edge !== e.edge) && [...x.ids].filter((i) => ids.has(i)).length > 1); return { ...e, ...(o && { sewnTo: { piece: o.piece, edge: o.edge, long: o.long } }) } })
 }

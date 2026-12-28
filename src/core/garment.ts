@@ -32,7 +32,7 @@ export interface Spot { v: [number, number, number]; w: [number, number, number]
 export interface Trims { buttons: Spot[]; lines: Spot[][] }
 
 /** An edge of a cut piece that can be moved by hand. Lengths in metres, as it is cut. */
-export interface EdgeOf { piece: string; edge: string; long: number; /** its two ends on the flat piece, x to the right and y up: 0 and 1 of the way along */ from: Pt; to: Pt; /** what it is sewn to, and how long that is: a longer one is eased in */ sewnTo?: { piece: string; edge: string; long: number } }
+export interface EdgeOf { piece: string; edge: string; long: number; /** its two ends on the flat piece, x to the right and y up: 0 and 1 of the way along */ from: Pt; to: Pt; /** the edge as it is, from the one end to the other; in two where a dart parts it */ line: Pt[][]; /** the same as it was drafted, before it was moved */ drafted: Pt[][]; /** from where to where of the way along it is still there, once the garment is cut to its drawing */ kept: [number, number]; /** away from the cloth, one long */ out: Pt; /** what it is sewn to, and how long that is: a longer one is eased in */ sewnTo?: { piece: string; edge: string; long: number } }
 /** What the cloth was like before it was sewn. */
 export interface Pattern {
   /** flat place of each corner of each triangle, front then back, in metres along the grain */

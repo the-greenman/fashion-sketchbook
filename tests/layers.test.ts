@@ -81,7 +81,7 @@ test('B14: the screen changes the notebook only by commands, but for pixels', ()
   expect(s.match(/this\.(put|change)\(/g)!.length).toBe(PIXELS.length + 1) // each pixel change, the one `change` that passes them on, and nothing else
 })
 test('every command can be done from the screen, or is on the short list of those only an assistant has', () => {
-  const app = read('app').map((x) => x.s).join(), ONLY = ['new_outfit', 'move_edge' /* until the mat has it: its part in the guide comes first */] // this list may only get shorter
+  const app = read('app').map((x) => x.s).join(), ONLY = ['new_outfit'] // this list may only get shorter
   expect(Object.keys(COMMANDS).filter((k) => !app.includes(`do: '${k}'`))).toEqual(ONLY)
 })
 test('nothing in core/kind.ts is kept that nothing uses', () => {

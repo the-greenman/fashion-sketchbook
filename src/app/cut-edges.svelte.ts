@@ -1,0 +1,93 @@
+import type { EdgeOf } from '../core/garment.ts'
+import { dist, length, type Pt } from '../core/geom.ts'
+import { alongAt, cm, dragged, edgeName, foreseen, forTheOther, meets, MOST_PINS, nearest, pinsOn, samePins, type Move, type MovePin } from '../core/moved.ts'
+import type { Piece } from '../core/pieces.ts'
+
+type Named = { piece: string; edge: string }
+const same = (a?: Named, b?: Named) => !!a && !!b && a.piece === b.piece && a.edge === b.edge
+/** An edge where it lies on the sheet of pieces, in metres, y down. */
+export interface Laid { e: EdgeOf; name: string; lines: Pt[][]; /** its length, and a place beside it to say it, `out` pointing away from the cloth */ label: { at: Pt; out: Pt; text: string } }
+export interface Chosen extends Laid { heads: { at: Pt; along: number; picked: boolean; end: boolean }[]; /** it is not as it was drafted */ moved: boolean; says: string }
+/** What there is to work on: the pieces as they lie, their edges, those moved so far, and whether both sides of the body move at once. */
+export interface Bench { laid: { pieces: (Piece & { key: string })[] }; edges: EdgeOf[]; moves: Move[]; pair: boolean }
+
+/** The edges of the cut pieces under Pins (I69): which one is chosen, its pins, and what a touch on the sheet does to them. No markup, and no change to the notebook but by `put`. */
+export class CutEdges {
+  /** the edge that was tapped, by the names a command takes */
+  on = $state.raw<Named>()
+  /** pins put in and not dragged so far, and the pin that was tapped: how far along the edge each is */
+  private more = $state.raw<number[]>([]); private tapped = $state<number>(); private drag = $state.raw<{ pin: number; by: Pt }>()
+  private taken?: { from: Pt; reach: number; pin?: number; strayed?: true }
+  constructor(private bench: () => Bench | undefined, /** change an edge; without pins it goes back to where it was drafted */ private put: (e: Named, pins?: MovePin[]) => boolean, private say: (text: string) => void, /** a tap that is on no edge */ private elsewhere: (at: Pt) => void) {}
+  letGo() { this.on = undefined; this.more = []; this.tapped = undefined; this.taken = undefined; this.drag = undefined }
+  /** Choose an edge; the same again lets go of it. */
+  choose(e: Named) { const was = this.on; this.letGo(); if (!same(was, e)) this.on = { piece: e.piece, edge: e.edge } }
+
+  private readonly at = $derived.by(() => { const b = this.bench(); return b && { ...b, all: b.edges.map((e) => this.lay(b, e)), saved: (e: Named) => b.moves.find((m) => same(m, e))?.pins ?? [] } })
+  private parts(b: Bench, piece: string) { return b.laid.pieces.filter((p) => p.key === piece || p.key.startsWith(piece + '/')) } // the scissors may have cut it in two
+  private name(b: Bench, e: Named & { sewnTo?: Named }) { const of = (k?: string) => (k ? this.parts(b, k)[0]?.name.replace(/, part \d+$/, '') : undefined); return `${of(e.piece) ?? 'Piece'}: ${edgeName(e.edge, of(e.sewnTo?.piece))}` }
+  /** where a flat place of a piece lies on the sheet: on the part of it that it touches */
+  private spot(b: Bench, piece: string, q: Pt): Pt { let best: Pt = [0, 0], d = Infinity; for (const p of this.parts(b, piece)) { const at: Pt = [p.off[0] + q[0], p.off[1] - q[1]], far = nearest(p.lines, at).d; if (far < d) { d = far; best = at } } return best }
+  /** what is left of an edge, on the sheet: broken where a dart or the scissors part it */
+  private run(b: Bench, e: EdgeOf, line: Pt[][]): Pt[][] {
+    const all = line.reduce((s, r) => s + length(r), 0), out: Pt[][] = []; let far = 0
+    for (const r of line) { let now: Pt[] = []; const end = () => { if (now.length > 1) out.push(now); now = [] }
+      r.forEach((q, i) => { const step = i ? dist(q, r[i - 1]) : 0; far += step; const t = far / all; if (t < e.kept[0] - 0.01 || t > e.kept[1] + 0.01) return end(); const p = this.spot(b, e.piece, q); if (now.length && Math.abs(dist(p, now.at(-1)!) - step) > 0.004) end(); now.push(p) }); end() }
+    return out
+  }
+  private lay(b: Bench, e: EdgeOf, line = e.line, long = e.long): Laid { const lines = this.run(b, e, line), l = lines.toSorted((x, y) => length(y) - length(x))[0] ?? [[0, 0]]; return { e, name: this.name(b, e), lines, label: { at: l[l.length >> 1], out: [e.out[0], -e.out[1]], text: cm(long) } } }
+
+  /** every edge but the chosen one and the one it is sewn to */
+  readonly quiet = $derived.by((): Laid[] => (this.at?.all ?? []).filter((x) => !same(x.e, this.on) && x !== this.mate))
+  /** The chosen edge, as it runs under the pin that is being dragged. */
+  readonly chosen = $derived.by((): Chosen | undefined => {
+    const b = this.at, e = b?.edges.find((x) => same(x, this.on)); if (!b || !e) return
+    const saved = b.saved(e), pins = pinsOn(e, saved, this.more), drag = this.drag, next = drag && dragged(pins, drag.pin, drag.by), seen = next ? foreseen(e, saved, next) : e
+    const heads = pins.map((p, i) => ({ along: p.at, end: p.end, picked: this.tapped === p.at, at: this.spot(b, e.piece, next && i === drag!.pin ? [p.p[0] + next[i].by[0] - p.by[0], p.p[1] + next[i].by[1] - p.by[1]] : p.p) }))
+    return { ...this.lay(b, e, seen.line, seen.long), heads, moved: saved.length > 0, says: e.sewnTo ? meets(seen.long, e.sewnTo.long) : 'It is sewn to nothing.' }
+  })
+  /** the edge the chosen one is sewn to */
+  readonly mate = $derived.by((): Laid | undefined => { const b = this.at, to = b?.edges.find((x) => same(x, this.on))?.sewnTo; return to && b.all.find((x) => same(x.e, to)) })
+  /** The lengths of the chosen edge and of the one it is sewn to, each beside its edge: on the sheet (`w` by `h`), and clear of the pins, the two edges and each other as far as there is room. `dot` is one pixel, in metres. */
+  labels(dot: number, w: number, h: number): { at: Pt; text: string }[] {
+    const c = this.chosen, two = [c, this.mate].filter((x) => !!x), W = 26 * dot, H = 10 * dot, put: { at: Pt; text: string }[] = []
+    const full = [...(c?.heads.map((p) => ({ at: p.at, r: 9 * dot, much: 6 })) ?? []), ...two.flatMap((x) => x.lines.flatMap((l) => l.slice(1).flatMap((b, i) => [0, 0.25, 0.5, 0.75, 1].map((u) => ({ at: [l[i][0] + (b[0] - l[i][0]) * u, l[i][1] + (b[1] - l[i][1]) * u] as Pt, r: 3 * dot, much: 1 })))))]
+    for (const { label } of two) {
+      let best: Pt = label.at, least = Infinity; const way = Math.atan2(label.out[1], label.out[0])
+      for (const far of [30, 42, 56, 72, 90]) for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+        const a = way + (turn * Math.PI) / 4, q: Pt = [label.at[0] + Math.cos(a) * far * dot, label.at[1] + Math.sin(a) * far * dot]; if (q[0] < W || q[0] > w - W || q[1] < H || q[1] > h - H) continue
+        const on = put.some((o) => Math.abs(o.at[0] - q[0]) < 2 * W && Math.abs(o.at[1] - q[1]) < 2 * H) ? 200 : 0
+        const cost = on + full.reduce((n, p) => n + (Math.abs(p.at[0] - q[0]) < W + p.r && Math.abs(p.at[1] - q[1]) < H + p.r ? p.much * 10 : 0), 0) + far / 30 + Math.abs(turn) / 4; if (cost < least) { least = cost; best = q }
+      }
+      put.push({ at: best, text: label.text })
+    }
+    return put
+  }
+  /** the pin its slip is about */
+  get pin() { return this.chosen?.heads.find((p) => p.picked) }
+  get pair() { return !!this.at?.pair }
+  /** the edge it is sewn to has been moved as this one has */
+  get level() { const b = this.at, e = this.chosen?.e, m = this.mate?.e; return !b || !e || !m || samePins(forTheOther(e, m, b.saved(e)), b.saved(m)) }
+
+  // --- a touch: a pin is dragged, a tap chooses
+  down(from: Pt, reach: number) { const near = this.chosen?.heads.map((p, pin) => ({ pin, d: dist(p.at, from) })).sort((a, b) => a.d - b.d)[0]; this.taken = { from, reach, ...(near && near.d < reach * 1.5 && { pin: near.pin }) } }
+  move(at: Pt) { const h = this.taken; if (!h) return; const d = dist(at, h.from); if (h.pin === undefined) { if (d > h.reach) h.strayed = true } else if (this.drag || d > h.reach / 4) this.drag = { pin: h.pin, by: [at[0] - h.from[0], h.from[1] - at[1]] } }
+  /** `lost` if the touch was taken away, as when the tablet takes it for a palm: then nothing is done */
+  up(lost = false) {
+    const h = this.taken, drag = this.drag, c = this.chosen; this.taken = undefined; this.drag = undefined; if (!h || lost) return
+    if (h.strayed) return this.say('Take a blue pin to move it, or tap an edge to choose it.')
+    if (h.pin !== undefined && c) { const { along, picked } = c.heads[h.pin]; if (!drag) this.tapped = picked ? undefined : along; else if (this.put(c.e, dragged(this.pins(c.e), drag.pin, drag.by))) { this.more = []; this.tapped = along } return }
+    const [hit] = [...(c ? [c] : []), ...(this.at?.all ?? []).filter((x) => !same(x.e, c?.e))].map((x) => ({ x, d: x.lines.length ? nearest(x.lines, h.from).d : Infinity })).sort((a, b) => a.d - b.d)
+    if (!hit || hit.d > h.reach) { this.letGo(); return this.elsewhere(h.from) }
+    if (hit.x !== c) return this.choose(hit.x.e)
+    if (c.heads.length >= MOST_PINS) return this.say('Eight pins are enough for one edge.')
+    const b = this.at!, part = this.parts(b, c.e.piece).map((p) => ({ p, d: nearest(p.lines, h.from).d })).sort((x, y) => x.d - y.d)[0].p, t = alongAt(c.e, b.saved(c.e), [h.from[0] - part.off[0], part.off[1] - h.from[1]])
+    this.more = [...this.more, t]; this.tapped = this.chosen!.heads.map((p) => p.along).sort((x, y) => Math.abs(x - t) - Math.abs(y - t))[0]
+  }
+  private pins(e: EdgeOf): MovePin[] { return pinsOn(e, this.at!.saved(e), this.more).map(({ at, by }) => ({ at, by })) }
+  /** Take the tapped pin out: the edge runs smoothly past where it was. */
+  takePin() { const e = this.chosen?.e, p = this.pin; if (!e || !p || p.end) return; if (this.at!.saved(e).some((q) => q.at === p.along)) { if (!this.put(e, this.pins(e).filter((q) => q.at !== p.along))) return } else this.more = this.more.filter((t) => t !== p.along); this.tapped = undefined }
+  asDrafted() { const e = this.chosen?.e; if (e && this.put(e)) { this.more = []; this.tapped = undefined } }
+  /** Move the edge it is sewn to as this one was moved. */
+  otherToo() { const e = this.chosen?.e, m = this.mate?.e; if (e && m) this.put(m, forTheOther(e, m, this.at!.saved(e))) }
+}

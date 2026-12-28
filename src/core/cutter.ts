@@ -1,5 +1,5 @@
 import type { Cut, Garment, Seam } from './book.ts'
-import type { Move } from './alter.ts'
+import type { Move } from './moved.ts'
 import type { World } from './command.ts'
 import { backOf, frontOf } from './edge.ts'
 import type { GarmentMesh } from './garment.ts'

@@ -1,4 +1,4 @@
-import type { Move } from './alter.ts'
+import { FURTHEST, MOST_PINS, type Move } from './moved.ts'
 import { CLOTHS, PLAIN, PRINTS, type Made, type PieceMade, type Print } from './cloth.ts'
 import { readEdging, readPrint, type Edging } from './library.ts'
 import { tautEdge, type Edge, type Half } from './edge.ts'
@@ -211,9 +211,7 @@ export const paintPieces = <I>(b: Book<I>, garment: string, paint: Record<string
 const edgingOf = (e?: Edging & Signed): { edging?: Edging & Signed } => { if (!e || typeof e.name !== 'string') return {}; try { return { edging: { name: e.name, ...readEdging(e, (why) => { throw new Error(why) }), ...signature(e) } } } catch { return {} } }
 /** the order moved edges are kept in: they do not depend on one another, so there is only one way to write them down */
 export const byEdge = (a: Move, b: Move) => { const [p, q] = [a, b].map((m) => `${m.piece}/${m.edge}`); return p < q ? -1 : p > q ? 1 : 0 }
-/** How far an edge may be moved, in metres. */
-export const FURTHEST = 0.1
-const isMove = (m: Move) => !!m && typeof m.piece === 'string' && typeof m.edge === 'string' && Array.isArray(m.pins) && m.pins.length > 0 && m.pins.length <= 8 && m.pins.every((p) => p && p.at >= 0 && p.at <= 1 && Array.isArray(p.by) && p.by.length === 2 && p.by.every((v) => Math.abs(v) <= FURTHEST))
+const isMove = (m: Move) => !!m && typeof m.piece === 'string' && typeof m.edge === 'string' && Array.isArray(m.pins) && m.pins.length > 0 && m.pins.length <= MOST_PINS && m.pins.every((p) => p && p.at >= 0 && p.at <= 1 && Array.isArray(p.by) && p.by.length === 2 && p.by.every((v) => Math.abs(v) <= FURTHEST))
 const movesOf = (l: unknown): { moves?: (Move & Signed)[] } => { const good = Array.isArray(l) ? l.filter(isMove).map((m): Move & Signed => ({ piece: m.piece, edge: m.edge, pins: m.pins, ...signature(m) })) : []; return good.length ? { moves: good } : {} }
 const seamsOf = (l: unknown): Seam[] => (Array.isArray(l) ? l.filter((s) => s && typeof s.id === 'string' && (s.side === 'front' || s.side === 'back') && Array.isArray(s.line) && s.line.length > 1 && s.line.every((p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) : [])
 /** Cut a seam of one's own into a garment's pattern. The edge stays as it is. */

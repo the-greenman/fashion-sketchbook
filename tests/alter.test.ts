@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, expect, test } from 'vitest'
 import { pagePose, parseBody, snapshot } from '../src/adapters/figure-gltf.ts'
-import { alter, CannotMove, edgesIn, edgesLeft, sewnWith, type Move } from '../src/core/alter.ts'
+import { alter, CannotMove, edgesIn, edgesLeft, sewnWith } from '../src/core/alter.ts'
 import { SLEEVES } from '../src/core/detail.ts'
 import type { GarmentMesh } from '../src/core/garment.ts'
 import { dist, type Pt } from '../src/core/geom.ts'
+import type { Move } from '../src/core/moved.ts'
 import { Mould } from '../src/core/mould.ts'
 import { tailor } from '../src/core/pattern.ts'
 import type { Panel } from '../src/core/sew.ts'
@@ -18,7 +19,7 @@ const line = (a: Pt, b: Pt, n: number): Pt[] => Array.from({ length: n + 1 }, (_
 const square = (key: string, right?: string, left?: string): Panel => ({ key, name: key, side: 'front', place: ([x, y]) => [x, y, 0], runs: [{ pts: line([0, 0], [0.2, 0], 4) }, { pts: line([0.2, 0], [0.2, 0.2], 4), ids: right && ids(right, 4) || undefined }, { pts: line([0.2, 0.2], [0, 0.2], 4) }, { pts: line([0, 0.2], [0, 0], 4), ids: left && ids(left, 4).toReversed() || undefined }] })
 const two = () => [square('a', 's'), square('b', undefined, 's')], whole = (piece: string, edge: string, by: Pt): Move => ({ piece, edge, pins: [{ at: 0, by }] })
 
-const joins = (p: Panel[]) => edgesLeft(p, p.map((q) => ({ key: q.key, lines: [q.runs.flatMap((r) => r.pts)] })))
+const joins = (p: Panel[]) => edgesLeft(p, p, p.map((q) => ({ key: q.key, lines: [q.runs.flatMap((r) => r.pts)] })))
 test('the edges of a piece have names, and what is sewn together is known with its lengths', () => {
   const [a, b] = two(); const e = edgesIn([a, b]); expect(e.get(a)!.filter((e) => !e.fixed).map((e) => e.name)).toEqual(['s']); expect(e.get(b)!.find((e) => e.name === 's')!.turned).toBe(true)
   const j = joins([a, b]); expect(j).toHaveLength(2); expect(j[0]).toMatchObject({ piece: 'a', edge: 's', sewnTo: { piece: 'b', edge: 's' } }); expect(j[0].long).toBeCloseTo(0.2); expect(j[0].sewnTo!.long).toBeCloseTo(0.2)
@@ -75,5 +76,9 @@ test('a moved edge whose piece is gone, or that would tear a piece, is left out 
   const torn = sewnWith(two(), [{ piece: 'a', edge: 's', pins: [{ at: 0, by: [-0.37, 0] }, { at: 1, by: [0, 0] }] }], (p) => p); expect(torn.unmoved!['a/s']).toBe('a would run across itself.'); expect(() => sewnWith(two(), [], () => { throw new Error('no') })).toThrow('no')
 })
 test('what is cut off is not counted, and an edge with nothing left is not told', () => {
-  const p = two(), box = (x: number, h: number): Pt[] => [[0, 0], [x, 0], [x, h], [0, h]], told = (h: number) => edgesLeft(p, p.map((q) => ({ key: q.key, lines: [box(0.2, h)] }))); expect(told(0.1)).toMatchObject([{ piece: 'a', edge: 's', sewnTo: { piece: 'b', edge: 's' } }, { piece: 'b' }]); expect(told(0.1)[0].long).toBeCloseTo(0.1); expect(told(0.01)).toEqual([])
+  const p = two(), box = (x: number, h: number): Pt[] => [[0, 0], [x, 0], [x, h], [0, h]], told = (h: number) => edgesLeft(p, p, p.map((q) => ({ key: q.key, lines: [box(0.2, h)] }))); expect(told(0.1)).toMatchObject([{ piece: 'a', edge: 's', sewnTo: { piece: 'b', edge: 's' } }, { piece: 'b' }]); expect(told(0.1)[0].long).toBeCloseTo(0.1); expect(told(0.01)).toEqual([])
+})
+test('an edge of two stretches that touch is moved once where they meet, as far as its pin says', () => {
+  const top = (moves: Move[]) => of(tailor('top', ORDERS.top.front, mould, { moves })).find((e) => e.piece === 'bodice.back' && e.edge === 'side.r')!, was = top([]), now = top([{ piece: 'bodice.back', edge: 'side.r', pins: [{ at: 0, by: [0, 0] }, { at: 0.5, by: [0.03, 0] }, { at: 1, by: [0, 0] }] }]), out = (e: typeof was) => Math.max(...e.line.flat().map((p) => p[0]))
+  expect(was.line).toHaveLength(2); expect(out(now) - out(was)).toBeGreaterThan(0.02); expect(out(now) - out(was)).toBeLessThan(0.031)
 })

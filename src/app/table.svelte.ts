@@ -29,6 +29,7 @@ import { saidOf, makingsFor, CUT, guessKind, kindSaid, topOf, type Kind, type Wh
 import { marksOf } from '../core/making.ts'
 import { house } from '../core/pattern.ts'
 import { silhouette, touched } from '../core/photo.ts'
+import { CutEdges } from './cut-edges.svelte.ts'
 import type { Layout } from '../core/pieces.ts'
 import { formLines } from '../core/relief.ts'
 import { highlighted } from '../core/pick.ts'
@@ -46,7 +47,7 @@ export type { Place }
 /** What is in hand. Pen, crayon and eraser make marks. Pins and edge change a garment's shape, and never make a mark. */
 export type Tool = 'pen' | 'crayon' | 'eraser' | 'pin' | 'edge' | 'scissors'
 type Marks = 'pen' | 'crayon' | 'eraser'
-const HAS: Record<Place, Tool[]> = { book: [], sketch: ['pen', 'crayon', 'eraser'], pick: [], trace: ['pen', 'crayon', 'eraser', 'pin', 'edge'], pattern: ['pin', 'edge', 'scissors'], pieces: ['pen', 'crayon', 'eraser'], figure: [] }
+const HAS: Record<Place, Tool[]> = { book: [], sketch: ['pen', 'crayon', 'eraser'], pick: [], trace: ['pen', 'crayon', 'eraser', 'pin', 'edge'], pattern: ['pin', 'edge', 'scissors'], pieces: ['pen', 'crayon', 'eraser', 'pin'], figure: [] }
 type C = HTMLCanvasElement; type Book = B.Book<C>; type Sheet = B.Sheet<C>; export type Garment = B.Garment<C>
 export interface View { x: number; y: number; w: number; h: number }
 /** dots of paint to a metre of cloth: the same as the page, so a nib is as wide on cloth as on paper */
@@ -148,7 +149,7 @@ export class Table {
   /** where you are, and how you have it */
   get at(): Stop { const p = this.place, g = p === 'trace' || p === 'pattern' || p === 'pieces'; return { place: p, ...(p !== 'book' && { outfit: this.suit }), ...(p !== 'book' && p !== 'figure' && { sheet: this.sheet }), ...(g && { garment: this.garment }), ...(p === 'trace' && { attempt: this.attempt }), ...(g && { side: this.side }), ...(HAS[p].length > 0 && { tool: this.tool }) } }
   /** what an assistant is told you are at */
-  get focus(): Focus { const p = this.pin; return { at: this.at, ...(p && { pin: { half: p.half, id: p.id } }), ...(this.piece && { piece: this.piece }), ...(this.seam && { seam: this.seam }) } }
+  get focus(): Focus { const p = this.pin; return { at: this.at, ...(p && { pin: { half: p.half, id: p.id } }), ...(this.piece && { piece: this.piece }), ...(this.seam && { seam: this.seam }), ...(this.cutEdges.on && { edge: this.cutEdges.on }) } }
   /** which sheet in the piles is in front of you */
   get here() { return key(this.at) }
   /** what the sheet in front of you is called */
@@ -180,7 +181,7 @@ export class Table {
   pointed = $state('')
   say(t: string, note = '') { this.says = t; this.pointed = note; clearTimeout(this.job); this.job = window.setTimeout(() => { this.says = ''; this.pointed = '' }, note ? 15000 : 5000) }
   go(p: Place) { this.moved(() => this.arrive(p)) }
-  private arrive(p: Place) { this.piece = ''; this.seam = ''
+  private arrive(p: Place) { this.cutEdges.letGo(); this.piece = ''; this.seam = ''
     this.walking = false; this.live = []; this.fetching = false; if (p === 'sketch' || p === 'pick' || this.place === 'pick') this.wipe()
     if (p === 'figure' && !this.onTable.wears.includes(this.garment)) this.garment = ''
     this.view = p === 'pattern' ? this.around(this.now!.cut!.edge) : FULL; const shaped = this.place === 'trace' || this.place === 'pattern'; this.place = p; if (HAS[p].length && (!HAS[p].includes(this.tool) || (p === 'trace' && !shaped))) this.tool = HAS[p].includes('pin') ? 'pin' : 'pen' // a garment arrives with its pins showing
@@ -427,12 +428,13 @@ export class Table {
   /** that stroke as a shape on the sheet, in metres. An eraser's has no colour. */
   get daub() { if (this.daubing.length < 2) return; const b = this.brush(); return { line: strokeShape(this.daubing, b, this.nib, false).map(([x, y]): Pt => [x / PAINT, y / PAINT]), colour: b.kind === 'eraser' ? undefined : b.color } }
   /** Pen down on the sheet of pieces, at a place in metres on that sheet. */
-  paintDown(at: Pt, pressure: number, stylus: boolean) { if (this.place !== 'pieces' || !this.marks) return; this.nib = stylus; this.daubing = [[at[0] * PAINT, at[1] * PAINT, pressure]] }
-  paintMove(at: Pt, pressure: number) { if (this.daubing.length) this.daubing = [...this.daubing, [at[0] * PAINT, at[1] * PAINT, pressure]] }
+  paintDown(at: Pt, pressure: number, stylus: boolean, reach = 0.02) { if (this.place !== 'pieces') return; if (this.tool === 'pin') return this.cutEdges.down(at, reach); this.nib = stylus; this.daubing = [[at[0] * PAINT, at[1] * PAINT, pressure]] }
+  paintMove(at: Pt, pressure: number) { if (this.tool === 'pin') return this.cutEdges.move(at); if (this.daubing.length) this.daubing = [...this.daubing, [at[0] * PAINT, at[1] * PAINT, pressure]] }
   /** Pen up. A tap chooses the piece under it. A stroke is paint on every piece it crosses, and stops at each piece's edge; the eraser takes paint off the same way. */
-  paintUp() {
+  paintUp(off = false) {
+    if (this.tool === 'pin') return this.cutEdges.up(off)
     const s = this.daubing, l = this.pieces, g = this.now; this.daubing = []; if (!s.length || !l || !g) return
-    if (Math.max(...s.map((p) => Math.hypot(p[0] - s[0][0], p[1] - s[0][1]))) < 6) { const at: Pt = [s[0][0] / PAINT, s[0][1] / PAINT], hit = l.pieces.find((p) => p.lines.some((o) => within(o, at[0], at[1]))); if (hit) this.choose(hit.key); else this.piece = ''; return }
+    if (Math.max(...s.map((p) => Math.hypot(p[0] - s[0][0], p[1] - s[0][1]))) < 6) { const at: Pt = [s[0][0] / PAINT, s[0][1] / PAINT]; return this.tapPiece(at) }
     const b = this.brush(), rub = b.kind === 'eraser', st = new Stroke(sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), rub ? { ...b, kind: 'pen', color: '#000' } : b, this.nib, false).run(s)
     const xs = s.map((p) => p[0]), ys = s.map((p) => p[1]), box = [Math.min(...xs) - b.size, Math.min(...ys) - b.size, Math.max(...xs) + b.size, Math.max(...ys) + b.size], paint: Record<string, C> = {}
     for (const p of l.pieces) {
@@ -443,6 +445,13 @@ export class Table {
     if (!Object.keys(paint).length) return rub ? undefined : this.say('Paint goes on a piece of cloth. That stroke missed them all.')
     this.change(B.paintPieces(this.book, g.id, paint)); void this.sew(false)
   }
+  private tapPiece(at: Pt) { const hit = this.pieces?.pieces.find((p) => p.lines.some((o) => within(o, at[0], at[1]))); if (hit) this.choose(hit.key); else this.piece = '' }
+
+  /** the edges of the pieces, with Pins in hand. Both sides of the body move at once so long as the two sides of the pattern are alike. */
+  readonly cutEdges = new CutEdges(() => { const g = this.now, laid = this.tool === 'pin' ? this.pieces : undefined; return g?.cut && laid && { laid, edges: this.room.world.edges(g).edges, moves: g.cut.moves ?? [], pair: g.cut.edge.left === g.cut.edge.right } },
+    (e, pins) => this.ask({ do: 'move_edge', garment: this.garment, piece: e.piece, edge: e.edge, ...(pins && { pins: JSON.stringify(pins.map((p) => [p.at, ...p.by])) }), both_sides: this.now!.cut!.edge.left === this.now!.cut!.edge.right }),
+    (text) => this.say(text), (at) => this.tapPiece(at))
+
   /** A garment's paint as the figure's cloth takes it: one picture of the flat pieces, and where each panel of the sewn pattern lies in it. */
   private paintFor(g: Garment, mesh: GarmentMesh) {
     const l = g.cut && mesh.pattern && g.paint && Object.keys(g.paint).length ? this.room.laid(g.cut) : undefined; if (!l) return
@@ -511,7 +520,7 @@ export class Table {
   /** what the chosen piece is made of, and whether any of that is its own */
   get chosen() { const g = this.now; return this.piece && g ? { made: madeOf(g.made, g.pieces, this.piece), own: !!g.pieces?.[this.piece] } : undefined }
   /** Tap a piece to choose it and its twin; tap it again to let go. */
-  choose(key: string) { const k = twins(key); this.piece = this.piece === k ? '' : k }
+  choose(key: string) { this.cutEdges.letGo(); const k = twins(key); this.piece = this.piece === k ? '' : k }
   /** Give the chosen piece something of its own, or with nothing given make it as its garment again. */
   dressPiece(m?: PieceMade) { this.ask(m ? { do: 'dress_piece', garment: this.garment, piece: this.piece, ...m } : { do: 'piece_as_garment', garment: this.garment, piece: this.piece }) }
   dress(m: PieceMade) { this.ask({ do: 'dress', garment: this.garment, ...m }) }

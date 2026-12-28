@@ -1,7 +1,7 @@
 import type { Pt } from './geom.ts'
 
 /** One cut piece of a pattern, lying flat on the table among the others: metres, x to the right and y down, as a sheet is read. */
-export interface Piece { name: string; lines: Pt[][]; x: number; y: number; w: number; h: number }
+export interface Piece { name: string; lines: Pt[][]; x: number; y: number; w: number; h: number; /** a flat point (x, y) of the piece, y up, lies at (off[0] + x, off[1] - y) on the sheet */ off: Pt }
 export interface Layout { pieces: Piece[]; w: number; h: number }
 
 /**
@@ -11,12 +11,12 @@ export interface Layout { pieces: Piece[]; w: number; h: number }
 export function layOut(panels: readonly { name: string; lines: Pt[][] }[], aspect = 2 / 3, gap = 0.05): Layout {
   const cut = panels.filter((p) => p.lines.length).map((p) => {
     const all = p.lines.flat(), xs = all.map((q) => q[0]), ys = all.map((q) => q[1]), x0 = Math.min(...xs), y1 = Math.max(...ys)
-    return { name: p.name, lines: p.lines.map((l) => l.map(([x, y]): Pt => [x - x0, y1 - y])), w: Math.max(...xs) - x0, h: y1 - Math.min(...ys) } // cloth is cut with y up, and a sheet is read with y down
+    return { name: p.name, lines: p.lines.map((l) => l.map(([x, y]): Pt => [x - x0, y1 - y])), w: Math.max(...xs) - x0, h: y1 - Math.min(...ys), off: [-x0, y1] as Pt } // cloth is cut with y up, and a sheet is read with y down
   })
   if (!cut.length) return { pieces: [], w: 0, h: 0 }
   const rows = (wide: number) => { const pieces: Piece[] = []; let x = gap, y = gap, tall = 0, w = 0; for (const p of cut) { if (x > gap && x + p.w + gap > wide) { x = gap; y += tall + gap * 1.6; tall = 0 } pieces.push({ ...p, x, y }); x += p.w + gap; tall = Math.max(tall, p.h); w = Math.max(w, x) } return { pieces, w, h: y + tall + gap * 1.6 } }
   let wide = Math.max(...cut.map((p) => p.w)) + 2 * gap, best = rows(wide)
   const size = (r: { w: number; h: number }) => Math.min(aspect / r.w, 1 / r.h) // how large it can be shown on the table: the rows that show it largest are the ones to use
   for (let k = 0; k < 40; k++) { wide *= 1.06; const r = rows(wide); if (size(r) > size(best) * 1.001) best = r }
-  return { pieces: best.pieces.map((p) => ({ ...p, lines: p.lines.map((l) => l.map(([x, y]): Pt => [x + p.x, y + p.y])) })), w: best.w, h: best.h }
+  return { pieces: best.pieces.map((p) => ({ ...p, off: [p.off[0] + p.x, p.off[1] + p.y] as Pt, lines: p.lines.map((l) => l.map(([x, y]): Pt => [x + p.x, y + p.y])) })), w: best.w, h: best.h }
 }
