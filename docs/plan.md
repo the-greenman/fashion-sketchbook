@@ -120,6 +120,30 @@ Making a cloth or a print is drawing, but not drawing a garment, so it wants a p
 
 Painting straight onto the garment on the figure was liked in the screen before this one. It is a third place for the same thing: a print made for one garment, where it falls. It comes back with paint on cloth (I21).
 
+#### Paint on cloth: the whole flow (I49)
+
+| Step | What you do | Where it stands |
+|---|---|---|
+| 1 | Cut a pattern, and go to its sheet of pieces | built |
+| 2 | Take the pen, crayon or eraser from the roll and draw on a piece. The stroke stops at the piece's edge. A tap still chooses a piece | built |
+| 3 | The figure beside the sheet wears the paint at once, and so does every outfit that wears the garment | built |
+| 4 | Undo takes a stroke back. Paint is kept with the notebook | built |
+| 5 | Draw on the figure itself, and turn it to reach the back. The same paint shows on the pieces | **To build.** Needs Test D's two changes: a dab on the piece sewn across a seam, and stopping the pen at the body |
+| 6 | Paint follows its cloth when the pattern is cut again or a seam of your own divides a piece | **To build.** Paint is kept by piece and stretched into the piece's new box; a piece that the scissors divide loses it |
+| 7 | Paint is in the picture and the 3D file | **To build** |
+| 8 | A piece shown large on its own sheet, to paint a detail | **Note.** Waits for Only the page (I50): the same two fingers would pull a piece larger |
+| 9 | Paint carried from one garment to another, or a painted motif kept as a print | **Note** |
+
+#### The tracing stage: what is being tested
+
+Three trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
+
+1. **Only the page (I50).** A turned corner lays the page out; two fingers pull it larger and move it. On a tablet on its side, laying out alone gains about a tenth; pulling larger is what makes the paper big.
+2. **A cleaner thread.** Today the thread keeps the pencil's wobble between pins. In the trial the thread is one smooth curve held only by its pins: a tap on the thread puts a pin in, a pin can be a corner or be taken out, and pins that lie under one finger are ringed.
+3. **Makings.** How a garment opens (closed, buttons, zip, open) and where it is slit, said on the tracing's slip instead of drawn.
+
+What the pen is for on a tracing: the tracing is the garment drawn again on the straight figure, front and back, with only its own lines. The pen there is for what a thread cannot hold: seams, panels, pockets, trims, where a print sits. With a taut thread the pen no longer has to carry the outline as well.
+
 ### Pins and curves
 
 Pins can be moved, not yet put in or taken out. Handles that bend a curve are left out on purpose (I34): drawing a stretch again does that job. If drawing again proves too touchy on a tablet, handles could be something a pin shows only when asked.
