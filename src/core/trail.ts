@@ -1,7 +1,7 @@
 import * as B from './book.ts'
 
 /**
- * Where you are in the notebook, and the way you came. No screen: only which sheet, and the sheets before it.
+ * Where you are in the notebook, and the way you came. No screen: only which sheet, the sheets that hold it, and the sheets before it.
  * `book` is the notebook open at its outfits, `figure` an outfit worn. `pick` is tracing paper laid down, before a garment is chosen. `pieces` is a pattern's second sheet.
  */
 export type Place = 'book' | 'sketch' | 'pick' | 'trace' | 'pattern' | 'pieces' | 'figure'
@@ -36,6 +36,10 @@ export function up(b: Book, s: Stop): Stop | undefined {
   if (s.place === 'pattern') return { place: 'trace', outfit: s.outfit, garment: g.id, attempt: (g.tries.find((t) => t.id === g.cut?.from) ?? g.tries.at(-1)!).id, sheet: g.sheet }
   const o = B.outfitOf(b, g.sheet); return o ? { place: 'sketch', sheet: g.sheet, outfit: o.id } : { place: 'book' }
 }
+/** Where a stop is, from the notebook in to the stop itself: what holds what, and not how you came. */
+export function line(b: Book, s: Stop): Stop[] { const out = [s]; for (let u = up(b, s); u && out.length < 9; u = up(b, u)) out.unshift(u); return out }
+/** What a stop is called on that line, where the tags before it have said the rest. */
+export function short(b: Book, s: Stop): string { return s.place === 'sketch' || s.place === 'pick' ? name(b, s).replace(/^.*, s(?=ketch)/, 'S') : s.place === 'pattern' ? 'Pattern' : s.place === 'pieces' ? 'Pieces' : name(b, s) }
 /** What a stop is called, on its tag and on the way back. */
 export function name(b: Book, s: Stop): string {
   const g = b.garments.find((x) => x.id === s.garment), t = g?.tries.find((x) => x.id === s.attempt)

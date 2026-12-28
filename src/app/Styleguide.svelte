@@ -57,10 +57,10 @@
 
   <section class="sheet" id="way">
     <h2>Finding your way</h2>
-    <p>You always know where you are, how you came, and what could come next. Three things say where you are: the table, the tag at the head of the sheet, and the pin in the piles. The stitched line above the sheet is the way you came. Three things move you: the way on, the way back, and a tap on a sheet. Everything else opens where it is and takes you nowhere.</p>
+    <p>You always know where you are, how to get back, and what could come next. The line at the head of the table says where you are, from the notebook in to the sheet in front of you. The tag at the head of the sheet and the pin in the piles say the same. Back leads to the sheet you had before. Three things move you: the way on, the way back, and a tap on a sheet. Everything else opens where it is and takes you nowhere.</p>
     <p>The notebook is where every way begins: its outfits, side by side. An outfit is the figure dressed from the wardrobe, and its sketch, tracings and patterns are the sheets in the piles.</p>
     <Way />
-    <p class="small">A mock-up to try the rules below. The sketchbook has the way on and the piles. The way back, the way you came, the empty outlines, the notebook of outfits and the wardrobe are designed here first.</p>
+    <p class="small">A mock-up to try the rules below. The sketchbook has the way on and the piles. The way back, the line that says where you are, the empty outlines, the notebook of outfits and the wardrobe are designed here first.</p>
     <RuleList rules={FLOW.filter((r) => NAV.includes(r.id))} {review} />
     <h3>Every way between the places</h3>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->

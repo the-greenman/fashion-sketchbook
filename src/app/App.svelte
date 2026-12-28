@@ -92,7 +92,7 @@
     const made = (g: (typeof own)[number]) => (g.cut ? [{ id: 'c' + g.id, name: 'Pattern', image: s.thumb({ edge: frontOf(g.cut.edge), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }, { id: 'q' + g.id, name: 'Pieces', image: s.thumb({ edge: frontOf(g.cut.edge), laid: s.cutUp(g), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }] : [{ id: 'gc' + g.id, name: 'Pattern', kind: 'pattern' as const, ghost: true }])
     const garment = (g: (typeof own)[number]) => [...g.tries.map((x) => ({ id: 't' + x.id, name: x.n > 1 ? `try ${x.n}` : g.name, image: s.thumb({ ink: x.ink.front, edge: frontOf(x.edge), dye: g.made.colour }), kind: 'tracing' as const })), ...made(g)]
     // the notebook first, shut. Then only the open outfit: its sketches, a pile for each garment, and the figure that wears them. What could come next lies in its place as an empty outline.
-    return [[{ id: 'b', name: 'Book', kind: 'book' as const }], ...(s.place === 'book' ? [] : [...o.sheets.map(paper), ...(own.length || !o.sheets.length ? [] : [[{ id: 'gt', name: 'A tracing', kind: 'tracing' as const, ghost: true }]]), ...own.map(garment), ...lent.map((g) => made(g).map((x, i) => (i ? x : { ...x, name: g.name }))), [{ id: 'f' + o.id, name: o.name, image: s.thumb({ worn: s.wearing }), kind: 'figure' as const }]])] })
+    return [[{ id: 'b', name: 'Notebook', kind: 'book' as const }], ...(s.place === 'book' ? [] : [...o.sheets.map(paper), ...(own.length || !o.sheets.length ? [] : [[{ id: 'gt', name: 'A tracing', kind: 'tracing' as const, ghost: true }]]), ...own.map(garment), ...lent.map((g) => made(g).map((x, i) => (i ? x : { ...x, name: g.name }))), [{ id: 'f' + o.id, name: o.name, image: s.thumb({ worn: s.wearing }), kind: 'figure' as const }]])] })
   /** the outfits of the notebook and the garments of the wardrobe, each with its picture */
   const outfits = $derived.by(() => { if (!t || t.place !== 'book') return []; void t.drawn; const s = t; return s.outfits.map((o) => ({ id: o.id, name: o.name, image: s.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) })) })
   const wardrobe = $derived.by(() => { if (!t || t.place !== 'figure') return []; void t.drawn; const s = t; return s.wardrobe.map((w) => ({ ...w, image: s.thumb({ edge: frontOf(w.garment.cut!.edge), dye: w.garment.made.colour }) })) })
@@ -155,7 +155,7 @@
         <p>Every outfit in this notebook. Tap one to open it: its figure, and the wardrobe to dress it from.</p>
       </div>
     {/if}
-    {#if !narrow}<div class="trail"><Trail label="The way you came" steps={s.way} show={tall ? 3 : 4} onback={(n) => s.back(n)} /></div>{/if}
+    {#if !narrow}<div class="trail"><Trail label="Where you are" steps={s.whereabouts} show={tall ? 5 : 6} onpick={(n) => s.climb(n)} /></div>{/if}
     {#if s.place === 'figure' || s.place === 'book'}<div class="wayback" style="left:{foot.x}px;top:{foot.y}px">{@render wayBack(narrow || tall)}</div>{/if}
 
     {#if s.place !== 'book'}<div class="tools">{#if s.tools.length}<Bar label="Tools" flat={narrow}>
@@ -284,7 +284,7 @@
   .colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--touch), 1fr)) } .cloths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px } p { margin: 0; color: var(--soft) }
   .room { height: 38vh } /* the card is on its way, and the drawer opens as deep as it will be */
   .foot { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%) } .says { position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(400px, calc(100% - 24px)); pointer-events: none; z-index: 2 } .says :global(button) { pointer-events: auto }
-  .tall .near { width: auto; right: 300px; grid-template-columns: 1fr auto; align-items: end } .tall .piles { max-height: 124px } .tall .foot { bottom: 150px } .tall .says { bottom: 250px } .tall .pads { flex-direction: column; gap: 6px }
+  .tall .near { width: auto; right: 300px; grid-template-columns: 1fr auto; align-items: end } .tall .piles { max-height: 146px } .tall .foot { bottom: 150px } .tall .says { bottom: 250px } .tall .pads { flex-direction: column; gap: 6px }
   .narrow .says { bottom: auto; top: 74px } .narrow .tools { top: auto; bottom: 10px; left: 0; right: 0; flex-direction: row; justify-content: center } .narrow .slip { left: 10px; right: 10px; width: auto; top: auto; bottom: 74px; max-height: 172px; pointer-events: auto } .narrow .foot { bottom: 18px } .narrow .slip p:not(.does) { display: none } .narrow .chest { margin-top: 0 }
   .narrow .trace > :global(:nth-child(2)) { order: -1 }
   .narrow .near { bottom: auto; top: 4px; left: 8px; right: 8px; width: auto; display: flex; gap: 10px; align-items: start; --sheet: 46px } .narrow .piles { flex: 1; min-width: 0; max-height: none; overflow: auto hidden; padding: 6px 4px 0 } .narrow .piles :global(:is(nav, div)) { flex-wrap: nowrap; flex: none } .narrow .pads { gap: 8px; padding-top: 6px; font-size: var(--text-small) } .narrow .pads :global(button) { flex-direction: column; gap: 8px; text-align: center }

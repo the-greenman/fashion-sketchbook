@@ -58,7 +58,7 @@
   const BOX = ((l: Pt[]) => { const xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), x = Math.min(...xs) - 40, y = Math.min(...ys) - 40; return `${x} ${y} ${Math.max(...xs) + 40 - x} ${Math.max(...ys) + 80 - y}` })(SKIRT.map(toInk))
   const MID = toInk([0, 0])[0]
   const at = (e: PointerEvent): Pt => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform((e.currentTarget as SVGSVGElement).getScreenCTM()!.inverse()); return [p.x, p.y] }
-  const WAY = ['Notebook', 'Outfit 2', 'Outfit 2, sketch', 'Dress 1', 'Dress 1, pattern', 'Outfit 2']
+  const WAY = ['Notebook', 'Outfit 2', 'Sketch', 'Dress 1', 'Pattern', 'Pieces']
   let way = $state(WAY.length - 1), worn = $state('dress'), rolled = $state(false), fold = $state(true), busy = $state(true), mode = $state('page'), sheet = $state<'o' | 'a' | 'b' | 'c' | 'f' | 's' | 'g'>('b'), laying = $state(false), edge = $state.raw(pinned(SKIRT, 'skirt')), said = $derived(marksOf('skirt', { waist: 'band', pleats: 'darts', slit: 'right' }, 'front', frontOf(edge))), line = $state<Pt[]>([]), pin = $state(''), hand = $state<'pin' | 'edge'>('edge'), part = $state('colour'), both = $state(true), cut = $state('Cotton'), size = $state(40), kind = $state('skirt'), shelf = $state('all'), order = $state([{ id: 'top', name: 'Top 1', image: pic('top-small') }, { id: 'dress', name: 'Dress 1', image: pic('dress-small') }, { id: 'skirt', name: 'Skirt 1', image: pic('skirt-small') }]), top = $state('top')
   const KINDS28 = [{ id: 'plain', name: 'A note' }, { id: 'aim', name: 'What I am after' }, { id: 'question', name: 'A question' }, { id: 'decision', name: 'Decided' }] as const
   type Said28 = { id: string; text: string; by: string; yours: boolean }
@@ -87,7 +87,7 @@
       {:else if p.id === 'P9'}<div class="page"><Tag>Dress 1, pattern · moving pins</Tag></div><div class="page"><Tag cloth>Painting on Dress 1</Tag></div>
       {:else if p.id === 'P10'}<div class="tabs"><Segments big label="Example tabs" options={MODES} value={mode} onpick={(m) => (mode = m)} /></div>
       {:else if p.id === 'P11'}<Sheets label="Example piles" piles={[...PILES.slice(0, 2), [{ id: 's', name: 'Skirt 1', image: pic('skirt-small'), kind: 'tracing' }, { id: 'g', name: 'Pattern', kind: 'pattern', ghost: true }], PILES[2]]} here={sheet} onpick={(id) => { if (id !== 'g') sheet = id }} />
-      {:else if p.id === 'P26'}<div class="way"><Trail label="Example of the way you came" steps={WAY.slice(0, way + 1)} show={4} onback={(n) => (way = n)} /></div><Button onclick={() => (way = WAY.length - 1)}>Walk it again</Button>
+      {:else if p.id === 'P26'}<div class="way"><Trail label="Example of where you are" steps={WAY.slice(0, way + 1)} show={5} onpick={(n) => (way = n)} /></div><Button onclick={() => (way = WAY.length - 1)}>To the pieces</Button>
       {:else if p.id === 'P25'}<span class="row"><Next back onclick={none}>Back to Outfit 2</Next><Next onclick={none}>See it worn</Next></span>
       {:else if p.id === 'P12'}<Segments flat label="Example choice" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(x) => (part = x)} />
       {:else if p.id === 'P13'}<span class="row"><Button main onclick={none}>Make 2 pieces</Button><Button onclick={none}>Take off</Button><Button pressed={both} onclick={() => (both = !both)}>Both sides</Button></span>

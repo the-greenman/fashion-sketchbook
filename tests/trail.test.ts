@@ -3,7 +3,7 @@ import * as B from '../src/core/book.ts'
 import { PLAIN } from '../src/core/cloth.ts'
 import { pinned } from '../src/core/edge.ts'
 import type { Pt } from '../src/core/geom.ts'
-import { backTo, key, name, step, there, up, type Stop } from '../src/core/trail.ts'
+import { backTo, key, line, name, short, step, there, up, type Stop } from '../src/core/trail.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
 const SKIRT = pinned(both([[0, 1.36], [0.115, 1.366], [0.165, 1.1], [0.275, 0.62], [0, 0.6]]), 'skirt')
@@ -32,4 +32,10 @@ test('in a notebook only just opened, back leads up the line to the notebook', (
   expect(line).toEqual(['Skirt 1, pieces', 'Skirt 1, pattern', 'Skirt 1, try 2', 'Outfit 1, sketch', 'Outfit 1', 'Notebook'])
   expect(name(n.book, n.first)).toBe('Skirt 1'); expect(up(n.book, { place: 'pattern', garment: 'gone' })).toEqual({ place: 'book' })
   const two = B.addSheet(n.book, 'i', 'l', undefined, n.figure.outfit); expect(name(two.book, { place: 'sketch', sheet: two.id })).toBe('Outfit 1, sketch 2')
+})
+test('where you are is one line from the notebook in, the same however you came, with nothing on it twice', () => {
+  const n = notebook(), says = (s: Stop) => line(n.book, s).map((x) => short(n.book, x))
+  expect(says(n.pieces)).toEqual(['Notebook', 'Outfit 1', 'Sketch', 'Skirt 1, try 2', 'Pattern', 'Pieces']); expect(says(n.figure)).toEqual(['Notebook', 'Outfit 1']); expect(says({ place: 'book' })).toEqual(['Notebook'])
+  expect(says({ ...n.sketch, place: 'pick' })).toEqual(says(n.sketch)); for (const s of [n.pieces, n.trace, n.figure]) { const l = line(n.book, s); expect(l.at(-1)).toBe(s); expect(new Set(l.map(key)).size).toBe(l.length); expect(l.every((x) => there(n.book, x))).toBe(true) }
+  const two = B.addSheet(n.book, 'i', 'l', undefined, n.figure.outfit); expect(short(two.book, { place: 'sketch', sheet: two.id })).toBe('Sketch 2')
 })

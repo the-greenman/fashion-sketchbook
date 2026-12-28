@@ -37,7 +37,7 @@ import { jointsOf, type Joints } from '../core/register.ts'
 import { hang } from '../core/hang.ts'
 import type { ClothSim } from '../core/sim.ts'
 import { mainColour } from '../core/smooth.ts'
-import { backTo, key, name as nameOf, step, there, up, type Place, type Stop } from '../core/trail.ts'
+import { backTo, key, line, name as nameOf, short, step, there, up, type Place, type Stop } from '../core/trail.ts'
 import { fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
 import { Stage } from '../stage/stage.ts'
 
@@ -158,16 +158,18 @@ export class Table {
   private depth = 0
   /** A move, however many steps it takes inside: where you were is added to the way you came. */
   private moved(f: () => void) { if (this.depth) return f(); const was = this.at; this.depth++; try { f() } finally { this.depth-- } this.trail = step(this.trail, was, this.at); this.drawn++ }
-  /** the way you came, by name, ending where you are */
-  get way() { return [...this.trail, this.at].map((s) => nameOf(this.book, s)) }
+  /** where you are, by name: from the notebook in to the sheet in front of you */
+  get whereabouts() { return line(this.book, this.at).map((s) => short(this.book, s)) }
+  /** To the sheet at place `n` of that line, as you left it if you have been there. It is a move like any other, so Back leads here again. */
+  climb(n: number) { const to = line(this.book, this.at)[n]; if (to) this.moved(() => this.restore(this.trail.findLast((s) => key(s) === key(to)) ?? to)) }
   private get before_(): Stop | undefined { return this.place === 'pick' ? { ...this.at, place: 'sketch' } : (backTo(this.book, this.trail)?.to ?? up(this.book, this.at)) }
   /** The way back, by the name of where it goes. In a notebook only just opened it leads up the line. Nothing at the notebook itself. */
   get wayBack() { const to = this.before_; return to && { says: `Back to ${nameOf(this.book, to)}`, go: () => this.back() } }
-  /** Back one step, or to step `n` of the way you came. The sheet is as you left it: the same side up, the same tool in hand. */
-  back(n?: number) {
-    if (n === undefined && this.place === 'pick') return this.restore({ ...this.at, place: 'sketch' })
-    const t = backTo(this.book, this.trail, n); if (t) { this.trail = t.trail; return this.restore(t.to) }
-    const to = n === undefined ? up(this.book, this.at) : undefined; if (to) this.restore(to)
+  /** Back one step. The sheet is as you left it: the same side up, the same tool in hand. */
+  back() {
+    if (this.place === 'pick') return this.restore({ ...this.at, place: 'sketch' })
+    const t = backTo(this.book, this.trail); if (t) { this.trail = t.trail; return this.restore(t.to) }
+    const to = up(this.book, this.at); if (to) this.restore(to)
   }
   private restore(s: Stop) {
     this.depth++

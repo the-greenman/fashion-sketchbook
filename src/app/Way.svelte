@@ -5,7 +5,7 @@
   import Tag from '../ui/Tag.svelte'
   import Tile from '../ui/Tile.svelte'
   import Trail from '../ui/Trail.svelte'
-  /** A small table to try the ways about on: the notebook of outfits, an outfit dressed from the wardrobe, the way on, the way back, the way you came, and the piles with what could come next. A mock-up: nothing here is drawn or sewn. */
+  /** A small table to try the ways about on: the notebook of outfits, an outfit dressed from the wardrobe, the way on, the way back, the line that says where you are, and the piles with what could come next. A mock-up: nothing here is drawn or sewn. */
   type G = 'top' | 'skirt'
   type At = { place: 'book' } | { place: 'figure'; o: number } | { place: 'sketch' | 'pick' } | { place: 'trace' | 'pattern'; g: G }
   const pic = (n: string) => `${import.meta.env.BASE_URL}guide/${n}.webp`, NAME = { top: 'Top 1', skirt: 'Skirt 1' }
@@ -16,8 +16,10 @@
   const open = $derived(at.place === 'book' ? 0 : at.place === 'figure' ? at.o : 1)
   /** Go somewhere, and remember where you were. Tracing paper that was only laid down is not a step to come back to. */
   function go(to: At, how: string) { if (at.place !== 'pick') trail = [...trail, at]; at = to; found = undefined; said = how }
-  /** Back to a step of the way you came: the one before, or an earlier one by its tag. The steps after it are dropped. */
-  function back(step = trail.length - 1) { const to = trail[step]; trail = trail.slice(0, step); at = to; found = undefined; said = `Back took you to ${name(to)}. Nothing was changed.` }
+  /** Back to the sheet you had before. */
+  function back() { const to = trail.at(-1)!; trail = trail.slice(0, -1); at = to; found = undefined; said = `Back took you to ${name(to)}. Nothing was changed.` }
+  /** Where you are, from the notebook in. */
+  const line = $derived.by((): [string, At][] => { const book: [string, At] = ['Notebook', { place: 'book' }], fig = (o: number): [string, At] => [`Outfit ${o}`, { place: 'figure', o }], sketch: [string, At] = ['Sketch', { place: 'sketch' }]; if (at.place === 'book') return [book]; if (at.place === 'figure') return [book, fig(at.o)]; if (at.place !== 'trace' && at.place !== 'pattern') return [book, fig(1), sketch]; const g = at.g; return [book, fig(1), sketch, [NAME[g], { place: 'trace', g }], ...(at.place === 'pattern' ? [['Pattern', at] as [string, At]] : [])] })
   const wear = (o: number, g: G, on: boolean) => (worn = { ...worn, [o]: on ? [...worn[o].filter((w) => w !== g), g] : worn[o].filter((w) => w !== g) })
   const next = $derived.by(() => {
     if (at.place === 'figure') return at.o === 1 && !cut.length ? { says: 'To its sketch', go: () => go({ place: 'sketch' }, 'The sketch of Outfit 1. The woven label is the one way on.') } : undefined
@@ -27,7 +29,7 @@
     if (at.place === 'pattern') { const g = at.g; return { says: 'See it worn', go: () => { wear(1, g, true); go({ place: 'figure', o: 1 }, `Outfit 1 wears ${NAME[g]}. The wardrobe beside the figure holds every garment that is cut.`) } } }
   })
   const piles = $derived([
-    [{ id: 'book', name: 'Book', kind: 'book' as const }],
+    [{ id: 'book', name: 'Notebook', kind: 'book' as const }],
     ...(open === 1 ? [[{ id: 'o', name: 'Sketch', image: pic('outfit-small'), kind: 'paper' as const }], ...(traced.length ? traced.map((g) => [{ id: 't' + g, name: NAME[g], image: pic(g + '-small'), kind: 'tracing' as const }, { id: 'c' + g, name: 'Pattern', image: pic(g + '-small'), kind: 'pattern' as const, ghost: !cut.includes(g) }]) : [[{ id: 'tnone', name: 'A tracing', kind: 'tracing' as const, ghost: true }]])] : open ? [[{ id: 'onone', name: 'A sketch', kind: 'paper' as const, ghost: true }]] : []),
     ...(open ? [[{ id: 'f', name: `Outfit ${open}`, image: pic('figure'), kind: 'figure' as const }]] : []),
   ])
@@ -46,7 +48,7 @@
 </script>
 
 <div class="table" data-top={at.place === 'pattern' || at.place === 'figure' ? 'mat' : 'wood'}>
-  <div class="trail"><Trail label="The way you came" steps={[...trail, at].map(name)} onback={back} /></div>
+  <div class="trail"><Trail label="Where you are" steps={line.map((l) => l[0])} onpick={(n) => go(line[n][1], `The line took you out to ${line[n][0]}. Back leads in again.`)} /></div>
   {#if at.place === 'book'}
     <div class="book"><div class="head"><Tag>Notebook</Tag></div>
       <Shelf label="Outfits" across={3}>

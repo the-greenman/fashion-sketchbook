@@ -28,7 +28,7 @@ How each is meant to work is in [architecture](architecture.md#where-this-is-goi
 
 Built and on the screen:
 
-- **The notebook**: open at its outfits; the four places (sketch, tracing, pattern, figure) and the Pieces sheet; the way you came, the way back, the sheets that could come next; the wardrobe, from which any outfit wears any cut garment; the basket for what is thrown away; undo that stays with its sheet.
+- **The notebook**: open at its outfits; the four places (sketch, tracing, pattern, figure) and the Pieces sheet; a line that says where you are, the way back, the sheets that could come next; the wardrobe, from which any outfit wears any cut garment; the basket for what is thrown away; undo that stays with its sheet.
 - **Getting a drawing in**: sketching on a posed figure with pen, crayon and eraser; a photo lifted onto a sheet; a garment picked out of a sketch and traced.
 - **The edge**: a taut thread held by pins. Pins are moved, put in, made corners and taken out; a stretch is drawn again with the Edge tool; both sides alike or let go.
 - **Shapes from a drawer**: eight necklines and five hems put on the garment's own edge; nine sleeves (lengths, flares, puff, bishop) chosen on the pattern, both alike. Five ways to cut a hem: sawtooth, scallop, wave, shark tooth, tabs.
@@ -185,13 +185,15 @@ What was still open before the direction above. The stages above come first; wha
 
 Built on 2026-12-28, but for the last two lines: saved work version 9 (outfits wear garments), the trail and Back, an undo that stays with its sheet, the notebook page, the wardrobe, the empty outlines.
 
+The line at the head of the table showed the way you came until the owner could not find their way with it (2026-12-28): the same outfit was on it twice, and it said what Back says. It now says where you are, from the notebook in.
+
 Throwing away is built too (the basket, I47).
 
 Left of it:
 
 1. **A copy** of a garment.
 2. **At a garment, the outfits that wear it**, in the pile beside it (I18).
-3. A phone has no room for the way you came; it shows only the way back.
+3. A phone has no room for the line that says where you are; it shows only the way back.
 4. Emptying the basket; throwing away a part cut off a garment by itself.
 
 ### 2. Making

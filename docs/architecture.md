@@ -155,7 +155,7 @@ A new kind that is cut from blocks there are is one more entry in `kinds.json`. 
 
 **Undo** takes back the last change made on the sheet in front of you. `takeBack(current, before, after)` in `core/book.ts` puts back only what that change made different, thing by thing and part by part, so what was changed on other sheets since stays.
 
-**Where you are** is a `Stop` (`core/trail.ts`): a place, and the outfit, sheet, garment and try in front of you, with the side up and the tool in hand. The way you came is a list of stops. `step` adds to it, `backTo` goes back along it, `up` leads up the line in a notebook only just opened, and `name` is what a stop is called on its tag. The state class keeps the list; it is not saved. It has no screen: the state class is told of each new book and shows it.
+**Where you are** is a `Stop` (`core/trail.ts`): a place, and the outfit, sheet, garment and try in front of you, with the side up and the tool in hand. The way you came is a list of stops. `step` adds to it, `backTo` goes back along it, `up` leads to the sheet that holds this one, `line` is all of those from the notebook in (what the head of the table shows, by their `short` names), and `name` is what a stop is called on its tag. The state class keeps the list; it is not saved. It has no screen: the state class is told of each new book and shows it.
 
 ```
 Command   { do: 'dress_piece', garment, piece, colour }     plain data; `apply(book, command, world)` gives a new book or throws `Refused`
