@@ -1,0 +1,6 @@
+[
+  {"id": "straight", "name": "Straight"},
+  {"id": "hand", "name": "Hand on hip", "pose": {"hips": -5, "back": -1, "shoulders": 4, "arm_l": 44, "fore_l": -52, "arm_r": -8, "fore_r": -3, "thigh_l": 13, "calf_l": 15, "thigh_r": 1, "calf_r": -1}},
+  {"id": "hands", "name": "Hands on hips", "pose": {"hips": 0, "back": 0, "shoulders": 0, "arm_l": 48, "fore_l": -54, "arm_r": -48, "fore_r": 54, "thigh_l": 6, "calf_l": 5, "thigh_r": -6, "calf_r": -5}},
+  {"id": "apart", "name": "Legs apart", "pose": {"hips": 0, "back": 0, "shoulders": 0, "arm_l": 16, "fore_l": 7, "arm_r": -16, "fore_r": -7, "thigh_l": 16, "calf_l": 13, "thigh_r": -16, "calf_r": -13}}
+]

@@ -1,0 +1,10 @@
+[
+  {"id": "socks", "name": "Socks", "many": "Socks", "a": "Socks", "this": "these socks", "makings": [], "shapes": []},
+  {"id": "trousers", "name": "Trousers", "many": "Trousers", "a": "Trousers", "this": "these trousers", "offered": 4, "blocks": ["trousers"], "hung": true, "makings": ["waist", "fly", "pleats", "seat", "hems"], "shapes": []},
+  {"id": "skirt", "name": "Skirt", "many": "Skirts", "a": "A skirt", "this": "this skirt", "offered": 2, "blocks": ["skirt"], "hung": true, "makings": ["waist", "fastening", "pleats", "seat", "slit", "vent"], "shapes": ["hem"]},
+  {"id": "top", "name": "Top", "many": "Tops", "a": "A top", "this": "this top", "offered": 1, "blocks": ["bodice", "skirt"], "makings": ["front", "shaping", "back", "backShaping", "collar"], "shapes": ["neck", "hem", "sleeve"]},
+  {"id": "dress", "name": "Dress", "many": "Dresses", "a": "A dress", "this": "this dress", "offered": 3, "blocks": ["bodice", "skirt"], "backOpens": 0.45, "makings": ["front", "shaping", "back", "backShaping", "collar", "slit", "vent"], "shapes": ["neck", "hem", "sleeve"]},
+  {"id": "shoes", "name": "Shoes", "many": "Shoes", "a": "Shoes", "this": "these shoes", "makings": [], "shapes": []},
+  {"id": "coat", "name": "Coat", "many": "Coats", "a": "A coat", "this": "this coat", "makings": ["front", "shaping", "backShaping", "collar", "vent"], "shapes": ["neck", "hem", "sleeve"]},
+  {"id": "hat", "name": "Hat", "many": "Hats", "a": "A hat", "this": "this hat", "makings": [], "shapes": []}
+]

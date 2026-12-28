@@ -1,0 +1,102 @@
+import type { Fabric } from './sim.ts'
+import kinds from '../library/kinds.json'
+import makings from '../library/makings.json'
+import necklines from '../library/necklines.json'
+import hems from '../library/hems.json'
+import sleeves from '../library/sleeves.json'
+import cloths from '../library/cloths.json'
+import prints from '../library/prints.json'
+import poses from '../library/poses.json'
+
+/**
+ * The library: what garments, shapes, cloths, prints and poses there are. It is data, kept in `src/library`, and this file is its only reader.
+ * `readLibrary` checks it once and refuses it in words that name the entry, so nothing after it has to ask whether an entry is whole.
+ * An entry may only name what is there: a making, a shelf of shapes, a block the engine has, a motif the stage can draw.
+ */
+export type Side = 'front' | 'back'
+/** A standard element of a garment that is said and not drawn, such as how it opens. The plain choice comes first. It is offered, and marked, on its side. */
+export interface Making { id: string; name: string; side: Side | 'all'; choices: readonly { id: string; name: string }[] }
+/** What a shelf of shapes can be put on: a stretch of the edge, or the sleeves. */
+export const WHERES = ['neck', 'hem', 'sleeve'] as const
+export type Where = (typeof WHERES)[number]
+/** The pattern blocks the engine can cut. A kind of garment names the ones it is made of. */
+export const BLOCKS = ['bodice', 'skirt', 'trousers'] as const
+export type Block = (typeof BLOCKS)[number]
+/** A kind of garment, as one whole: how it is spoken of, what it is cut from, which makings fit it, and which shelves of shapes. The order of the kinds is the order they are worn in, from the skin out. */
+export interface KindOf {
+  id: string; name: string; many: string; /** as in "A skirt" */ a: string; /** as in "this skirt" */ this: string
+  /** a pattern can be cut for it, and this is its place among those offered */ offered?: number
+  /** the blocks its pattern is cut from */ blocks: readonly Block[]
+  /** it hangs from its own top edge, the waist */ hung?: true
+  /** how far down from the neck a back that opens goes, in metres. Left out: to the hem */ backOpens?: number
+  makings: readonly Making[]; shapes: readonly Where[]
+}
+/** A shape for a stretch of the edge, without a size. See `detail.ts` for what the numbers mean. */
+export interface Shape { id: string; name: string; /** metres from the end pin down to the middle, when `mid` is 1 */ deep: number; /** where the middle is, in `v`; and whether the thread turns a corner there */ mid: number; sharp?: true; /** the pins between the middle and the end, from the middle outwards */ pins: readonly (readonly [u: number, v: number, corner?: 1])[] }
+/** A sleeve said instead of drawn. `length` is a share of shoulder to wrist, `width` is times the fitted sleeve at shares of its length. */
+export interface SleeveStyle { id: string; name: string; length: number; width: readonly (readonly [share: number, times: number])[]; /** a head cut wider and taller than its armhole and gathered onto it */ head?: { wide: number; tall: number }; /** the end drawn in to the arm */ drawnIn?: boolean }
+/** What cloth is: how it falls and how its surface looks. It has no colour and no print. */
+export const SURFACES = ['smooth', 'twill', 'knit', 'wool'] as const
+export interface Cloth { id: string; name: string; fabric: Fabric; surface: (typeof SURFACES)[number]; shine?: true; /** share of light it lets through */ sheer?: number }
+/** What is printed on it: one repeat. It has no cloth and no ground colour. */
+export const MOTIFS = ['none', 'stripe', 'check', 'dot', 'tulip'] as const
+export interface Print { id: string; name: string; motif: (typeof MOTIFS)[number] }
+/** How the figure can stand on a page. The angles are explained in `pose.ts`. */
+export const LEANS = ['hips', 'back', 'shoulders', 'arm_l', 'fore_l', 'arm_r', 'fore_r', 'thigh_l', 'calf_l', 'thigh_r', 'calf_r'] as const
+export interface Stand { id: string; name: string; /** none is the straight figure */ pose?: Record<(typeof LEANS)[number], number> }
+export interface Library { kinds: readonly KindOf[]; makings: readonly Making[]; necklines: readonly Shape[]; hems: readonly Shape[]; sleeves: readonly SleeveStyle[]; cloths: readonly Cloth[]; prints: readonly Print[]; poses: readonly Stand[] }
+
+type Row = Record<string, unknown>
+/** Read a library, or refuse it in words that say which entry is wrong and why. */
+export function readLibrary(raw: { [K in keyof Library]: unknown }): Library {
+  const list = (shelf: keyof Library): Row[] => {
+    const l = raw[shelf], ids = new Set<unknown>(); if (!Array.isArray(l) || !l.length) throw new Error(`The library has no ${shelf}.`)
+    l.forEach((x: Row, i) => { if (typeof x?.id !== 'string' || !/^[a-z][a-zA-Z-]*$/.test(x.id)) throw new Error(`${shelf}, entry ${i + 1}: it needs an id of letters.`); if (typeof x.name !== 'string' || !x.name) throw new Error(`${shelf}, ${x.id}: it needs a name.`); if (ids.has(x.id)) throw new Error(`${shelf}, ${x.id}: there are two of them.`); ids.add(x.id) })
+    return l
+  }
+  /** Go through a shelf. `allowed` is every key an entry may have, so a misspelt one is found and not ignored. */
+  const each = <T>(shelf: keyof Library, allowed: string[], check: (x: Row, no: (why: string) => never) => T): T[] => list(shelf).map((x) => {
+    const no = (why: string): never => { throw new Error(`${shelf}, ${x.id}: ${why}`) }, odd = Object.keys(x).find((k) => !['id', 'name', ...allowed].includes(k)); if (odd) no(`nothing is called ${odd}.`); return check(x, no)
+  })
+  const num = (v: unknown, a = -Infinity, b = Infinity): v is number => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b, text = (v: unknown) => typeof v === 'string' && v.length > 0, flag = (v: unknown) => v === undefined || v === true
+  const all = (v: unknown, ok: (x: unknown) => boolean): v is unknown[] => Array.isArray(v) && v.every(ok)
+
+  const makings = each('makings', ['side', 'choices'], (x, no) => {
+    if (!['front', 'back', 'all'].includes(x.side as string)) no('its side is front, back or all.')
+    const c = x.choices as Row[]; if (!all(c, (q) => text((q as Row)?.id) && text((q as Row)?.name)) || c.length < 2 || new Set(c.map((q) => q.id)).size < c.length) no('it needs two or more choices, each with an id of its own and a name.')
+    return x as unknown as Making
+  })
+  const kinds = each('kinds', ['many', 'a', 'this', 'offered', 'blocks', 'hung', 'backOpens', 'makings', 'shapes'], (x, no): KindOf => {
+    for (const k of ['many', 'a', 'this']) if (!text(x[k])) no(`it does not say how it is spoken of: ${k}.`)
+    const blocks = x.blocks ?? []; if (!all(blocks, (b) => BLOCKS.includes(b as Block))) no(`the blocks are ${BLOCKS.join(', ')}.`)
+    if (x.offered !== undefined && (!num(x.offered, 1) || !(blocks as unknown[]).length)) no('it is offered to be cut, so it needs a place and the blocks it is cut from.')
+    if (!flag(x.hung) || (x.hung && (blocks as unknown[]).includes('bodice'))) no('it cannot hang from the waist and have a bodice.')
+    if (x.backOpens !== undefined && !num(x.backOpens, 0.05, 2)) no('how far its back opens is in metres.')
+    if (!all(x.shapes, (w) => WHERES.includes(w as Where))) no(`the shelves of shapes are ${WHERES.join(', ')}.`)
+    const own = all(x.makings, text) ? x.makings.map((id) => makings.find((m) => m.id === id) ?? no(`there is no making called ${id}.`)) : no('its makings are a list of ids.')
+    return { ...(x as unknown as KindOf), blocks: blocks as Block[], makings: own }
+  })
+  const places = kinds.flatMap((k) => k.offered ?? []); if (new Set(places).size < places.length) throw new Error('kinds: two of them are offered at the same place.')
+  const edge = (shelf: 'necklines' | 'hems') => each(shelf, ['deep', 'mid', 'sharp', 'pins'], (x, no) => {
+    if (!num(x.deep, 0.001, 1) || !num(x.mid) || !flag(x.sharp)) no('it needs how deep it is in metres, and where its middle is.')
+    if (!all(x.pins, (p) => Array.isArray(p) && p.length >= 2 && p.length <= 3 && num(p[0], 0, 1) && num(p[1]) && (p[2] === undefined || p[2] === 1))) no('each pin is how far out it is, 0 to 1, how far down, and 1 if it is a corner.')
+    return x as unknown as Shape
+  })
+  const sleeves = each('sleeves', ['length', 'width', 'head', 'drawnIn'], (x, no) => {
+    if (!num(x.length, 0.05, 1.2)) no('its length is a share of shoulder to wrist.')
+    const w = x.width; if (!all(w, (p) => Array.isArray(p) && p.length === 2 && num(p[0], 0, 1) && num(p[1], 0.5, 10)) || w.length < 2 || (w as number[][]).some((p, i, l) => i && p[0] <= l[i - 1][0])) no('its width is said at two or more places, from the shoulder down.')
+    const h = x.head as Row | undefined; if (h && (!num(h.wide, 1, 5) || !num(h.tall, 1, 5))) no('its head is times as wide and times as tall as the armhole’s.'); if (!flag(x.drawnIn)) no('drawnIn is true or left out.')
+    return x as unknown as SleeveStyle
+  })
+  const cloths = each('cloths', ['surface', 'fabric', 'shine', 'sheer'], (x, no) => {
+    const f = x.fabric as Row | undefined; if (!SURFACES.includes(x.surface as Cloth['surface'])) no(`its surface is one of ${SURFACES.join(', ')}.`)
+    if (!f || !num(f.weight, 0.01, 2) || !['stretch', 'stiffness', 'life'].every((k) => num(f[k], 0, 1))) no('its fabric needs a weight in kilos a square metre, and stretch, stiffness and life from 0 to 1.')
+    if (!flag(x.shine) || (x.sheer !== undefined && !num(x.sheer, 0, 1))) no('shine is true or left out, and sheer is from 0 to 1.')
+    return x as unknown as Cloth
+  })
+  const prints = each('prints', ['motif'], (x, no) => (MOTIFS.includes(x.motif as Print['motif']) ? (x as unknown as Print) : no(`its motif is one of ${MOTIFS.join(', ')}.`)))
+  const poses = each('poses', ['pose'], (x, no) => { const p = x.pose as Row | undefined; if (p && (Object.keys(p).length !== LEANS.length || !LEANS.every((k) => num(p[k], -180, 180)))) no(`a pose says, in degrees, ${LEANS.join(', ')}.`); return x as unknown as Stand })
+  return { kinds, makings, necklines: edge('necklines'), hems: edge('hems'), sleeves, cloths, prints, poses }
+}
+/** The library that comes with the sketchbook. */
+export const LIBRARY = readLibrary({ kinds, makings, necklines, hems, sleeves, cloths, prints, poses })

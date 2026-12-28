@@ -1,0 +1,10 @@
+[
+  {"id": "round", "name": "Round", "deep": 0.07, "mid": 1, "pins": [[0.7,0.7]]},
+  {"id": "scoop", "name": "Scoop", "deep": 0.15, "mid": 1, "pins": [[0.75,0.75]]},
+  {"id": "boat", "name": "Boat", "deep": 0.03, "mid": 1, "pins": [[0.5,0.8]]},
+  {"id": "v", "name": "V", "deep": 0.16, "mid": 1, "sharp": true, "pins": []},
+  {"id": "deep-v", "name": "Deep V", "deep": 0.28, "mid": 1, "sharp": true, "pins": []},
+  {"id": "square", "name": "Square", "deep": 0.13, "mid": 1, "pins": [[0.8,1,1]]},
+  {"id": "sweetheart", "name": "Sweetheart", "deep": 0.14, "mid": 1, "sharp": true, "pins": [[0.45,1.25],[0.85,0.85,1]]},
+  {"id": "keyhole", "name": "Keyhole", "deep": 0.07, "mid": 2.6, "pins": [[0.1,2.2],[0.12,1,1]]}
+]

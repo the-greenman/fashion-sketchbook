@@ -5,7 +5,7 @@ import { CUT, KINDS } from '../src/core/kind.ts'
 
 /** Who may import whom. Each layer lists the folders it may use, and the packages it owns. */
 const MAY: Record<string, { from: string[]; packages: RegExp }> = {
-  core: { from: ['core'], packages: /^(delaunator|@kninnug\/constrainautor|d3-contour|perfect-freehand)$/ },
+  core: { from: ['core', 'library'], packages: /^(delaunator|@kninnug\/constrainautor|d3-contour|perfect-freehand)$/ },
   adapters: { from: ['core', 'adapters'], packages: /^(three|three\/addons\/.*|jolt-physics\/.*|idb)$/ },
   stage: { from: ['core', 'stage'], packages: /^(three|three\/addons\/.*)$/ },
   ui: { from: ['ui'], packages: /^(svelte|@lucide\/svelte\/.*|@fontsource-variable\/.*)$/ },
@@ -86,8 +86,15 @@ test('nothing in core/kind.ts is kept that nothing uses', () => {
   const kind = readFileSync('src/core/kind.ts', 'utf8'), rest = ['core', 'adapters', 'stage', 'ui', 'app'].flatMap((l) => read(l)).filter((x) => x.f !== 'kind.ts').map((x) => x.s).join()
   for (const [, name] of kind.matchAll(/^export (?:const|function) (\w+)/gm)) expect(rest, name).toMatch(new RegExp(`\\b${name}\\b`))
 })
-test('outside the pattern engine, nothing asks whether a garment is one kind by name', () => {
-  // a question about one kind is a list in core/kind.ts (HUNG, CUT), so a new kind is answered everywhere at once. The engine may ask for trousers: it cuts them its own way.
-  const asks = ['core', 'adapters', 'stage', 'ui', 'app'].flatMap((l) => read(l)).filter((x) => !['kind.ts', 'pattern.ts', 'guide.ts'].includes(x.f) && !/Styleguide|Parts|Way|Practice/.test(x.f)).filter((x) => new RegExp(`[=!]== '(${Object.keys(KINDS).join('|')})'`).test(x.s)).map((x) => x.f)
+test('B17: nothing asks whether a garment is one kind by name', () => {
+  // a question about one kind is answered by its entry in the library, through core/kind.ts, so a new kind is answered everywhere at once. The engine asks which blocks a kind is cut from, never its name.
+  const asks = ['core', 'adapters', 'stage', 'ui', 'app'].flatMap((l) => read(l)).filter((x) => x.f !== 'guide.ts' && !/Styleguide|Parts|Way|Practice/.test(x.f)).filter((x) => new RegExp(`[=!]== '(${KINDS.map((k) => k.id).join('|')})'`).test(x.s)).map((x) => x.f)
   expect(asks).toEqual([])
+})
+
+test('B17: the library is data and nothing else, and has one reader', () => {
+  const files = readdirSync('src/library', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => f.name); expect(files.length).toBeGreaterThan(8); expect(files.filter((f) => !f.endsWith('.json'))).toEqual([])
+  // the blocks are read by the part of the engine that cuts them, until pieces are entries like any other (docs/plan.md, stage 4)
+  const wrong = ['core', 'adapters', 'stage', 'ui', 'app'].flatMap((l) => read(l).flatMap(({ f, s }) => [...s.matchAll(/from\s+['"]([^'"]*library\/[^'"]+)['"]/g)].map((m) => `${f} reads ${m[1].replace(/.*library\//, '')}`))).filter((x) => !x.startsWith('library.ts reads '))
+  expect(wrong.sort()).toEqual(['pattern.ts reads blocks/bodice.json', 'sleeve.ts reads blocks/bodice.json', 'trousers.ts reads blocks/trousers.json']) // this list may only get shorter
 })

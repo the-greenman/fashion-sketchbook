@@ -1,8 +1,9 @@
 import { dist, inside, length, resample, smooth, type Pt } from './geom.ts'
 import type { Figure, V3 } from './figure.ts'
+import type { SleeveStyle } from './library.ts'
 import type { Mould } from './mould.ts'
 import { lerp, type Panel, type Run } from './sew.ts'
-import block from './block.json'
+import block from '../library/blocks/bodice.json'
 
 /**
  * Sleeves. The drawing says how far down the arm the cloth goes and how wide it is on the way. The block's sleeve head says how it
@@ -108,7 +109,7 @@ export function sleevesOf(outline: Pt[], m: Mould, said = false): { sleeves: Sle
 }
 
 /** A sleeve said instead of drawn: how far down the arm it goes, as a share of shoulder to wrist, and how wide it is on the way, as times the fitted sleeve at shares of its length. */
-export interface SleeveCut { length: number; width: readonly (readonly [share: number, times: number])[]; /** a head cut wider and taller than its armhole and gathered onto it */ head?: { wide: number; tall: number }; /** the end drawn in to the arm */ drawnIn?: boolean }
+export type SleeveCut = Omit<SleeveStyle, 'id' | 'name'>
 /** Both sleeves cut to a style. A drawn sleeve keeps its place on the drawing, for its colour; where none was drawn there is one all the same. */
 export function styled(found: ReturnType<typeof sleevesOf>, m: Mould, st: SleeveCut): ReturnType<typeof sleevesOf> {
   const times = (t: number) => { const w = st.width, i = Math.max(0, w.findLastIndex((p) => p[0] <= t)), a = w[i], b = w[Math.min(w.length - 1, i + 1)]; return b[0] > a[0] ? lerp(a[1], b[1], clamp((t - a[0]) / (b[0] - a[0]))) : a[1] }

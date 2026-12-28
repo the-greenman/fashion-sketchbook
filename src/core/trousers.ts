@@ -5,7 +5,7 @@ import { forked, Legs, type DrawnLeg, type Forked, type HalfRing } from './leg.t
 import { along } from './mould.ts'
 import { LEG_PADDING } from './sim.ts'
 import { evenCut, lerp, outlinesOf, sew, threads, trim, type Panel, type Run, type Sewn } from './sew.ts'
-import block from './trouser-block.json'
+import block from '../library/blocks/trousers.json'
 
 /**
  * Trousers. The drawing says where the waist is, where the legs part, where each leg stops and how wide it is on the way down.

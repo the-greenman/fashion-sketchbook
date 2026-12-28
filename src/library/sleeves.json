@@ -1,0 +1,11 @@
+[
+  {"id": "short", "name": "Short", "length": 0.3, "width": [[0,1.15],[1,1.15]]},
+  {"id": "elbow", "name": "Elbow", "length": 0.5, "width": [[0,1.1],[1,1.1]]},
+  {"id": "three-quarter", "name": "Three quarter", "length": 0.75, "width": [[0,1.1],[1,1.1]]},
+  {"id": "full", "name": "Full", "length": 1, "width": [[0,1.1],[1,1.1]]},
+  {"id": "flutter", "name": "Flutter", "length": 0.3, "width": [[0,1.2],[1,2]]},
+  {"id": "flared", "name": "Flared", "length": 1, "width": [[0,1.1],[0.2,1.1],[1,2.2]]},
+  {"id": "bell", "name": "Bell", "length": 1, "width": [[0,1.1],[0.55,1.1],[1,2.8]]},
+  {"id": "puff", "name": "Puff", "length": 0.3, "width": [[0,1.6],[1,1.8]], "head": {"wide": 1.4, "tall": 1.25}, "drawnIn": true},
+  {"id": "bishop", "name": "Bishop", "length": 1, "width": [[0,1.1],[0.3,1.2],[1,2]], "drawnIn": true}
+]

@@ -2,7 +2,7 @@ import { dist, even, inside, length, resample, smooth, type Pt } from './geom.ts
 import { toUV, type Figure, type V3 } from './figure.ts'
 import type { GarmentMesh } from './garment.ts'
 import { trimsOf } from './making.ts'
-import { CUT, HUNG, KINDS, rank, saidOf, type Kind } from './kind.ts'
+import { CUT, cutFrom, KINDS, rank, saidOf, type Kind } from './kind.ts'
 import type { Cutter } from './cutter.ts'
 import { along, Mould, type Ring } from './mould.ts'
 import { slit, CannotCut, evenCut, lerp, outlinesOf, sew, threads, trim, type FlatCut, type Panel, type Run, type Sewn } from './sew.ts'
@@ -11,7 +11,7 @@ import type { Seam } from './book.ts'
 import { sleevePanel, sleevesOf, styled, type Sleeve, type SleeveCut, type Stitches } from './sleeve.ts'
 import { lowerOf, trousers } from './trousers.ts'
 import { forked } from './leg.ts'
-import block from './block.json'
+import block from '../library/blocks/bodice.json'
 
 /**
  * From a drawing to a garment cut from a pattern. The drawing says where the neck, straps and hem are and how full it is;
@@ -25,7 +25,7 @@ export function noPattern(p: { kind: Kind; outlines: Pt[][]; angle?: number; edg
   if (p.angle) return 'Only a drawing seen from the front can become a pattern so far.'
   if (p.outlines.length > 1) return 'Only a garment drawn in one piece can become a pattern so far.'
   if (p.edges?.length) return 'Its seams were changed by hand, so it keeps them.'
-  if (p.kind === 'trousers' && !forked(p.outlines[0], lowerOf(fig).skin)) return 'Only trousers drawn with a gap between the legs can become a pattern so far.'
+  if (cutFrom(p.kind, 'trousers') && !forked(p.outlines[0], lowerOf(fig).skin)) return 'Only trousers drawn with a gap between the legs can become a pattern so far.'
 }
 interface Look { fullness: number; ease: number; spacing: number }
 export const FULL = 1.4
@@ -137,10 +137,10 @@ export function house(fig: Figure): Cutter {
 }
 
 export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined, sleeve = undefined as SleeveCut | undefined, made = undefined as Record<string, string> | undefined, seams = [] as Seam[] } = {}): GarmentMesh {
-  if (kind === 'trousers') { const g = trousers(outline, m.fig, { layer, spacing }); if (!g) throw new Error('No pattern fits this drawing.'); if (seams.length) g.pattern!.unlaid = Object.fromEntries(seams.map((s) => [s.id, 'Trousers cannot be cut with the scissors.'])); return g }
+  if (cutFrom(kind, 'trousers')) { const g = trousers(outline, m.fig, { layer, spacing }); if (!g) throw new Error('No pattern fits this drawing.'); if (seams.length) g.pattern!.unlaid = Object.fromEntries(seams.map((s) => [s.id, 'Trousers cannot be cut with the scissors.'])); return g }
   const { waistY } = block, off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }
-  const found = HUNG.includes(kind) || sleeves === false ? undefined : sleevesOf(outline, m, sleeves), worn = found && sleeve ? styled(found, m, sleeve) : found, arms = worn?.sleeves ?? [], sleeved = { on: [1, -1].map((s) => arms.some((a) => a.arm.s === s)), shelf: worn?.shelf ?? 0 }; if (arms.length) outline = worn!.body
-  const top = bodice(m, spacing * 0.9, off, arms.map((a) => a.arm.s)), upper = HUNG.includes(kind) ? [] : top.panels, n = upper.length
+  const found = !cutFrom(kind, 'bodice') || sleeves === false ? undefined : sleevesOf(outline, m, sleeves), worn = found && sleeve ? styled(found, m, sleeve) : found, arms = worn?.sleeves ?? [], sleeved = { on: [1, -1].map((s) => arms.some((a) => a.arm.s === s)), shelf: worn?.shelf ?? 0 }; if (arms.length) outline = worn!.body
+  const top = bodice(m, spacing * 0.9, off, arms.map((a) => a.arm.s)), upper = cutFrom(kind, 'bodice') ? top.panels : [], n = upper.length
   const from = n ? waistY : clamp(bandOf(outline), 0.75, waistY + 0.08), d = read(outline, m, from, waistY, sleeved, spacing), e = behind ? read(arms.length ? sleevesOf(behind, m, sleeves).body : behind, m, from, waistY, sleeved, spacing) : d, full = !n || d.bottom < waistY - 0.06 // shortcut: a top that ends at the waist is cut straight across
   const panels = [...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, from, look) : []), ...arms.map((a) => { const hole = top.armhole(a.arm.s); return sleevePanel(a, hole.front, hole.back, m, spacing, off) })]
   // --- makings the cloth is cut for: a front that is open, a slit up a side seam, a vent up the middle of the back

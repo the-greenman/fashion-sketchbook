@@ -1,0 +1,7 @@
+[
+  {"id": "level", "name": "Level", "deep": 0.1, "mid": 0, "pins": []},
+  {"id": "curved", "name": "Curved", "deep": 0.07, "mid": 1, "pins": [[0.6,0.7]]},
+  {"id": "shirt", "name": "Shirt tail", "deep": 0.09, "mid": 1, "pins": [[0.55,1],[0.9,0.25]]},
+  {"id": "point", "name": "Point", "deep": 0.16, "mid": 1, "sharp": true, "pins": []},
+  {"id": "arch", "name": "Arch", "deep": 0.1, "mid": -1, "pins": [[0.6,-0.7]]}
+]

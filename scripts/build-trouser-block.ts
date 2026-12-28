@@ -1,4 +1,4 @@
-// Drafts src/core/trouser-block.json: FreeSewing's trouser block (Titan, MIT) for the figure in public/body.glb.
+// Drafts src/library/blocks/trousers.json: FreeSewing's trouser block (Titan, MIT) for the figure in public/body.glb.
 // usage, from the project folder: node scripts/build-trouser-block.ts waistbandWidth=0
 // Draft it again whenever the figure, LEG_PADDING or LEG_GAP change.
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -8,7 +8,7 @@ const root = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const { pagePose, parseBody, snapshot } = await import(root + '/src/adapters/figure-gltf.ts'), { Mould } = await import(root + '/src/core/mould.ts'), { Legs } = await import(root + '/src/core/leg.ts'), { bodyField } = await import(root + '/src/core/figure.ts'), { LEG_PADDING } = await import(root + '/src/core/sim.ts')
 const file = readFileSync(root + '/public/body.glb'), body = await parseBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer); pagePose(body)
 const fig = snapshot(body), m = new Mould(fig), legs = new Legs(fig), mm = (v: number) => Math.round(v * 1000), skin = bodyField(fig, ['torso', 'leg'])
-const { waistY } = JSON.parse(readFileSync(root + '/src/core/block.json', 'utf8')), crotch = legs.crotch, knee = fig.bones.find((b: any) => b.name === 'calf_l').a[1]
+const { waistY } = JSON.parse(readFileSync(root + '/src/library/blocks/bodice.json', 'utf8')), crotch = legs.crotch, knee = fig.bones.find((b: any) => b.name === 'calf_l').a[1]
 // --- what a dressmaker would write down
 let seatY = crotch; for (let y = crotch; y < waistY; y += 0.01) if (m.ring(y).girth > m.ring(seatY).girth) seatY = y
 const waist = m.ring(waistY), seat = m.ring(seatY)
@@ -42,5 +42,5 @@ const piece = (part: any, flip: 1 | -1, curve: string) => { const P = part.point
   return { side: [...down.slice(0, k), [+(a[0] + (b[0] - a[0]) * t).toFixed(5), 0]], centre, start: to(pt(P[curve + 'SeamCurveStart'])), max: to(pt(P[curve + 'SeamCurveMax'])) } }
 const front = piece(F, 1, 'crotch'), back = piece(B, -1, 'cross')
 if (process.env.DUMP) console.log(JSON.stringify({ front, back }))
-writeFileSync(root + '/src/core/trouser-block.json', JSON.stringify({ measurements, options, waistY: +waistY.toFixed(3), seatY: +seatY.toFixed(3), crotchY: +crotch.toFixed(4), front, back }) + '\n')
+writeFileSync(root + '/src/library/blocks/trousers.json', JSON.stringify({ measurements, options, waistY: +waistY.toFixed(3), seatY: +seatY.toFixed(3), crotchY: +crotch.toFixed(4), front, back }) + '\n')
 console.log('written', JSON.stringify(measurements), 'front', front.side.length, front.centre.length, 'back', back.side.length, back.centre.length)

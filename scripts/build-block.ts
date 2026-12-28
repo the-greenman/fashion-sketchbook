@@ -1,4 +1,4 @@
-// Drafts src/core/block.json: FreeSewing's bodice block (Bella, MIT) and the sleeve it fits to that bodice's armhole, for the figure in public/body.glb.
+// Drafts src/library/blocks/bodice.json: FreeSewing's bodice block (Bella, MIT) and the sleeve it fits to that bodice's armhole, for the figure in public/body.glb.
 // There is one figure, so it is drafted once, here, and the app carries the result. Run again when the figure changes.
 // usage: node scripts/build-block.ts
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -31,7 +31,7 @@ const runs = (path: any) => { const out: number[][][] = []; let at = [0, 0]
     else { const a = at, b = pt(o.cp1), c = pt(o.cp2); out.push(Array.from({ length: 25 }, (_, i) => { const t = i / 24, u = 1 - t; return [0, 1].map((k) => +(u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * to[k]).toFixed(5)) })) }
     at = to } return out }
 const F = p.parts[0]['bella.frontSideDart'], B = p.parts[0]['bella.back'], S = p.parts[0]['bella.sleeve'], pick = (part: any, names: string[]) => Object.fromEntries(names.map((n) => [n, pt(part.points[n])]))
-writeFileSync('src/core/block.json', JSON.stringify({ measurements, waistY: +waistY.toFixed(3), hpsY: +hpsY.toFixed(3),
+writeFileSync('src/library/blocks/bodice.json', JSON.stringify({ measurements, waistY: +waistY.toFixed(3), hpsY: +hpsY.toFixed(3),
   front: { runs: runs(F.paths.seam), at: pick(F, ['bustDartTip', 'bustDartTop', 'bustDartBottom', 'waistDartTip', 'waistDartLeft', 'waistDartRight', 'armhole', 'sideHem', 'cfHem']) },
   back: { runs: runs(B.paths.seam), at: pick(B, ['dartTip', 'dartBottomLeft', 'dartBottomRight', 'armhole', 'waistSide', 'cbWaist']) },
   // the sleeve head, from the front of the underarm over the top to the back of it; its length is the armhole's. Below it the app cuts the sleeve as long and as wide as it was drawn.

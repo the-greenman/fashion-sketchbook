@@ -1,6 +1,6 @@
 import type { GarmentMesh, Spot, Trims } from './garment.ts'
 import { inside, type Pt } from './geom.ts'
-import { HUNG, saidOf, type Kind, type Side } from './kind.ts'
+import { HUNG, kindSaid, saidOf, type Kind, type Side } from './kind.ts'
 
 /** Quiet marks on a sheet for what was said about a garment: lines and dots, in the metres of the body, on the side shown. */
 export interface Marks { lines: Pt[][]; dots: Pt[] }
@@ -26,7 +26,7 @@ export function marksOf(kind: Kind, said: Record<string, string> | undefined, si
   if (side === 'front') { opens(made.front ?? 'closed', low); shaped(made.shaping ?? made.pleats ?? 'plain')
     if (made.pleats === 'pleats') for (const s of [1, -1]) for (const x of [0.06, 0.085]) { const v = up(outline, s * x); if (v) down(s * x, v[1] - 0.004, v[1] - 0.07) }
     if (mid && made.fly && made.fly !== 'none') { const t = mid[1] - 0.004; down(0, t, t - 0.17); line([0.035, t], [0.035, t - 0.12], [0.028, t - 0.15], [0, t - 0.17]); if (made.fly === 'buttons') dot(dots(0.018, t - 0.04, t - 0.13, 0.045)) } }
-  else { if (mid) opens(made.back ?? 'closed', hung || kind === 'top' ? low : Math.max(low, mid[1] - 0.45)); shaped(made.backShaping ?? made.seat ?? 'plain')
+  else { if (mid) opens(made.back ?? 'closed', Math.max(low, mid[1] - (kindSaid(kind).backOpens ?? Infinity))); shaped(made.backShaping ?? made.seat ?? 'plain')
     if (mid && made.fastening === 'back') { down(-0.006, mid[1] - 0.004, mid[1] - 0.18); down(0.006, mid[1] - 0.004, mid[1] - 0.18) }
     if (mid && made.vent === 'vent') { down(0, mid[0] + 0.16, mid[0] + 0.004); line([0, mid[0] + 0.16], [0.03, mid[0] + 0.13]) } }
   // --- on both sides

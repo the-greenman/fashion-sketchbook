@@ -1,4 +1,5 @@
 import type { Pt } from './geom.ts'
+import { LIBRARY, type Stand } from './library.ts'
 import type { Raster } from './photo.ts'
 import { fitOf, warper, type Fit, type Joints } from './register.ts'
 
@@ -7,16 +8,11 @@ import { fitOf, warper, type Fit, type Joints } from './register.ts'
  * Limbs lean from hanging straight down, the back from standing straight up, both towards the right of the page.
  * Hips and shoulders tilt, with the right of the page higher. No pose at all is the straight figure patterns are cut on.
  */
-export interface Pose { hips: number; back: number; shoulders: number; arm_l: number; fore_l: number; arm_r: number; fore_r: number; thigh_l: number; calf_l: number; thigh_r: number; calf_r: number }
+export type Pose = NonNullable<Stand['pose']>
 export const LIMBS = [['arm', 'shoulder', 'elbow'], ['fore', 'elbow', 'wrist'], ['thigh', 'hip', 'knee'], ['calf', 'knee', 'ankle']] as const
 
 /** The poses of a fashion notebook. */
-export const POSES: { id: string; name: string; pose?: Pose }[] = [
-  { id: 'straight', name: 'Straight' },
-  { id: 'hand', name: 'Hand on hip', pose: { hips: -5, back: -1, shoulders: 4, arm_l: 44, fore_l: -52, arm_r: -8, fore_r: -3, thigh_l: 13, calf_l: 15, thigh_r: 1, calf_r: -1 } },
-  { id: 'hands', name: 'Hands on hips', pose: { hips: 0, back: 0, shoulders: 0, arm_l: 48, fore_l: -54, arm_r: -48, fore_r: 54, thigh_l: 6, calf_l: 5, thigh_r: -6, calf_r: -5 } },
-  { id: 'apart', name: 'Legs apart', pose: { hips: 0, back: 0, shoulders: 0, arm_l: 16, fore_l: 7, arm_r: -16, fore_r: -7, thigh_l: 16, calf_l: 13, thigh_r: -16, calf_r: -13 } },
-]
+export const POSES = LIBRARY.poses
 export const poseKey = (p?: Pose) => (p ? Object.values(p).join() : '')
 export const samePose = (a?: Pose, b?: Pose) => poseKey(a) === poseKey(b)
 

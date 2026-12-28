@@ -1,0 +1,7 @@
+[
+  {"id": "none", "name": "No print", "motif": "none"},
+  {"id": "stripe", "name": "Stripes", "motif": "stripe"},
+  {"id": "check", "name": "Check", "motif": "check"},
+  {"id": "dot", "name": "Dots", "motif": "dot"},
+  {"id": "tulip", "name": "Tulips", "motif": "tulip"}
+]
