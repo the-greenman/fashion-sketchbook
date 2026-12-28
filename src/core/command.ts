@@ -1,8 +1,9 @@
 import * as B from './book.ts'
 import { CLOTHS, PRINTS, twins, type PieceMade } from './cloth.ts'
+import { putShape, SHAPES } from './detail.ts'
 import { addPin, lay, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
 import { even, type Pt } from './geom.ts'
-import { CUT, HUNG, kindSaid, topOf } from './kind.ts'
+import { CUT, HUNG, kindSaid, topOf, type Where } from './kind.ts'
 import { POSES, samePose } from './pose.ts'
 
 /**
@@ -81,6 +82,8 @@ export const COMMANDS: Record<string, Spec> = {
     run: (b, x, w) => { const e = edgeOf(b, x, w); if (x.side === 'back') no(FRONT); return e.put(takePin(e.was, x.half, x.pin) ?? no('That pin stays: the pins on the middle line hold the edge together, and an edge needs a few pins to keep a shape.')) } },
   pin_corner: { says: 'Say whether the thread turns a corner at a pin, or runs smoothly through it.', needs: { garment: GARMENT, ...EDGE, half: HALF, pin: PIN, corner: { is: 'yes-no', says: 'true: a corner. false: smooth' } },
     run: (b, x, w) => { const e = edgeOf(b, x, w); if (x.side === 'back') no(FRONT); return e.put(pinCorner(e.was, x.half, x.pin, !!x.corner) ?? no(`There is no pin ${x.pin} on that half. Read the garment for its pins.`)) } },
+  put_shape: { says: 'Put a shape from the library on a garment’s edge: a neckline or a hem. It fits itself to the garment, on both sides, and its pins can then be moved like any others. Which libraries a garment has depends on what kind it is.', needs: { garment: GARMENT, on: EDGE.on, try: EDGE.try, where: { is: 'text', says: 'which stretch of the edge', one: Object.keys(SHAPES) }, shape: { is: 'text', says: 'the id of the shape: ' + Object.entries(SHAPES).map(([w, l]) => `${w}: ${l.shapes.map((x) => x.id).join(', ')}`).join('. ') } },
+    run: (b, x, w) => { const e = edgeOf(b, x, w), lib = SHAPES[x.where as Where]; if (!kindSaid(e.g.kind).shapes.includes(x.where)) no(`${kindSaid(e.g.kind).a} has no ${lib.one} to shape.`); return e.put(putShape(e.was, x.where, lib.shapes.find((q) => q.id === x.shape) ?? no(`There is no ${lib.one} called ${x.shape}. The ${lib.name.toLowerCase()} are: ${lib.shapes.map((q) => q.id).join(', ')}.`))) } },
   redraw_edge: { says: 'Draw a stretch of a garment’s edge again. The line starts and ends on the edge, and only the stretch between is replaced. From behind, only the top edge or the hem, right across.', needs: { garment: GARMENT, ...EDGE, line: LINE },
     run: (b, x, w) => { const e = edgeOf(b, x, w), back = x.side === 'back', edge = lay(e.was, even(points(x.line), 160).map(([px, py]): Pt => [back ? -px : px, py]), back) ?? no(back ? `From behind, draw the ${topOf(e.g.kind)} or the hem again, right across.` : 'Start and end on the thread, and that stretch is replaced.'); return e.put(edge) } },
   sides_alike: { says: 'Make the left of a garment’s edge the same as its right, or let the two go their own ways.', needs: { garment: GARMENT, on: EDGE.on, try: EDGE.try, alike: { is: 'yes-no', says: 'true: left becomes what right is. false: each can be changed alone' } },

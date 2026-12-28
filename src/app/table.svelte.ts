@@ -17,7 +17,8 @@ import { backOf, flip, frontOf, lay, movePin, pinned, pinsOf, type Edge } from '
 import { PAGE, type Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
 import { even, area, inside as within, resample, type Pt } from '../core/geom.ts'
-import { CUT, guessKind, kindSaid, topOf, type Kind } from '../core/kind.ts'
+import { putShape, SHAPES } from '../core/detail.ts'
+import { CUT, guessKind, kindSaid, topOf, type Kind, type Where } from '../core/kind.ts'
 import { house } from '../core/pattern.ts'
 import { silhouette, touched } from '../core/photo.ts'
 import type { Layout } from '../core/pieces.ts'
@@ -104,6 +105,12 @@ export class Table {
   /** the edge on the side in front of you, as seen on it */
   get edge() { const e = this.shape; return e && (this.side === 'front' ? frontOf(e) : flip(backOf(e))) }
   get pins() { const e = this.shape; return e ? pinsOf(e, this.side === 'back').map((p) => ({ ...p, picked: `${p.half} ${p.id}` === this.picked })) : [] }
+  /** The libraries of shapes that fit the garment in front of you, each shape drawn on this very garment. */
+  get shapes() {
+    const e = this.base, g = this.now; if (!e || !g || this.side === 'back' || (this.place !== 'trace' && this.place !== 'pattern')) return []
+    return kindSaid(g.kind).shapes.map((where: Where) => ({ id: where, name: SHAPES[where].name, shapes: SHAPES[where].shapes.map((x) => { const l = frontOf(putShape(e, where, x)), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), w = Math.max(...xs) * 2 + 0.08, top = Math.max(...ys) + 0.04, h = top - Math.min(...ys) + 0.04; return { id: x.id, name: x.name, image: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-w / 2} 0 ${w} ${h}"><path fill="#f4f3ee" stroke="#2b56c5" stroke-width="${Math.max(w, h) / 60}" stroke-linejoin="round" d="M${l.map(([px, py]) => `${px.toFixed(3)} ${(top - py).toFixed(3)}`).join('L')}Z"/></svg>`) } }) }))
+  }
+  putShape(where: Where, shape: string) { if (this.ask({ do: 'put_shape', garment: this.garment, on: this.place === 'pattern' ? 'pattern' : 'tracing', ...(this.place !== 'pattern' && { try: this.attempt }), where, shape } as unknown as Command)) { this.picked = undefined; this.fitted() } }
   /** the pin that was tapped, while it is still there */
   get pin() { return this.tool === 'pin' ? this.pins.find((p) => p.picked) : undefined }
   pinCorner(corner: boolean) { const p = this.pin; if (p && this.edit({ do: 'pin_corner', half: p.half, pin: p.id, corner })) this.fitted() }

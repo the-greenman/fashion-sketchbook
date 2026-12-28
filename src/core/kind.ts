@@ -1,22 +1,51 @@
 import type { Figure } from './figure.ts'
 import { inside, type Pt } from './geom.ts'
 
-/** What a piece is, from the skin outwards: the order here is the order they are worn in. */
+/**
+ * Makings: what is said about a garment and not drawn, such as how it opens. Each is a thing of its own with a few choices, the plain one first.
+ * A kind names the makings that fit it.
+ */
+const MAKINGS = {
+  front: { id: 'front', name: 'The front', choices: [{ id: 'closed', name: 'Closed' }, { id: 'buttons', name: 'Buttons' }, { id: 'zip', name: 'Zip' }, { id: 'open', name: 'Open' }] },
+  collar: { id: 'collar', name: 'At the neck', choices: [{ id: 'none', name: 'Plain' }, { id: 'collar', name: 'Collar' }, { id: 'hood', name: 'Hood' }] },
+  waist: { id: 'waist', name: 'At the waist', choices: [{ id: 'band', name: 'Band' }, { id: 'elastic', name: 'Elastic' }, { id: 'tie', name: 'Tie' }] },
+  fastening: { id: 'fastening', name: 'It fastens', choices: [{ id: 'none', name: 'Pulls on' }, { id: 'side', name: 'At the side' }, { id: 'back', name: 'At the back' }, { id: 'fly', name: 'At the front' }] },
+  slit: { id: 'slit', name: 'A slit', choices: [{ id: 'none', name: 'None' }, { id: 'left', name: 'Left' }, { id: 'right', name: 'Right' }, { id: 'back', name: 'Back' }] },
+  hems: { id: 'hems', name: 'The hems', choices: [{ id: 'plain', name: 'Plain' }, { id: 'turned', name: 'Turned up' }, { id: 'cuffed', name: 'Gathered' }] },
+} as const
+type Making = (typeof MAKINGS)[keyof typeof MAKINGS]
+/** The stretches of an edge that a library of shapes can be put on: see `detail.ts`. */
+export type Where = 'neck' | 'hem'
+/**
+ * A kind of garment, as one whole. Everything that depends on what a garment is, is said here and nowhere else:
+ * how it is spoken of, whether a pattern can be cut for it, what it hangs from, which makings fit it, and which libraries of shapes.
+ * A new kind is one more entry. The order is the order they are worn in, from the skin outwards.
+ */
+interface KindOf { id: string; name: string; many: string; /** as in "A skirt" */ a: string; /** as in "this skirt" */ this: string; /** a pattern can be cut for it */ cut?: true; /** it hangs from its own top edge, the waist */ hung?: true; makings: readonly Making[]; shapes: readonly Where[] }
+const M = MAKINGS
 export const KINDS = [
-  { id: 'socks', name: 'Socks', many: 'Socks', a: 'Socks', this: 'these socks' }, { id: 'trousers', name: 'Trousers', many: 'Trousers', a: 'Trousers', this: 'these trousers' }, { id: 'skirt', name: 'Skirt', many: 'Skirts', a: 'A skirt', this: 'this skirt' }, { id: 'top', name: 'Top', many: 'Tops', a: 'A top', this: 'this top' },
-  { id: 'dress', name: 'Dress', many: 'Dresses', a: 'A dress', this: 'this dress' }, { id: 'shoes', name: 'Shoes', many: 'Shoes', a: 'Shoes', this: 'these shoes' }, { id: 'coat', name: 'Coat', many: 'Coats', a: 'A coat', this: 'this coat' }, { id: 'hat', name: 'Hat', many: 'Hats', a: 'A hat', this: 'this hat' },
-] as const
+  { id: 'socks', name: 'Socks', many: 'Socks', a: 'Socks', this: 'these socks', makings: [], shapes: [] },
+  { id: 'trousers', name: 'Trousers', many: 'Trousers', a: 'Trousers', this: 'these trousers', cut: true, hung: true, makings: [M.waist, M.fastening, M.hems], shapes: [] },
+  { id: 'skirt', name: 'Skirt', many: 'Skirts', a: 'A skirt', this: 'this skirt', cut: true, hung: true, makings: [M.waist, M.fastening, M.slit], shapes: ['hem'] },
+  { id: 'top', name: 'Top', many: 'Tops', a: 'A top', this: 'this top', cut: true, makings: [M.front, M.collar], shapes: ['neck', 'hem'] },
+  { id: 'dress', name: 'Dress', many: 'Dresses', a: 'A dress', this: 'this dress', cut: true, makings: [M.front, M.collar, M.slit], shapes: ['neck', 'hem'] },
+  { id: 'shoes', name: 'Shoes', many: 'Shoes', a: 'Shoes', this: 'these shoes', makings: [], shapes: [] },
+  { id: 'coat', name: 'Coat', many: 'Coats', a: 'A coat', this: 'this coat', makings: [M.front, M.collar], shapes: ['neck', 'hem'] },
+  { id: 'hat', name: 'Hat', many: 'Hats', a: 'A hat', this: 'this hat', makings: [], shapes: [] },
+] as const satisfies readonly KindOf[]
 export type Kind = (typeof KINDS)[number]['id']
+const ALL: readonly (KindOf & { id: Kind })[] = KINDS
 export const rank = (k: Kind) => KINDS.findIndex((x) => x.id === k)
 export const kindName = (k: Kind) => KINDS[rank(k)].name
-/** how a kind is spoken of: `a` as in "A skirt", `this` as in "this skirt" */
-export const kindSaid = (k: Kind) => KINDS[rank(k)]
-/** The kinds a pattern can be cut for, in the order they are offered. This is the one list: the choice on the screen, the first guess and the engine's own tests all read it. */
-export const CUT: readonly Kind[] = ['top', 'skirt', 'dress', 'trousers']
+/** a kind as a whole: how it is spoken of, its makings, its libraries of shapes */
+export const kindSaid = (k: Kind) => ALL[rank(k)]
+/** The kinds a pattern can be cut for, in the order they are offered. The choice on the screen, the first guess and the engine's own tests all read it. */
+export const CUT: readonly Kind[] = (['top', 'skirt', 'dress', 'trousers'] as const).filter((k) => kindSaid(k).cut)
+/** These hang from their own top edge. */
+export const HUNG: readonly Kind[] = ALL.filter((k) => k.hung).map((k) => k.id)
 /** What the top edge of a kind is called. */
 export const topOf = (k?: Kind) => (k && HUNG.includes(k) ? 'waist' : 'neck')
-/** These hang from their own top edge. */
-export const HUNG: readonly Kind[] = ['skirt', 'trousers']
+export const makingsFor = (k: Kind) => kindSaid(k).makings
 
 /** A first guess, from where on the body it was drawn. Coats and socks have to be told apart by hand. */
 export function guessKind(outline: Pt[], fig: Figure): Kind {
@@ -29,17 +58,3 @@ export function guessKind(outline: Pt[], fig: Figure): Kind {
   const y0 = Math.max(low + 0.03, knee[1])
   return !inside(outline, 0, y0) && inside(outline, knee[0], y0) && inside(outline, -knee[0], y0) ? 'trousers' : 'skirt'
 }
-
-/**
- * Makings: what is said about a garment and not drawn, such as how it opens. Each is a thing of its own with a few choices, and each fits some kinds only.
- * This is the one list: a slip offers the makings that fit the garment in front of it, and nothing else decides which those are. The first choice is the plain one.
- */
-const MAKINGS = [
-  { id: 'front', name: 'The front', fits: ['top', 'dress', 'coat'], choices: [{ id: 'closed', name: 'Closed' }, { id: 'buttons', name: 'Buttons' }, { id: 'zip', name: 'Zip' }, { id: 'open', name: 'Open' }] },
-  { id: 'collar', name: 'At the neck', fits: ['top', 'dress', 'coat'], choices: [{ id: 'none', name: 'Plain' }, { id: 'collar', name: 'Collar' }, { id: 'hood', name: 'Hood' }] },
-  { id: 'waist', name: 'At the waist', fits: ['skirt', 'trousers'], choices: [{ id: 'band', name: 'Band' }, { id: 'elastic', name: 'Elastic' }, { id: 'tie', name: 'Tie' }] },
-  { id: 'fastening', name: 'It fastens', fits: ['skirt', 'trousers'], choices: [{ id: 'none', name: 'Pulls on' }, { id: 'side', name: 'At the side' }, { id: 'back', name: 'At the back' }, { id: 'fly', name: 'At the front' }] },
-  { id: 'slit', name: 'A slit', fits: ['skirt', 'dress'], choices: [{ id: 'none', name: 'None' }, { id: 'left', name: 'Left' }, { id: 'right', name: 'Right' }, { id: 'back', name: 'Back' }] },
-  { id: 'hems', name: 'The hems', fits: ['trousers'], choices: [{ id: 'plain', name: 'Plain' }, { id: 'turned', name: 'Turned up' }, { id: 'cuffed', name: 'Gathered' }] },
-] as const satisfies readonly { id: string; name: string; fits: readonly Kind[]; choices: readonly { id: string; name: string }[] }[]
-export const makingsFor = (k: Kind) => MAKINGS.filter((m) => (m.fits as readonly Kind[]).includes(k))

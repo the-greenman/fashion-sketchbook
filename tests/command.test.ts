@@ -105,3 +105,10 @@ test('pins go in, turn a corner and come out through commands, from the front on
   expect(pins(apply(b1, { do: 'take_pin', ...on, half: 'right', pin: id }, WORLD)).length).toBe(n)
   expect(why(b1, { do: 'take_pin', ...on, half: 'right', pin: 'mid' })).toContain('stays'); expect(why(o.book, { do: 'add_pin', ...on, side: 'back', x: 0.2, y: 0.95 })).toContain('front'); expect(why(o.book, { do: 'add_pin', ...on, x: 0.6, y: 0.95 })).toContain('on the thread')
 })
+
+test('a shape from the library goes on the garments it fits, and on no others', () => {
+  const o = outfit(), neck = (b: B.Book<string>) => b.garments.find((g) => g.id === o.top)!.tries.at(-1)!.edge.right.pins[0]
+  const v = apply(o.book, { do: 'put_shape', garment: o.top, on: 'tracing', where: 'neck', shape: 'deep-v' }, WORLD); expect(neck(v).corner).toBe(true); expect(neck(v).p[1]).toBeLessThan(neck(o.book).p[1] - 0.1)
+  expect(why(o.book, { do: 'put_shape', garment: o.skirt, on: 'tracing', where: 'neck', shape: 'v' })).toBe('A skirt has no neckline to shape.'); expect(why(o.book, { do: 'put_shape', garment: o.top, on: 'tracing', where: 'neck', shape: 'ruff' })).toContain('no neckline called ruff')
+  expect(apply(o.book, { do: 'put_shape', garment: o.skirt, on: 'tracing', where: 'hem', shape: 'point' }, WORLD)).not.toBe(o.book)
+})

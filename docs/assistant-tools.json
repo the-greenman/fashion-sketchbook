@@ -519,6 +519,50 @@
       }
     },
     {
+      "name": "put_shape",
+      "description": "Put a shape from the library on a garment’s edge: a neckline or a hem. It fits itself to the garment, on both sides, and its pins can then be moved like any others. Which libraries a garment has depends on what kind it is.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "on": {
+            "type": "string",
+            "description": "the pattern, or a tracing",
+            "enum": [
+              "pattern",
+              "tracing"
+            ]
+          },
+          "try": {
+            "type": "string",
+            "description": "with a tracing: its id. Left out: the newest"
+          },
+          "where": {
+            "type": "string",
+            "description": "which stretch of the edge",
+            "enum": [
+              "neck",
+              "hem"
+            ]
+          },
+          "shape": {
+            "type": "string",
+            "description": "the id of the shape: neck: round, scoop, boat, v, deep-v, square, sweetheart, keyhole. hem: level, curved, shirt, point, arch"
+          }
+        },
+        "required": [
+          "garment",
+          "on",
+          "where",
+          "shape"
+        ]
+      }
+    },
+    {
       "name": "redraw_edge",
       "description": "Draw a stretch of a garment’s edge again. The line starts and ends on the edge, and only the stretch between is replaced. From behind, only the top edge or the hem, right across.",
       "inputSchema": {
