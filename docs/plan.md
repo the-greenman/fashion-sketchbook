@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 74 rules (its parts are not counted here): 32 are as the guide says, 31 partly, 7 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 75 rules (its parts are not counted here): 32 are as the guide says, 31 partly, 8 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), only the page (I50), alike pin by pin (I51), the cut pattern as the heart (I57), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -21,7 +21,7 @@ The owner's direction, 2026-12-28. It replaces the order this plan had before.
 7. **An iPad with a pen and a finger is what it is made for** (B19).
 8. **Architecture is written down and kept true** (B18), and every change to a screen goes through the guide first (B10), which lists its pictures too (S12).
 
-How each is meant to work is in [architecture](architecture.md#where-this-is-going). What a person sees of it is in the guide: I55 to I62.
+How each is meant to work is in [architecture](architecture.md#where-this-is-going). What a person sees of it is in the guide: I55 to I63.
 
 ## Where it stands
 
@@ -129,6 +129,18 @@ The nine photos are private. They stay in `input/`, which git ignores, and a tes
 ### Stage 8. The assistant works on records
 
 It reads the notebook over SRS's own door, and changes it by the sketchbook's commands. Pointing and offers are there since stage 3; what is left of the older plan is a list of changes on the screen, and undo for the assistant.
+
+### Later: hair and shoes
+
+From the owner, 2026-12-28. Hair helps to see an outfit, and shoes are plainly part of the designs on paper: nearly every coloured figure in the nine photos has hair, and many have heels or boots. The guide has it as I63. A shelf of things to dress the figure up with, not garments.
+
+1. **An entry of the library** for each: a small 3D model, where it sits (head, feet), which of its parts take a dye, and for a shoe how high its heel is. Data like any other (B17), listed under Assets with its licence (S12).
+2. **Where they come from**: the figure is MakeHuman's, whose makers and users also share hair and shoes that fit it. Each one's licence is to be checked; only what may be passed on goes in.
+3. **Shoes first.** They hang on two bones and do not move. A heel needs the figure to stand on its toes, standing and walking, and so changes where the floor is for a long skirt.
+4. **Hair next**, as a stiff shape that turns with the head: short, a bun, long and loose. Long hair will go through shoulders and collars at first. Hair that falls is a test of its own, and has to share the solver's time with the cloth on the iPad.
+5. Hats, bags, belts and tights after that. Tights and stockings are a print on the figure's skin.
+
+It can be built at any time after stage 2, since nothing else waits for it. An outfit's record gets a list of what it is dressed up with, which is a new version of its type.
 
 ### Kept from the order before this one
 
