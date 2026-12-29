@@ -104,6 +104,8 @@
   // the record behind the sheet follows it, a moment after each change, while its drawer is open
   $effect(() => { if (t && drawer === 'records') { void t.book; const s = t, [type, key] = s.record, soon = setTimeout(() => void s.records.show(type, key), untrack(() => s.records.card) ? 900 : 0); return () => clearTimeout(soon) } })
   const at = (e: PointerEvent) => { const r = leaf.getBoundingClientRect(), v = t!.view; return [v.x + ((e.clientX - r.left) / r.width) * v.w, v.y + ((e.clientY - r.top) / r.height) * v.h, e.pressure || 0.5] as [number, number, number] }
+  /** What touches the paper is for the paper. Without this an iPad looks at the pen first, for handwriting or a double tap, and lines go missing (WebKit bug 217430). */
+  $effect(() => { const el = leaf; if (!el) return; const ours = (e: TouchEvent) => { if (e.cancelable && !(e.target as Element).closest('button, input, textarea, a')) e.preventDefault() }; for (const k of ['touchstart', 'touchmove'] as const) el.addEventListener(k, ours, { passive: false }); return () => { for (const k of ['touchstart', 'touchmove'] as const) el.removeEventListener(k, ours) } })
   function down(e: PointerEvent) { if (!e.button) leaf.setPointerCapture(e.pointerId); laid.down(e) }
   /** A tap on the figure goes to that garment's pattern, or beside the pieces to the piece. A drag turns the figure, which the stage does itself. */
   let from: [number, number] | undefined
@@ -178,7 +180,7 @@
       <svg viewBox="{v.x} {v.y} {v.w} {v.h}" aria-hidden="true">
         {#if s.edge && (s.place === 'trace' || s.place === 'pattern')}{#if s.place === 'pattern'}<path class="cloth" d={d(s.edge.map(toInk))} style:fill={g?.made.colour} />{#if s.placed.length}{@render laidOn(s)}{/if}{/if}<Thread line={s.edge.map(toInk)} marks={{ lines: s.said.lines.map((l) => l.map(toInk)), dots: s.said.dots.map(toInk) }} pins={s.pins.map((p) => ({ ...p, at: toInk(p.at) }))} u={units} hand={s.tool === 'pin' || s.tool === 'edge' ? s.tool : 'rest'} />{/if}
         {#each s.seams as x (x.id)}<path class={{ stitch: true, loose: !!x.why, picked: x.picked }} d={d(x.line, false)} />{/each}
-        {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} /><path class="found" d={d(s.found.outline.map(toInk))} />{/if}
+        {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} />{#if s.found.two && s.found.as === 'two'}<path class="found beyond" d={d(s.found.two.other.map(toInk))} />{/if}<path class="found" d={d(s.found.outline.map(toInk))} />{#if s.parting}{const [a, b] = $derived(s.parting)}<path class="parting" d="M{a} {b}H{s.found.two!.to}" />{/if}{/if}
         {#if s.live.length > 2}<path class={s.place === 'pick' ? 'wide' : 'redrawn'} d={d(s.live, false)} />{/if}
       </svg>
       <div class="tag" hidden={only}><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? (s.found ? `${kindSaid(s.found.kind).a}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces${s.tool === 'pin' ? ' · moving an edge' : ''}` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : s.tool === 'scissors' ? ' · cutting a seam' : ''}`}</Tag></div>
@@ -215,8 +217,8 @@
     <div class={{ slip: true, trace: s.place === 'trace' }} inert={only}>
       {#if s.place === 'pick'}
         <Card title="Tracing paper" bind:rolled>
-          {#if s.found}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => (s.found = { ...s.found!, kind: k })} /><Button onclick={() => s.wipe()}>Choose nothing</Button>{/if}
-          <p class="does">Tap a garment to choose it, and tap another to change. If a tap takes too much or too little, scribble over just the part you mean: a scribble adds to what is chosen.</p>
+          {#if s.found?.two}<Segments flat label="One, or two?" options={[{ id: 'one' as const, name: 'One dress' }, { id: 'two' as const, name: s.found.two.names }]} value={s.found.as ?? 'one'} onpick={(x) => s.partAs(x)} />{#if s.found.as === 'two'}<p class="does">Drag the blue thread to where one ends and the other begins.</p>{/if}{:else if s.found}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => (s.found = { ...s.found!, kind: k })} />{/if}{#if s.found}<Button onclick={() => s.wipe()}>Choose nothing</Button>{/if}
+          <p class="does">Tap a garment to choose it, and tap another to change. You can also scribble over just the part you mean.</p>
         </Card>
       {:else if s.tools.length && !s.pieces}
         <Card title={TOOLS[s.tool].name} dot={s.tool === 'pen' || s.tool === 'crayon' ? s.color : undefined} bind:rolled>
@@ -331,7 +333,7 @@
   h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%) }
   main { position: relative; height: 100%; overflow: hidden; background: var(--top); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
   .stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none } .page { position: absolute; touch-action: none; cursor: crosshair } .page > :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none } .page > svg { overflow: visible } .pattern > svg { overflow: hidden }
-  svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke } .body { stroke: var(--guide); stroke-width: 1.5 } .form { stroke-width: 1.2; opacity: .8 } .spine { stroke-dasharray: 3 6 } svg .glow { fill: var(--glow) } .found { stroke: var(--seam); stroke-width: 2.2; stroke-dasharray: 9 4 } .wide { stroke: var(--glow); stroke-width: 42 } .redrawn { stroke: var(--seam); stroke-width: 3.2 } .stitch { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 7 4 } .stitch.loose { stroke-dasharray: 1.5 6; opacity: .7 } .stitch.picked { stroke: var(--pin); stroke-width: 3.2 } svg .cloth { opacity: .8 }
+  svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke } .body { stroke: var(--guide); stroke-width: 1.5 } .form { stroke-width: 1.2; opacity: .8 } .spine { stroke-dasharray: 3 6 } svg .glow { fill: var(--glow) } .beyond { opacity: .6 } .parting { stroke: var(--seam); stroke-width: 6 } .found { stroke: var(--seam); stroke-width: 2.2; stroke-dasharray: 9 4 } .wide { stroke: var(--glow); stroke-width: 42 } .redrawn { stroke: var(--seam); stroke-width: 3.2 } .stitch { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 7 4 } .stitch.loose { stroke-dasharray: 1.5 6; opacity: .7 } .stitch.picked { stroke: var(--pin); stroke-width: 3.2 } svg .cloth { opacity: .8 }
   .book { position: absolute; translate: -50% 0; width: min(460px, calc(100% - 24px)); box-sizing: border-box; padding: 44px 18px 18px; border-radius: 2px; background: var(--grain), var(--paper); color: var(--ink); box-shadow: var(--lift); display: grid; gap: 14px } .book .head { position: absolute; inset: 0 0 auto; display: grid; justify-items: center; translate: 0 -40% }
   .trail { position: absolute; left: 290px; right: 290px; top: 8px; display: flex; justify-content: center; pointer-events: none } .trail > :global(*) { pointer-events: auto } .tall .trail { left: 84px; right: 296px }
   .wayback { position: absolute; translate: 0 -50%; z-index: 1 }

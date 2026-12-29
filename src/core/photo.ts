@@ -62,7 +62,7 @@ export function findRegions(ink: Float32Array, w: number, h: number, { threshold
 }
 
 /** Fill in whatever the page's edge cannot reach. */
-function enclosed(m: Float32Array, w: number, h: number) {
+export function enclosed(m: Float32Array, w: number, h: number) {
   const out = new Uint8Array(m.length), todo: number[] = []
   const reach = (i: number) => { if (!out[i] && m[i] < 0.5) { out[i] = 1; todo.push(i) } }
   for (let x = 0; x < w; x++) { reach(x); reach((h - 1) * w + x) }

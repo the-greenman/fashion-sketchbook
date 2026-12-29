@@ -173,6 +173,7 @@ From outside, an assistant comes through a relay (`relay.semanticops.com`, or `V
 - A notebook from the screen before (version 4 and older) opens as nothing: its pieces and pages cannot be read as sheets. It is not written over until something new is drawn.
 - `tile` in `src/stage/ink.ts` is the only place where colour, print and surface meet.
 - **What a highlighter takes** (`core/pick.ts`): a closed part that a tap lands in, or that a scribble mostly covers, up to the pen's lines.
+- **What a tap means** (`core/apart.ts`): all that is drawn round it, its gaps closed no more than it takes; and where that goes on past the waist, both readings, as one garment and as two, with where they part and whether the drawing itself says so. It never decides for good: the screen shows the likelier one and asks.
 - **An edge drawn again** (`lay` in `core/edge.ts`): a stretch may start and end anywhere on the thread. Only that stretch is replaced, pins inside it move onto the new line, and the back owns only its neck and its hem. The line is taken in parts, one for each side of the middle; where it crosses the middle says whether it is the top or the hem.
 
 ## From drawing to pattern to cloth

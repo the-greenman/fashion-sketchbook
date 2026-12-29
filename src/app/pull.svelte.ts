@@ -17,13 +17,16 @@ abstract class Sheet {
   private point(e: PointerEvent): Point { const [x, y] = this.in(e); return { id: e.pointerId, type: e.pointerType === 'pen' || e.pointerType === 'touch' ? e.pointerType : 'mouse', x, y, t: e.timeStamp } }
   private stop() { if (this.working !== undefined) { this.working = undefined; this.work.up(true) } }
   down(e: PointerEvent) {
-    if (e.button) return; const marks = this.marks, did = this.hands.down(this.point(e), marks); if (did === 'palm') return
+    if (e.button > 0) return; const marks = this.marks, did = this.hands.down(this.point(e), marks); if (did === 'palm') return
     if (did === 'stop') return this.stop()
     const first = did === 'wait' && !marks && this.hands.fingers === 1 && this.working === undefined // what makes no marks may be held by a finger, pen or no pen
     if (did === 'wait' && !first) { if (!marks) this.stop(); return } // a second finger: it is the sheet that is meant
     this.stop(); this.working = e.pointerId; this.work.down(e, this.on(this.in(e)))
   }
-  move(e: PointerEvent) { const m = this.hands.move(this.point(e)); if (e.pointerId === this.working) this.work.move(e, this.on(this.in(e))); else if (typeof m === 'object' && this.working === undefined) this.pull(m) }
+  move(e: PointerEvent) {
+    if (e.pointerType === 'pen' && e.buttons & 1 && this.working === undefined) return this.down(e) // the pen is on the paper and nobody said it came down: an iPad that looks for handwriting can keep that to itself, and the line would never start
+    const m = this.hands.move(this.point(e)); if (e.pointerId === this.working) this.work.move(e, this.on(this.in(e))); else if (typeof m === 'object' && this.working === undefined) this.pull(m)
+  }
   up(e: PointerEvent, lost = false) {
     const did = this.hands.up(this.point(e)); if (e.pointerId === this.working) { this.working = undefined; this.work.up(lost) } else if ((did === 'undo' || did === 'redo') && !lost) this.work.taps?.(did); else if (did === 'tap' && !lost && this.marks) this.work.tap(e, this.on(this.in(e)))
   }

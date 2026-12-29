@@ -18,6 +18,8 @@ import { layOut } from './pieces.ts'
 /** What is asked for: a shape seen from the front, and from behind where the back differs. Body metres. Never a colour or a cloth. */
 export interface Order { kind: Kind; front: Pt[]; back?: Pt[]; /** left out: cloth drawn down an arm is a sleeve */ sleeves?: boolean; /** sleeves cut to a style instead of as drawn */ sleeve?: SleeveCut; /** what is said about the garment's standard elements (`kind.ts`): the engine cuts those it can, and leaves the others to be marked */ made?: Record<string, string>; /** how many garments are worn under it */ layer?: number; /** seams of one's own to cut into the pieces. One that cannot be laid is left out, and `pattern.unlaid` says why. */ seams?: Seam[]; /** how the hem is cut; left out, it is plain */ edging?: Edging; /** edges of pieces moved by hand. One that cannot be moved is left out, and `pattern.unmoved` says why. Which there are, `pattern.edges` says. */ moves?: Move[] }
 export interface Cutter {
+  /** How high the waist is that it cuts to, in metres from the floor: where a top ends and a skirt begins. */
+  readonly waist: number
   /** Why this shape cannot be cut, in words for a person. Nothing if it can be tried. */
   refuses(order: Order): string | undefined
   /** Cut the pieces and sew them round the body. Throws when no pattern fits. The pieces are in `pattern.panels`, each with a key that refining the shape does not change. */

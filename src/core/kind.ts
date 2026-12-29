@@ -41,3 +41,8 @@ export function guessKind(outline: Pt[], fig: Figure): Kind {
   const y0 = Math.max(low + 0.03, knee[1])
   return !inside(outline, 0, y0) && inside(outline, knee[0], y0) && inside(outline, -knee[0], y0) ? 'trousers' : 'skirt'
 }
+/** What a drawing that goes on past the waist can be: one garment, or two. `low` is the lower half, on the straight figure. */
+export function guessTwo(low: Pt[], fig: Figure): { one: Kind; top: Kind; low: Kind; names: string } {
+  const g = guessKind(low, fig), k = HUNG.includes(g) ? g : 'skirt'
+  return { one: 'dress', top: 'top', low: k, names: `${kindName('top')} and ${kindName(k).toLowerCase()}` }
+}

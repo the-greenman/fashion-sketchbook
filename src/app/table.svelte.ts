@@ -30,7 +30,7 @@ import type { GarmentMesh } from '../core/garment.ts'
 import { even, area, inside as within, resample, type Pt } from '../core/geom.ts'
 import { EDGES, putShape, SHAPES, shelf, SLEEVES } from '../core/detail.ts'
 import type { Edging } from '../core/library.ts'
-import { saidOf, makingsFor, CUT, guessKind, kindSaid, topOf, type Kind, type Where } from '../core/kind.ts'
+import { saidOf, makingsFor, CUT, guessKind, guessTwo, kindSaid, topOf, type Kind, type Where } from '../core/kind.ts'
 import { marksOf } from '../core/making.ts'
 import { house } from '../core/pattern.ts'
 import { silhouette, touched } from '../core/photo.ts'
@@ -38,6 +38,7 @@ import { CutEdges } from './cut-edges.svelte.ts'
 import type { Layout } from '../core/pieces.ts'
 import { formLines } from '../core/relief.ts'
 import { highlighted } from '../core/pick.ts'
+import { tapped } from '../core/apart.ts'
 import { bend, poseKey, POSES, samePose, shift, straighten, type Pose } from '../core/pose.ts'
 import { jointsOf, type Joints } from '../core/register.ts'
 import { hang } from '../core/hang.ts'
@@ -70,6 +71,8 @@ const HOLD = 450
 const BOX = CRAYONS.map((c) => c[1])
 /** One thing on the slip at your hand. `no` lies there pale, and `says` tells why. */
 export interface Can { id: 'smooth' | 'corner' | 'alone' | 'out' | 'pin' | 'straight' | 'drafted'; name: string; says: string; on?: boolean; no?: boolean; go: () => void }
+/** What was picked out under tracing paper. `two`: it goes on past the waist, so it could be one garment or two. */
+interface Found { outline: Pt[]; kind: Kind; as?: 'one' | 'two'; two?: { below: boolean; names: string; other: Pt[]; /** the thread they part at, on the page */ y: number; from: number; to: number; tap: Pt } }
 /**
  * What is on the table: which sheet of the notebook is in front of you, the tool in hand, and the figure that wears what is cut. No markup.
  * The notebook itself is a `Book` from the core, and every change to it is one of the core's own. This class only says which change, and shows the result.
@@ -80,7 +83,7 @@ export class Table {
   /** the sheets you came through, oldest first. Where you are now is not on it. */
   trail = $state.raw<Stop[]>([])
   /** the shape the highlighter found, not yet a garment */
-  found = $state.raw<{ outline: Pt[]; kind: Kind }>(); through = $state(35); /** the edge while a pin is being moved */ moving = $state.raw<Edge>(); /** the pin last tapped: "half id" */ picked = $state<string>(); 
+  found = $state.raw<Found>(); through = $state(35); /** the edge while a pin is being moved */ moving = $state.raw<Edge>(); /** the pin last tapped: "half id" */ picked = $state<string>(); 
   /** the part of the page a pattern sheet shows */
   view = $state.raw<View>(FULL); walking = $state(false); air = $state(0); says = $state(''); fetching = $state(false); busy = $state(''); drawn = $state(0); live = $state.raw<Pt[]>([])
   readonly fig: Figure; readonly body: Pt[]; /** the notebook is kept in this browser */ readonly kept: boolean
@@ -391,7 +394,7 @@ export class Table {
    * `reach` is how near a pin counts as on it, in the page's own units. A finger, once a pen has been seen, only moves pins.
    */
   down(p: Sample, stylus: boolean, reach = 30, draws = true) {
-    if (this.place === 'figure' || this.place === 'pieces' || (!draws && this.tool !== 'pin' && this.place !== 'pick')) return; if (this.fetching) return this.fetch(p); this.line = [[p[0], p[1]]]; if (this.place === 'pick') { this.live = this.line; return }
+    if (this.place === 'figure' || this.place === 'pieces' || (!draws && this.tool !== 'pin' && this.place !== 'pick')) return; if (this.fetching) return this.fetch(p); this.line = [[p[0], p[1]]]; if (this.place === 'pick') { const t = this.parting, f = this.found?.two; if (t && f && Math.abs(p[1] - t[1]) < reach && p[0] > f.from - reach && p[0] < f.to + reach) this.partingAt = t[1]; else this.live = this.line; return }
     if (this.tool === 'pin') {
       this.shut = !!this.offer; this.putAway(); clearTimeout(this.wait); this.near = reach; this.wait = window.setTimeout(() => this.hold([p[0], p[1]], reach), HOLD); if (this.place === 'pattern' && (this.grip = this.gripAt(p, reach))) return
       const near = this.pins.filter((q) => q.free).map((q) => ({ q, d: Math.hypot(toInk(q.at)[0] - p[0], toInk(q.at)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0]
@@ -402,9 +405,10 @@ export class Table {
     this.stroke = new Stroke(this.ink, this.brush(), stylus, false); this.stroke.add(p); this.drawn++
   }
   /** What was begun was never meant: a second finger came down, and it is the sheet that is moved. */
-  letBe() { clearTimeout(this.wait); this.line = []; this.live = []; this.stroke = undefined; this.grip = this.shifting = this.held = this.moving = undefined; this.drawn++ }
+  letBe() { clearTimeout(this.wait); this.line = []; this.live = []; this.stroke = undefined; this.grip = this.shifting = this.held = this.moving = this.partingAt = undefined; this.drawn++ }
   move(p: Sample) {
     if (!this.line.length) return
+    if (this.partingAt !== undefined) { this.line = [this.line[0], [p[0], p[1]]]; this.partingAt = this.found!.two!.y + p[1] - this.line[0][1]; return }
     if (this.grip && !this.shifting && Math.hypot(p[0] - this.line[0][0], p[1] - this.line[0][1]) < this.near / 4) return
     if (this.grip) { clearTimeout(this.wait); this.asked = undefined }
     if (this.tool === 'pin' && !this.grip && !this.moving) { if (Math.hypot(p[0] - this.line[0][0], p[1] - this.line[0][1]) < this.near / 4) return; clearTimeout(this.wait); this.asked = undefined } // a hand is never quite still: until it has gone a little way it is a tap, or a hold
@@ -427,6 +431,7 @@ export class Table {
     if (this.tool === 'pin' && !this.held) { const on = this.place === 'pattern' ? this.putAt([l[0][0], l[0][1], 0.5]) : undefined, was = this.putId; this.putId = ''; if (Math.hypot(l.at(-1)![0] - l[0][0], l.at(-1)![1] - l[0][1]) < 12) { if (on) return this.choosePut(on); if (was || this.side === 'back') return } } // a tap beside it lets go of it, and does nothing else
     if (this.held) { this.putId = ''; const [half, pin] = this.held.split(' '), at = fromInk(to ?? l.at(-1)!), moved = !!this.moving; this.held = undefined; this.moving = undefined; this.picked = moved ? `${half} ${pin}` : this.picked === `${half} ${pin}` ? undefined : `${half} ${pin}`; if (moved && this.edit({ do: 'move_pin', half, pin, x: at[0], y: at[1] })) this.fitted(); return }
     if (this.tool === 'pin') { const a = l[0], z = l.at(-1)!; this.picked = undefined; if (Math.hypot(z[0] - a[0], z[1] - a[1]) >= 12) this.say('Take a blue pin to move it, or tap the thread to put a pin in.'); else this.addPin([a[0], a[1]]); return }
+    if (this.partingAt !== undefined) { const y = this.partingAt, went = Math.abs(l.at(-1)![1] - l[0][1]) > 6; this.partingAt = undefined; return went ? this.partAs('two', y) : this.shine(l) }
     if (this.place === 'pick') return this.shine(l)
     if (this.tool === 'scissors') return this.snip(l)
     if (this.tool === 'edge') { if (l.length > 4 && this.edit({ do: 'redraw_edge', line: l.map(fromInk).map((p) => p.map((v) => v.toFixed(4)).join()).join(' ') })) this.fitted(); return }
@@ -460,12 +465,33 @@ export class Table {
   private shine(l: Pt[]) {
     const was = this.glow, had = this.found, tap = l.every((q) => Math.hypot(q[0] - l[0][0], q[1] - l[0][1]) < 14), c = tap ? sheet() : sheet(this.glow), g = c.getContext('2d')!; // a tap chooses afresh, a scribble adds to what is chosen
     g.lineWidth = tap ? 6 : 90; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#000'; g.stroke(path(l.length > 1 ? l : [l[0], [l[0][0] + 1, l[0][1]]], false)); this.glow = c
-    const p = this.page, w = INK_W / 2, h = INK_H / 2, on = (x: C) => Uint8Array.from(touched(halfSize(x)), (v) => (v > 0.2 ? 1 : 0)), o = highlighted(touched(halfSize(p.ink)), on(p.lines), on(c), w, h, tap)?.map(fromHalf)
-    if (tap && !o) { this.glow = was; return this.say('No garment is closed there. Scribble over it instead.') }
+    if (tap) { const f = this.meantBy(l[0]); if (!f) { this.glow = was; return this.say('Nothing is drawn there. Tap inside a garment, or scribble over it.') } g.fill(path(f.outline.map(toInk))); this.found = f; this.picks.push(() => { this.glow = was; this.found = had }); this.drawn++; return }
+    const p = this.page, w = INK_W / 2, h = INK_H / 2, on = (x: C) => Uint8Array.from(touched(halfSize(x)), (v) => (v > 0.2 ? 1 : 0)), o = highlighted(touched(halfSize(p.ink)), on(p.lines), on(c), w, h)?.map(fromHalf)
     if (o) g.fill(path(o.map(toInk)))
-    if (o && o.length > 8) { const outline = resample(o, 0.012), k = guessKind(this.flat(outline)?.outline ?? outline, this.fig); this.found = { outline, kind: CUT.includes(k) ? k : 'dress' } }
+    if (o && o.length > 8) this.found = this.guessed(o)
     this.picks.push(() => { this.glow = was; this.found = had }); this.drawn++
   }
+  private guessed(o: Pt[]) { const outline = resample(o, 0.012), k = guessKind(this.flat(outline)?.outline ?? outline, this.fig); return { outline, kind: CUT.includes(k) ? k : 'dress' } }
+  /** whether a sketch that goes on past the waist was called one garment or two, and where it was parted: said once, it holds for the next garment of that sketch */
+  private apart = new Map<string, { as: 'one' | 'two'; at?: number }>()
+  /** What a tap on the sketch means. Where it could be one garment or two, both are there and the likelier one is chosen. */
+  private meantBy(at: Pt, said = this.apart.get(this.sheet)): Found | undefined {
+    const p = this.page, all = halfSize(p.ink), lines = Uint8Array.from(touched(halfSize(p.lines)), (v) => (v > 0.2 ? 1 : 0)), half = ([x, y]: Pt): Pt => [x / 2, y / 2], [mid, waist] = half(toInk([0, this.room.cutter.waist]))
+    const f = tapped({ ink: touched(all), lines, data: all.data, w: all.width, h: all.height }, half(at), { waist, mid, metre: INK_W / 2 / PAGE.w }, said?.at); if (!f) return
+    if (!f.two) return this.guessed(f.one.map(fromHalf))
+    const as = said?.as ?? (f.sure ? 'two' : 'one'), { mine, other, below } = f.two, o = { mine: this.guessed(mine.map(fromHalf)), other: this.guessed(other.map(fromHalf)) }
+    const low = (below ? o.mine : o.other).outline, is = guessTwo(this.flat(low)?.outline ?? low, this.fig), two = { below, names: is.names, other: o.other.outline, y: f.two.at * 2, from: f.two.from * 2, to: f.two.to * 2, tap: at }
+    return { ...(as === 'one' ? { ...this.guessed(f.one.map(fromHalf)), kind: is.one } : { ...o.mine, kind: below ? is.low : is.top }), as, two }
+  }
+  /** Say that what was tapped is one garment, or two, or where the two part. */
+  partAs(as: 'one' | 'two', y?: number) {
+    const f = this.found; if (!f?.two) return; const said = { as, at: y === undefined ? this.apart.get(this.sheet)?.at : y / 2 }, { from, to, below } = f.two, now = this.meantBy(y === undefined ? f.two.tap : [(from + to) / 2, y + (below ? 16 : -16)], said); // the same half stays chosen, wherever the thread goes
+    if (!now?.two) return; const was = this.apart.get(this.sheet), sheet = this.sheet
+    this.apart.set(sheet, said); this.found = now; this.picks.push(() => { if (was) this.apart.set(sheet, was); else this.apart.delete(sheet); this.found = f }); this.drawn++
+  }
+  /** the thread two garments part at, under the hand while it is dragged: where it begins across, and its height */
+  private partingAt = $state<number>()
+  get parting(): Pt | undefined { const f = this.found; return f?.two && f.as === 'two' ? [f.two.from, this.partingAt ?? f.two.y] : undefined }
   /** The one way on from the sheet in front of you, and why not if it cannot be taken yet. `at` is where on the sheet it belongs, when it belongs to something chosen. */
   get next(): { says: string; go: () => void; no?: string; at?: Pt } | undefined {
     const g = this.now, f = this.found
