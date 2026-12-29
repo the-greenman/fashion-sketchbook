@@ -1,3 +1,5 @@
+import { besidePage, coloursOn } from '../core/palette.ts'
+import { CRAYONS } from './crayons.ts'
 import { fetchBody, figureIn, pagePose, snapshot, type Body } from '../adapters/figure-gltf.ts'
 import { saveFile } from '../adapters/save-file.ts'
 import { createJoltSim, joltSimNow } from '../adapters/sim-jolt.ts'
@@ -65,6 +67,9 @@ const FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern'
 
 /** how long a hand is still before it is a hold and not a tap, in milliseconds */
 const HOLD = 450
+const BOX = CRAYONS.map((c) => c[1])
+/** One thing on the slip at your hand. `no` lies there pale, and `says` tells why. */
+export interface Can { id: 'smooth' | 'corner' | 'out' | 'pin' | 'straight' | 'drafted'; name: string; says: string; on?: boolean; no?: boolean; go: () => void }
 /**
  * What is on the table: which sheet of the notebook is in front of you, the tool in hand, and the figure that wears what is cut. No markup.
  * The notebook itself is a `Book` from the core, and every change to it is one of the core's own. This class only says which change, and shows the result.
@@ -124,16 +129,31 @@ export class Table {
   get wearing() { return B.worn(this.book, this.onTable.id) }
   /** the edge being worked on: a try's on tracing paper, the pattern's own on the mat */
   // --- holding still with the pins in hand: what can be done there comes up at the pen (I72)
-  private asked = $state.raw<{ at: Pt; pin?: string; book: Book; here: string }>(); private wait = 0; private shut = false
+  private asked = $state.raw<{ at: Pt; of: 'pin' | 'thread' | 'seam' | 'print' | 'cut pin' | 'cut edge'; book: Book; here: string }>(); private wait = 0; private shut = false
   private get spot_() { return `${this.here} ${this.side} ${this.tool} ${this.attempt}` }
-  /** What is offered, and where on the page. Any change, and going anywhere else, puts it away. */
-  get offer() { const o = this.asked; return o && o.book === this.book && o.here === this.spot_ && this.tool === 'pin' && (!o.pin || this.pin) ? { at: o.at, pin: o.pin ? this.pin : undefined } : undefined }
-  putAway() { this.asked = undefined }
+  /** What is offered, for which thing, and where on the page. By the rules of I72: what the thing is first, then what is done to it, and what takes it away last. Any change, and going anywhere else, puts it away. */
+  get offer(): { at: Pt; of: string; can: Can[] } | undefined {
+    const o = this.asked; if (!o || o.book !== this.book || o.here !== this.spot_ || this.tool !== 'pin') return; const at = o.at, x = this.cutEdges
+    if (o.of === 'pin') { const q = this.pin; return q && { at, of: 'pin', can: [{ id: 'smooth', name: 'Smooth', says: 'Smooth: the thread runs on through this pin', on: !q.corner, go: () => q.corner && this.pinCorner(false) }, { id: 'corner', name: 'Corner', says: 'Corner: the thread turns sharply at this pin', on: q.corner, go: () => q.corner || this.pinCorner(true) }, { id: 'out', name: 'Take out', says: this.spare ? 'Take this pin out' : 'This pin stays: it holds the shape', no: !this.spare, go: () => this.takePin() }] } }
+    if (o.of === 'thread') return { at, of: 'place on the thread', can: [{ id: 'pin', name: 'Pin here', says: 'Put a pin in here', go: () => this.addPin(at) }] }
+    if (o.of === 'seam') return this.seam ? { at, of: 'seam', can: [{ id: 'out', name: 'Take out', says: 'Take this seam out', go: () => this.takeSeam() }] } : undefined
+    if (o.of === 'print') { const p = this.placedNow?.p; return p && { at, of: 'print', can: [{ id: 'straight', name: 'Straight', says: 'Stand it straight', no: !p.turn, go: () => this.movePut({ turn: 0 }) }, { id: 'out', name: 'Take off', says: 'Take it off', go: () => this.takeOff() }] } }
+    const c = x.chosen; if (!c) return; const back: Can = { id: 'drafted', name: 'As drafted', says: 'Put this edge back as it was drafted', no: !c.moved, go: () => x.asDrafted() }
+    return o.of === 'cut edge' ? { at, of: 'edge', can: [{ id: 'pin', name: 'Pin here', says: 'Put a pin in here', no: x.full, go: () => x.addPin(at) }, back] } : x.pin && { at, of: 'pin', can: [{ id: 'out', name: 'Take out', says: x.pin.end ? 'The pin at an end stays' : 'Take this pin out', no: x.pin.end, go: () => x.takePin() }, back] }
+  }
+  putAway() { if (this.asked?.of === 'seam') this.seam = ''; this.asked = undefined }
   private meant(p: Pt, reach: number) { const free = this.pins.filter((q) => q.free), m = meant(free.map((q) => toInk(q.at)), this.side === 'front' ? (this.edge ?? []).map(toInk) : [], p, reach); return typeof m === 'number' ? free[m] : m }
-  /** Ask for it at once: the pen or a finger was held, or the other button of a mouse pressed. */
+  /** Ask for it at once: the pen or a finger was held, or the other button of a mouse pressed. On the sheet of pieces the place is in metres, as for paint. */
   hold(p: Pt, reach: number) {
-    if (this.tool !== 'pin' || (this.place !== 'trace' && this.place !== 'pattern')) return; const m = this.meant(p, reach); if (!m) return
-    this.putId = ''; this.picked = m === 'thread' ? undefined : `${m.half} ${m.id}`; this.asked = { at: m === 'thread' ? p : toInk(m.at), pin: this.picked, book: this.book, here: this.spot_ }
+    if (this.tool !== 'pin') return; const ask = (of: NonNullable<typeof this.asked>['of'], at = p) => { this.asked = { at, of, book: this.book, here: this.spot_ } }
+    if (this.place === 'pieces') { const m = this.cutEdges.ask(p, reach); if (m) { this.piece = ''; ask(m.of, m.at) } return }
+    if (this.place !== 'trace' && this.place !== 'pattern') return
+    const m = this.meant(p, reach), on = m === 'thread' || (m && Math.hypot(toInk(m.at)[0] - p[0], toInk(m.at)[1] - p[1]) < reach * 0.75)
+    if (!on) { // on the cloth: a seam of your own, then a picture; only then the nearest pin
+      const seam = this.seams.map((s) => ({ s, d: nearest([s.line], p).d })).sort((a, b) => a.d - b.d)[0]; if (seam && seam.d < reach) { this.putId = ''; this.picked = undefined; this.seam = seam.s.id; return ask('seam') }
+      this.near = reach; const put = this.place === 'pattern' ? this.putAt([p[0], p[1], 0.5]) : undefined; if (put) { this.choosePut(put); return ask('print') }
+    }
+    if (!m) return; this.putId = ''; this.picked = m === 'thread' ? undefined : `${m.half} ${m.id}`; ask(m === 'thread' ? 'thread' : 'pin', m === 'thread' ? p : toInk(m.at))
   }
   /** Put a pin in the thread, there. */
   addPin(p: Pt) { const at = fromInk(p), was = new Set(this.pins.map((q) => `${q.half} ${q.id}`)); this.picked = undefined; if (this.edit({ do: 'add_pin', x: at[0], y: at[1] })) { this.picked = this.pins.map((q) => `${q.half} ${q.id}`).find((k) => !was.has(k)); this.fitted() } }
@@ -339,6 +359,18 @@ export class Table {
   // --- the pen
   /** the pixels the pen is on */
   private get ink() { return this.place === 'sketch' ? this.page.ink : this.tr!.ink[this.side] }
+  // --- the colours of the page in front of you (I73)
+  /** those drawn with here since the notebook was opened, the last first */
+  private last = $state.raw<Record<string, string[]>>({}); private onPage = $state.raw<string[]>([])
+  private drewWith() { const l = this.last[this.here] ?? []; if (l[0] !== this.color) this.last = { ...this.last, [this.here]: [this.color, ...l.filter((c) => c !== this.color)] } }
+  /** Look at what the page is drawn in. Done once, when it is given the table: a page is a million dots. */
+  lookAtColours() {
+    const inks = this.place === 'sketch' || this.place === 'pick' ? [this.page.ink] : this.place === 'trace' ? [this.tr!.ink[this.side], this.page.ink] : this.place === 'pieces' ? Object.values(this.now?.paint ?? {}) : [], small = sheet(undefined, 256, 384), g = small.getContext('2d')!, px: Uint8ClampedArray[] = []; g.imageSmoothingEnabled = false
+    for (const c of inks) { g.clearRect(0, 0, 256, 384); g.drawImage(c, 0, 0, 256, 384); px.push(g.getImageData(0, 0, 256, 384).data) }
+    this.onPage = [...new Set(px.flatMap((p) => coloursOn(p, BOX)))]
+  }
+  /** at most so many colours for beside the page */
+  few(most: number) { return besidePage(this.color, this.last[this.here] ?? [], this.onPage, BOX, most) }
   private brush(): Brush { const t = this.tool as Marks; return { kind: t, color: this.color, size: this.size[t] } }
   /** The dropper: the next touch takes the colour under it. */
   private fetch(p: Sample) {
@@ -353,10 +385,9 @@ export class Table {
   down(p: Sample, stylus: boolean, reach = 30, draws = true) {
     if (this.place === 'figure' || this.place === 'pieces' || (!draws && this.tool !== 'pin' && this.place !== 'pick')) return; if (this.fetching) return this.fetch(p); this.line = [[p[0], p[1]]]; if (this.place === 'pick') { this.live = this.line; return }
     if (this.tool === 'pin') {
-      this.shut = !!this.offer; this.asked = undefined; clearTimeout(this.wait); this.near = reach; if (this.place === 'pattern' && (this.grip = this.gripAt(p, reach))) return
+      this.shut = !!this.offer; this.putAway(); clearTimeout(this.wait); this.near = reach; this.wait = window.setTimeout(() => this.hold([p[0], p[1]], reach), HOLD); if (this.place === 'pattern' && (this.grip = this.gripAt(p, reach))) return
       const near = this.pins.filter((q) => q.free).map((q) => ({ q, d: Math.hypot(toInk(q.at)[0] - p[0], toInk(q.at)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0]
       if (near && near.d < reach * 2.5) { this.held = `${near.q.half} ${near.q.id}`; this.heldAt = toInk(near.q.at) } else if (this.side === 'back' && !this.putAt(p)) { this.line = []; this.putId = ''; this.say(`From behind, only the pins at the ${topOf(this.now?.kind)} and the hem move.`) } // off a pin, the touch may be a tap on the thread: `up` knows
-      if (this.line.length) this.wait = window.setTimeout(() => this.hold([p[0], p[1]], reach), HOLD)
       return
     }
     if (this.tool === 'edge' || this.tool === 'scissors') { this.live = this.line; return }
@@ -366,6 +397,8 @@ export class Table {
   letBe() { clearTimeout(this.wait); this.line = []; this.live = []; this.stroke = undefined; this.grip = this.shifting = this.held = this.moving = undefined; this.drawn++ }
   move(p: Sample) {
     if (!this.line.length) return
+    if (this.grip && !this.shifting && Math.hypot(p[0] - this.line[0][0], p[1] - this.line[0][1]) < this.near / 4) return
+    if (this.grip) { clearTimeout(this.wait); this.asked = undefined }
     if (this.tool === 'pin' && !this.grip && !this.moving) { if (Math.hypot(p[0] - this.line[0][0], p[1] - this.line[0][1]) < this.near / 4) return; clearTimeout(this.wait); this.asked = undefined } // a hand is never quite still: until it has gone a little way it is a tap, or a hold
     if (this.grip) { this.line = [this.line[0], [p[0], p[1]]]; this.shifting = this.gripped(this.line); return }
     if (this.held) { const [half, id] = this.held.split(' ') as ['right' | 'left', string]; this.moving = movePin(this.base!, half, id, fromInk(this.dragged(p)), this.side === 'back'); this.line = [this.line[0], [p[0], p[1]]]; return } // the line of a held pin is where it was taken and where it is now
@@ -375,7 +408,7 @@ export class Table {
   private heldAt: Pt = [0, 0]
   private dragged(p: readonly number[]): Pt { return [this.heldAt[0] + p[0] - this.line[0][0], this.heldAt[1] + p[1] - this.line[0][1]] }
   up() {
-    clearTimeout(this.wait); if (this.tool === 'pin' && this.asked) { this.line = []; this.held = undefined; return } // it was held, and what was asked for lies open
+    clearTimeout(this.wait); if (this.tool === 'pin' && this.asked) { this.line = []; this.held = this.grip = undefined; return } // it was held, and what was asked for lies open
     const to = this.line.length && this.held ? this.dragged(this.line.at(-1)!) : undefined
     if (this.tool === 'pin' && !this.moving && !this.grip && this.line.length) {
       const [a, z] = [this.line[0], this.line.at(-1)!]; if (this.shut) { this.line = []; this.held = undefined; return } // a tap beside what was offered puts it away, and does nothing else
@@ -389,7 +422,7 @@ export class Table {
     if (this.place === 'pick') return this.shine(l)
     if (this.tool === 'scissors') return this.snip(l)
     if (this.tool === 'edge') { if (l.length > 4 && this.edit({ do: 'redraw_edge', line: l.map(fromInk).map((p) => p.map((v) => v.toFixed(4)).join()).join(' ') })) this.fitted(); return }
-    if (!st) return
+    if (!st) return; if (this.tool !== 'eraser') this.drewWith()
     if (this.place === 'sketch') {
       let lines: C | undefined; const s = this.page, t = this.tool as Marks
       if (t !== 'crayon') { lines = sheet(s.lines); const g = lines.getContext('2d')!; g.globalCompositeOperation = t === 'eraser' ? 'destination-out' : 'source-over'; g.lineWidth = this.size[t]; g.lineCap = g.lineJoin = 'round'; g.stroke(path(l, false)) }
@@ -514,11 +547,11 @@ export class Table {
   /** that stroke as a shape on the sheet, in metres. An eraser's has no colour. */
   get daub() { if (this.daubing.length < 2) return; const b = this.brush(); return { line: strokeShape(this.daubing, b, this.nib, false).map(([x, y]): Pt => [x / PAINT, y / PAINT]), colour: b.kind === 'eraser' ? undefined : b.color } }
   /** Pen down on the sheet of pieces, at a place in metres on that sheet. */
-  paintDown(at: Pt, pressure: number, stylus: boolean, reach = 0.02) { if (this.place !== 'pieces') return; if (this.tool === 'pin') return this.cutEdges.down(at, reach); this.nib = stylus; this.steady = Math.min(6, (reach / 2) * PAINT); this.daubing = [[at[0] * PAINT, at[1] * PAINT, pressure]] }
-  paintMove(at: Pt, pressure: number) { if (this.tool === 'pin') return this.cutEdges.move(at); if (this.daubing.length) this.daubing = [...this.daubing, [at[0] * PAINT, at[1] * PAINT, pressure]] }
+  paintDown(at: Pt, pressure: number, stylus: boolean, reach = 0.02) { if (this.place !== 'pieces') return; if (this.tool === 'pin') { this.shut = !!this.offer; this.putAway(); clearTimeout(this.wait); this.wait = window.setTimeout(() => this.hold(at, reach), HOLD); return this.cutEdges.down(at, reach) } this.nib = stylus; this.steady = Math.min(6, (reach / 2) * PAINT); this.daubing = [[at[0] * PAINT, at[1] * PAINT, pressure]] }
+  paintMove(at: Pt, pressure: number) { if (this.tool === 'pin') { this.cutEdges.move(at); if (this.cutEdges.going) { clearTimeout(this.wait); this.asked = undefined; this.shut = false } return } if (this.daubing.length) this.daubing = [...this.daubing, [at[0] * PAINT, at[1] * PAINT, pressure]] }
   /** Pen up. A tap chooses the piece under it. A stroke is paint on every piece it crosses, and stops at each piece's edge; the eraser takes paint off the same way. */
   paintUp(off = false) {
-    if (this.tool === 'pin') return this.cutEdges.up(off)
+    if (this.tool === 'pin') { clearTimeout(this.wait); return this.cutEdges.up(off || !!this.asked || this.shut) }
     const s = this.daubing, l = this.pieces, g = this.now; this.daubing = []; if (!s.length || !l || !g) return
     if (Math.max(...s.map((p) => Math.hypot(p[0] - s[0][0], p[1] - s[0][1]))) < this.steady) { const at: Pt = [s[0][0] / PAINT, s[0][1] / PAINT]; return this.tapPiece(at) }
     const b = this.brush(), rub = b.kind === 'eraser', st = new Stroke(sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), rub ? { ...b, kind: 'pen', color: '#000' } : b, this.nib, false).run(s)
@@ -528,6 +561,7 @@ export class Table {
       const c = sheet(had, W, H), k = c.getContext('2d')!, edge = new Path2D(); for (const o of p.lines) edge.addPath(path(o.map(([x, y]): Pt => [((x - p.x) * W) / p.w, ((y - p.y) * H) / p.h])))
       k.clip(edge); k.globalCompositeOperation = rub ? 'destination-out' : 'source-over'; k.drawImage(st.result, X, Y, p.w * PAINT, p.h * PAINT, 0, 0, W, H); paint[p.key] = c
     }
+    if (!rub) this.drewWith()
     if (!Object.keys(paint).length) return rub ? undefined : this.say('Paint goes on a piece of cloth. That stroke missed them all.')
     this.change(B.paintPieces(this.book, g.id, paint)); void this.sew(false)
   }

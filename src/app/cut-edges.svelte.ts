@@ -80,12 +80,27 @@ export class CutEdges {
     if (h.strayed) return this.say('Take a blue pin to move it, or tap an edge to choose it.')
     // a tap beside a pin and on the thread is for the thread
     if (h.pin !== undefined && c && (drag || h.on || !c.lines.length || nearest(c.lines, h.from).d > h.reach)) { const { along, picked } = c.heads[h.pin]; if (!drag) this.tapped = picked ? undefined : along; else if (this.put(c.e, dragged(this.pins(c.e), drag.pin, drag.by))) { this.more = []; this.tapped = along } return }
-    const [hit] = [...(c ? [c] : []), ...(this.at?.all ?? []).filter((x) => !same(x.e, c?.e))].map((x) => ({ x, d: x.lines.length ? nearest(x.lines, h.from).d : Infinity })).sort((a, b) => a.d - b.d)
+    const hit = this.under(h.from)
     if (!hit || hit.d > h.reach) { this.letGo(); return this.elsewhere(h.from) }
-    if (hit.x !== c) return this.choose(hit.x.e)
-    if (c.heads.length >= MOST_PINS) return this.say('Eight pins are enough for one edge.')
-    const b = this.at!, part = this.parts(b, c.e.piece).map((p) => ({ p, d: nearest(p.lines, h.from).d })).sort((x, y) => x.d - y.d)[0].p, t = alongAt(c.e, b.saved(c.e), [h.from[0] - part.off[0], part.off[1] - h.from[1]])
+    if (!same(hit.x.e, c?.e)) return this.choose(hit.x.e)
+    if (this.full) return this.say('Eight pins are enough for one edge.')
+    this.addPin(h.from)
+  }
+  /** no more pins go in this edge */
+  get full() { return (this.chosen?.heads.length ?? 0) >= MOST_PINS }
+  /** a pin is on its way, or the touch has left where it began */
+  get going() { return !!this.drag || !!this.taken?.strayed }
+  /** Put a pin in the chosen edge, there. */
+  addPin(from: Pt) {
+    const c = this.chosen; if (!c || this.full) return; const b = this.at!, part = this.parts(b, c.e.piece).map((p) => ({ p, d: nearest(p.lines, from).d })).sort((x, y) => x.d - y.d)[0].p, t = alongAt(c.e, b.saved(c.e), [from[0] - part.off[0], part.off[1] - from[1]])
     this.more = [...this.more, t]; this.tapped = this.chosen!.heads.map((p) => p.along).sort((x, y) => Math.abs(x - t) - Math.abs(y - t))[0]
+  }
+  /** the edge nearest to a touch, the chosen one before another just as near */
+  private under(from: Pt) { const c = this.chosen; return [...(c ? [c] : []), ...(this.at?.all ?? []).filter((x) => !same(x.e, c?.e))].map((x) => ({ x, d: x.lines.length ? nearest(x.lines, from).d : Infinity })).sort((a, b) => a.d - b.d)[0] }
+  /** A touch that was held: what it is on is chosen, if it was not, and named. */
+  ask(from: Pt, reach: number): { of: 'cut pin' | 'cut edge'; at: Pt } | undefined {
+    const pin = this.chosen?.heads.map((p) => ({ p, d: dist(p.at, from) })).sort((a, b) => a.d - b.d)[0]; if (pin && pin.d < reach * 0.75) { this.tapped = pin.p.along; return { of: 'cut pin', at: pin.p.at } }
+    const hit = this.under(from); if (!hit || hit.d > reach) return; if (same(hit.x.e, this.chosen?.e)) this.tapped = undefined; else this.choose(hit.x.e); return { of: 'cut edge', at: from }
   }
   private pins(e: EdgeOf): MovePin[] { return pinsOn(e, this.at!.saved(e), this.more).map(({ at, by }) => ({ at, by })) }
   /** Take the tapped pin out: the edge runs smoothly past where it was. */

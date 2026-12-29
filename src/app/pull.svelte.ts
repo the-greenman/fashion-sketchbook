@@ -48,6 +48,8 @@ export class Pull extends Sheet {
   /** the size of one pixel on the sheet */
   readonly dot = $derived.by(() => this.seen.w / this.frame().wide)
   whole() { this.kept = undefined }
+  /** the place on the sheet under a pointer */
+  place(e: MouseEvent): Pt { return this.on(this.in(e)) }
   show(q: Pt) { if (this.kept) this.kept = showing(this.seen, this.full, q) }
   /** larger or smaller about the middle, from the keys */
   by(zoom: number) { const f = this.frame(); this.pull({ by: [0, 0], zoom, at: [f.wide / 2, f.high / 2] }) }

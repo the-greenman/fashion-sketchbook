@@ -10,6 +10,8 @@
   import Library from '@lucide/svelte/icons/library'
   import Pin from '@lucide/svelte/icons/pin'
   import PinOff from '@lucide/svelte/icons/pin-off'
+  import Before from '@lucide/svelte/icons/undo-dot'
+  import Upright from '@lucide/svelte/icons/align-vertical-justify-center'
   import Corner from '@lucide/svelte/icons/chevron-up'
   import Scissors from '@lucide/svelte/icons/scissors'
   import Spline from '@lucide/svelte/icons/spline'
@@ -45,6 +47,7 @@
   import Shelf from '../ui/Shelf.svelte'
   import Tile from '../ui/Tile.svelte'
   import Slider from '../ui/Slider.svelte'
+  import Strip from '../ui/Strip.svelte'
   import Swatch from '../ui/Swatch.svelte'
   import Tag from '../ui/Tag.svelte'
   import Tool from '../ui/Tool.svelte'
@@ -69,9 +72,9 @@
   const laid = new Laid(() => { const r = host?.getBoundingClientRect(); return { rest, room, marks: t?.tool !== 'pin' && t?.place !== 'pick', host: [r?.left ?? 0, r?.top ?? 0] } }, {
     down: (e) => t!.down(at(e), e.pointerType === 'pen', (e.pointerType === 'mouse' ? 14 : 24) * units), move: (e) => { for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) t!.move(at(c)) }, up: (lost) => (lost ? t!.letBe() : t!.up()), tap: () => {} })
   const rect = $derived(paper ? laid.lies : rest), only = $derived(paper && laid.only)
-  /** the colours used last: one that is there already keeps its place */
-  let used = $state.raw<string[]>(CRAYONS.slice(0, 5).map((c) => c[1]))
-  $effect(() => { const c = t?.color; if (c) untrack(() => { if (!used.includes(c)) used = [c, ...used].slice(0, 5) }) })
+  /** the colours of this page, looked for when it is given the table */
+  $effect(() => { if (only) { void [t!.here, t!.side]; untrack(() => t!.lookAtColours()) } })
+  const named = (c: string) => CRAYONS.find((x) => x[1] === c) ?? (['Fetched from the page', c] as const)
   const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'The thread runs smoothly from pin to pin. Drag a pin to move it. Tap the thread to put a pin in. Hold a pin, or the thread, and what you can do there comes up beside it. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
   const NOTES = [{ id: 'plain', name: 'A note' }, { id: 'aim', name: 'What I am after' }, { id: 'question', name: 'A question' }, { id: 'decision', name: 'Decided' }] as const
   /** how large one repeat of a print can be, by how many go across the 40 cm a cloth repeats in. The `big` ones are offered; another is there while it is the one chosen. */
@@ -82,7 +85,7 @@
   function layout() {
     const W = host.clientWidth, H = host.clientHeight, p = t?.place; narrow = W < 760; tall = !narrow && W < 1000; const x0 = narrow ? 12 : tall ? 84 : 290, x1 = W - (narrow ? 12 : tall ? 296 : 290), y0 = narrow ? 124 : 66, y1 = H - (narrow ? 296 : t?.mat ? 74 : 26) - (tall ? (t?.place === 'figure' ? 190 : 124) : 0)
     const fit = (ratio: number, a: number, b: number, c: number, e: number) => { const h = Math.max(40, Math.min(e - b, (c - a) / ratio)), w = h * ratio; return { x: (a + c - w) / 2, y: (b + e - h) / 2, w, h } }, page = PAGE.w / PAGE.h, v = t?.view
-    let fig = fit(page, x0, y0, x1, y1); rest = fig; room = narrow ? { x: 8, y: 56, w: W - 16, h: H - 56 - 134 } : { x: 88, y: 56, w: W - 98, h: H - 66 }
+    let fig = fit(page, x0, y0, x1, y1); rest = fig; room = narrow ? { x: 8, y: 56, w: W - 16, h: H - 56 - 134 } : { x: 88, y: 56, w: W - 88 - 70, h: H - 66 }
     if ((p === 'pattern' || p === 'pieces') && v) { const beside = x1 - x0 > (y1 - y0) * 0.8; if (beside) { const m = x0 + (x1 - x0) * 0.52; rest = fit(v.w / v.h, x0, y0, m - 8, y1); fig = fit(page, m - 30, y0, x1 + 30, y1) } else { const m = y0 + (y1 - y0) * 0.5; fig = fit(page, x0, y0 - 10, x1, m + 20); rest = fit(v.w / v.h, x0, m + 8, x1, y1) } }
     foot = { x: x0 + 14, y: y1 - 22 }; t?.layout(W, H, fig)
   }
@@ -103,7 +106,10 @@
   let from: [number, number] | undefined
   function tapped(e: PointerEvent) { const f = from; from = undefined; if (!f || !t?.mat || Math.hypot(e.clientX - f[0], e.clientY - f[1]) > 6) return; const r = stageEl.getBoundingClientRect(); t.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2) }
   /** the other button of a mouse asks for what a hold asks for */
-  function other(e: MouseEvent) { if (t?.tool !== 'pin') return; e.preventDefault(); const [x, y] = at(e as PointerEvent); t.hold([x, y], 24 * units) }
+  function other(e: MouseEvent) { if (t?.tool !== 'pin') return; e.preventDefault(); if (t.pieces) return t.hold(pull.place(e), 24 * pull.dot); const [x, y] = at(e as PointerEvent); t.hold([x, y], 24 * units) }
+  const CAN = { smooth: Spline, corner: Corner, out: PinOff, pin: Pin, straight: Upright, drafted: Before }
+  /** where a place on the sheet in front of you lies on the table */
+  const onScreen = (q: Pt): Pt => { if (t!.pieces) { const v = pull.seen; return [rect.x + SIDES / 2 + (q[0] - v.x) / pull.dot, rect.y + 34 + (q[1] - v.y) / pull.dot] } const v = t!.view; return [rect.x + ((q[0] - v.x) / v.w) * rect.w, rect.y + ((q[1] - v.y) / v.h) * rect.h] }
   function keys(e: KeyboardEvent) { if (e.key === 'Escape' && t?.offer) return t.putAway(); if (!t || photo || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (t.pieces) { if (e.key === '+' || e.key === '=') pull.by(1.4); if (e.key === '-') pull.by(1 / 1.4); if (e.key === '0') pull.whole() } if (paper) { if (e.key === '+' || e.key === '=') laid.by(1.4); if (e.key === '-') laid.by(1 / 1.4); if (e.key === '0') laid.whole() } if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
   /** units of the page in one pixel of the screen */
   const units = $derived((t?.view.w ?? INK_W) / rect.w)
@@ -177,9 +183,7 @@
       {#if s.place !== 'figure' && s.place !== 'book' && !only}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on" onpointerdown={(e) => e.stopPropagation()}>{@render wayBack(narrow || tall || cutting)}{#if s.next && !s.next.at}{const n = $derived(s.next)}<Next disabled={!!n.no} onclick={n.go}>{n.says}</Next>{/if}</div>{/if}
     </div>
 
-    {#if s.offer}{const o = $derived(s.offer)}{const q = $derived(o.pin)}<AtHand label={q ? 'At this pin' : 'At this place on the thread'} room={room.x + room.w + 8} at={[rect.x + ((o.at[0] - v.x) / v.w) * rect.w, rect.y + ((o.at[1] - v.y) / v.h) * rect.h]}>
-      {#if q}<Tool icon={Spline} label="Smooth: the thread runs on through this pin" word="Smooth" on={!q.corner} onclick={() => { if (q.corner) s.pinCorner(false); s.putAway() }} /><Tool icon={Corner} label="Corner: the thread turns sharply at this pin" word="Corner" on={q.corner} onclick={() => { if (!q.corner) s.pinCorner(true); s.putAway() }} /><Tool icon={PinOff} label={s.spare ? 'Take this pin out' : 'This pin stays: it holds the shape'} word="Take out" disabled={!s.spare} onclick={() => { s.takePin(); s.putAway() }} />
-      {:else}<Tool icon={Pin} label="Put a pin in here" word="Pin here" onclick={() => { s.addPin(o.at); s.putAway() }} />{/if}</AtHand>{/if}
+    {#if s.offer}{const o = $derived(s.offer)}<AtHand label="At this {o.of}" room={room.x + room.w + 8} at={onScreen(o.at)}>{#each o.can as c (c.id)}<Tool icon={CAN[c.id]} label={c.says} word={c.name} on={c.on} disabled={c.no} onclick={() => { c.go(); s.putAway() }} />{/each}</AtHand>{/if}
 
     {#if s.place === 'book'}
       <div class="book" style="left:{rect.x + rect.w / 2}px;top:{rect.y}px">
@@ -193,8 +197,8 @@
 
     {#if s.place !== 'book'}<div class="tools">{#if s.tools.length}<Bar label="Tools" flat={narrow}>
       {#each s.tools as id (id)}{#if id === 'pin' && s.tools.length > 2}<hr />{/if}<Tool icon={TOOLS[id].icon} label={TOOLS[id].name} on={s.tool === id} onclick={() => { s.tool = id; s.cutEdges.letGo(); rolled = false }} />{/each}
-    </Bar>{/if}<Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} />{#if paper}<Tool icon={Maximize} label="Only the page" on={only} onclick={() => (only ? laid.whole() : laid.lay())} />{/if}</Bar>
-      {#if only && (s.tool === 'pen' || s.tool === 'crayon') && s.tools.length}<div class="last"><Paints colors={used.map((c) => CRAYONS.find((x) => x[1] === c) ?? ['Fetched from the page', c] as const)} color={s.color} onpick={(c) => (s.color = c)} /></div>{/if}</div>{/if}
+    </Bar>{/if}<Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} />{#if paper}<Tool icon={Maximize} label="Only the page" on={only} onclick={() => (only ? laid.whole() : laid.lay())} />{/if}</Bar></div>{/if}
+    {#if only && s.marks && s.tools.length}<div class="beside"><Strip flat={narrow} color={s.color} size={s.size[s.tool as 'pen']} scale={rect.w / INK_W} rubs={s.tool === 'eraser'} colors={s.few(narrow ? 4 : 5).map(named)} box={CRAYONS} fetching={s.fetching} onsize={(x) => (s.size = { ...s.size, [s.tool]: x })} onpick={(c) => (s.color = c)} onfetch={() => (s.fetching = !s.fetching)} /></div>{/if}
     {#if only}<div class="head-of"><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? 'Tracing paper' : `${g?.name}, ${s.side}`}{laid.times > 1.05 ? ` · ${laid.times.toFixed(1)} times as large` : ''}</Tag><Button onclick={() => laid.whole()}>Whole page</Button></div>{/if}
 
     <div class="near" inert={only}>
@@ -338,10 +342,10 @@
   .tools { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px }
   .near { position: absolute; left: 12px; bottom: 14px; width: 262px; display: grid; gap: 14px } .piles { max-height: calc(100vh - 330px); overflow: auto; padding: 14px 10px 4px 2px } .pads { display: flex; gap: 14px }
   .slip { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 264px; overflow: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none } .slip > :global(*) { flex: none; pointer-events: auto } .chest { margin-top: auto; padding-top: 8px }
-  /* only the page: the table slides away, the tools and the last colours stay */
+  /* only the page: the table slides away, the tools stay, and the slip of the one in hand, made small */
   .near, .slip { transition: transform .3s ease, opacity .3s ease, visibility .3s } .only :is(.near, .slip) { opacity: 0; visibility: hidden } .only .near { transform: translateX(-280px) } .only .slip { transform: translateX(290px) } .only.narrow .near { transform: translateY(-90px) } .only.narrow .slip { transform: translateY(200px) } @media (prefers-reduced-motion: reduce) { .near, .slip { transition: none } }
   .tools, .head-of { pointer-events: none } :is(.tools, .head-of) > :global(*) { pointer-events: auto } /* the paper may lie under them, and is drawn on right up to them */
-  .last { width: 48px; padding: 4px 2px; border-radius: var(--corner); background: var(--card); box-shadow: var(--rest) } .narrow .last { position: absolute; bottom: calc(100% + 8px); width: 236px } .head-of { position: absolute; right: 12px; top: 6px; display: flex; align-items: center; gap: 8px } .only .trail { display: none }
+  .beside { position: absolute; right: 8px; top: 62px } .narrow .beside { top: auto; bottom: 74px; right: 50%; translate: 50% 0 } .head-of { position: absolute; right: 12px; top: 6px; display: flex; align-items: center; gap: 8px } .only .trail { display: none }
   .file { position: relative; display: grid; place-items: center; min-height: var(--touch); padding: 0 14px; border: 1px solid var(--line); border-bottom: 3px solid var(--edge); border-radius: var(--corner); background: var(--card); color: var(--ink); cursor: pointer } .file:hover { background: var(--hover) } .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer } .file:focus-within { outline: 3px solid var(--pin); outline-offset: 2px }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
   .colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--touch), 1fr)) } .cloths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px } p { margin: 0; color: var(--soft) }
