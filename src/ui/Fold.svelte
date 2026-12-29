@@ -6,7 +6,7 @@
   let me: HTMLElement, tapped = false
 </script>
 
-<details bind:open bind:this={me} ontoggle={() => { if (open && tapped) me.scrollIntoView({ block: 'nearest' }); tapped = false }}><summary onclick={() => (tapped = true)}><span>{name}</span>{#if holds || dot}<small>{#if dot}<i style:background={dot}></i>{/if}{holds}</small>{/if}</summary><div>{@render children()}</div></details>
+<details bind:open bind:this={me} ontoggle={() => { if (me.open && tapped) me.scrollIntoView({ block: 'nearest' }); tapped = false }}><summary onclick={() => (tapped = true)}><span>{name}</span>{#if holds || dot}<small>{#if dot}<i style:background={dot}></i>{/if}{holds}</small>{/if}</summary><div>{@render children()}</div></details>
 
 <style>
   details { border-top: 1.5px dashed var(--line) } details:first-child { border-top: 0; margin-top: -8px } details + :global(details) { margin-top: -12px } /* lines lie close, as a list */
