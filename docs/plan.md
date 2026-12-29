@@ -354,6 +354,13 @@ Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 4. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`src/library`), put on by the command `put_shape`. A kind of garment is one whole in `src/library/kinds.json`: its names, whether it can be cut, its makings and its shelves of shapes. Sleeves have a shelf too (nine, chosen on the pattern). **To build**: shelves for cuffs, collars and waists, which wait for more than one piece on an edge.
    **Decided 2026-12-28**: the drawer and the slip stay two, and say how they differ. The drawer is *Cut line*: it changes the outline of the garment. The slip says *How the front is made*, and never changes that outline, even where it opens the cloth, as a slit does. A pattern someone can sew from needs both, and needs to know which is which. The owner asked for a merge or for clarity, and not to break what only needs clarity.
 5. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
+6. **What you can do comes to your hand (I72).** Asked for by the owner 2026-12-29: managing pins is the main work on the pattern, and it should not mean going back and forth to a slip.
+   - **What opens it**: the pen or a finger held still on a pin or on the thread, with Pins in hand. The other button of a mouse.
+   - **What is on it**: only what is done over and over. On a pin: Smooth, Corner, Take out. On the thread: Pin here. Four things at the most, and nothing opens out of it. Notes, both sides alike and the makings stay on the slip at the side.
+   - **What it never does**: it is never the only way to a thing, and a pin that is held and then moved is dragged as before.
+   - **Built** on the tracing and the pattern, where the code is one. **To try on the iPad**: how long a hold is, and whether the hand covers the slip.
+   - **To build, once that is liked**: the edges of cut pieces (Pin here, Take out, As it was drafted), a seam of your own (Take out), and a print put on once (Stand it straight, Take off).
+   - **To test**: sliding onto a choice and lifting, without a second tap.
 
 #### Sleeves in detail: the plan
 

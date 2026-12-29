@@ -22,7 +22,7 @@ import { Session } from '../core/session.ts'
 import { mcp } from '../adapters/mcp.ts'
 import { eyesOf } from './desk.ts'
 import { Door } from './door.svelte.ts'
-import { backOf, flip, frontOf, lay, movePin, pinned, pinsOf, type Edge } from '../core/edge.ts'
+import { backOf, flip, frontOf, lay, meant, movePin, pinned, pinsOf, type Edge, takePin } from '../core/edge.ts'
 import { PAGE, type Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
 import { even, area, inside as within, resample, type Pt } from '../core/geom.ts'
@@ -63,6 +63,8 @@ const PAINT = INK_W / PAGE.w
 type Kept = ReturnType<typeof beside<Awaited<ReturnType<typeof openSrs>>>>
 const FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern', 'pieces', 'figure']
 
+/** how long a hand is still before it is a hold and not a tap, in milliseconds */
+const HOLD = 450
 /**
  * What is on the table: which sheet of the notebook is in front of you, the tool in hand, and the figure that wears what is cut. No markup.
  * The notebook itself is a `Book` from the core, and every change to it is one of the core's own. This class only says which change, and shows the result.
@@ -121,6 +123,20 @@ export class Table {
   /** what that outfit's figure has on, from the skin out */
   get wearing() { return B.worn(this.book, this.onTable.id) }
   /** the edge being worked on: a try's on tracing paper, the pattern's own on the mat */
+  // --- holding still with the pins in hand: what can be done there comes up at the pen (I72)
+  private asked = $state.raw<{ at: Pt; pin?: string; book: Book; here: string }>(); private wait = 0; private shut = false
+  private get spot_() { return `${this.here} ${this.side} ${this.tool} ${this.attempt}` }
+  /** What is offered, and where on the page. Any change, and going anywhere else, puts it away. */
+  get offer() { const o = this.asked; return o && o.book === this.book && o.here === this.spot_ && this.tool === 'pin' && (!o.pin || this.pin) ? { at: o.at, pin: o.pin ? this.pin : undefined } : undefined }
+  putAway() { this.asked = undefined }
+  private meant(p: Pt, reach: number) { const free = this.pins.filter((q) => q.free), m = meant(free.map((q) => toInk(q.at)), this.side === 'front' ? (this.edge ?? []).map(toInk) : [], p, reach); return typeof m === 'number' ? free[m] : m }
+  /** Ask for it at once: the pen or a finger was held, or the other button of a mouse pressed. */
+  hold(p: Pt, reach: number) {
+    if (this.tool !== 'pin' || (this.place !== 'trace' && this.place !== 'pattern')) return; const m = this.meant(p, reach); if (!m) return
+    this.putId = ''; this.picked = m === 'thread' ? undefined : `${m.half} ${m.id}`; this.asked = { at: m === 'thread' ? p : toInk(m.at), pin: this.picked, book: this.book, here: this.spot_ }
+  }
+  /** Put a pin in the thread, there. */
+  addPin(p: Pt) { const at = fromInk(p), was = new Set(this.pins.map((q) => `${q.half} ${q.id}`)); this.picked = undefined; if (this.edit({ do: 'add_pin', x: at[0], y: at[1] })) { this.picked = this.pins.map((q) => `${q.half} ${q.id}`).find((k) => !was.has(k)); this.fitted() } }
   private get base() { return this.place === 'pattern' ? this.now?.cut?.edge : this.tr?.edge }
   get shape() { return this.moving ?? this.base }
   /** the edge on the side in front of you, as seen on it */
@@ -152,6 +168,8 @@ export class Table {
   putShape(where: Where, shape: string) { if (where === 'sleeve' && shape === 'none') return void this.ask({ do: 'sleeves', garment: this.garment, sleeves: 'no' }); if (this.ask({ do: 'put_shape', garment: this.garment, on: this.place === 'pattern' ? 'pattern' : 'tracing', ...(this.place !== 'pattern' && { try: this.attempt }), where, shape } as unknown as Command)) { this.picked = undefined; this.fitted() } }
   /** the pin that was tapped, while it is still there */
   get pin() { return this.tool === 'pin' ? this.pins.find((p) => p.picked) : undefined }
+  /** whether the pin can go: the ones that hold the shape stay */
+  get spare() { const p = this.pin, e = this.base, n = p && e && this.side === 'front' ? takePin(e, p.half, p.id) : undefined; return !!n && !!e && pinsOf(n, false).length < pinsOf(e, false).length }
   pinCorner(corner: boolean) { const p = this.pin; if (p && this.edit({ do: 'pin_corner', half: p.half, pin: p.id, corner })) this.fitted() }
   takePin() { const p = this.pin; if (p && this.edit({ do: 'take_pin', half: p.half, pin: p.id })) { this.picked = undefined; this.fitted() } }
   /** where you are, and how you have it */
@@ -335,28 +353,39 @@ export class Table {
   down(p: Sample, stylus: boolean, reach = 30, draws = true) {
     if (this.place === 'figure' || this.place === 'pieces' || (!draws && this.tool !== 'pin' && this.place !== 'pick')) return; if (this.fetching) return this.fetch(p); this.line = [[p[0], p[1]]]; if (this.place === 'pick') { this.live = this.line; return }
     if (this.tool === 'pin') {
-      this.near = reach; if (this.place === 'pattern' && (this.grip = this.gripAt(p, reach))) return
+      this.shut = !!this.offer; this.asked = undefined; clearTimeout(this.wait); this.near = reach; if (this.place === 'pattern' && (this.grip = this.gripAt(p, reach))) return
       const near = this.pins.filter((q) => q.free).map((q) => ({ q, d: Math.hypot(toInk(q.at)[0] - p[0], toInk(q.at)[1] - p[1]) })).sort((a, b) => a.d - b.d)[0]
-      if (near && near.d < reach * 2.5) this.held = `${near.q.half} ${near.q.id}`; else if (this.side === 'back' && !this.putAt(p)) { this.line = []; this.putId = ''; this.say(`From behind, only the pins at the ${topOf(this.now?.kind)} and the hem move.`) } // off a pin, the touch may be a tap on the thread: `up` knows
+      if (near && near.d < reach * 2.5) { this.held = `${near.q.half} ${near.q.id}`; this.heldAt = toInk(near.q.at) } else if (this.side === 'back' && !this.putAt(p)) { this.line = []; this.putId = ''; this.say(`From behind, only the pins at the ${topOf(this.now?.kind)} and the hem move.`) } // off a pin, the touch may be a tap on the thread: `up` knows
+      if (this.line.length) this.wait = window.setTimeout(() => this.hold([p[0], p[1]], reach), HOLD)
       return
     }
     if (this.tool === 'edge' || this.tool === 'scissors') { this.live = this.line; return }
     this.stroke = new Stroke(this.ink, this.brush(), stylus, false); this.stroke.add(p); this.drawn++
   }
   /** What was begun was never meant: a second finger came down, and it is the sheet that is moved. */
-  letBe() { this.line = []; this.live = []; this.stroke = undefined; this.grip = this.shifting = this.held = this.moving = undefined; this.drawn++ }
+  letBe() { clearTimeout(this.wait); this.line = []; this.live = []; this.stroke = undefined; this.grip = this.shifting = this.held = this.moving = undefined; this.drawn++ }
   move(p: Sample) {
     if (!this.line.length) return
+    if (this.tool === 'pin' && !this.grip && !this.moving) { if (Math.hypot(p[0] - this.line[0][0], p[1] - this.line[0][1]) < this.near / 4) return; clearTimeout(this.wait); this.asked = undefined } // a hand is never quite still: until it has gone a little way it is a tap, or a hold
     if (this.grip) { this.line = [this.line[0], [p[0], p[1]]]; this.shifting = this.gripped(this.line); return }
-    if (this.held) { const [half, id] = this.held.split(' ') as ['right' | 'left', string]; this.moving = movePin(this.base!, half, id, fromInk([p[0], p[1]]), this.side === 'back'); this.line = [this.line[0], [p[0], p[1]]]; return } // the line of a held pin is where it was taken and where it is now
+    if (this.held) { const [half, id] = this.held.split(' ') as ['right' | 'left', string]; this.moving = movePin(this.base!, half, id, fromInk(this.dragged(p)), this.side === 'back'); this.line = [this.line[0], [p[0], p[1]]]; return } // the line of a held pin is where it was taken and where it is now
     this.line = [...this.line, [p[0], p[1]]]; if (this.stroke) { this.stroke.add(p); this.drawn++ } else this.live = this.line
   }
+  /** where the held pin goes: as far as the hand has gone, so it does not jump to a hand that took it from beside it */
+  private heldAt: Pt = [0, 0]
+  private dragged(p: readonly number[]): Pt { return [this.heldAt[0] + p[0] - this.line[0][0], this.heldAt[1] + p[1] - this.line[0][1]] }
   up() {
+    clearTimeout(this.wait); if (this.tool === 'pin' && this.asked) { this.line = []; this.held = undefined; return } // it was held, and what was asked for lies open
+    const to = this.line.length && this.held ? this.dragged(this.line.at(-1)!) : undefined
+    if (this.tool === 'pin' && !this.moving && !this.grip && this.line.length) {
+      const [a, z] = [this.line[0], this.line.at(-1)!]; if (this.shut) { this.line = []; this.held = undefined; return } // a tap beside what was offered puts it away, and does nothing else
+      if (Math.hypot(z[0] - a[0], z[1] - a[1]) < this.near / 4 && !this.putId && !(this.place === 'pattern' && !this.held && this.putAt([a[0], a[1], 0.5]))) { const m = this.meant([a[0], a[1]], this.near); if (m === 'thread') { this.line = []; this.held = undefined; return this.addPin([a[0], a[1]]) } if (m) this.held = `${m.half} ${m.id}` }
+    }
     const l = this.line, st = this.stroke; this.line = []; this.live = []; this.stroke = undefined; if (!l.length) return
     if (this.grip) { const far = Math.hypot(l.at(-1)![0] - l[0][0], l.at(-1)![1] - l[0][1]) > this.near / 4, p = this.gripped(l), all = this.grip.by === 'all'; this.grip = this.shifting = undefined; if (!far) { if (all) this.putId = '' } else this.ask({ do: 'move_print', garment: this.garment, placed: p.id, x: p.at[0], y: p.at[1], wide: p.wide, turn: p.turn ?? 0 }); return }
     if (this.tool === 'pin' && !this.held) { const on = this.place === 'pattern' ? this.putAt([l[0][0], l[0][1], 0.5]) : undefined, was = this.putId; this.putId = ''; if (Math.hypot(l.at(-1)![0] - l[0][0], l.at(-1)![1] - l[0][1]) < 12) { if (on) return this.choosePut(on); if (was || this.side === 'back') return } } // a tap beside it lets go of it, and does nothing else
-    if (this.held) { this.putId = ''; const [half, pin] = this.held.split(' '), at = fromInk(l.at(-1)!), moved = !!this.moving; this.held = undefined; this.moving = undefined; this.picked = moved ? `${half} ${pin}` : this.picked === `${half} ${pin}` ? undefined : `${half} ${pin}`; if (moved && this.edit({ do: 'move_pin', half, pin, x: at[0], y: at[1] })) this.fitted(); return }
-    if (this.tool === 'pin') { const a = l[0], z = l.at(-1)!, at = fromInk(a), was = new Set(this.pins.map((q) => `${q.half} ${q.id}`)); this.picked = undefined; if (Math.hypot(z[0] - a[0], z[1] - a[1]) >= 12) this.say('Take a blue pin to move it, or tap the thread to put a pin in.'); else if (this.edit({ do: 'add_pin', x: at[0], y: at[1] })) { this.picked = this.pins.map((q) => `${q.half} ${q.id}`).find((k) => !was.has(k)); this.fitted() } return }
+    if (this.held) { this.putId = ''; const [half, pin] = this.held.split(' '), at = fromInk(to ?? l.at(-1)!), moved = !!this.moving; this.held = undefined; this.moving = undefined; this.picked = moved ? `${half} ${pin}` : this.picked === `${half} ${pin}` ? undefined : `${half} ${pin}`; if (moved && this.edit({ do: 'move_pin', half, pin, x: at[0], y: at[1] })) this.fitted(); return }
+    if (this.tool === 'pin') { const a = l[0], z = l.at(-1)!; this.picked = undefined; if (Math.hypot(z[0] - a[0], z[1] - a[1]) >= 12) this.say('Take a blue pin to move it, or tap the thread to put a pin in.'); else this.addPin([a[0], a[1]]); return }
     if (this.place === 'pick') return this.shine(l)
     if (this.tool === 'scissors') return this.snip(l)
     if (this.tool === 'edge') { if (l.length > 4 && this.edit({ do: 'redraw_edge', line: l.map(fromInk).map((p) => p.map((v) => v.toFixed(4)).join()).join(' ') })) this.fitted(); return }

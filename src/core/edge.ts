@@ -154,6 +154,16 @@ export function movePin(e: Edge, half: 'right' | 'left', id: string, to: Pt, bac
   return id === 'mid' || id === 'low' ? { ...e, right: one(e.right), left: one(e.left) } : { ...e, [half]: one(e[half]) }
 }
 
+/**
+ * What a tap or a hold is about, when nothing is dragged: a pin, or the bare thread. The pin itself comes first, then the thread, and only a touch that is on neither goes to the nearest pin.
+ * All in one measure, whichever it is. `reach` is how far a touch may be off.
+ */
+export function meant(pins: Pt[], thread: Pt[], at: Pt, reach: number): number | 'thread' | undefined {
+  const far = pins.map((p) => dist(p, at)), k = far.reduce((b, d, i) => (b < 0 || d < far[b] ? i : b), -1)
+  if (k >= 0 && far[k] < reach * 0.75) return k
+  return thread.some((q) => dist(q, at) < reach) ? 'thread' : k >= 0 && far[k] < reach * 2.5 ? k : undefined
+}
+
 /** Change one half, or both while they are alike. */
 function onHalf(e: Edge, half: 'right' | 'left', f: (h: Half) => Half | undefined): Edge | undefined { const h = f(e.right === e.left ? e.right : e[half]); return h && (e.right === e.left ? { ...e, right: h, left: h } : { ...e, [half]: h }) }
 /** Put a pin in the thread where it is touched. Nothing comes back when the touch is off the thread, or on a pin. */

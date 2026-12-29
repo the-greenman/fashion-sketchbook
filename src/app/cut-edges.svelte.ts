@@ -18,7 +18,7 @@ export class CutEdges {
   on = $state.raw<Named>()
   /** pins put in and not dragged so far, and the pin that was tapped: how far along the edge each is */
   private more = $state.raw<number[]>([]); private tapped = $state<number>(); private drag = $state.raw<{ pin: number; by: Pt }>()
-  private taken?: { from: Pt; reach: number; pin?: number; strayed?: true }
+  private taken?: { from: Pt; reach: number; pin?: number; /** on the pin itself, and not only near it */ on?: boolean; strayed?: true }
   constructor(private bench: () => Bench | undefined, /** change an edge; without pins it goes back to where it was drafted */ private put: (e: Named, pins?: MovePin[]) => boolean, private say: (text: string) => void, /** a tap that is on no edge */ private elsewhere: (at: Pt) => void) {}
   letGo() { this.on = undefined; this.more = []; this.tapped = undefined; this.taken = undefined; this.drag = undefined }
   /** Choose an edge; the same again lets go of it. */
@@ -72,13 +72,14 @@ export class CutEdges {
   get level() { const b = this.at, e = this.chosen?.e, m = this.mate?.e; return !b || !e || !m || samePins(forTheOther(e, m, b.saved(e)), b.saved(m)) }
 
   // --- a touch: a pin is dragged, a tap chooses
-  down(from: Pt, reach: number) { const near = this.chosen?.heads.map((p, pin) => ({ pin, d: dist(p.at, from) })).sort((a, b) => a.d - b.d)[0]; this.taken = { from, reach, ...(near && near.d < reach * 1.5 && { pin: near.pin }) } }
+  down(from: Pt, reach: number) { const near = this.chosen?.heads.map((p, pin) => ({ pin, d: dist(p.at, from) })).sort((a, b) => a.d - b.d)[0]; this.taken = { from, reach, ...(near && near.d < reach * 1.5 && { pin: near.pin, on: near.d < reach * 0.75 }) } }
   move(at: Pt) { const h = this.taken; if (!h) return; const d = dist(at, h.from); if (h.pin === undefined) { if (d > h.reach) h.strayed = true } else if (this.drag || d > h.reach / 4) this.drag = { pin: h.pin, by: [at[0] - h.from[0], h.from[1] - at[1]] } }
   /** `lost` if the touch was taken away, as when the tablet takes it for a palm: then nothing is done */
   up(lost = false) {
     const h = this.taken, drag = this.drag, c = this.chosen; this.taken = undefined; this.drag = undefined; if (!h || lost) return
     if (h.strayed) return this.say('Take a blue pin to move it, or tap an edge to choose it.')
-    if (h.pin !== undefined && c) { const { along, picked } = c.heads[h.pin]; if (!drag) this.tapped = picked ? undefined : along; else if (this.put(c.e, dragged(this.pins(c.e), drag.pin, drag.by))) { this.more = []; this.tapped = along } return }
+    // a tap beside a pin and on the thread is for the thread
+    if (h.pin !== undefined && c && (drag || h.on || !c.lines.length || nearest(c.lines, h.from).d > h.reach)) { const { along, picked } = c.heads[h.pin]; if (!drag) this.tapped = picked ? undefined : along; else if (this.put(c.e, dragged(this.pins(c.e), drag.pin, drag.by))) { this.more = []; this.tapped = along } return }
     const [hit] = [...(c ? [c] : []), ...(this.at?.all ?? []).filter((x) => !same(x.e, c?.e))].map((x) => ({ x, d: x.lines.length ? nearest(x.lines, h.from).d : Infinity })).sort((a, b) => a.d - b.d)
     if (!hit || hit.d > h.reach) { this.letGo(); return this.elsewhere(h.from) }
     if (hit.x !== c) return this.choose(hit.x.e)

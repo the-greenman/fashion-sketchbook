@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addPin, backOf, frontOf, lay, movePin, pinCorner, pinned, pinsOf, pull, pullBack, takePin, taut, tautEdge } from '../src/core/edge.ts'
+import { addPin, backOf, frontOf, lay, meant, movePin, pinCorner, pinned, pinsOf, pull, pullBack, takePin, taut, tautEdge } from '../src/core/edge.ts'
 import { area, dist, type Pt } from '../src/core/geom.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
@@ -67,4 +67,7 @@ test('the thread is taut: it follows from its pins alone, and a pin can be put i
   expect(addPin(skirt, [0.6, 1])).toBeUndefined(); expect(addPin(more, [0.2, 0.95])).toBeUndefined() // off the thread, and on a pin
   const id = more.right.pins.find((p) => !skirt.right.pins.some((q) => q.id === p.id))!.id, sharp = pinCorner(more, 'right', id, true)!; expect(pinsOf(sharp, false).find((p) => p.id === id)!.corner).toBe(true); expect(frontOf(sharp)).not.toEqual(frontOf(more))
   expect(takePin(sharp, 'left', id)!.right.pins.map((p) => p.id)).toEqual(skirt.right.pins.map((p) => p.id)); expect(takePin(skirt, 'right', 'mid')).toBeUndefined()
+})
+test('I34: a tap on the thread is for the thread, however near a pin is; off both, it goes to the nearest pin', () => {
+  const pins: Pt[] = [[0, 0], [40, 0]], thread = Array.from({ length: 41 }, (_, i): Pt => [i, 0]); expect(meant(pins, thread, [5, 3], 24)).toBe(0); expect(meant(pins, thread, [20, 4], 24)).toBe('thread'); expect(meant(pins, thread, [38, 40], 24)).toBe(1); expect(meant(pins, thread, [20, 90], 24)).toBeUndefined(); expect(meant([], [], [0, 0], 24)).toBeUndefined()
 })

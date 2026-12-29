@@ -9,6 +9,8 @@
   import Maximize from '@lucide/svelte/icons/maximize'
   import Library from '@lucide/svelte/icons/library'
   import Pin from '@lucide/svelte/icons/pin'
+  import PinOff from '@lucide/svelte/icons/pin-off'
+  import Corner from '@lucide/svelte/icons/chevron-up'
   import Scissors from '@lucide/svelte/icons/scissors'
   import Spline from '@lucide/svelte/icons/spline'
   import Undo from '@lucide/svelte/icons/undo-2'
@@ -21,6 +23,7 @@
   import { CUT, HUNG, kindName, kindSaid, topOf, type Kind } from '../core/kind.ts'
   import { frameOf, holdsOf } from '../core/placed.ts'
   import { alone, cutting, INK_H, INK_W, stamp, toInk } from '../stage/ink.ts'
+  import AtHand from '../ui/AtHand.svelte'
   import Bar from '../ui/Bar.svelte'
   import Button from '../ui/Button.svelte'
   import Card from '../ui/Card.svelte'
@@ -69,7 +72,7 @@
   /** the colours used last: one that is there already keeps its place */
   let used = $state.raw<string[]>(CRAYONS.slice(0, 5).map((c) => c[1]))
   $effect(() => { const c = t?.color; if (c) untrack(() => { if (!used.includes(c)) used = [c, ...used].slice(0, 5) }) })
-  const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'The thread runs smoothly from pin to pin. Drag a pin to move it. Tap the thread to put a pin in. Tap a pin to make it a corner or take it out. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
+  const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'The thread runs smoothly from pin to pin. Drag a pin to move it. Tap the thread to put a pin in. Hold a pin, or the thread, and what you can do there comes up beside it. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
   const NOTES = [{ id: 'plain', name: 'A note' }, { id: 'aim', name: 'What I am after' }, { id: 'question', name: 'A question' }, { id: 'decision', name: 'Decided' }] as const
   /** how large one repeat of a print can be, by how many go across the 40 cm a cloth repeats in. The `big` ones are offered; another is there while it is the one chosen. */
   const SIZES = Array.from({ length: 16 }, (_, i) => ({ id: `${i + 1}`, name: `${Math.round((ACROSS * 1000) / (i + 1)) / 10} cm`, big: [1, 2, 4, 8, 16].includes(i + 1) }))
@@ -99,7 +102,9 @@
   /** A tap on the figure goes to that garment's pattern. A drag turns the figure, which the stage does itself. */
   let from: [number, number] | undefined
   function tapped(e: PointerEvent) { const f = from; from = undefined; if (!f || !t?.mat || Math.hypot(e.clientX - f[0], e.clientY - f[1]) > 6) return; const r = stageEl.getBoundingClientRect(); t.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2) }
-  function keys(e: KeyboardEvent) { if (!t || photo || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (t.pieces) { if (e.key === '+' || e.key === '=') pull.by(1.4); if (e.key === '-') pull.by(1 / 1.4); if (e.key === '0') pull.whole() } if (paper) { if (e.key === '+' || e.key === '=') laid.by(1.4); if (e.key === '-') laid.by(1 / 1.4); if (e.key === '0') laid.whole() } if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
+  /** the other button of a mouse asks for what a hold asks for */
+  function other(e: MouseEvent) { if (t?.tool !== 'pin') return; e.preventDefault(); const [x, y] = at(e as PointerEvent); t.hold([x, y], 24 * units) }
+  function keys(e: KeyboardEvent) { if (e.key === 'Escape' && t?.offer) return t.putAway(); if (!t || photo || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (t.pieces) { if (e.key === '+' || e.key === '=') pull.by(1.4); if (e.key === '-') pull.by(1 / 1.4); if (e.key === '0') pull.whole() } if (paper) { if (e.key === '+' || e.key === '=') laid.by(1.4); if (e.key === '-') laid.by(1 / 1.4); if (e.key === '0') laid.whole() } if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
   /** units of the page in one pixel of the screen */
   const units = $derived((t?.view.w ?? INK_W) / rect.w)
   const piles = $derived.by(() => { if (!t) return []; void t.drawn; const s = t
@@ -116,7 +121,7 @@
   async function usePhoto(file?: Blob) { if (!file || !t) return; try { photo = new PhotoImport(await createImageBitmap(file), t.still.joints) } catch { t.say('That picture could not be read. A JPEG or PNG works best.') } }
 </script>
 
-<svelte:window onkeydown={keys} />
+<svelte:window onkeydown={keys} onpointerdown={(e) => { if (t?.offer && !(e.target as Element).closest?.('.page, [aria-label^="At this"]')) t.putAway() }} />
 <main bind:this={host} class={{ narrow, tall, only }}>
   <h1>Fashion sketchbook</h1>
   <canvas class="stage" bind:this={stageEl} aria-label="The figure" style:visibility={t?.mat ? 'visible' : 'hidden'} onpointerdown={(e) => (from = [e.clientX, e.clientY])} onpointerup={tapped}></canvas>
@@ -152,7 +157,7 @@
   {#if t}{const s = $derived(t)}{const g = $derived(t.now)}{const tr = $derived(t.tr)}{const v = $derived(t.view)}{const box = $derived(`left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`)}{const thin = $derived(s.place === 'pick' || s.place === 'trace')}{const back = $derived(s.place !== 'sketch' && s.place !== 'pick' && s.side === 'back')}{const cutting = $derived(s.place === 'pattern' || s.place === 'pieces')}
     <div class="leaf page under" hidden={!thin} style={box}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div bind:this={leaf} class={{ leaf: !cutting, page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure' || s.place === 'book'} style={box} onpointerdown={down} onpointermove={move} onpointerup={(e) => { up(e); if (s.placedNow) rolled = false }} onpointercancel={up} onwheel={(e) => paper && laid.wheel(e)}>
+    <div bind:this={leaf} class={{ leaf: !cutting, page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure' || s.place === 'book'} style={box} onpointerdown={down} onpointermove={move} onpointerup={(e) => { up(e); if (s.placedNow) rolled = false }} onpointercancel={up} onwheel={(e) => paper && laid.wheel(e)} oncontextmenu={other}>
       {#if s.pieces}{const l = $derived(s.pieces)}{const x = $derived(s.cutEdges)}{const v = $derived(pull.seen)}{const dot = $derived(pull.dot)}<!-- svelte-ignore a11y_no_noninteractive_element_interactions --><svg class="pieces" viewBox="{v.x} {v.y} {v.w} {v.h}" role="img" onpointerdown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); pull.down(e) }} onpointermove={(e) => pull.move(e)} onpointerup={(e) => pull.up(e)} onpointercancel={(e) => pull.up(e, true)} onwheel={(e) => pull.wheel(e)} aria-label="The cut pieces of {g?.name}: {l.pieces.map((p) => p.name).join(', ')}">{#each l.pieces as p, i (i)}{const picked = $derived(twins(p.key) === s.piece)}<g role="button" tabindex="0" aria-pressed={picked} aria-label={p.name} class={{ picked }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.choose(p.key); pull.show([p.x + p.w / 2, p.y + p.h / 2]) } }}>{#each p.lines as line, j (j)}<path d={d(line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={p.made.colour} />{/each}{#if p.placed}<image href={p.placed} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" />{/if}{#if p.paint}<image href={p.paint} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" />{/if}<text x={p.x + p.w / 2} y={p.y + p.h + l.w * 0.04} font-size={l.w * 0.03}>{p.name}</text>{#if s.piecesNoted.has(twins(p.key))}<circle class="halo" cx={p.x + p.w / 2} cy={p.y + p.h / 2} r={l.w * 0.022} /><circle class="noted" cx={p.x + p.w / 2} cy={p.y + p.h / 2} r={l.w * 0.022} />{/if}</g>{/each}{#if s.daub}<path class={{ daub: true, rub: !s.daub.colour }} d={d(s.daub.line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={s.daub.colour} />{/if}
         {#if s.tool === 'pin'}<g class="edges" transform="scale(.001)">{#each x.quiet as q (`${q.e.piece}/${q.e.edge}`)}{@render cutEdge(q.name, q.e, q.lines, false)}{/each}{#if x.mate}{@render cutEdge(`${x.mate.name}, sewn to the chosen edge`, x.mate.e, x.mate.lines, false, true)}{/if}{#if x.chosen}{@render cutEdge(x.chosen.name, x.chosen.e, x.chosen.lines, true)}{/if}
           {const says = $derived(x.labels(dot, v))}{#each [x.mate, x.chosen] as q, i (i)}{#if q}{const say = $derived(says.find((n) => n.of === q))}<Thread open={q.lines.map((r) => r.map(mm))} sewn={!i} u={dot * 1000} hand={i ? 'pin' : 'rest'} pins={i ? x.chosen!.heads.map((p) => ({ free: true, picked: p.picked, at: mm(p.at) })) : []} says={say && { at: mm(say.at), text: say.text }} />{/if}{/each}</g>{/if}</svg>{/if}
@@ -171,6 +176,10 @@
       <!-- the foot of the sheet: the way back on the left, pointing left, and the way on beside it, pointing right -->
       {#if s.place !== 'figure' && s.place !== 'book' && !only}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on" onpointerdown={(e) => e.stopPropagation()}>{@render wayBack(narrow || tall || cutting)}{#if s.next && !s.next.at}{const n = $derived(s.next)}<Next disabled={!!n.no} onclick={n.go}>{n.says}</Next>{/if}</div>{/if}
     </div>
+
+    {#if s.offer}{const o = $derived(s.offer)}{const q = $derived(o.pin)}<AtHand label={q ? 'At this pin' : 'At this place on the thread'} room={room.x + room.w + 8} at={[rect.x + ((o.at[0] - v.x) / v.w) * rect.w, rect.y + ((o.at[1] - v.y) / v.h) * rect.h]}>
+      {#if q}<Tool icon={Spline} label="Smooth: the thread runs on through this pin" word="Smooth" on={!q.corner} onclick={() => { if (q.corner) s.pinCorner(false); s.putAway() }} /><Tool icon={Corner} label="Corner: the thread turns sharply at this pin" word="Corner" on={q.corner} onclick={() => { if (!q.corner) s.pinCorner(true); s.putAway() }} /><Tool icon={PinOff} label={s.spare ? 'Take this pin out' : 'This pin stays: it holds the shape'} word="Take out" disabled={!s.spare} onclick={() => { s.takePin(); s.putAway() }} />
+      {:else}<Tool icon={Pin} label="Put a pin in here" word="Pin here" onclick={() => { s.addPin(o.at); s.putAway() }} />{/if}</AtHand>{/if}
 
     {#if s.place === 'book'}
       <div class="book" style="left:{rect.x + rect.w / 2}px;top:{rect.y}px">
@@ -203,7 +212,7 @@
         <Card title={TOOLS[s.tool].name} dot={s.tool === 'pen' || s.tool === 'crayon' ? s.color : undefined} bind:rolled>
           {#if s.marks}{@render nib(true)}
           {:else if s.tool === 'scissors'}<p class="does">{TOOLS[s.tool].does}</p>{#if s.seam}{const x = $derived(s.seams.find((q) => q.picked))}{#if x?.why}<p>This seam is not sewn. {x.why}</p>{/if}<Button onclick={() => s.takeSeam()}>Take this seam out</Button>{:else if s.seams.some((q) => q.why)}<p>A dotted seam is not sewn: the edge has changed under it. Tap it to see why.</p>{/if}
-          {:else if s.pin}{const q = $derived(s.pin)}<Segments flat label="The thread at this pin" options={[{ id: 'smooth', name: 'Smooth' }, { id: 'corner', name: 'Corner' }]} value={q.corner ? 'corner' : 'smooth'} onpick={(c) => s.pinCorner(c === 'corner')} /><Button icon={Pin} disabled={q.id === 'mid' || q.id === 'low'} onclick={() => s.takePin()}>Take this pin out</Button>{#if s.pinNote}{const n = $derived(s.pinNote)}<Button onclick={() => s.toNote(n)}>Read its note</Button>{/if}<p class="does">{q.id === 'mid' || q.id === 'low' ? 'A pin on the middle line stays, and only moves up and down.' : 'The thread closes over the gap.'}</p>
+          {:else if s.pin}{const q = $derived(s.pin)}<Segments flat label="The thread at this pin" options={[{ id: 'smooth', name: 'Smooth' }, { id: 'corner', name: 'Corner' }]} value={q.corner ? 'corner' : 'smooth'} onpick={(c) => s.pinCorner(c === 'corner')} /><Button icon={Pin} disabled={!s.spare} onclick={() => s.takePin()}>Take this pin out</Button>{#if s.pinNote}{const n = $derived(s.pinNote)}<Button onclick={() => s.toNote(n)}>Read its note</Button>{/if}<p class="does">{q.id === 'mid' || q.id === 'low' ? 'A pin on the middle line stays, and only moves up and down.' : s.spare ? 'The thread closes over the gap.' : 'This pin stays: it holds the shape.'}</p>
           {:else}<p class="does">{TOOLS[s.tool].does}</p>{#if s.side === 'back'}<p class="does">From behind, only the {topOf(g?.kind)} and the hem are free. Crosses are sewn to the front.</p>{/if}{/if}
         </Card>
       {/if}
