@@ -60,7 +60,7 @@ export interface View { x: number; y: number; w: number; h: number }
 /** how far above a print the pin that turns it is, in metres */
 export const TURN_PIN = 0.035
 /** dots of paint to a metre of cloth: the same as the page, so a nib is as wide on cloth as on paper */
-const PAINT = INK_W / PAGE.w
+export const PAINT = INK_W / PAGE.w
 /** the notebook in this browser, with SRS following behind it */
 type Kept = ReturnType<typeof beside<Awaited<ReturnType<typeof openSrs>>>>
 const FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern', 'pieces', 'figure']

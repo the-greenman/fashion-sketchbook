@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-28, the guide's 83 rules (its parts are not counted here): 33 are as the guide says, 40 partly, 6 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), alike pin by pin (I51), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 85 rules (its parts are not counted here): 35 are as the guide says, 40 partly, 6 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), alike pin by pin (I51), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -30,20 +30,34 @@ Built and on the screen:
 
 - **The notebook**: open at its outfits; the four places (sketch, tracing, pattern, figure) and the Pieces sheet; a line that says where you are, the way back, the sheets that could come next; the wardrobe, from which any outfit wears any cut garment; the basket for what is thrown away; undo that stays with its sheet.
 - **Getting a drawing in**: sketching on a posed figure with pen, crayon and eraser; a photo lifted onto a sheet; a garment picked out of a sketch and traced.
-- **The edge**: a taut thread held by pins. Pins are moved, put in, made corners and taken out; a stretch is drawn again with the Edge tool; both sides alike or let go.
+- **The edge**: a taut thread held by pins. Pins are moved, put in, made corners and taken out, with a tap, a drag or a hold; a stretch is drawn again with the Edge tool; both sides alike or let go.
+- **Only the page**: two fingers give any sheet the whole table; the tool's slip stays beside it, made small, and on the mat the figure stays in a corner.
 - **Shapes from a drawer**: eight necklines and five hems put on the garment's own edge; nine sleeves (lengths, flares, puff, bishop) chosen on the pattern, both alike. Five ways to cut a hem: sawtooth, scallop, wave, shark tooth, tabs.
 - **Standard elements** (makings): each kind of garment has its own, by side. Said on the slip, marked on the sheet, kept on the garment. Cut into the cloth: an open front, a slit, a vent. Sewn on to the figure: buttons, zips, flies, bands, darts, pleats, panel lines.
-- **Patterns**: dresses, tops, skirts and trousers, with sleeves; seams of your own cut with the scissors; gathering (a seam is as long as its shorter side).
-- **Cloth**: cloth, dye and print for a garment and for a piece; paint on the flat pieces; what goes over what.
-- **Out**: a picture and a 3D file; the notebook kept in the browser; an assistant through the relay, which can do every change that carries no drawing.
+- **Patterns**: dresses, tops, skirts and trousers, with sleeves; seams of your own cut with the scissors; the edges of cut pieces moved by hand; hems cut in teeth, scallops and waves; gathering (a seam is as long as its shorter side).
+- **Cloth**: cloth, dye and print for a garment and for a piece; paint on the flat pieces; prints of your own, and prints put on once or all round; what goes over what.
+- **Out**: a picture and a 3D file; the notebook kept in the browser and saved as one SRS file, cut pieces and all; a shelf of notebooks; an assistant through the relay, which can do every change that carries no drawing.
 
-Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 19. What there is to make is data in `src/library`: a new kind of garment is one entry that names its blocks, its makings and its shelves of shapes.
+Built underneath: the three seams of [architecture](architecture.md#three-seams). The pattern engine is behind `Cutter`, the open notebook is a `Session` with no screen, and the assistant's tools are decided in the core and written down. Saved work is version 23. What there is to make is data in `src/library`: a new kind of garment is one entry that names its blocks, its makings and its shelves of shapes.
 
-Checked only on a desktop browser with a mouse since the owner's last tablet test: the taut thread and its pins, the shapes drawer, sleeves, makings, slits, buttons and zips. The fix for "This could not be saved" on the iPad is not confirmed there.
+**Tried by the owner on the iPad, 2026-12-29, and working**: the taut thread, tapping and moving pins, the slip that comes up when a pin is held (I72), and the page pulled larger on the paper and the tracing (I50).
+
+**Not yet tried on the iPad**: the slip at the hand on cut edges, seams and prints; the small slip of the tool with its size and colours (I73); the pattern and the pieces with the table to themselves; the shapes drawer, sleeves, makings, slits, buttons and zips. The fix for "This could not be saved" on the iPad is not confirmed there.
 
 ## Next, in order
 
 Each stage leaves an app that works. Standing rule: the guide first (B10), then the style guide's part, then the screen; interactions alike on every sheet and device (I53). A stage is finished when it has been tried on the iPad with pen and finger (B19); until the owner has done so, it is written here as built and not tried.
+
+### What comes first now
+
+Reviewed 2026-12-29. Stages 1 and 2 are done, and of stage 3 all but the chalk. In this order, unless the owner says otherwise:
+
+1. ~~Only the page on every sheet, and the two sets of rules (I50, I72, I73)~~: **done** 2026-12-29.
+2. **Undo and redo with two and three fingers** (I4). The code that tells the taps apart is there and tested; now that every sheet has the same hands, it only has to be joined to Undo. Needs a redo, which the notebook does not have.
+3. **Alike, pin by pin** (I51), since pins are the main work: a pin let go alone, and brought back. It would be the fourth thing on the slip of a pin.
+4. **A waistband, a cuff, a collar as true pieces** (stage 6, items 1 to 4). The largest gap between this and a pattern someone can sew from.
+5. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
+6. **The board** (stage 4), after tests H, I and N on the iPad. Chalk after test L.
 
 ### Stage 1. Data apart from code
 
@@ -97,7 +111,7 @@ Tests H and I first, then the guide's I55 and I56 as far as they hold up.
 
 1. Drawings under a tracing that can be moved, turned and enlarged. This is the smaller half, works with the sketches there are, and is useful alone.
 2. An outfit's board in place of its row of sketches: many drawings, any size, with or without the figure.
-3. Only the page (I50) is built as part of this, since both are two fingers on a sheet. **Begun** on the sheet of pieces: two fingers or the wheel pull it larger inside its own frame (`app/pull.svelte.ts`). **Built** on the sketch, the tissue and the tracing: the sheet itself grows and the table slides away (`Laid` in the same file). Left: the pattern and the pieces, with the figure as a small inset.
+3. **Done**: only the page (I50), on every sheet, by one piece of code (`Laid` in `app/pull.svelte.ts`). The sheet itself grows, the table slides away, and on the mat the figure stays in a corner. The board will use the same.
 4. A sketch of today is a drawing on the board, lying on the figure.
 
 ### Stage 5. From paper
@@ -143,7 +157,7 @@ From the owner, 2026-12-28: "SRS is a transfer format. It would let a generic re
 
 So the demonstration is a tool for one craft whose work joins a wider conversation, and a transform into another format is written outside the app, by anyone. What a reader outside would miss today:
 
-1. **The cut pieces are not in it.** A pattern's record has the outline, the seams and the settings, and the app works out the pieces. To write DXF one would have to build the cutter again. **Built** (2026-12-28): *Save the whole notebook* writes a `cut-piece` record for each (`core/finished.ts`): outline, edges, what each is sewn to, cloth. What is drawn on a piece goes along as a picture in its place (`piece-picture`). They are written only then, and never read back. Left: necks and hems as drawn and not as the mesh has them; facings, collars and waistbands (stage 6).
+1. **The cut pieces are not in it.** A pattern's record has the outline, the seams and the settings, and the app works out the pieces. To write DXF one would have to build the cutter again. **Built** (2026-12-28): *Save the whole notebook* writes a `cut-piece` record for each (`core/finished.ts`): outline, edges, what each is sewn to, cloth. What is drawn on a piece goes along as a picture in its place (`piece-picture`). They are written only then, and never read back. Necks and hems are cut in smooth lines (**done**, `core/curve.ts`). Left: facings, collars and waistbands (stage 6).
 2. **Names that lead nowhere**: a cloth, a sleeve or a kind is named by its id in the app's library. **Built**: what a notebook uses goes along as `library-part` records.
 3. **Units** are said in the repository's guidance and in the words of some fields, not on every field.
 4. **Links that are only text**: a pattern names its tracing by key, and a garment its print. A print that is put on once has a true link (`own_print`); new types are made like that.
@@ -184,7 +198,7 @@ Known rough edges, all small: a piece with a slit shows as two parts on the Piec
 
 ## Moving to another machine
 
-Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`, which also fetches the SRS engine (a pinned build, checked by its sha256) into `vendor/`. Before using `npx vitest` or `npx vite` directly, run `node scripts/fetch-srs.mjs` once. Checks: `npx vitest run` (249 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
+Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`, which also fetches the SRS engine (a pinned build, checked by its sha256) into `vendor/`. Before using `npx vitest` or `npx vite` directly, run `node scripts/fetch-srs.mjs` once. Checks: `npx vitest run` (374 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
 
 What did **not** come along, because `lab/private` is git-ignored and lived only in the cloud session:
 
@@ -228,11 +242,11 @@ Left of it:
 
 ### 3. Hands
 
-Two fingers move and enlarge the sheet, undo and redo by tapping, a redo button, tools on the other side for the left hand (I2, I4, I7, P4). The finger that holds while the pen draws, and the mark shown before the pen lands (I5, I8), **wait** for the owner's test on the tablet.
+Two fingers move and enlarge the sheet: **done**. Left: undo and redo by tapping with two and three fingers, a redo button, tools on the other side for the left hand (I2, I4, I7, P4). The finger that holds while the pen draws, and the mark shown before the pen lands (I5, I8), **wait** for the owner's test on the tablet.
 
 ### 4. Keeping
 
-A whole notebook saved to a file and opened again; more than one notebook; hosting on Cloudflare (static files). Sewing moved off the page's own thread (I17). Sync through a Worker that fills `BookStore` over R2 is a note.
+A whole notebook saved to a file and opened again, and more than one notebook: **done**. Left: hosting on Cloudflare (static files). Sewing moved off the page's own thread (I17). Sync through a Worker that fills `BookStore` over R2 is a note.
 
 ### 5. The assistant
 
@@ -341,25 +355,36 @@ Painting straight onto the garment on the figure was liked in the screen before 
 | 5 | Draw on the figure itself, and turn it to reach the back. The same paint shows on the pieces | **To build.** Needs Test D's two changes: a dab on the piece sewn across a seam, and stopping the pen at the body |
 | 6 | Paint follows its cloth when the pattern is cut again or a seam of your own divides a piece | **To build.** Paint is kept by piece and stretched into the piece's new box; a piece that the scissors divide loses it |
 | 7 | Paint is in the picture and the 3D file, and so are prints put on once | built: the 3D file has one picture of the flat pieces for each garment |
-| 8 | A piece shown large on its own sheet, to paint a detail | **Note.** Waits for Only the page (I50): the same two fingers would pull a piece larger |
+| 8 | A piece shown large, to paint a detail | built: two fingers pull the sheet of pieces up to eight times as large (I50), with the size and the colours beside it |
 | 9 | Paint carried from one garment to another, or a painted motif kept as a print | **Note** |
 
 #### The tracing stage: what is being tested
 
 Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 
-1. **Only the page (I50).** Pulling the page larger with two fingers slides the table away; a strip of the colours last used stays by the tools; Whole page brings the table back. The corner is not used: it already turns a sheet over. Liked, and **built** on the sheets that are drawn on; the pattern and the pieces are left (I53).
-2. **A cleaner thread (I34).** **Built** after the trial, which is off the page again: the thread is one smooth curve held by its pins, a tap on the thread puts a pin in, and a pin's slip makes it a corner or takes it out. Still to build: a ring on pins that lie under one finger, and moving pins with the keys.
+1. **Only the page (I50).** **Done**, on every sheet. What lies beside the page is now a rule and no longer a guess (I73; owner, 2026-12-29: "the mini toolbar is arbitrary. Why those colors? No size?"): the slip of the tool in hand, made small. The mark at its real size and the tape first, then the colours this page is drawn in, five at the most, then the box with all of them. The eraser has the first two; tools that mark nothing have nothing there.
+2. **A cleaner thread (I34).** **Built** after the trial, which is off the page again: the thread is one smooth curve held by its pins, a tap on the thread puts a pin in, and a pin's slip makes it a corner or takes it out. **Tried on the iPad**, and works. Still to build: a ring on pins that lie under one finger, and moving pins with the keys.
 3. **Makings (I52).** **Built**, and its trial is off the page too, as far as the table in *Standard elements, by kind and by side* says: kept on the garment, offered by kind and side, marked on the sheet, and cut for an open front, a slit and a vent.
 4. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`src/library`), put on by the command `put_shape`. A kind of garment is one whole in `src/library/kinds.json`: its names, whether it can be cut, its makings and its shelves of shapes. Sleeves have a shelf too (nine, chosen on the pattern). **To build**: shelves for cuffs, collars and waists, which wait for more than one piece on an edge.
    **Decided 2026-12-28**: the drawer and the slip stay two, and say how they differ. The drawer is *Cut line*: it changes the outline of the garment. The slip says *How the front is made*, and never changes that outline, even where it opens the cloth, as a slit does. A pattern someone can sew from needs both, and needs to know which is which. The owner asked for a merge or for clarity, and not to break what only needs clarity.
 5. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
-6. **What you can do comes to your hand (I72).** Asked for by the owner 2026-12-29: managing pins is the main work on the pattern, and it should not mean going back and forth to a slip.
-   - **What opens it**: the pen or a finger held still on a pin or on the thread, with Pins in hand. The other button of a mouse.
-   - **What is on it**: only what is done over and over. On a pin: Smooth, Corner, Take out. On the thread: Pin here. Four things at the most, and nothing opens out of it. Notes, both sides alike and the makings stay on the slip at the side.
-   - **What it never does**: it is never the only way to a thing, and a pin that is held and then moved is dragged as before.
-   - **Built** on the tracing and the pattern, where the code is one. **To try on the iPad**: how long a hold is, and whether the hand covers the slip.
-   - **To build, once that is liked**: the edges of cut pieces (Pin here, Take out, As it was drafted), a seam of your own (Take out), and a print put on once (Stand it straight, Take off).
+6. **What you can do comes to your hand (I72).** Asked for by the owner 2026-12-29: managing pins is the main work on the pattern, and it should not mean going back and forth to a slip. **Tried on the iPad**, and works. The rules, asked for after that:
+   - **When**: the thing lies on the page under the hand; what is done to it is done again and again with the same tool in hand; one tap does it, and Undo takes it back. All three, or it stays on the slip at the side.
+   - **With which tool**: Pins, the one that takes hold of things. A pen held still is drawing a dot.
+   - **What is on it**: only what is about that one thing. Four at the most, no number, no name, nothing that opens out of it. First what it is, then what can be done, and what takes it away last. What cannot be done lies there pale.
+   - **Never** the only way to a thing.
+
+   | Held | What comes up | Where it stands |
+   |---|---|---|
+   | A pin of the thread | Smooth, Corner, Take out | built, tried on the iPad |
+   | The bare thread | Pin here | built, tried on the iPad |
+   | An edge of a cut piece | Pin here, As drafted | built |
+   | A pin on that edge | Take out, As drafted | built |
+   | A seam of your own | Take out | built |
+   | A print put on once | Straight, Take off | built |
+   | A drawing on the board | to be said when the board is built (stage 4) | to build |
+   | A piece of cloth, a note, the figure | nothing: what is done to them is a choice among many, or words, and belongs on a slip | ruled out by the first rule |
+
    - **To test**: sliding onto a choice and lifting, without a second tap.
 
 #### Sleeves in detail: the plan
@@ -381,7 +406,7 @@ Order of work, smallest first. Steps 1 and 2 are built; the rest are **to build*
 2. The thread fix, then puff and bishop on the same shelf. **Built**: a seam is as long as its shorter side, a free edge can be drawn in, and Puff and Bishop are on the shelf. A puff is modest in soft cloth, as the study said.
 3. More than one piece for an arm: bands, cuffs, flounces.
 4. A sheet of its own for the sleeve in the garment's pile: the arm held out, with thread and pins. The figure lifts that arm only while that sheet is in front. **Test first**, on the trials page.
-5. Close-up: two fingers enlarge the sheet (I50); a tap on a cuff or collar brings the figure close, and the way back steps out. **Test first.**
+5. Close-up: two fingers enlarge the sheet (I50, **done**); a tap on a cuff or collar brings the figure close, and the way back steps out. **Test first.**
 
 Ruled by the owner: when the page is enlarged the figure stays as a small inset (I50); both sleeves are one until parted.
 

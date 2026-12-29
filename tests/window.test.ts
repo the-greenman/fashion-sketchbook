@@ -1,25 +1,13 @@
 import { expect, test } from 'vitest'
-import { Laid, Pull, type Work } from '../src/app/pull.svelte.ts'
-import { filling, LARGEST, lying, NEAREST, pulled, showing, spread, whole, within } from '../src/core/window.ts'
+import { Laid, type Work } from '../src/app/pull.svelte.ts'
+import { filling, inRoom, lying, spread, whole } from '../src/core/window.ts'
 
-const full = whole(1, 1, 0.5), wide = 200
+const full = whole(1, 1, 0.5)
 test('a whole sheet lies in the middle of its frame, whatever shape the frame has', () => { expect(full).toEqual({ x: 0, y: -0.5, w: 1, h: 2 }); expect(whole(1, 1, 2)).toEqual({ x: -0.5, y: 0, w: 2, h: 1 }) })
-test('what lies between the fingers stays between them, while they spread and move', () => {
-  const v = pulled(full, full, wide, { by: [0, 0], zoom: 4, at: [60, 220] }), under = (w: typeof v, p: number[]) => [w.x + (p[0] * w.w) / wide, w.y + (p[1] * w.w) / wide]
-  expect(under(v, [60, 220])[0]).toBeCloseTo(under(full, [60, 220])[0]); expect(under(v, [60, 220])[1]).toBeCloseTo(under(full, [60, 220])[1])
-  const n = pulled(v, full, wide, { by: [-20, 12], zoom: 1.5, at: [40, 232] }); expect(under(n, [40, 232])[0]).toBeCloseTo(under(v, [60, 220])[0]); expect(under(n, [40, 232])[1]).toBeCloseTo(under(v, [60, 220])[1])
-})
-test('a sheet is never smaller than whole, never closer than the most, and never pulled off its frame', () => {
-  expect(pulled(full, full, wide, { by: [50, 50], zoom: 0.2, at: [10, 10] })).toEqual(full); expect(pulled(full, full, wide, { by: [0, 0], zoom: 99, at: [10, 10] }).w).toBeCloseTo(1 / LARGEST)
-  const v = pulled(full, full, wide, { by: [9999, -9999], zoom: 2, at: [10, 10] }); expect([v.x, v.y + v.h]).toEqual([0, 1.5])
-  expect(showing(v, full, [v.x + 0.1, v.y + 0.1])).toBe(v); const s = showing(v, full, [0.9, 0]); expect(0.9 > s.x && 0.9 < s.x + s.w && 0 > s.y).toBe(true); expect(within(s, full)).toEqual(s)
-})
-
 /** a sheet under real pointer events, as far as they matter here */
 function hands(marks: boolean) {
-  const did: string[] = [], work: Work = { down: () => did.push('down'), move: () => did.push('move'), up: (lost) => did.push(lost ? 'lost' : 'up'), tap: () => did.push('tap') }, p = new Pull(() => ({ w: 1, h: 1, wide: 200, high: 400, marks }), work)
-  globalThis.getComputedStyle ??= (() => ({ paddingLeft: '0', paddingTop: '0' })) as never
-  const el = { getBoundingClientRect: () => ({ left: 0, top: 0 }) }, e = (id: number, x: number, y: number, t: number, type = 'touch') => ({ pointerId: id, pointerType: type, clientX: x, clientY: y, timeStamp: t, button: 0, currentTarget: el }) as unknown as PointerEvent
+  const did: string[] = [], work: Work = { down: () => did.push('down'), move: () => did.push('move'), up: (lost) => did.push(lost ? 'lost' : 'up'), tap: () => did.push('tap') }, p = new Laid(() => ({ rest: { x: 0, y: 0, w: 200, h: 400 }, room: { x: 0, y: 0, w: 200, h: 400 }, marks, host: [0, 0], most: 5 }), work)
+  const e = (id: number, x: number, y: number, t: number, type = 'touch') => ({ pointerId: id, pointerType: type, clientX: x, clientY: y, timeStamp: t, button: 0 }) as unknown as PointerEvent
   return { p, did, e }
 }
 test('with pins in hand one finger moves a pin; a second finger means the sheet, and the pin is left where it was', () => {
@@ -33,11 +21,12 @@ test('without a pen a finger paints, and what it began is dropped when the secon
 
 const rest = { x: 300, y: 60, w: 400, h: 600 }, room = { x: 80, y: 50, w: 900, h: 700 }
 test('I50: a sheet to draw on grows under the fingers, and leaves no bare table while there is sheet to fill it', () => {
-  const at = [450, 300] as [number, number], r = spread(rest, rest, room, { by: [0, 0], zoom: 4, at }); expect((at[0] - r.x) / r.w).toBeCloseTo(150 / 400); expect((at[1] - r.y) / r.h).toBeCloseTo(240 / 600)
-  const far = spread(r, rest, room, { by: [9999, -9999], zoom: 1, at }); expect([far.x, far.y + far.h]).toEqual([80, 750]); expect(spread(r, rest, room, { by: [0, 0], zoom: 99, at }).w).toBe(400 * NEAREST)
-  expect(filling(rest, room)).toMatchObject({ h: 700, y: 50 }); expect(lying(rest, rest, room)).toEqual(rest)
+  const at = [450, 300] as [number, number], r = spread(rest, rest, room, { by: [0, 0], zoom: 4, at }, 5); expect((at[0] - r.x) / r.w).toBeCloseTo(150 / 400); expect((at[1] - r.y) / r.h).toBeCloseTo(240 / 600)
+  const far = spread(r, rest, room, { by: [9999, -9999], zoom: 1, at }, 5); expect([far.x, far.y + far.h]).toEqual([80, 750]); expect(spread(r, rest, room, { by: [0, 0], zoom: 99, at }, 5).w).toBe(2000)
+  expect(filling(rest, room)).toMatchObject({ h: 700, y: 50 }); expect(lying(rest, rest, room, 5)).toEqual(rest)
 })
 test('I50: two fingers send the table away, the mark the first one began is dropped, and pulling it small brings the table back', () => {
-  const did: string[] = [], p = new Laid(() => ({ rest, room, marks: true, host: [0, 0] }), { down: () => did.push('down'), move: () => did.push('move'), up: (lost) => did.push(lost ? 'lost' : 'up'), tap: () => did.push('tap') }), e = (id: number, x: number, t: number) => ({ pointerId: id, pointerType: 'touch', clientX: x, clientY: 300, timeStamp: t, button: 0 }) as unknown as PointerEvent
+  const did: string[] = [], p = new Laid(() => ({ rest, room, marks: true, host: [0, 0], most: 5 }), { down: () => did.push('down'), move: () => did.push('move'), up: (lost) => did.push(lost ? 'lost' : 'up'), tap: () => did.push('tap') }), e = (id: number, x: number, t: number) => ({ pointerId: id, pointerType: 'touch', clientX: x, clientY: 300, timeStamp: t, button: 0 }) as unknown as PointerEvent
   p.down(e(1, 400, 0)); p.down(e(2, 500, 40)); p.move(e(2, 600, 100)); expect(did).toEqual(['down', 'lost']); expect(p.only).toBe(true); expect(p.times).toBeCloseTo(2); p.move(e(2, 420, 200)); expect(p.only).toBe(false); expect(p.lies).toEqual(rest)
 })
+test('what is said beside an edge keeps to what of the sheet is in the room', () => { expect(inRoom({ x: 0, y: 0, w: 1, h: 2 }, { x: -100, y: 0, w: 400, h: 800 }, 1 / 400, { x: 0, y: 0, w: 200, h: 400 })).toEqual({ x: 0.25, y: 0, w: 0.5, h: 1 }) })
