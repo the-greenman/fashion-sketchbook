@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 85 rules (its parts are not counted here): 35 are as the guide says, 40 partly, 6 are not built, 4 wait for a test. Not built: two fingers undo (I4), tools on your other side (I7), alike pin by pin (I51), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 85 rules (its parts are not counted here): 36 are as the guide says, 40 partly, 5 are not built, 4 wait for a test. Not built: tools on your other side (I7), alike pin by pin (I51), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -53,7 +53,7 @@ Each stage leaves an app that works. Standing rule: the guide first (B10), then 
 Reviewed 2026-12-29. Stages 1 and 2 are done, and of stage 3 all but the chalk. In this order, unless the owner says otherwise:
 
 1. ~~Only the page on every sheet, and the two sets of rules (I50, I72, I73)~~: **done** 2026-12-29.
-2. **Undo and redo with two and three fingers** (I4). The code that tells the taps apart is there and tested; now that every sheet has the same hands, it only has to be joined to Undo. Needs a redo, which the notebook does not have.
+2. ~~Undo and redo with two and three fingers (I4)~~: **done** 2026-12-29, with a Redo button and keys. To try on the iPad. Not under tracing paper: what is chosen there can be taken back and not done again.
 3. **Alike, pin by pin** (I51), since pins are the main work: a pin let go alone, and brought back. It would be the fourth thing on the slip of a pin.
 4. **A waistband, a cuff, a collar as true pieces** (stage 6, items 1 to 4). The largest gap between this and a pattern someone can sew from.
 5. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
@@ -198,7 +198,7 @@ Known rough edges, all small: a piece with a slit shows as two parts on the Piec
 
 ## Moving to another machine
 
-Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`, which also fetches the SRS engine (a pinned build, checked by its sha256) into `vendor/`. Before using `npx vitest` or `npx vite` directly, run `node scripts/fetch-srs.mjs` once. Checks: `npx vitest run` (374 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
+Everything needed is in the repository. The work of this plan is on the branch `srs-foundation`, which starts from `main` at `b9597bf`. `npm install`, then `npm run dev`, which also fetches the SRS engine (a pinned build, checked by its sha256) into `vendor/`. Before using `npx vitest` or `npx vite` directly, run `node scripts/fetch-srs.mjs` once. Checks: `npx vitest run` (376 pass, 1 skipped), `npx svelte-check` (the real type check), `npx vite build`, and `npm run look` for the browser walk-through, which needs Playwright with Chromium and, for its accessibility pass, a path to `axe.min.js` as its second argument. The walk-through draws 3D in software, which on one desktop took 33 s to open the page and ran out of time; with the machine's own graphics (`--use-angle=gl --ignore-gpu-blocklist --enable-gpu`) it opened in 2 s.
 
 What did **not** come along, because `lab/private` is git-ignored and lived only in the cloud session:
 
@@ -242,7 +242,7 @@ Left of it:
 
 ### 3. Hands
 
-Two fingers move and enlarge the sheet: **done**. Left: undo and redo by tapping with two and three fingers, a redo button, tools on the other side for the left hand (I2, I4, I7, P4). The finger that holds while the pen draws, and the mark shown before the pen lands (I5, I8), **wait** for the owner's test on the tablet.
+Two fingers move and enlarge the sheet: **done**. Undo and redo by tapping with two and three fingers: **done**. A redo button: **done**. Left: tools on the other side for the left hand (I2, I4, I7, P4). The finger that holds while the pen draws, and the mark shown before the pen lands (I5, I8), **wait** for the owner's test on the tablet.
 
 ### 4. Keeping
 

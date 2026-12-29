@@ -33,6 +33,12 @@ export function untold(cur: Hand[] | undefined, was: Hand[] | undefined, now: Ha
   const same = (a: Hand, b: Hand) => a.on === b.on && a.topic === b.topic && a.by === b.by, mine = (now ?? []).filter((h) => !was?.includes(h))
   return (cur ?? []).flatMap((h) => { const m = mine.find((x) => same(x, h)); if (!m) return [h]; if (m === h) return was?.filter((x) => same(x, h)) ?? []; return h.times > 1 ? [{ ...h, times: h.times - 1 }] : [] })
 }
+/** The tally once a change that was taken back is done again: `had` is how it stood before that, `left` after. */
+export function toldAgain(cur: Hand[] | undefined, had: Hand[] | undefined, left: Hand[] | undefined): Hand[] {
+  const same = (a: Hand, b: Hand) => a.on === b.on && a.topic === b.topic && a.by === b.by, out = [...(cur ?? [])]
+  for (const h of (had ?? []).filter((x) => !left?.includes(x))) { const i = out.findIndex((x) => same(x, h)); if (i < 0) out.push({ ...h, times: 1 }); else out[i] = { ...out[i], when: Math.max(out[i].when, h.when), times: out[i].times + 1 } }
+  return out
+}
 /** Whose hands were on a thing, the last first. */
 export const handsOn = (b: Pick<Book<unknown>, 'hands'>, on: string): Hand[] => (b.hands ?? []).filter((h) => h.on === on).sort((x, y) => y.when - x.when)
 /** What of saved hands can be read. */

@@ -37,3 +37,11 @@ test('what an assistant makes is signed, and what it only changes, takes out or 
   s.run({ do: 'cut_pattern', garment: skirt }, 'assistant'); expect([g().cut!.by, g().was!.by]).toEqual(['assistant', undefined]); s.run({ do: 'pattern_before', garment: skirt }, 'assistant'); expect([g().cut!.by, g().was!.by]).toEqual([undefined, 'assistant'])
   s.run({ do: 'throw_away', what: 'garment', id: skirt }); s.run({ do: 'take_out', id: skirt }, 'assistant'); expect(g().by).toBeUndefined()
 })
+
+test('I4: what was taken back can be done again at its place, whatever has changed elsewhere, until something new is done there', () => {
+  const { s, sheet, skirt } = open(), made = () => s.book.garments[0].made.colour, dye = (colour: string) => s.run({ do: 'dress', garment: skirt, colour }, 'you', 'pattern'); s.run({ do: 'cut_pattern', garment: skirt }); dye('#ff0000'); dye('#00ff00'); const tally = () => (s.book.hands ?? []).filter((h) => h.on === skirt).map((h) => `${h.topic} ${h.times}`).sort(), hands = tally()
+  expect(s.redo('pattern')).toBe(false); s.undo('pattern'); s.undo('pattern'); expect([made(), s.redoable('pattern'), s.undoable('pattern')]).toEqual([PLAIN.colour, 2, 0]); s.put(B.inkSheet(s.book, sheet, 'a line'), 'you', 'by hand', 'sketch')
+  expect(s.redo('pattern')).toBe(true); expect(made()).toBe('#ff0000'); expect(s.redo('pattern')).toBe(true); expect([made(), s.book.sheets[0].ink]).toEqual(['#00ff00', 'a line']); expect(tally()).toEqual(hands)
+  s.undo('pattern'); expect(made()).toBe('#ff0000'); dye('#0000ff'); expect([s.redoable('pattern'), s.redo('pattern'), made()]).toEqual([0, false, '#0000ff'])
+})
+test('steps taken back count among those kept', () => { const s = new Session(B.emptyBook<string>(), WORLD, () => {}, 3); for (let i = 0; i < 5; i++) s.put(B.addSheet(s.book, 'i' + i, 'l').book, 'you', 'by hand', 'here'); for (let i = 0; i < 5; i++) s.undo('here'); expect([s.undoable('here'), s.redoable('here')]).toEqual([0, 3]); while (s.redo('here')); expect(s.book.sheets).toHaveLength(5) })

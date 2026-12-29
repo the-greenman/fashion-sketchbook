@@ -15,6 +15,7 @@
   import Corner from '@lucide/svelte/icons/chevron-up'
   import Scissors from '@lucide/svelte/icons/scissors'
   import Spline from '@lucide/svelte/icons/spline'
+  import Redo from '@lucide/svelte/icons/redo-2'
   import Undo from '@lucide/svelte/icons/undo-2'
   import { onMount, untrack } from 'svelte'
   import { CLOTHS, PRINTS, twins, type Made, type PieceMade } from '../core/cloth.ts'
@@ -70,7 +71,7 @@
     down: (e) => { const pen = e.pointerType === 'pen', reach = e.pointerType === 'mouse' ? 14 : 24; if (t!.pieces) t!.paintDown(onCloth(e), e.pressure || 0.5, pen, reach * cloth.dot); else t!.down(at(e), pen, reach * units) },
     move: (e) => { for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) if (t!.pieces) t!.paintMove(onCloth(c), c.pressure || 0.5); else t!.move(at(c)) },
     up: (lost) => { if (t!.pieces) { t!.paintUp(lost); if (!lost && (t!.chosen || t!.cutEdges.on)) rolled = false } else if (lost) t!.letBe(); else t!.up() },
-    tap: (e) => { if (t!.pieces) { t!.tapPiece(onCloth(e)); if (t!.chosen) rolled = false } } })
+    taps: (way) => t!.byTap(way), tap: (e) => { if (t!.pieces) { t!.tapPiece(onCloth(e)); if (t!.chosen) rolled = false } } })
   const rect = $derived(sheet ? laid.lies : rest), only = $derived(sheet && laid.only)
   /** the pieces on their sheet, which has a head and a foot of its own: what is seen of them, in metres, and how much of that one pixel is */
   const SIDES = 16, HEAD = 34, ENDS = 86, cloth = $derived.by(() => { const wide = Math.max(1, rect.w - SIDES), seen = whole(t?.pieces?.w ?? 1, t?.pieces?.h ?? 1, wide / Math.max(1, rect.h - ENDS)); return { seen, dot: seen.w / wide } })
@@ -114,7 +115,7 @@
   const CAN = { smooth: Spline, corner: Corner, out: PinOff, pin: Pin, straight: Upright, drafted: Before }
   /** where a place on the sheet in front of you lies on the table */
   const onScreen = (q: Pt): Pt => { if (t!.pieces) { const v = cloth.seen; return [rect.x + SIDES / 2 + (q[0] - v.x) / cloth.dot, rect.y + HEAD + (q[1] - v.y) / cloth.dot] } const v = t!.view; return [rect.x + ((q[0] - v.x) / v.w) * rect.w, rect.y + ((q[1] - v.y) / v.h) * rect.h] }
-  function keys(e: KeyboardEvent) { if (e.key === 'Escape' && t?.offer) return t.putAway(); if (!t || photo || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (sheet) { if (e.key === '+' || e.key === '=') laid.by(1.4); if (e.key === '-') laid.by(1 / 1.4); if (e.key === '0') laid.whole() } if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
+  function keys(e: KeyboardEvent) { if (e.key === 'Escape' && t?.offer) return t.putAway(); if (!t || photo || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'z' || e.key === 'y')) { e.preventDefault(); return e.shiftKey || e.key === 'y' ? t.redo() : t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (sheet) { if (e.key === '+' || e.key === '=') laid.by(1.4); if (e.key === '-') laid.by(1 / 1.4); if (e.key === '0') laid.whole() } if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
   /** units of the page in one pixel of the screen */
   const units = $derived((t?.view.w ?? INK_W) / rect.w)
   const piles = $derived.by(() => { if (!t) return []; void t.drawn; const s = t
@@ -200,7 +201,7 @@
 
     {#if s.place !== 'book'}<div class="tools">{#if s.tools.length}<Bar label="Tools" flat={narrow}>
       {#each s.tools as id (id)}{#if id === 'pin' && s.tools.length > 2}<hr />{/if}<Tool icon={TOOLS[id].icon} label={TOOLS[id].name} on={s.tool === id} onclick={() => { s.tool = id; s.cutEdges.letGo(); rolled = false }} />{/each}
-    </Bar>{/if}<Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} />{#if sheet}<Tool icon={Maximize} label="Only the page" on={only} onclick={() => (only ? laid.whole() : laid.lay())} />{/if}</Bar></div>{/if}
+    </Bar>{/if}<div class="pair"><Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} /><Tool icon={Redo} label="Redo" disabled={!s.redoable} onclick={() => s.redo()} /></Bar>{#if sheet}<Bar label="The page" flat><Tool icon={Maximize} label="Only the page" on={only} onclick={() => (only ? laid.whole() : laid.lay())} /></Bar>{/if}</div></div>{/if}
     {#if only && s.marks && s.tools.length}<div class="beside"><Strip flat={narrow} color={s.color} size={s.size[s.tool as 'pen']} scale={marking} rubs={s.tool === 'eraser'} colors={s.few(narrow ? 4 : 5).map(named)} box={CRAYONS} fetching={s.fetching} onsize={(x) => (s.size = { ...s.size, [s.tool]: x })} onpick={(c) => (s.color = c)} onfetch={s.pieces ? undefined : () => (s.fetching = !s.fetching)} /></div>{/if}
     {#if inset}<div class="inset" style="left:{inset.x}px;top:{inset.y}px;width:{inset.w}px;height:{inset.h}px"></div>{/if}
     {#if only}<div class="head-of"><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? 'Tracing paper' : s.place === 'pieces' ? `${g?.name}, pieces` : `${g?.name}, ${s.side}`}{laid.times > 1.05 ? ` · ${laid.times.toFixed(1)} times as large` : ''}</Tag><Button onclick={() => laid.whole()}>Whole page</Button></div>{/if}
@@ -343,11 +344,12 @@
   .corner { position: absolute; right: 0; bottom: 0; width: 92px; height: 92px; border: 0; padding: 0; background: linear-gradient(135deg, transparent 49%, var(--edge) 49% 50.5%, var(--card) 50.5% 74%, var(--tab)); clip-path: polygon(100% 0, 100% 100%, 0 100%); cursor: pointer; color: var(--ink) } .corner span { position: absolute; right: 9px; bottom: 16px; font-weight: 500 } .corner:hover { filter: brightness(1.04) }
   .tools hr { width: 60%; margin: 4px auto; border: 0; border-top: 1px solid var(--thread) } .narrow .tools hr { width: 0; height: 26px; margin: auto 4px; border-top: 0; border-left: 1px solid var(--thread) } .grabs { cursor: grab }
   .tools { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px }
-  .near { position: absolute; left: 12px; bottom: 14px; width: 262px; display: grid; gap: 14px } .piles { max-height: calc(100vh - 330px); overflow: auto; padding: 14px 10px 4px 2px } .pads { display: flex; gap: 14px }
+  main:not(.narrow, .tall) .tools { align-items: start } .pair { display: flex; gap: 8px } .tall .pair { flex-direction: column; align-items: center }
+  .near { position: absolute; left: 12px; bottom: 14px; width: 262px; display: grid; gap: 14px } .piles { max-height: calc(100vh - 340px); overflow: auto; padding: 14px 10px 4px 2px } .pads { display: flex; gap: 14px }
   .slip { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 264px; overflow: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none } .slip > :global(*) { flex: none; pointer-events: auto } .chest { margin-top: auto; padding-top: 8px }
   /* only the page: the table slides away, the tools stay, and the slip of the one in hand, made small */
   .near, .slip { transition: transform .3s ease, opacity .3s ease, visibility .3s } .only :is(.near, .slip) { opacity: 0; visibility: hidden } .only .near { transform: translateX(-280px) } .only .slip { transform: translateX(290px) } .only.narrow .near { transform: translateY(-90px) } .only.narrow .slip { transform: translateY(200px) } @media (prefers-reduced-motion: reduce) { .near, .slip { transition: none } }
-  .tools, .head-of { pointer-events: none } :is(.tools, .head-of) > :global(*) { pointer-events: auto } /* the paper may lie under them, and is drawn on right up to them */
+  .tools, .head-of { pointer-events: none } :is(.tools, .head-of, .pair) > :global(:not(.pair)) { pointer-events: auto } /* the paper may lie under them, and is drawn on right up to them */
   .inset { position: absolute; z-index: 1; border-radius: 4px; background: var(--top); box-shadow: 0 0 0 3px var(--card), var(--lift) } .stage.small { z-index: 2 }
   .beside { position: absolute; right: 8px; top: 62px } .narrow .beside { top: auto; bottom: 74px; right: 50%; translate: 50% 0 } .head-of { position: absolute; right: 12px; top: 6px; display: flex; align-items: center; gap: 8px } .only .trail { display: none }
   .file { position: relative; display: grid; place-items: center; min-height: var(--touch); padding: 0 14px; border: 1px solid var(--line); border-bottom: 3px solid var(--edge); border-radius: var(--corner); background: var(--card); color: var(--ink); cursor: pointer } .file:hover { background: var(--hover) } .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer } .file:focus-within { outline: 3px solid var(--pin); outline-offset: 2px }

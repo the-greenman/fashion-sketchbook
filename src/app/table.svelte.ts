@@ -299,9 +299,14 @@ export class Table {
   /** Take back the last change to the sheet in front of you. It never moves you, and what was changed on other sheets since stays. */
   undo() {
     if (this.place === 'pick') { this.picks.pop()?.(); this.drawn++; return }
-    const was = this.book; if (!this.session.undo(this.here)) return
-    if (this.place === 'pattern') this.fit(); if (this.mat) void this.sew(moves(was, this.book))
+    const was = this.book; if (this.session.undo(this.here)) this.stepped(was)
   }
+  get redoable() { void this.drawn; return this.place === 'pick' ? 0 : this.session.redoable(this.here) }
+  /** Do again what was last taken back here. */
+  redo() { const was = this.book; if (this.place !== 'pick' && this.session.redo(this.here)) this.stepped(was) }
+  private stepped(was: Book) { if (this.place === 'pattern') this.fit(); if (this.mat) void this.sew(moves(was, this.book)) }
+  /** Two or three fingers tapped. Nobody sees a button go down, so it is said. */
+  byTap(way: 'undo' | 'redo') { if (way === 'undo' ? !this.undoable : !this.redoable) return this.say(way === 'undo' ? 'There is nothing to take back on this sheet.' : 'There is nothing to do again on this sheet.'); this[way](); this.say(way === 'undo' ? 'Taken back. Three fingers do it again.' : 'Done again.') }
   /** keep the whole pattern in sight */
   private fit() { const e = this.now?.cut?.edge; if (e && !inside(this.around(e, 0), this.view)) this.view = this.around(e) }
   private async write() {

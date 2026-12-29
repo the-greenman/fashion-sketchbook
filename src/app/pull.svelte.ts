@@ -3,7 +3,7 @@ import { Touches, type Point } from '../core/touch.ts'
 import { filling, lying, spread, type Lies } from '../core/window.ts'
 
 /** What the tool in hand does on the sheet, by places on the sheet. */
-export interface Work { down(e: PointerEvent, at: Pt): void; move(e: PointerEvent, at: Pt): void; /** `lost`: it was never meant, so nothing is done */ up(lost: boolean): void; /** a finger tapped where only the pen draws */ tap(e: PointerEvent, at: Pt): void }
+export interface Work { down(e: PointerEvent, at: Pt): void; move(e: PointerEvent, at: Pt): void; /** `lost`: it was never meant, so nothing is done */ up(lost: boolean): void; /** a finger tapped where only the pen draws */ tap(e: PointerEvent, at: Pt): void; /** two or three fingers tapped at once, anywhere on the sheet */ taps?(way: 'undo' | 'redo'): void }
 /** Who the hand on a sheet belongs to: two fingers or a wheel pull the sheet, and every other touch goes to the tool. What pulling does is for the sheet to say. */
 abstract class Sheet {
   private hands = new Touches(); private working?: number
@@ -25,7 +25,7 @@ abstract class Sheet {
   }
   move(e: PointerEvent) { const m = this.hands.move(this.point(e)); if (e.pointerId === this.working) this.work.move(e, this.on(this.in(e))); else if (typeof m === 'object' && this.working === undefined) this.pull(m) }
   up(e: PointerEvent, lost = false) {
-    const did = this.hands.up(this.point(e)); if (e.pointerId === this.working) { this.working = undefined; this.work.up(lost) } else if (did === 'tap' && !lost && this.marks) this.work.tap(e, this.on(this.in(e)))
+    const did = this.hands.up(this.point(e)); if (e.pointerId === this.working) { this.working = undefined; this.work.up(lost) } else if ((did === 'undo' || did === 'redo') && !lost) this.work.taps?.(did); else if (did === 'tap' && !lost && this.marks) this.work.tap(e, this.on(this.in(e)))
   }
   /** A pinch on a trackpad comes as a wheel with Ctrl. The wheel alone moves a sheet that is larger than whole. */
   wheel(e: WheelEvent) { e.preventDefault(); if (this.working !== undefined) return; const k = e.deltaMode ? 16 : 1, at = this.in(e); if (e.ctrlKey || e.metaKey) this.pull({ by: [0, 0], zoom: Math.exp((-e.deltaY * k) / 300), at }); else if (this.larger) { const by: Pt = e.shiftKey && !e.deltaX ? [-e.deltaY * k, 0] : [-e.deltaX * k, -e.deltaY * k]; this.pull({ by, zoom: 1, at }) } }
