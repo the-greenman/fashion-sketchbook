@@ -19,4 +19,5 @@
   span { width: 100%; min-height: 32px; display: flex; align-items: center; gap: 9px; padding: 0 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--card); white-space: nowrap } /* the label in its holder */ span > :global(svg) { flex: none } small { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-small); color: var(--soft) } .out span { font-weight: 600 } .out small { font-weight: 400 }
   i { width: 46px; height: 9px; border-radius: 0 0 23px 23px; background: var(--soft); box-shadow: var(--press) } /* where the fingers go */
   section > div:not([hidden]) { display: grid; gap: 12px; padding: 14px; margin: 0 6px 6px; max-height: 56vh; overflow-y: auto; border-radius: 2px; background: var(--grain), var(--card); box-shadow: var(--press) }
+  /* a low screen: the fronts lie closer, and are still all there */ @media (max-height: 840px) { button { padding-block: 5px } section:not(.out) i { display: none } }
 </style>

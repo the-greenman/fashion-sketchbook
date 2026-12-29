@@ -17,7 +17,7 @@
   section { display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 6px 0 0; border-radius: var(--corner); background: var(--grain), var(--card); color: var(--ink); box-shadow: var(--lift); max-height: 100%; overflow: hidden }
   i { display: inline-block; width: 18px; height: 18px; margin-right: 8px; vertical-align: -3px; border-radius: 50%; border: 2px solid var(--card); outline: 1.5px solid var(--soft) }
   .rolled { padding-bottom: 4px } .rolled header { border: 0 }
-  div { display: grid; align-content: start; gap: 12px; padding: 12px 14px 14px; overflow-y: auto } /* only the contents scroll: the title and Close stay put, and Chromium stops dropping the canvas behind */
+  div { display: grid; align-content: start; gap: 12px; padding: 12px 14px 14px; overflow-y: auto; background: linear-gradient(var(--card), var(--card)) bottom / 100% 26px no-repeat local, linear-gradient(transparent, color-mix(in srgb, var(--ink), transparent 72%)) bottom / 100% 16px no-repeat scroll } /* a shade at the foot as long as there is more below */ /* only the contents scroll: the title and Close stay put, and Chromium stops dropping the canvas behind */
   header { margin: 0 6px 0 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1.5px dashed var(--line) }
   h2 { margin: 0; font-size: 18px; font-weight: 600 } .yours { font-family: var(--hand); font-weight: 500; font-size: 20px }
 </style>

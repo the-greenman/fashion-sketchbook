@@ -659,7 +659,8 @@ export class Table {
   callIt(kind: Kind) { if (this.ask({ do: 'call_it', garment: this.garment, kind })) this.fitted() }
   /** Give the garment, or the outfit on the table, a name of your own. */
   name(of: 'garment' | 'outfit', name: string) { const n = name.trim(); if (!n) return; if (of === 'garment') this.ask({ do: 'rename', garment: this.garment, name: n }); else this.ask({ do: 'name_outfit', outfit: this.onTable.id, name: n }) }
-  private around(e: Edge, pad = 0.1): View { const g = this.now, l = [...frontOf(e), ...backOf(e), ...((g?.cut?.edge === e && g.cut.sleeve && g.placed?.length && this.room.world.reach!(g)) || [])].map(toInk), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), k = pad * (toInk([1, 0])[0] - toInk([0, 0])[0]), x = Math.min(...xs) - k, y = Math.min(...ys) - k; return { x, y, w: Math.max(...xs) + k - x, h: Math.max(...ys) + k - y } }
+  /** The part of the paper a pattern needs, and at its foot some more, so that the corner that turns it over lies on no pin. */
+  private around(e: Edge, pad = 0.1): View { const g = this.now, l = [...frontOf(e), ...backOf(e), ...((g?.cut?.edge === e && g.cut.sleeve && g.placed?.length && this.room.world.reach!(g)) || [])].map(toInk), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]), k = pad * (toInk([1, 0])[0] - toInk([0, 0])[0]), x = Math.min(...xs) - k, y = Math.min(...ys) - k; return { x, y, w: Math.max(...xs) + k - x, h: (Math.max(...ys) + k - y) * (pad ? 1.12 : 1) } }
 
   // --- notes: words laid on what is in front of you
   /** the note that is open, and whether the fold that holds them is */
