@@ -38,8 +38,14 @@ export function guessKind(outline: Pt[], fig: Figure): Kind {
   if (top < knee[1] + 0.05) return 'shoes'
   if (low > hip[1] - 0.12) return 'top'
   if (top > at('spine_03')[1]) return 'dress'
-  const y0 = Math.max(low + 0.03, knee[1])
-  return !inside(outline, 0, y0) && inside(outline, knee[0], y0) && inside(outline, -knee[0], y0) ? 'trousers' : 'skirt'
+  return legs(outline, low) ? 'trousers' : 'skirt'
+}
+/** Whether the bottom of a drawing parts into two legs: the gap in its middle is tall for how wide it is. One that is wide and shallow is a hem that curves. */
+function legs(outline: Pt[], low: number) {
+  /** where the outline meets a straight line, `k` 0 for one going up at x, 1 for a level one at y */
+  const meets = (k: 0 | 1, at: number) => outline.flatMap((a, i) => { const b = outline[(i + 1) % outline.length]; return (a[k] - at) * (b[k] - at) > 0 || a[k] === b[k] ? [] : [a[1 - k] + ((b[1 - k] - a[1 - k]) * (at - a[k])) / (b[k] - a[k])] })
+  const top = Math.min(...meets(0, 0)), tall = top - low; if (!(tall > 0.05 && tall < 9)) return false
+  const y = low + tall / 2, x = meets(1, y), right = Math.min(...x.filter((v) => v > 0)), left = Math.max(...x.filter((v) => v <= 0)); return right - left < tall * 1.5 && inside(outline, right + 0.01, y) && inside(outline, left - 0.01, y)
 }
 /** What a drawing that goes on past the waist can be: one garment, or two. `low` is the lower half, on the straight figure. */
 export function guessTwo(low: Pt[], fig: Figure): { one: Kind; top: Kind; low: Kind; names: string } {

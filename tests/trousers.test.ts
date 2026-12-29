@@ -34,6 +34,11 @@ const mean = (P: ArrayLike<number>, l: number[], k: number) => l.reduce((s, v) =
 test('trousers are told from a skirt by the gap between the legs', () => {
   for (const { line } of Object.values(SHAPES)) { expect(guessKind(line, fig)).toBe('trousers'); expect(guessKind(wobble(line), fig)).toBe('trousers'); expect(noPattern({ kind: 'trousers', outlines: [line] }, fig)).toBeUndefined() }
   expect(guessKind(SKIRT, fig)).toBe('skirt')
+  // the finder of outlines fills a narrow gap: what is left of it, low down, still says legs, and it still becomes a pattern
+  const slit = both([[0, 1.3], [0.12, 1.3], [0.2, 0.9], [0.24, 0.12], [0.08, 0.12], [0.03, 0.44], [0, 0.45]]); expect(guessKind(slit, fig)).toBe('trousers'); expect(noPattern({ kind: 'trousers', outlines: [slit] }, fig)).toBeUndefined()
+  expect(noPattern({ kind: 'trousers', outlines: [slit.map(([x, y]): Pt => [x, Math.min(y, 0.8)])] }, fig)).toMatch(/up to the waist/)
+  // a hem that is higher in the middle is no pair of legs
+  const arch = both([[0, 1.32], [0.104, 1.32], [0.32, 0.5], [0.24, 0.56], [0.12, 0.61], [0, 0.63]]); expect(guessKind(arch, fig)).toBe('skirt')
   // a skirt called trousers has no legs to cut: it is said so, and nothing is cut
   expect(noPattern({ kind: 'trousers', outlines: [SKIRT] }, fig)).toMatch(/gap between the legs/); expect(trousers(SKIRT, fig)).toBeUndefined(); expect(() => tailor('trousers', SKIRT, mould)).toThrow(/No pattern/)
 })

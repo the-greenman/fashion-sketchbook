@@ -2,9 +2,11 @@
   import type { Snippet } from 'svelte'
   /** The one way to detail on a slip: a closed line that says what it is about and how that is now, as the front of a drawer does. One fold deep, never a fold in a fold. */
   let { name, holds, dot, open = $bindable(false), children }: { name: string; /** how it is now, or what is in there, in a few words */ holds?: string; /** its colour now */ dot?: string; open?: boolean; children: Snippet } = $props()
+  /** opened by hand, what is in it comes into sight */
+  let me: HTMLElement, tapped = false
 </script>
 
-<details bind:open><summary><span>{name}</span>{#if holds || dot}<small>{#if dot}<i style:background={dot}></i>{/if}{holds}</small>{/if}</summary><div>{@render children()}</div></details>
+<details bind:open bind:this={me} ontoggle={() => { if (open && tapped) me.scrollIntoView({ block: 'nearest' }); tapped = false }}><summary onclick={() => (tapped = true)}><span>{name}</span>{#if holds || dot}<small>{#if dot}<i style:background={dot}></i>{/if}{holds}</small>{/if}</summary><div>{@render children()}</div></details>
 
 <style>
   details { border-top: 1.5px dashed var(--line) } details:first-child { border-top: 0; margin-top: -8px } details + :global(details) { margin-top: -12px } /* lines lie close, as a list */

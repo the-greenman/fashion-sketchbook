@@ -269,7 +269,7 @@
           <Card yours title="{g.name}, pieces" bind:rolled>
             <p>The {s.pieces.pieces.length} pieces it is sewn from, lying flat.</p>
             <Button onclick={() => s.watch(matchMedia('(prefers-reduced-motion: reduce)').matches)}>Watch it being sewn</Button>
-            {#if s.tool === 'pin'}<p class="does">Tap a blue edge to change it. Tap the cloth to choose the whole piece. The neck and the hem are changed on the pattern.</p>{:else}<p class="does">Tap a piece to see where it is on the figure, and to give it a cloth of its own. Draw on it, and the figure wears the paint.</p>{/if}
+            {#if s.tool === 'pin'}<p class="does">Tap a blue edge to change it. Tap the cloth to choose the whole piece. The {topOf(g.kind)} and the hem are changed on the pattern.</p>{:else}<p class="does">Tap a piece to see where it is on the figure, and to give it a cloth of its own. Draw on it, and the figure wears the paint.</p>{/if}
             {#if s.tool !== 'pin'}{@render nib(false)}{/if}
             {#if s.sizes}{const z = $derived(s.sizes)}<Fold name="Measurements" holds={z.changed.length > 1 ? `${z.changed.length} are changed` : z.changed.length ? `${z.changed[0].name} ${z.changed[0].cm} cm` : 'The figure’s'} bind:open={() => opened('sizes'), (o) => unfold('sizes', o)}>
               <p>Slide one, and see which pieces change. The pale line is the piece as the figure wears it.</p>

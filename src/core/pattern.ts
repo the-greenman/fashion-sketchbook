@@ -33,7 +33,7 @@ export function noPattern(p: { kind: Kind; outlines: Pt[][]; angle?: number; edg
   if (p.angle) return 'Only a drawing seen from the front can become a pattern so far.'
   if (p.outlines.length > 1) return 'Only a garment drawn in one piece can become a pattern so far.'
   if (p.edges?.length) return 'Its seams were changed by hand, so it keeps them.'
-  if (cutFrom(p.kind, 'trousers') && !forked(p.outlines[0], lowerOf(fig).skin)) return 'Only trousers drawn with a gap between the legs can become a pattern so far.'
+  if (cutFrom(p.kind, 'trousers') && !forked(p.outlines[0], lowerOf(fig).skin)) return Math.max(...p.outlines[0].map((q) => q[1])) < lowerOf(fig).skin.crotch + 0.05 ? 'These trousers begin below the hips, and would fall down. Draw them up to the waist.' : 'Only trousers drawn with a gap between the legs can become a pattern so far.'
 }
 interface Look { fullness: number; ease: number; spacing: number }
 export const FULL = 1.4
