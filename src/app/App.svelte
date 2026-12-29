@@ -267,6 +267,7 @@
         {:else}
           <Card yours title="{g.name}, pieces" bind:rolled>
             <p>The {s.pieces.pieces.length} pieces it is sewn from, lying flat.</p>
+            <Button onclick={() => s.watch(matchMedia('(prefers-reduced-motion: reduce)').matches)}>Watch it being sewn</Button>
             <p class="does">Tap a piece to see where it is on the figure, and to give it a cloth of its own. Draw on it, and the figure wears the paint.</p>
             {@render nib(false)}{@render notes()}
             <Fold name="More" holds="Throw away" bind:open={() => opened('more'), (o) => unfold('more', o)}>{@render toss()}</Fold>
@@ -367,7 +368,7 @@
   .room { height: 38vh } /* the card is on its way, and the drawer opens as deep as it will be */
   .foot { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%) } .says { position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(400px, calc(100% - 24px)); pointer-events: none; z-index: 2 } .says :global(button) { pointer-events: auto }
   .tall .near { width: auto; right: 300px; grid-template-columns: 1fr auto; align-items: end } .tall .piles { max-height: 146px } .tall .foot { bottom: 150px } .tall .says { bottom: 250px } .tall .pads { flex-direction: column; gap: 6px }
-  .narrow .says { bottom: auto; top: 74px } .narrow .tools { top: auto; bottom: 10px; left: 0; right: 0; flex-direction: row; justify-content: center } .narrow .slip { left: 10px; right: 10px; width: auto; top: auto; bottom: 74px; max-height: 172px; pointer-events: auto } .narrow .foot { bottom: 18px } .narrow .slip p:not(.does) { display: none } .narrow .chest { margin-top: 0 }
+  .narrow .says { bottom: auto; top: 74px } .narrow .tools { top: auto; bottom: 10px; left: 0; right: 0; flex-direction: row; justify-content: center } .narrow .slip { left: 10px; right: 10px; width: auto; top: auto; bottom: 74px; max-height: 172px; pointer-events: auto } .narrow .foot { bottom: 254px; left: auto; right: 10px; transform: none } .narrow .slip p:not(.does) { display: none } .narrow .chest { margin-top: 0 }
   .narrow .trace > :global(:nth-child(2)) { order: -1 }
   .narrow .near { bottom: auto; top: 4px; left: 8px; right: 8px; width: auto; display: flex; gap: 10px; align-items: start; --sheet: 46px } .narrow .piles { flex: 1; min-width: 0; max-height: none; overflow: auto hidden; padding: 6px 4px 0 } .narrow .piles :global(:is(nav, div)) { flex-wrap: nowrap; flex: none } .narrow .pads { gap: 8px; padding-top: 6px; font-size: var(--text-small) } .narrow .pads :global(button) { flex-direction: column; gap: 8px; text-align: center }
 </style>

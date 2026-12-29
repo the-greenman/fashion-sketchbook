@@ -704,6 +704,8 @@ export class Table {
   wear(g: Garment, on: boolean) { if (this.ask({ do: 'wear', garment: g.id, on, outfit: this.onTable.id }) && !on && this.garment === g.id && this.place === 'figure') this.garment = '' }
   /** The order of what is worn, counted from the outermost. */
   relayer(from: number, to: number) { const g = this.worn.toReversed()[from]; if (g) this.ask({ do: 'layer', garment: g.id, to, outfit: this.onTable.id }) }
+  /** Watch the pieces go onto the figure and be sewn. */
+  watch(still: boolean) { this.piece = ''; this.cutEdges.letGo(); this.stage.gather(this.garment, still) }
   /** A tap on the figure: the garment under it. Beside its pieces, the piece under it. */
   tap(x: number, y: number) { const hit = this.stage.pick(x, y); if (this.place === 'pieces' && (!hit || (hit.piece === this.garment && hit.panel))) { if (hit) this.choose(hit.panel!); else this.piece = ''; return } if (hit) this.toPattern(hit.piece) }
   setAir(v: number) { this.air = v; this.sim?.setAir(v) }
