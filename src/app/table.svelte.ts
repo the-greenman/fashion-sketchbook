@@ -343,6 +343,8 @@ export class Table {
     if (this.tool === 'edge' || this.tool === 'scissors') { this.live = this.line; return }
     this.stroke = new Stroke(this.ink, this.brush(), stylus, false); this.stroke.add(p); this.drawn++
   }
+  /** What was begun was never meant: a second finger came down, and it is the sheet that is moved. */
+  letBe() { this.line = []; this.live = []; this.stroke = undefined; this.grip = this.shifting = this.held = this.moving = undefined; this.drawn++ }
   move(p: Sample) {
     if (!this.line.length) return
     if (this.grip) { this.line = [this.line[0], [p[0], p[1]]]; this.shifting = this.gripped(this.line); return }

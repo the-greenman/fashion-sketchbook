@@ -97,7 +97,7 @@ Tests H and I first, then the guide's I55 and I56 as far as they hold up.
 
 1. Drawings under a tracing that can be moved, turned and enlarged. This is the smaller half, works with the sketches there are, and is useful alone.
 2. An outfit's board in place of its row of sketches: many drawings, any size, with or without the figure.
-3. Only the page (I50) is built as part of this, since both are two fingers on a sheet. **Begun** on the sheet of pieces: two fingers or the wheel pull it larger inside its own frame (`app/pull.svelte.ts`). Left: the same on the other sheets, and the table that slides away.
+3. Only the page (I50) is built as part of this, since both are two fingers on a sheet. **Begun** on the sheet of pieces: two fingers or the wheel pull it larger inside its own frame (`app/pull.svelte.ts`). **Built** on the sketch, the tissue and the tracing: the sheet itself grows and the table slides away (`Laid` in the same file). Left: the pattern and the pieces, with the figure as a small inset.
 4. A sketch of today is a drawing on the board, lying on the figure.
 
 ### Stage 5. From paper
@@ -348,7 +348,7 @@ Painting straight onto the garment on the figure was liked in the screen before 
 
 Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 
-1. **Only the page (I50).** Pulling the page larger with two fingers slides the table away; a strip of the colours last used stays by the tools; Whole page brings the table back. The corner is not used: it already turns a sheet over. **Test**, liked; to build on every sheet alike (I53).
+1. **Only the page (I50).** Pulling the page larger with two fingers slides the table away; a strip of the colours last used stays by the tools; Whole page brings the table back. The corner is not used: it already turns a sheet over. Liked, and **built** on the sheets that are drawn on; the pattern and the pieces are left (I53).
 2. **A cleaner thread (I34).** **Built** after the trial, which is off the page again: the thread is one smooth curve held by its pins, a tap on the thread puts a pin in, and a pin's slip makes it a corner or takes it out. Still to build: a ring on pins that lie under one finger, and moving pins with the keys.
 3. **Makings (I52).** **Built**, and its trial is off the page too, as far as the table in *Standard elements, by kind and by side* says: kept on the garment, offered by kind and side, marked on the sheet, and cut for an open front, a slit and a vent.
 4. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`src/library`), put on by the command `put_shape`. A kind of garment is one whole in `src/library/kinds.json`: its names, whether it can be cut, its makings and its shelves of shapes. Sleeves have a shelf too (nine, chosen on the pattern). **To build**: shelves for cuffs, collars and waists, which wait for more than one piece on an edge.

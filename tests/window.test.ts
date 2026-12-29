@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { Pull, type Work } from '../src/app/pull.svelte.ts'
-import { LARGEST, pulled, showing, whole, within } from '../src/core/window.ts'
+import { Laid, Pull, type Work } from '../src/app/pull.svelte.ts'
+import { filling, LARGEST, lying, NEAREST, pulled, showing, spread, whole, within } from '../src/core/window.ts'
 
 const full = whole(1, 1, 0.5), wide = 200
 test('a whole sheet lies in the middle of its frame, whatever shape the frame has', () => { expect(full).toEqual({ x: 0, y: -0.5, w: 1, h: 2 }); expect(whole(1, 1, 2)).toEqual({ x: -0.5, y: 0, w: 2, h: 1 }) })
@@ -30,3 +30,14 @@ test('once a pen has been used a finger does not paint, but a tap still chooses,
   p.down(e(1, 80, 200, 2000)); p.down(e(2, 120, 200, 2020)); p.move(e(2, 160, 200, 2100)); p.up(e(1, 80, 200, 2200)); p.up(e(2, 160, 200, 2210)); expect(did).toEqual(['tap']); expect(p.times).toBeCloseTo(2)
 })
 test('without a pen a finger paints, and what it began is dropped when the second finger comes at once', () => { const { p, did, e } = hands(true); p.down(e(1, 80, 200, 0)); p.down(e(2, 120, 200, 40)); p.move(e(2, 160, 200, 100)); expect(did).toEqual(['down', 'lost']); expect(p.times).toBeCloseTo(2) })
+
+const rest = { x: 300, y: 60, w: 400, h: 600 }, room = { x: 80, y: 50, w: 900, h: 700 }
+test('I50: a sheet to draw on grows under the fingers, and leaves no bare table while there is sheet to fill it', () => {
+  const at = [450, 300] as [number, number], r = spread(rest, rest, room, { by: [0, 0], zoom: 4, at }); expect((at[0] - r.x) / r.w).toBeCloseTo(150 / 400); expect((at[1] - r.y) / r.h).toBeCloseTo(240 / 600)
+  const far = spread(r, rest, room, { by: [9999, -9999], zoom: 1, at }); expect([far.x, far.y + far.h]).toEqual([80, 750]); expect(spread(r, rest, room, { by: [0, 0], zoom: 99, at }).w).toBe(400 * NEAREST)
+  expect(filling(rest, room)).toMatchObject({ h: 700, y: 50 }); expect(lying(rest, rest, room)).toEqual(rest)
+})
+test('I50: two fingers send the table away, the mark the first one began is dropped, and pulling it small brings the table back', () => {
+  const did: string[] = [], p = new Laid(() => ({ rest, room, marks: true, host: [0, 0] }), { down: () => did.push('down'), move: () => did.push('move'), up: (lost) => did.push(lost ? 'lost' : 'up'), tap: () => did.push('tap') }), e = (id: number, x: number, t: number) => ({ pointerId: id, pointerType: 'touch', clientX: x, clientY: 300, timeStamp: t, button: 0 }) as unknown as PointerEvent
+  p.down(e(1, 400, 0)); p.down(e(2, 500, 40)); p.move(e(2, 600, 100)); expect(did).toEqual(['down', 'lost']); expect(p.only).toBe(true); expect(p.times).toBeCloseTo(2); p.move(e(2, 420, 200)); expect(p.only).toBe(false); expect(p.lies).toEqual(rest)
+})

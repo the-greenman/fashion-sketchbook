@@ -6,6 +6,7 @@
   import Standing from '@lucide/svelte/icons/person-standing'
   import Shapes from '@lucide/svelte/icons/shapes'
   import Basket from '@lucide/svelte/icons/trash-2'
+  import Maximize from '@lucide/svelte/icons/maximize'
   import Library from '@lucide/svelte/icons/library'
   import Pin from '@lucide/svelte/icons/pin'
   import Scissors from '@lucide/svelte/icons/scissors'
@@ -47,19 +48,27 @@
   import Trail from '../ui/Trail.svelte'
   import { CRAYONS } from './crayons.ts'
   import { PhotoImport } from './photo-import.svelte.ts'
-  import { Pull } from './pull.svelte.ts'
+  import { Laid, Pull } from './pull.svelte.ts'
   import PhotoFit from './PhotoFit.svelte'
   import { Table, TURN_PIN, type Tool as ToolId } from './table.svelte.ts'
   import Thread from './Thread.svelte'
   /** The one screen: a sheet in the middle, tools on one side, slips on the other, piles and pads at the near edge. Which sheet it is decides the rest. */
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
-  let t = $state.raw<Table>(), error = $state(''), rect = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), more = $state(false), draft = $state(''), noteOn = $state<string>(), said = $state(true), once = $state(false), photo = $state.raw<PhotoImport>()
+  let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), more = $state(false), draft = $state(''), noteOn = $state<string>(), said = $state(true), once = $state(false), photo = $state.raw<PhotoImport>()
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
   const mm = ([x, y]: Pt): Pt => [x * 1000, y * 1000]
   /** the sheet of pieces, pulled larger or whole, and what the tool in hand does on it */
   const SIDES = 16, ENDS = 86, pull = new Pull(() => ({ w: t?.pieces?.w ?? 1, h: t?.pieces?.h ?? 1, wide: Math.max(1, rect.w - SIDES), high: Math.max(1, rect.h - ENDS), marks: t?.tool !== 'pin' }), {
     down: (e, at) => t!.paintDown(at, e.pressure || 0.5, e.pointerType === 'pen', (e.pointerType === 'mouse' ? 14 : 24) * pull.dot), move: (e, at) => t!.paintMove(at, e.pressure || 0.5),
     up: (lost) => { t!.paintUp(lost); if (!lost && (t!.chosen || t!.cutEdges.on)) rolled = false }, tap: (_, at) => { t!.tapPiece(at); if (t!.chosen) rolled = false } })
+  /** a sheet to draw on, as large as it is pulled, and the table that leaves it the room (I50) */
+  const paper = $derived(t?.place === 'sketch' || t?.place === 'pick' || t?.place === 'trace')
+  const laid = new Laid(() => { const r = host?.getBoundingClientRect(); return { rest, room, marks: t?.tool !== 'pin' && t?.place !== 'pick', host: [r?.left ?? 0, r?.top ?? 0] } }, {
+    down: (e) => t!.down(at(e), e.pointerType === 'pen', (e.pointerType === 'mouse' ? 14 : 24) * units), move: (e) => { for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) t!.move(at(c)) }, up: (lost) => (lost ? t!.letBe() : t!.up()), tap: () => {} })
+  const rect = $derived(paper ? laid.lies : rest), only = $derived(paper && laid.only)
+  /** the colours used last: one that is there already keeps its place */
+  let used = $state.raw<string[]>(CRAYONS.slice(0, 5).map((c) => c[1]))
+  $effect(() => { const c = t?.color; if (c) untrack(() => { if (!used.includes(c)) used = [c, ...used].slice(0, 5) }) })
   const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'The thread runs smoothly from pin to pin. Drag a pin to move it. Tap the thread to put a pin in. Tap a pin to make it a corner or take it out. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
   const NOTES = [{ id: 'plain', name: 'A note' }, { id: 'aim', name: 'What I am after' }, { id: 'question', name: 'A question' }, { id: 'decision', name: 'Decided' }] as const
   /** how large one repeat of a print can be, by how many go across the 40 cm a cloth repeats in. The `big` ones are offered; another is there while it is the one chosen. */
@@ -70,26 +79,27 @@
   function layout() {
     const W = host.clientWidth, H = host.clientHeight, p = t?.place; narrow = W < 760; tall = !narrow && W < 1000; const x0 = narrow ? 12 : tall ? 84 : 290, x1 = W - (narrow ? 12 : tall ? 296 : 290), y0 = narrow ? 124 : 66, y1 = H - (narrow ? 296 : t?.mat ? 74 : 26) - (tall ? (t?.place === 'figure' ? 190 : 124) : 0)
     const fit = (ratio: number, a: number, b: number, c: number, e: number) => { const h = Math.max(40, Math.min(e - b, (c - a) / ratio)), w = h * ratio; return { x: (a + c - w) / 2, y: (b + e - h) / 2, w, h } }, page = PAGE.w / PAGE.h, v = t?.view
-    let fig = fit(page, x0, y0, x1, y1); rect = fig
-    if ((p === 'pattern' || p === 'pieces') && v) { const beside = x1 - x0 > (y1 - y0) * 0.8; if (beside) { const m = x0 + (x1 - x0) * 0.52; rect = fit(v.w / v.h, x0, y0, m - 8, y1); fig = fit(page, m - 30, y0, x1 + 30, y1) } else { const m = y0 + (y1 - y0) * 0.5; fig = fit(page, x0, y0 - 10, x1, m + 20); rect = fit(v.w / v.h, x0, m + 8, x1, y1) } }
+    let fig = fit(page, x0, y0, x1, y1); rest = fig; room = narrow ? { x: 8, y: 56, w: W - 16, h: H - 56 - 134 } : { x: 88, y: 56, w: W - 98, h: H - 66 }
+    if ((p === 'pattern' || p === 'pieces') && v) { const beside = x1 - x0 > (y1 - y0) * 0.8; if (beside) { const m = x0 + (x1 - x0) * 0.52; rest = fit(v.w / v.h, x0, y0, m - 8, y1); fig = fit(page, m - 30, y0, x1 + 30, y1) } else { const m = y0 + (y1 - y0) * 0.5; fig = fit(page, x0, y0 - 10, x1, m + 20); rest = fit(v.w / v.h, x0, m + 8, x1, y1) } }
     foot = { x: x0 + 14, y: y1 - 22 }; t?.layout(W, H, fig)
   }
   onMount(() => { const r = new ResizeObserver(layout); void Table.open(stageEl, import.meta.env.BASE_URL + 'body.glb').then((x) => { t = x; r.observe(host); layout() }).catch((e) => (error = e.message)); return () => r.disconnect() })
   $effect(() => { if (t) { void [t.drawn, t.place, t.side, t.sheet, t.attempt, t.through, t.book, t.moving]; if (over) t.paint(under, over) } })
   $effect(() => { if (t) { void [t.place, t.view]; untrack(layout) } })
   $effect(() => { if (t) { void [t.place, t.garment]; untrack(() => pull.whole()) } })
+  $effect(() => { if (t) { void [t.place, t.garment, t.sheet]; untrack(() => laid.whole()) } })
   $effect(() => { if (t) document.documentElement.dataset.top = t.mat ? 'mat' : 'wood' })
   // the record behind the sheet follows it, a moment after each change, while its drawer is open
   $effect(() => { if (t && drawer === 'records') { void t.book; const s = t, [type, key] = s.record, soon = setTimeout(() => void s.records.show(type, key), untrack(() => s.records.card) ? 900 : 0); return () => clearTimeout(soon) } })
   let pen = -1, seen = false
   const at = (e: PointerEvent) => { const r = leaf.getBoundingClientRect(), v = t!.view; return [v.x + ((e.clientX - r.left) / r.width) * v.w, v.y + ((e.clientY - r.top) / r.height) * v.h, e.pressure || 0.5] as [number, number, number] }
-  function down(e: PointerEvent) { if (pen >= 0 || e.button) return; if (e.pointerType === 'pen') seen = true; pen = e.pointerId; leaf.setPointerCapture(pen); t!.down(at(e), e.pointerType === 'pen', (e.pointerType === 'mouse' ? 14 : 24) * units, !(e.pointerType === 'touch' && seen && t!.place !== 'pick')) }
-  function move(e: PointerEvent) { if (e.pointerId === pen) for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) t!.move(at(c)) }
-  function up(e: PointerEvent) { if (e.pointerId === pen) { pen = -1; t!.up() } }
+  function down(e: PointerEvent) { if (paper) { if (!e.button) leaf.setPointerCapture(e.pointerId); return laid.down(e) } if (pen >= 0 || e.button) return; if (e.pointerType === 'pen') seen = true; pen = e.pointerId; leaf.setPointerCapture(pen); t!.down(at(e), e.pointerType === 'pen', (e.pointerType === 'mouse' ? 14 : 24) * units, !(e.pointerType === 'touch' && seen && t!.place !== 'pick')) }
+  function move(e: PointerEvent) { if (paper) return laid.move(e); if (e.pointerId === pen) for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) t!.move(at(c)) }
+  function up(e: PointerEvent) { if (paper) return laid.up(e); if (e.pointerId === pen) { pen = -1; t!.up() } }
   /** A tap on the figure goes to that garment's pattern. A drag turns the figure, which the stage does itself. */
   let from: [number, number] | undefined
   function tapped(e: PointerEvent) { const f = from; from = undefined; if (!f || !t?.mat || Math.hypot(e.clientX - f[0], e.clientY - f[1]) > 6) return; const r = stageEl.getBoundingClientRect(); t.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2) }
-  function keys(e: KeyboardEvent) { if (!t || photo || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (t.pieces) { if (e.key === '+' || e.key === '=') pull.by(1.4); if (e.key === '-') pull.by(1 / 1.4); if (e.key === '0') pull.whole() } if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
+  function keys(e: KeyboardEvent) { if (!t || photo || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (t.pieces) { if (e.key === '+' || e.key === '=') pull.by(1.4); if (e.key === '-') pull.by(1 / 1.4); if (e.key === '0') pull.whole() } if (paper) { if (e.key === '+' || e.key === '=') laid.by(1.4); if (e.key === '-') laid.by(1 / 1.4); if (e.key === '0') laid.whole() } if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
   /** units of the page in one pixel of the screen */
   const units = $derived((t?.view.w ?? INK_W) / rect.w)
   const piles = $derived.by(() => { if (!t) return []; void t.drawn; const s = t
@@ -107,7 +117,7 @@
 </script>
 
 <svelte:window onkeydown={keys} />
-<main bind:this={host} class={{ narrow, tall }}>
+<main bind:this={host} class={{ narrow, tall, only }}>
   <h1>Fashion sketchbook</h1>
   <canvas class="stage" bind:this={stageEl} aria-label="The figure" style:visibility={t?.mat ? 'visible' : 'hidden'} onpointerdown={(e) => (from = [e.clientX, e.clientY])} onpointerup={tapped}></canvas>
   <!-- the way back: it names where it goes, in full where there is room -->
@@ -142,7 +152,7 @@
   {#if t}{const s = $derived(t)}{const g = $derived(t.now)}{const tr = $derived(t.tr)}{const v = $derived(t.view)}{const box = $derived(`left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`)}{const thin = $derived(s.place === 'pick' || s.place === 'trace')}{const back = $derived(s.place !== 'sketch' && s.place !== 'pick' && s.side === 'back')}{const cutting = $derived(s.place === 'pattern' || s.place === 'pieces')}
     <div class="leaf page under" hidden={!thin} style={box}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div bind:this={leaf} class={{ leaf: !cutting, page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure' || s.place === 'book'} style={box} onpointerdown={down} onpointermove={move} onpointerup={(e) => { up(e); if (s.placedNow) rolled = false }} onpointercancel={up}>
+    <div bind:this={leaf} class={{ leaf: !cutting, page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure' || s.place === 'book'} style={box} onpointerdown={down} onpointermove={move} onpointerup={(e) => { up(e); if (s.placedNow) rolled = false }} onpointercancel={up} onwheel={(e) => paper && laid.wheel(e)}>
       {#if s.pieces}{const l = $derived(s.pieces)}{const x = $derived(s.cutEdges)}{const v = $derived(pull.seen)}{const dot = $derived(pull.dot)}<!-- svelte-ignore a11y_no_noninteractive_element_interactions --><svg class="pieces" viewBox="{v.x} {v.y} {v.w} {v.h}" role="img" onpointerdown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); pull.down(e) }} onpointermove={(e) => pull.move(e)} onpointerup={(e) => pull.up(e)} onpointercancel={(e) => pull.up(e, true)} onwheel={(e) => pull.wheel(e)} aria-label="The cut pieces of {g?.name}: {l.pieces.map((p) => p.name).join(', ')}">{#each l.pieces as p, i (i)}{const picked = $derived(twins(p.key) === s.piece)}<g role="button" tabindex="0" aria-pressed={picked} aria-label={p.name} class={{ picked }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.choose(p.key); pull.show([p.x + p.w / 2, p.y + p.h / 2]) } }}>{#each p.lines as line, j (j)}<path d={d(line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={p.made.colour} />{/each}{#if p.placed}<image href={p.placed} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" />{/if}{#if p.paint}<image href={p.paint} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" />{/if}<text x={p.x + p.w / 2} y={p.y + p.h + l.w * 0.04} font-size={l.w * 0.03}>{p.name}</text>{#if s.piecesNoted.has(twins(p.key))}<circle class="halo" cx={p.x + p.w / 2} cy={p.y + p.h / 2} r={l.w * 0.022} /><circle class="noted" cx={p.x + p.w / 2} cy={p.y + p.h / 2} r={l.w * 0.022} />{/if}</g>{/each}{#if s.daub}<path class={{ daub: true, rub: !s.daub.colour }} d={d(s.daub.line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={s.daub.colour} />{/if}
         {#if s.tool === 'pin'}<g class="edges" transform="scale(.001)">{#each x.quiet as q (`${q.e.piece}/${q.e.edge}`)}{@render cutEdge(q.name, q.e, q.lines, false)}{/each}{#if x.mate}{@render cutEdge(`${x.mate.name}, sewn to the chosen edge`, x.mate.e, x.mate.lines, false, true)}{/if}{#if x.chosen}{@render cutEdge(x.chosen.name, x.chosen.e, x.chosen.lines, true)}{/if}
           {const says = $derived(x.labels(dot, v))}{#each [x.mate, x.chosen] as q, i (i)}{#if q}{const say = $derived(says.find((n) => n.of === q))}<Thread open={q.lines.map((r) => r.map(mm))} sewn={!i} u={dot * 1000} hand={i ? 'pin' : 'rest'} pins={i ? x.chosen!.heads.map((p) => ({ free: true, picked: p.picked, at: mm(p.at) })) : []} says={say && { at: mm(say.at), text: say.text }} />{/if}{/each}</g>{/if}</svg>{/if}
@@ -154,12 +164,12 @@
         {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} /><path class="found" d={d(s.found.outline.map(toInk))} />{/if}
         {#if s.live.length > 2}<path class={s.place === 'pick' ? 'wide' : 'redrawn'} d={d(s.live, false)} />{/if}
       </svg>
-      <div class="tag"><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? (s.found ? `${kindSaid(s.found.kind).a}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces${pull.times > 1 ? ` · ${pull.times.toFixed(1)} times as large` : s.tool === 'pin' ? ' · moving an edge' : ''}` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : s.tool === 'scissors' ? ' · cutting a seam' : ''}`}</Tag></div>
+      <div class="tag" hidden={only}><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? (s.found ? `${kindSaid(s.found.kind).a}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces${pull.times > 1 ? ` · ${pull.times.toFixed(1)} times as large` : s.tool === 'pin' ? ' · moving an edge' : ''}` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : s.tool === 'scissors' ? ' · cutting a seam' : ''}`}</Tag></div>
       {#if s.pieces && pull.times > 1}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="whole" onpointerdown={(e) => e.stopPropagation()}><Button onclick={() => pull.whole()}>Whole page</Button></div>{/if}
       {#if s.place === 'trace' || s.place === 'pattern'}<button class="corner" aria-label="Turn over to the {s.side === 'front' ? 'back' : 'front'}" onpointerdown={(e) => e.stopPropagation()} onclick={turnOver}><span>{s.side === 'front' ? 'Back' : 'Front'}</span></button>{/if}
       {#if s.next?.at}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on there" style="left:{((n.at![0] - v.x) / v.w) * 100}%;top:{((n.at![1] - v.y) / v.h) * 100}%" onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
       <!-- the foot of the sheet: the way back on the left, pointing left, and the way on beside it, pointing right -->
-      {#if s.place !== 'figure' && s.place !== 'book'}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on" onpointerdown={(e) => e.stopPropagation()}>{@render wayBack(narrow || tall || cutting)}{#if s.next && !s.next.at}{const n = $derived(s.next)}<Next disabled={!!n.no} onclick={n.go}>{n.says}</Next>{/if}</div>{/if}
+      {#if s.place !== 'figure' && s.place !== 'book' && !only}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on" onpointerdown={(e) => e.stopPropagation()}>{@render wayBack(narrow || tall || cutting)}{#if s.next && !s.next.at}{const n = $derived(s.next)}<Next disabled={!!n.no} onclick={n.go}>{n.says}</Next>{/if}</div>{/if}
     </div>
 
     {#if s.place === 'book'}
@@ -174,14 +184,16 @@
 
     {#if s.place !== 'book'}<div class="tools">{#if s.tools.length}<Bar label="Tools" flat={narrow}>
       {#each s.tools as id (id)}{#if id === 'pin' && s.tools.length > 2}<hr />{/if}<Tool icon={TOOLS[id].icon} label={TOOLS[id].name} on={s.tool === id} onclick={() => { s.tool = id; s.cutEdges.letGo(); rolled = false }} />{/each}
-    </Bar>{/if}<Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} /></Bar></div>{/if}
+    </Bar>{/if}<Bar label="Take back" flat><Tool icon={Undo} label="Undo" disabled={!s.undoable} onclick={() => s.undo()} />{#if paper}<Tool icon={Maximize} label="Only the page" on={only} onclick={() => (only ? laid.whole() : laid.lay())} />{/if}</Bar>
+      {#if only && (s.tool === 'pen' || s.tool === 'crayon') && s.tools.length}<div class="last"><Paints colors={used.map((c) => CRAYONS.find((x) => x[1] === c) ?? ['Fetched from the page', c] as const)} color={s.color} onpick={(c) => (s.color = c)} /></div>{/if}</div>{/if}
+    {#if only}<div class="head-of"><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? 'Tracing paper' : `${g?.name}, ${s.side}`}{laid.times > 1.05 ? ` · ${laid.times.toFixed(1)} times as large` : ''}</Tag><Button onclick={() => laid.whole()}>Whole page</Button></div>{/if}
 
-    <div class="near">
+    <div class="near" inert={only}>
       <div class="piles"><Sheets label="Your sheets" {piles} here={s.here} onpick={(id) => s.goto(id)} /></div>
       {#if !s.mat && s.place !== 'book'}<div class="pads"><Pad name="Paper" onclick={() => s.add()} /><Pad name="Tracing paper" tracing on={s.place === 'pick'} onclick={() => s.go(s.place === 'pick' ? 'sketch' : 'pick')} /></div>{/if}
     </div>
 
-    <div class={{ slip: true, trace: s.place === 'trace' }}>
+    <div class={{ slip: true, trace: s.place === 'trace' }} inert={only}>
       {#if s.place === 'pick'}
         <Card title="Tracing paper" bind:rolled>
           {#if s.found}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => (s.found = { ...s.found!, kind: k })} /><Button onclick={() => s.wipe()}>Choose nothing</Button>{/if}
@@ -317,6 +329,10 @@
   .tools { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px }
   .near { position: absolute; left: 12px; bottom: 14px; width: 262px; display: grid; gap: 14px } .piles { max-height: calc(100vh - 330px); overflow: auto; padding: 14px 10px 4px 2px } .pads { display: flex; gap: 14px }
   .slip { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 264px; overflow: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none } .slip > :global(*) { flex: none; pointer-events: auto } .chest { margin-top: auto; padding-top: 8px }
+  /* only the page: the table slides away, the tools and the last colours stay */
+  .near, .slip { transition: transform .3s ease, opacity .3s ease, visibility .3s } .only :is(.near, .slip) { opacity: 0; visibility: hidden } .only .near { transform: translateX(-280px) } .only .slip { transform: translateX(290px) } .only.narrow .near { transform: translateY(-90px) } .only.narrow .slip { transform: translateY(200px) } @media (prefers-reduced-motion: reduce) { .near, .slip { transition: none } }
+  .tools, .head-of { pointer-events: none } :is(.tools, .head-of) > :global(*) { pointer-events: auto } /* the paper may lie under them, and is drawn on right up to them */
+  .last { width: 48px; padding: 4px 2px; border-radius: var(--corner); background: var(--card); box-shadow: var(--rest) } .narrow .last { position: absolute; bottom: calc(100% + 8px); width: 236px } .head-of { position: absolute; right: 12px; top: 6px; display: flex; align-items: center; gap: 8px } .only .trail { display: none }
   .file { position: relative; display: grid; place-items: center; min-height: var(--touch); padding: 0 14px; border: 1px solid var(--line); border-bottom: 3px solid var(--edge); border-radius: var(--corner); background: var(--card); color: var(--ink); cursor: pointer } .file:hover { background: var(--hover) } .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer } .file:focus-within { outline: 3px solid var(--pin); outline-offset: 2px }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
   .colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--touch), 1fr)) } .cloths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px } p { margin: 0; color: var(--soft) }
