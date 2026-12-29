@@ -22,6 +22,8 @@ export interface Order { kind: Kind; front: Pt[]; back?: Pt[]; /** left out: clo
 export interface Cutter {
   /** How high the waist is that it cuts to, in metres from the floor: where a top ends and a skirt begins. */
   readonly waist: number
+  /** the height of its crotch, where legs part */
+  readonly crotch: number
   /** The measurements of the body it cuts to when none are given. */
   readonly sizes: Sizes
   /** Why this shape cannot be cut, in words for a person. Nothing if it can be tried. */

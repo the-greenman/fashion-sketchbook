@@ -231,7 +231,7 @@
     <div class={{ slip: true }} inert={only}><div class={{ slips: true, trace: s.place === 'trace' }}>
       {#if s.place === 'pick'}
         <Card title="Tracing paper" bind:rolled>
-          {#if s.found?.two}{const two = $derived(s.found.two)}{#if s.found.sure}<Fold name="One, or two?" holds={s.found.as === 'two' ? two.names : 'One dress'} bind:open={() => opened('two'), (o) => unfold('two', o)}>{@render oneOrTwo(two)}</Fold>{:else}{@render oneOrTwo(two)}{/if}{:else if s.found}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => (s.found = { ...s.found!, kind: k })} />{/if}{#if s.found}<Button onclick={() => s.wipe()}>Choose nothing</Button>{/if}
+          {#if s.found?.two}{const two = $derived(s.found.two)}{#if s.found.sure}<Fold name="One, or two?" holds={s.found.as === 'two' ? two.names : 'One dress'} bind:open={() => opened('two'), (o) => unfold('two', o)}>{@render oneOrTwo(two)}</Fold>{:else}{@render oneOrTwo(two)}{/if}{:else if s.found && !s.found.asks}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => s.callFound(k)} />{/if}{#if s.found?.asks}<Segments flat label="Skirt, or trousers?" options={KIND.filter((k) => HUNG.includes(k.id))} value={s.found.kind} onpick={(k) => s.callFound(k)} /><p class="does">A line runs down the middle. It can be a seam, or the place where two legs part.</p>{/if}{#if s.found}<Button onclick={() => s.wipe()}>Choose nothing</Button>{/if}
           <p class="does">Tap a garment to choose it, and tap another to change. You can also scribble over just the part you mean.</p>
         </Card>
       {:else if s.tools.length && !s.pieces}

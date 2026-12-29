@@ -126,7 +126,7 @@ test('what has no pattern says why', () => {
   expect(noPattern({ kind: 'top', outlines: [sleeves] }, fig)).toBeUndefined() // sleeves have a pattern now. These were drawn beside the forearms more than over them: once somebody says they are sleeves they reach the cuff, and nobody is contradicted
   const reach = (opts = {}) => { const P = tailor('top', sleeves, mould, opts).positions; return Math.min(...P.filter((_, i) => i % 3 === 1 && Math.abs(P[i - 1]) > 0.2), 9) }
   const told = reach({ sleeves: true }); expect(told).toBeLessThan(1.3); expect(told).toBeLessThanOrEqual(reach() + 0.01); expect(tailor('top', sleeves, mould, { sleeves: false }).sleeves).toBe(false)
-  expect(noPattern({ kind: 'trousers', outlines: [line] }, fig)).toMatch(/so far/); expect(noPattern({ kind: 'dress', outlines: [line], angle: 1 }, fig)).toMatch(/front/)
+  expect(noPattern({ kind: 'trousers', outlines: [both([[0, 1.36], [0.115, 1.366], [0.165, 1.08], [0, 1.05]])] }, fig)).toMatch(/longer/); expect(noPattern({ kind: 'dress', outlines: [line], angle: 1 }, fig)).toMatch(/front/)
 })
 
 test('a gap drawn up the middle of the front is an opening, and the back stays whole', () => {

@@ -37,6 +37,6 @@ export function contract(name: string, make: () => Cutter | Promise<Cutter>) {
   test(`${name}: a later layer is cut to go over an earlier one, and what cannot be cut is refused in words or thrown`, async () => {
     const c = await make(), girth = (o: Order) => { const g = c.cut(o); let s = 0; for (let i = 0; i < g.positions.length; i += 3) s += Math.hypot(g.positions[i], g.positions[i + 2]); return s / (g.positions.length / 3) }
     expect(girth({ ...ORDERS.top, layer: 2 })).toBeGreaterThanOrEqual(girth(ORDERS.top))
-    const wrong: Order = { ...ORDERS.skirt, kind: 'trousers' }, why = c.refuses(wrong); if (why === undefined) expect(() => c.cut(wrong)).toThrow(); else expect(why.length).toBeGreaterThan(8) // a skirt has no legs to cut
+    const wrong: Order = { ...ORDERS.skirt, kind: 'trousers', front: ORDERS.skirt.front.map(([x, y]) => [x, Math.max(y, 1.05)]) }, why = c.refuses(wrong); if (why === undefined) expect(() => c.cut(wrong)).toThrow(); else expect(why.length).toBeGreaterThan(8) // nothing that short has legs to cut
   })
 }

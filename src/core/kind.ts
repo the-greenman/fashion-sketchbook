@@ -1,5 +1,5 @@
 import type { Figure } from './figure.ts'
-import { inside, type Pt } from './geom.ts'
+import { inside, resample, type Pt } from './geom.ts'
 import { LIBRARY, type Block, type SewnOn } from './library.ts'
 
 export type { Side, Where } from './library.ts'
@@ -38,17 +38,29 @@ export function guessKind(outline: Pt[], fig: Figure): Kind {
   if (top < knee[1] + 0.05) return 'shoes'
   if (low > hip[1] - 0.12) return 'top'
   if (top > at('spine_03')[1]) return 'dress'
-  return legs(outline, low) ? 'trousers' : 'skirt'
+  return legs(outline) ? 'trousers' : 'skirt'
 }
 /** Whether the bottom of a drawing parts into two legs: the gap in its middle is tall for how wide it is. One that is wide and shallow is a hem that curves. */
-function legs(outline: Pt[], low: number) {
+export function legs(outline: Pt[]) {
+  const low = Math.min(...outline.map((p) => p[1]))
   /** where the outline meets a straight line, `k` 0 for one going up at x, 1 for a level one at y */
   const meets = (k: 0 | 1, at: number) => outline.flatMap((a, i) => { const b = outline[(i + 1) % outline.length]; return (a[k] - at) * (b[k] - at) > 0 || a[k] === b[k] ? [] : [a[1 - k] + ((b[1 - k] - a[1 - k]) * (at - a[k])) / (b[k] - a[k])] })
   const top = Math.min(...meets(0, 0)), tall = top - low; if (!(tall > 0.05 && tall < 9)) return false
   const y = low + tall / 2, x = meets(1, y), right = Math.min(...x.filter((v) => v > 0)), left = Math.max(...x.filter((v) => v <= 0)); return right - left < tall * 1.5 && inside(outline, right + 0.01, y) && inside(outline, left - 0.01, y)
 }
-/** What a drawing that goes on past the waist can be: one garment, or two. `low` is the lower half, on the straight figure. */
-export function guessTwo(low: Pt[], fig: Figure): { one: Kind; top: Kind; low: Kind; names: string } {
-  const g = guessKind(low, fig), k = HUNG.includes(g) ? g : 'skirt'
-  return { one: 'dress', top: 'top', low: k, names: `${kindName('top')} and ${kindName(k).toLowerCase()}` }
+/** Trousers whose legs touch are drawn with a line between them, or with nothing: the same drawing with a narrow gap there, from the hem up to where legs part. One that has a gap, or is too short for legs, stays as it is. */
+export function parted(outline: Pt[], crotch: number): Pt[] {
+  if (legs(outline)) return outline
+  const o = resample(outline, 0.008), n = o.length, top = crotch - 0.03, wide = 0.018; let at = -1, low = 9
+  for (let i = 0; i < n; i++) { const a = o[i], b = o[(i + 1) % n]; if (a[0] > 0 !== b[0] > 0 && Math.min(a[1], b[1]) < low) { low = Math.min(a[1], b[1]); at = i } }
+  if (at < 0 || low > top - 0.05) return outline
+  let i = at, j = at + 1; while (i > at - n / 2 && Math.abs(o[(i + n) % n][0]) < wide) i--; while (j < at + n / 2 && Math.abs(o[j % n][0]) < wide) j++ // the hem on either side of the gap
+  const rest = Array.from({ length: i + n - j + 1 }, (_, k) => o[(j + k) % n]), a = rest.at(-1)!, b = rest[0], s = Math.sign(a[0]); return [...rest, [s * wide, a[1]], [0, top], [-s * wide, b[1]]]
 }
+/** What a drawing that goes on past the waist can be: one garment, or two. `low` is the lower half, on the straight figure; `two` says its legs are drawn with a line between them. */
+export function guessTwo(low: Pt[], fig: Figure, two = false): { one: Kind; top: Kind; low: Kind; names: string } {
+  const g = two ? 'trousers' : guessKind(low, fig), k = HUNG.includes(g) ? g : 'skirt'
+  return { one: 'dress', top: 'top', low: k, names: namesOf(k) }
+}
+/** A top and what is worn below it, as one is asked about them. */
+export const namesOf = (low: Kind) => `${kindName('top')} and ${kindName(low).toLowerCase()}`

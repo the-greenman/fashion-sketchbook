@@ -6,7 +6,7 @@ import { Walker } from '../src/adapters/walker.ts'
 import type { Figure } from '../src/core/figure.ts'
 import { pierced, type GarmentMesh } from '../src/core/garment.ts'
 import { area, type Pt } from '../src/core/geom.ts'
-import { guessKind } from '../src/core/kind.ts'
+import { guessKind, legs, parted } from '../src/core/kind.ts'
 import { Mould } from '../src/core/mould.ts'
 import { noPattern, tailor } from '../src/core/pattern.ts'
 import { forked } from '../src/core/leg.ts'
@@ -39,8 +39,11 @@ test('trousers are told from a skirt by the gap between the legs', () => {
   expect(noPattern({ kind: 'trousers', outlines: [slit.map(([x, y]): Pt => [x, Math.min(y, 0.8)])] }, fig)).toMatch(/up to the waist/)
   // a hem that is higher in the middle is no pair of legs
   const arch = both([[0, 1.32], [0.104, 1.32], [0.32, 0.5], [0.24, 0.56], [0.12, 0.61], [0, 0.63]]); expect(guessKind(arch, fig)).toBe('skirt')
-  // a skirt called trousers has no legs to cut: it is said so, and nothing is cut
-  expect(noPattern({ kind: 'trousers', outlines: [SKIRT] }, fig)).toMatch(/gap between the legs/); expect(trousers(SKIRT, fig)).toBeUndefined(); expect(() => tailor('trousers', SKIRT, mould)).toThrow(/No pattern/)
+  // legs that touch, drawn with a line between them or with nothing, are parted; one that is parted already stays as it is
+  const together = both([[0, 1.32], [0.104, 1.32], [0.17, 1.05], [0.19, 0.12], [0, 0.12]]), apart = parted(together, 1.088); expect(legs(together)).toBe(false); expect(legs(apart)).toBe(true); expect(parted(apart, 1.088)).toBe(apart)
+  for (const o of [together, wobble(together), SKIRT]) { expect(noPattern({ kind: 'trousers', outlines: [o] }, fig)).toBeUndefined(); expect(rims(tailor('trousers', o, mould))).toHaveLength(3) }
+  // too short for legs: it is said so, and nothing is cut
+  const short = both([[0, 1.32], [0.104, 1.32], [0.17, 1.05], [0, 1.03]]); expect(noPattern({ kind: 'trousers', outlines: [short] }, fig)).toMatch(/too short/); expect(trousers(short, fig)).toBeUndefined(); expect(() => tailor('trousers', short, mould)).toThrow(/No pattern/)
 })
 
 test.each(Object.entries(SHAPES))('%s: a wobbly drawing is cut in four pieces and sewn into two legs', (name, { line, hem, waist, sides }) => {

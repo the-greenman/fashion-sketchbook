@@ -60,3 +60,20 @@ export function tapped(d: Drawing, tap: Pt, body: Behind, at?: number): Tapped |
     return best
   }
 }
+
+/**
+ * Whether a line runs down the middle of what hangs from the waist, to its hem: that is how most people draw trousers whose legs touch.
+ * `legs`: it begins where legs part, so that is what it is. `maybe`: it comes down from the waist, and could be a seam of a skirt. Other lines that reach the hem are pleats, and then it is one of them.
+ */
+export function middleLine(d: Pick<Drawing, 'lines' | 'w' | 'h'>, outline: Pt[], body: Behind, crotch: number): 'legs' | 'maybe' | undefined {
+  const m = body.metre, across = (y: number) => outline.flatMap((a, i) => { const b = outline[(i + 1) % outline.length]; return a[1] > y === b[1] > y ? [] : [a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])] })
+  const foot = Math.max(...outline.flatMap((a, i) => { const b = outline[(i + 1) % outline.length]; return a[0] > body.mid === b[0] > body.mid ? [] : [a[1] + ((b[1] - a[1]) * (body.mid - a[0])) / (b[0] - a[0])] })), hem = foot - 0.03 * m; if (!(hem - crotch > 0.08 * m)) return
+  const from = crotch + Math.min(0.25 * m, 0.4 * (hem - crotch)) // nobody begins the line just where the legs of the body do
+  const on = (y: number, x0: number, x1: number) => { for (let x = Math.max(0, Math.round(x0)); x <= Math.min(d.w - 1, Math.round(x1)); x++) if (d.lines[Math.round(y) * d.w + x]) return true; return false }
+  /** the share of the rows between two heights where this is so */
+  const share = (a: number, b: number, ok: (y: number) => boolean) => { let n = 0, k = 0; for (let y = Math.round(a); y <= b; y++) { n++; if (ok(y)) k++ } return n ? k / n : 0 }
+  const middle = (y: number) => on(y, body.mid - 0.035 * m, body.mid + 0.035 * m); if (share(from, hem, middle) < 0.85) return
+  const beside = (s: 1 | -1) => share((from + hem) / 2, hem, (y) => { const x = across(y), end = s > 0 ? Math.max(...x) : Math.min(...x), a = body.mid + s * 0.055 * m, b = end - s * 0.035 * m; return s * (b - a) > 0 && on(y, Math.min(a, b), Math.max(a, b)) })
+  if (beside(1) > 0.6 && beside(-1) > 0.6) return
+  return share(body.waist + 0.04 * m, crotch - 0.08 * m, middle) > 0.6 ? 'maybe' : 'legs'
+}

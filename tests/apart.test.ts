@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
-import { tapped, type Behind } from '../src/core/apart.ts'
+import { middleLine, tapped, type Behind } from '../src/core/apart.ts'
 import type { Pt } from '../src/core/geom.ts'
 
-const W = 256, H = 384, BODY: Behind = { waist: 140, mid: 128, metre: 170 }, RED = [220, 40, 40], GREEN = [30, 140, 70]
+const W = 256, H = 384, BODY: Behind = { waist: 140, mid: 128, metre: 170 }, RED = [220, 40, 40], GREEN = [30, 140, 70], CROTCH = 215
 /** Somebody's drawing: shapes coloured in, pen lines over them, and gaps rubbed out. */
 function paper() {
   const ink = new Float32Array(W * H), lines = new Uint8Array(W * H), data = new Uint8ClampedArray(W * H * 4)
@@ -11,6 +11,7 @@ function paper() {
     fill: (c: number[], y0: number, y1: number, half: (y: number) => number) => { for (let y = y0; y <= y1; y++) for (let x = 128 - half(y); x <= 128 + half(y); x++) dot(x, y, c, false); return d },
     pen: (...ps: Pt[]) => { for (let k = 1; k < ps.length; k++) for (let s = 0; s <= 300; s++) { const x = ps[k - 1][0] + ((ps[k][0] - ps[k - 1][0]) * s) / 300, y = ps[k - 1][1] + ((ps[k][1] - ps[k - 1][1]) * s) / 300; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) dot(x + a, y + b, [20, 20, 50], true) } return d },
     rub: (x0: number, y0: number, x1: number, y1: number) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * W + x; ink[i] = lines[i] = 0; data.fill(0, i * 4, i * 4 + 4) } return d },
+    middle: (o: Pt[]) => middleLine({ lines, w: W, h: H }, o, BODY, CROTCH),
     tap: (x: number, y: number, at?: number) => tapped({ ink, lines, data, w: W, h: H }, [x, y], BODY, at),
   }
   return d
@@ -43,3 +44,10 @@ test('sleeves stay with the top, however long', () => {
   const t = paper().pen(...DRESS).fill(RED, 84, 200, () => 0).pen([102, 82], [60, 190], [74, 194], [104, 110]).tap(128, 110)!, reach = t.two!.mine.filter((p) => p[0] < 80); expect(ys(reach)[1]).toBeGreaterThan(180)
 })
 test('where they part can be moved', () => { const t = paper().pen(...DRESS).tap(128, 200, 170)!; expect(t.two!.at).toBe(170); expect(Math.abs(ys(t.two!.mine)[0] - 170)).toBeLessThan(4) })
+
+const LOW: Pt[] = [[110, 145], [146, 145], [160, 200], [164, 350], [92, 350], [96, 200], [110, 145]]
+test('one line between the legs says legs, one from the waist down may be a seam, and pleats are pleats', () => {
+  expect(paper().pen(...LOW).pen([129, 214], [126, 349]).middle(LOW)).toBe('legs'); expect(paper().pen(...LOW).pen([129, 146], [128, 349]).middle(LOW)).toBe('maybe')
+  expect(paper().pen(...LOW).middle(LOW)).toBeUndefined(); expect(paper().pen(...LOW).pen([128, 146], [128, 280]).middle(LOW)).toBeUndefined() // it ends above the hem
+  expect(paper().pen(...LOW).pen([128, 150], [128, 349]).pen([112, 150], [110, 349]).pen([144, 150], [146, 349]).middle(LOW)).toBeUndefined()
+})

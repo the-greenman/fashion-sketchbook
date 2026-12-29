@@ -30,7 +30,7 @@ import type { EdgeOf, GarmentMesh } from '../core/garment.ts'
 import { even, area, inside as within, resample, type Pt } from '../core/geom.ts'
 import { EDGES, putShape, SHAPES, shelf, SLEEVES } from '../core/detail.ts'
 import type { Edging } from '../core/library.ts'
-import { saidOf, makingsFor, CUT, guessKind, guessTwo, kindSaid, topOf, type Kind, type Where } from '../core/kind.ts'
+import { saidOf, makingsFor, CUT, cutFrom, HUNG, guessKind, guessTwo, kindSaid, namesOf, parted, topOf, type Kind, type Where } from '../core/kind.ts'
 import { marksOf } from '../core/making.ts'
 import { house } from '../core/pattern.ts'
 import { matches, meetsWhat } from '../core/match.ts'
@@ -41,7 +41,7 @@ import { CutEdges } from './cut-edges.svelte.ts'
 import type { Layout } from '../core/pieces.ts'
 import { formLines } from '../core/relief.ts'
 import { highlighted } from '../core/pick.ts'
-import { tapped } from '../core/apart.ts'
+import { middleLine, tapped } from '../core/apart.ts'
 import { bend, poseKey, POSES, samePose, shift, straighten, type Pose } from '../core/pose.ts'
 import { jointsOf, type Joints } from '../core/register.ts'
 import { hang } from '../core/hang.ts'
@@ -77,7 +77,7 @@ const FIRST = ['Navy', 'Red', 'Yellow', 'Pine', 'Blue', 'Orange'].map((n) => CRA
 /** One thing on the slip at your hand. `no` lies there pale, and `says` tells why. */
 export interface Can { id: 'smooth' | 'corner' | 'alone' | 'out' | 'pin' | 'straight' | 'drafted'; name: string; says: string; on?: boolean; no?: boolean; go: () => void }
 /** What was picked out under tracing paper. `two`: it goes on past the waist, so it could be one garment or two. */
-interface Found { outline: Pt[]; kind: Kind; /** the drawing itself says whether it is two, so nobody has to be asked */ sure?: boolean; as?: 'one' | 'two'; two?: { below: boolean; names: string; other: Pt[]; /** the thread they part at, on the page */ y: number; from: number; to: number; tap: Pt } }
+interface Found { outline: Pt[]; kind: Kind; /** the drawing itself says whether it is two, so nobody has to be asked */ sure?: boolean; /** a line down its middle, which may be a seam or where two legs part */ asks?: boolean; as?: 'one' | 'two'; two?: { below: boolean; names: string; other: Pt[]; /** the thread they part at, on the page */ y: number; from: number; to: number; tap: Pt } }
 /**
  * What is on the table: which sheet of the notebook is in front of you, the tool in hand, and the figure that wears what is cut. No markup.
  * The notebook itself is a `Book` from the core, and every change to it is one of the core's own. This class only says which change, and shows the result.
@@ -485,13 +485,15 @@ export class Table {
   private apart = new Map<string, { as: 'one' | 'two'; at?: number }>()
   /** What a tap on the sketch means. Where it could be one garment or two, both are there and the likelier one is chosen. */
   private meantBy(at: Pt, said = this.apart.get(this.sheet)): Found | undefined {
-    const p = this.page, all = halfSize(p.ink), lines = Uint8Array.from(touched(halfSize(p.lines)), (v) => (v > 0.2 ? 1 : 0)), half = ([x, y]: Pt): Pt => [x / 2, y / 2], [mid, waist] = half(toInk([0, this.room.cutter.waist]))
-    const f = tapped({ ink: touched(all), lines, data: all.data, w: all.width, h: all.height }, half(at), { waist, mid, metre: INK_W / 2 / PAGE.w }, said?.at); if (!f) return
-    if (!f.two) return this.guessed(f.one.map(fromHalf))
-    const as = said?.as ?? (f.sure ? 'two' : 'one'), { mine, other, below } = f.two, o = { mine: this.guessed(mine.map(fromHalf)), other: this.guessed(other.map(fromHalf)) }
-    const low = (below ? o.mine : o.other).outline, is = guessTwo(this.flat(low)?.outline ?? low, this.fig), two = { below, names: is.names, other: o.other.outline, y: f.two.at * 2, from: f.two.from * 2, to: f.two.to * 2, tap: at }
-    return { ...(as === 'one' ? { ...this.guessed(f.one.map(fromHalf)), kind: is.one } : { ...o.mine, kind: below ? is.low : is.top }), as, sure: f.sure && !(said?.at !== undefined), two }
+    const p = this.page, all = halfSize(p.ink), lines = Uint8Array.from(touched(halfSize(p.lines)), (v) => (v > 0.2 ? 1 : 0)), half = ([x, y]: Pt): Pt => [x / 2, y / 2], [mid, waist] = half(toInk([0, this.room.cutter.waist])), body = { waist, mid, metre: INK_W / 2 / PAGE.w }, w = all.width, h = all.height
+    const f = tapped({ ink: touched(all), lines, data: all.data, w, h }, half(at), body, said?.at), between = (o: Pt[]) => middleLine({ lines, w, h }, o, body, half(toInk([0, this.room.cutter.crotch]))[1]); if (!f) return
+    if (!f.two) { const g = this.guessed(f.one.map(fromHalf)), l = HUNG.includes(g.kind) && !cutFrom(g.kind, 'trousers') ? between(f.one) : undefined; return l ? { ...g, kind: 'trousers', asks: l === 'maybe' } : g }
+    const { mine, other, below } = f.two, o = { mine: this.guessed(mine.map(fromHalf)), other: this.guessed(other.map(fromHalf)) }
+    const low = (below ? o.mine : o.other).outline, l = between(below ? f.two.mine : f.two.other), is = guessTwo(this.flat(low)?.outline ?? low, this.fig, l === 'legs' || (!!l && f.sure)), legs = cutFrom(is.low, 'trousers'), as = said?.as ?? (f.sure || legs ? 'two' : 'one'), two = { below, names: is.names, other: o.other.outline, y: f.two.at * 2, from: f.two.from * 2, to: f.two.to * 2, tap: at }
+    return { ...(as === 'one' ? { ...this.guessed(f.one.map(fromHalf)), kind: is.one } : { ...o.mine, kind: below ? is.low : is.top }), as, sure: (f.sure || legs) && !(said?.at !== undefined), ...(as === 'two' && below && legs && l === 'maybe' && { asks: true }), two }
   }
+  /** Say what the thing is that was tapped. */
+  callFound(kind: Kind) { const f = this.found; if (f) this.found = { ...f, kind, ...(f.two?.below && { two: { ...f.two, names: namesOf(kind) } }) } }
   /** Say that what was tapped is one garment, or two, or where the two part. */
   partAs(as: 'one' | 'two', y?: number) {
     const f = this.found; if (!f?.two) return; const said = { as, at: y === undefined ? this.apart.get(this.sheet)?.at : y / 2 }, { from, to, below } = f.two, now = this.meantBy(y === undefined ? f.two.tap : [(from + to) / 2, y + (below ? 16 : -16)], said); // the same half stays chosen, wherever the thread goes
@@ -516,7 +518,7 @@ export class Table {
     const f = this.found; if (!f) return; const c = sheet(), g = c.getContext('2d')!; g.save(); g.clip(path(f.outline.map(toInk))); g.drawImage(this.page.ink, 0, 0); g.restore()
     const made = { ...PLAIN, colour: mainColour(halfSize(c), Math.abs(area(f.outline.map(toInk))) / 4) ?? '#e6d9bd' } // no colour in the sketch: unbleached calico, as first tries are cut from
     const s = this.flat(f.outline) // drawn in a pose, traced on the straight figure
-    const { book, id } = B.addGarment(this.book, this.sheet, f.kind, pinned(s?.outline ?? f.outline, f.kind), made, s ? this.bent(c, s.back) : c, sheet(), s?.fit); this.put(book); this.wipe(); this.open(id)
+    const { book, id } = B.addGarment(this.book, this.sheet, f.kind, pinned(cutFrom(f.kind, 'trousers') ? parted(s?.outline ?? f.outline, this.room.cutter.crotch) : (s?.outline ?? f.outline), f.kind), made, s ? this.bent(c, s.back) : c, sheet(), s?.fit); this.put(book); this.wipe(); this.open(id)
   }
   /** Go to a try of a garment: its last, unless you say which. */
   open(g: string, t?: string) { this.moved(() => { this.garment = g; const x = this.now!; this.attempt = t ?? x.tries.at(-1)!.id; this.side = 'front'; this.sheet = x.sheet; this.seat(x); this.arrive('trace') }) }

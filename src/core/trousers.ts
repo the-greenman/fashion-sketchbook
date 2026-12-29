@@ -1,6 +1,7 @@
 import { toUV, type Figure, type V3 } from './figure.ts'
 import type { GarmentMesh } from './garment.ts'
 import { dist, even, length, type Pt } from './geom.ts'
+import { parted } from './kind.ts'
 import { forked, Legs, type DrawnLeg, type Forked, type HalfRing } from './leg.ts'
 import { atWaist, banded, withBand } from './band.ts'
 import { edged, raised } from './edging.ts'
@@ -101,9 +102,9 @@ export function trouserPanels(d: Forked, { skin, solid }: Lower, h: number, ease
   })
 }
 
-/** Cut and sewn, standing round the body and ready to hang. Nothing if the drawing has no two legs. */
+/** Cut and sewn, standing round the body and ready to hang. Legs that touch are parted; nothing if the drawing is too short for any. */
 export function trousers(outline: Pt[], fig: Figure, { layer = 0, spacing = 0.028, edging = undefined as Edging | undefined, moves = [] as Move[], /** its waistband */ belt = undefined as SewnOn | undefined } = {}): GarmentMesh | undefined {
-  const lower = lowerOf(fig), read = forked(outline, lower.skin); if (!read) return
+  const lower = lowerOf(fig), read = forked(parted(outline, lower.skin.crotch), lower.skin); if (!read) return
   const d = { ...read, legs: read.legs.map((l) => ({ ...l, end: l.end + raised(edging) })) }
   const block = blocksOf(fig).trousers, { waistY } = block, ease = 0.008 + layer * 0.007, band = clamp(d.waist, d.fork + 0.06, waistY) - (belt?.deep ?? 0)
   const drafted = trouserPanels(d, lower, spacing, ease, block), { made, panels, unmoved } = sewnWith(drafted, moves, (p) => sew(p, spacing)); let s = made

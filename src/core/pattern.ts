@@ -5,7 +5,7 @@ import { atNeck, atWaist, banded, withBand, type Where } from './band.ts'
 import { edged, raised } from './edging.ts'
 import type { Edging, SewnOn } from './library.ts'
 import { trimsOf } from './making.ts'
-import { CUT, cutFrom, KINDS, pieceOn, rank, saidOf, type Kind } from './kind.ts'
+import { CUT, cutFrom, KINDS, parted, pieceOn, rank, saidOf, type Kind } from './kind.ts'
 import { shaped, type Shaped } from './carry.ts'
 import { NotYet, type Cutter, type Order } from './cutter.ts'
 import type { Measured } from './measures.ts'
@@ -33,7 +33,7 @@ export function noPattern(p: { kind: Kind; outlines: Pt[][]; angle?: number; edg
   if (p.angle) return 'Only a drawing seen from the front can become a pattern so far.'
   if (p.outlines.length > 1) return 'Only a garment drawn in one piece can become a pattern so far.'
   if (p.edges?.length) return 'Its seams were changed by hand, so it keeps them.'
-  if (cutFrom(p.kind, 'trousers') && !forked(p.outlines[0], lowerOf(fig).skin)) return Math.max(...p.outlines[0].map((q) => q[1])) < lowerOf(fig).skin.crotch + 0.05 ? 'These trousers begin below the hips, and would fall down. Draw them up to the waist.' : 'Only trousers drawn with a gap between the legs can become a pattern so far.'
+  if (cutFrom(p.kind, 'trousers')) { const { crotch } = lowerOf(fig).skin, o = p.outlines[0]; if (!forked(parted(o, crotch), lowerOf(fig).skin)) return Math.max(...o.map((q) => q[1])) < crotch + 0.05 ? 'These trousers begin below the hips, and would fall down. Draw them up to the waist.' : 'These trousers are too short to have legs. Draw them longer.' }
 }
 interface Look { fullness: number; ease: number; spacing: number }
 export const FULL = 1.4
@@ -150,7 +150,7 @@ export function house(fig: Figure, /** who drafts for other measurements, once t
     if (bodies.size > 5) bodies.delete(bodies.keys().next().value!); bodies.set(k, s); return s
   }
   const cut = (o: Order, m: Mould) => { const g = tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, sleeve: o.sleeve, made: o.made, seams: o.seams, edging: o.edging, moves: o.moves }), trims = trimsOf(g, o.kind, o.made, o.front, o.back?.map(([x, y]): Pt => [-x, y])); return trims ? { ...g, trims } : g }
-  return { waist: at.waist, sizes: own, refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: ({ body, ...o }) => {
+  return { waist: at.waist, get crotch() { return lowerOf(fig).skin.crotch }, sizes: own, refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: ({ body, ...o }) => {
     if (!body) return cut(o, m)
     const s = bodyFor(body), legs = cutFrom(o.kind, 'trousers'), over = (l: Pt[]) => l.map((p) => s.carry(p, legs)), fine = (l: Pt[]) => over(l.flatMap((a, i) => { const b = l[(i + 1) % l.length], n = Math.ceil(dist(a, b) / 0.02); return Array.from({ length: n || 1 }, (_, j): Pt => [a[0] + ((b[0] - a[0]) * j) / (n || 1), a[1] + ((b[1] - a[1]) * j) / (n || 1)]) }))
     const g = cut({ ...o, front: fine(o.front), back: o.back && fine(o.back), seams: o.seams?.map((q) => ({ ...q, line: over(q.line) })) }, s.mould)

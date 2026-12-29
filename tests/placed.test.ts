@@ -21,7 +21,7 @@ test('its pins do what they say: the corner goes where it is dragged, the top po
 test('one that goes all round comes through to the back, the other way round', () => { const all: Placed[] = [P, { ...P, id: 'b', side: 'back' }, { ...P, id: 'r', side: 'round' }]; expect(seenFrom(all, 'front').map((x) => [x.p.id, x.over])).toEqual([['p', false], ['r', false]]); expect(seenFrom(all, 'back').map((x) => [x.p.id, x.over])).toEqual([['b', false], ['r', true]]) })
 test('three places are taken to three others, and what lies between goes along', () => { const [a, b, c, d, e, f] = affine([[0, 0], [2, 0], [0, 2]], [[10, 10], [10, 14], [6, 10]])!; near([a * 1 + c * 1 + e, b * 1 + d * 1 + f], [8, 12]); expect(affine([[0, 0], [1, 1], [2, 2]], [[0, 0], [1, 0], [0, 1]])).toBeUndefined() })
 
-const room = new Workroom({ waist: 1.37, sizes: {} as never, refuses: () => undefined, cut: () => ({ lines: [] }) as never })
+const room = new Workroom({ waist: 1.37, crotch: 1.09, sizes: {} as never, refuses: () => undefined, cut: () => ({ lines: [] }) as never })
 function open() { const a = B.addSheet(B.emptyBook<string>(), 'ink', 'lines'), g = B.addGarment(a.book, a.id, 'dress', pinned(ORDERS.dress.front, 'dress'), PLAIN, 'f', 'b'), s = new Session(g.book, room.world); s.run({ do: 'cut_pattern', garment: g.id }); return { id: g.id, s } }
 const why = (b: B.Book<string>, c: Command) => { try { apply(b, c, room.world) } catch (e) { expect(e).toBeInstanceOf(Refused); return (e as Error).message } return 'done' }
 test('an assistant puts a flame of its own at the hem, it is signed and kept, and the pattern has no seam more', async () => {
