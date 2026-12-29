@@ -678,8 +678,8 @@ export class Table {
   wear(g: Garment, on: boolean) { if (this.ask({ do: 'wear', garment: g.id, on, outfit: this.onTable.id }) && !on && this.garment === g.id && this.place === 'figure') this.garment = '' }
   /** The order of what is worn, counted from the outermost. */
   relayer(from: number, to: number) { const g = this.worn.toReversed()[from]; if (g) this.ask({ do: 'layer', garment: g.id, to, outfit: this.onTable.id }) }
-  /** A tap on the figure: the garment under it. */
-  tap(x: number, y: number) { const g = this.stage.pick(x, y)?.piece; if (g) this.toPattern(g) }
+  /** A tap on the figure: the garment under it. Beside its pieces, the piece under it. */
+  tap(x: number, y: number) { const hit = this.stage.pick(x, y); if (this.place === 'pieces' && (!hit || (hit.piece === this.garment && hit.panel))) { if (hit) this.choose(hit.panel!); else this.piece = ''; return } if (hit) this.toPattern(hit.piece) }
   setAir(v: number) { this.air = v; this.sim?.setAir(v) }
   /** a cloth for each panel, where a piece has one of its own: it falls as that cloth, and does not only look like it */
   private falls(g: Garment, mesh: GarmentMesh) { const own = mesh.pattern?.panels.map((p) => clothOf(madeOf(g.made, g.pieces, p.key)).fabric); return own?.some((f) => f !== clothOf(g.made).fabric) ? own : undefined }
@@ -701,7 +701,7 @@ export class Table {
   layout(w: number, h: number, page: { x: number; y: number; h: number }) { this.stage.layout(w, h, page); if (!this.stage.handled) this.stage.home(0.35) }
   private frame = (t: number) => {
     requestAnimationFrame(this.frame); this.owed = Math.min(this.owed + (t - this.then) / 1000, 1 / 30); this.then = t; if (!this.mat || !this.sim) return
-    while (this.owed >= 1 / 60) { this.owed -= 1 / 60; this.tick() } this.stage.follow(this.walker.root.position); this.stage.show(true, true)
+    while (this.owed >= 1 / 60) { this.owed -= 1 / 60; this.tick() } this.stage.follow(this.walker.root.position); this.stage.show(true, true); if (this.place === 'pieces' && this.piece) this.stage.showPiece(this.garment, this.piece, (k) => twins(k) === this.piece); else this.stage.showPiece()
     const carry = this.walker.carry; for (const [g, c] of this.cloths) this.stage.move(g, this.sim.positions(c), carry); this.stage.render()
   }
   private tick() { const w = this.walker; if (this.walking) w.play('stroll'); w.blend = Math.max(0, Math.min(1, w.blend + (this.walking ? 1 : -1) / 60)); w.stride = Math.min(1, ...this.worn.map((g, i) => this.mesh(g, i).stride)); w.speed = 1.1 * w.stride; w.air = this.air; w.update(1 / 60); this.sim!.step(1 / 60, w.matrices()) }

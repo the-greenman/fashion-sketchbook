@@ -6,11 +6,22 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 87 rules (its parts are not counted here): 37 are as the guide says, 42 partly, 4 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63), measurements that can be changed (I74). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 88 rules (its parts are not counted here): 37 are as the guide says, 43 partly, 4 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63), measurements that can be changed (I74). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Who it is for
 
 The owner, 2026-12-29: "Our goal with this tool is not to produce a 100% working pattern straight off. It's about education and learning what the journey is like. So someone with no experience (a 10 year old) should be able to take their drawings all the way to a model, and not give up because of too many options along the way."
+
+And the same day: "The real goal is to be able to have someone interested in fashion take their drawings and learn what's involved in making them real. It starts with seeing a model wear their clothes. Then they get into what the different parts are and learn how the pattern pieces constitute the garment. Then one day, they can print their pattern and try sewing. And the idea becomes real."
+
+So there are steps, and each is worth having if somebody goes no further. What is built belongs to one of them, and is met there and not before:
+
+| | Step | What they learn | Where it stands |
+|---|---|---|---|
+| 1 | **See it worn** | My drawing can be a garment | Built: five taps from the example's sketch. Too much lies round them (I75) |
+| 2 | **See what it is made of** | Which piece is which part, and what is sewn to what | Well begun. After cutting, the pieces lie flat with their names, and each can have a cloth, dye or print of its own, which the figure then wears. Tapped, a piece lights up on the figure, and the other way round. An edge shows what it is sewn to with Pins in hand. To build: watching the pieces go to the body and be sewn (I76) |
+| 3 | **Change it and see** | Why a piece has its shape | Edges, seams, sleeves, collars, cuffs, bands: built. Measurements: to build (I74) |
+| 4 | **Print it and sew it** | It becomes real | Not in the app; a script in `examples/` draws the pieces at life size. Here a pattern has to be right: measurements of a real person, trousers and waist seams that fit, cloth to spare, notches, and in which order it is sewn |
 
 This comes before everything below. A thing that makes a pattern better and the way harder is not built, or is put where only those who look for it find it. The guide has it as I75.
 
@@ -63,9 +74,10 @@ Reviewed 2026-12-29. Stages 1 and 2 are done, and of stage 3 all but the chalk. 
 3. ~~Alike, pin by pin (I51)~~: **done** 2026-12-29. *Alone* is the fourth thing on the slip of a pin. Seen on the way: the turned corner of a page (*Back*) and the way-on button can lie over a pin at the hem. With only the page, or the page pulled larger, it can be reached; better that they give way while Pins is in hand.
 4. **A waistband, a cuff, a collar as true pieces** (stage 6, items 1 to 4). The waistband (skirts and trousers) and the cuff (any sleeve) are **done** (2026-12-29). So is a **stand collar** (2026-12-29): one curved piece, its ends meeting where the front opens or else behind, for a neck no lower than the round one; a lower or wider neck refuses it in words. An open front is now cut straight on the flat piece, with a corner at the neck. Left: a collar that folds over.
 5. **The way from a drawing to the model, made quieter** (I75). Counted 2026-12-29 on a sideways tablet, with nothing opened: the paper 34 things to press, a garment picked 22, the tracing 27, the pattern 36, the figure 19 (the tracing and the pattern had seven and four more until how a garment is made was folded away). One is needed at each. Go through them step by step and fold away what does not have to be seen; then have a child try it.
-6. **Measurements that can be changed** (I74; owner, 2026-12-29: "We don't need to ask how tall are you at all. Sensible defaults. We just allow the measurements to change later when we get into the patterns and learn how the change based on measurements"). They start as the figure's own. Test O says it can be done. Steps under stage 6, *Cut to other measurements*.
-7. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
-8. **The board** (stage 4), after tests H, I and N on the iPad. Chalk after test L.
+6. **How the pieces make the garment** (step 2 of *Who it is for*). ~~Tap a piece and it shows on the figure, and the other way round~~ (I76): **done** 2026-12-29. Still to build: watch the pieces go from the mat to the body and be sewn.
+7. **Measurements that can be changed** (I74; owner, 2026-12-29: "We don't need to ask how tall are you at all. Sensible defaults. We just allow the measurements to change later when we get into the patterns and learn how the change based on measurements"). They start as the figure's own. Test O says it can be done. Steps under stage 6, *Cut to other measurements*.
+8. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
+9. **The board** (stage 4), after tests H, I and N on the iPad. Chalk after test L.
 
 ### Stage 1. Data apart from code
 

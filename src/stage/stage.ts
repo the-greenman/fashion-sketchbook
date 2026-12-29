@@ -8,7 +8,7 @@ import { REPEAT } from './ink.ts'
 /** The cloth itself, apart from what lies over it. `tile` is one repeat that follows the grain. */
 interface Stuff { tile?: HTMLCanvasElement; shine?: boolean; sheer?: number }
 export interface Skin extends Stuff { front: HTMLCanvasElement; back: HTMLCanvasElement; /** pieces of the pattern made of something else: which panels, and of what */ own?: (Stuff & { panels: number[] })[]; /** what is painted on the cloth: one picture of the pieces lying flat, and for each panel of the pattern where its box is in that picture, as parts of the whole (x to the right, y down). It lies over everything else. */ paint?: { picture: HTMLCanvasElement; boxes: ({ x: number; y: number; w: number; h: number } | undefined)[] } }
-interface Worn { parts: THREE.Object3D[]; mesh: THREE.Mesh; /** the same cloth where its inside is seen, if that is drawn by itself */ inside?: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** how many cloths it is made of */ stuffs: number; /** where each drawn point lies in a picture of the flat pieces, given where each piece lies in it */ flat?: (boxes: NonNullable<Skin['paint']>['boxes']) => THREE.BufferAttribute; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry; /** what is sewn on: where each button and each point of a line of stitching sits on the cloth */ trims?: { spots: Spot[]; buttons?: THREE.InstancedMesh; lines?: THREE.BufferAttribute; /** which way the cloth under each point of a line faces */ faces?: THREE.BufferAttribute } }
+interface Worn { /** which panel of the pattern each drawn thread belongs to, and the name of each panel */ cut?: { panel: Uint16Array; keys: string[] }; /** how much nearer the eye its cloth is drawn */ nearer: number; /** what lies over a piece that is shown */ lit?: THREE.Object3D[]; parts: THREE.Object3D[]; mesh: THREE.Mesh; /** the same cloth where its inside is seen, if that is drawn by itself */ inside?: THREE.Mesh; geo: THREE.BufferGeometry; textures: THREE.Texture[]; /** how many cloths it is made of */ stuffs: number; /** where each drawn point lies in a picture of the flat pieces, given where each piece lies in it */ flat?: (boxes: NonNullable<Skin['paint']>['boxes']) => THREE.BufferAttribute; /** which point of the simulated cloth each drawn point is */ from: Uint32Array; /** the cloth as one skin, for light that runs smoothly over seams */ whole: THREE.BufferGeometry; /** what is sewn on: where each button and each point of a line of stitching sits on the cloth */ trims?: { spots: Spot[]; buttons?: THREE.InstancedMesh; lines?: THREE.BufferAttribute; /** which way the cloth under each point of a line faces */ faces?: THREE.BufferAttribute } }
 
 const BEHIND = -0.3 // metres from the figure back to the page
 const cssColor = (el: Element, name: string) => new THREE.Color(getComputedStyle(el).getPropertyValue(name).trim() || '#888')
@@ -142,8 +142,37 @@ export class Stage {
       if (L.length) { const sewn = new THREE.BufferGeometry(), idx: number[] = []; let at = 0; for (const l of L) { for (let k = 0; k + 1 < l.length; k++) idx.push(at + k, at + k + 1); at += l.length }
         trims.lines = new THREE.BufferAttribute(new Float32Array(at * 3), 3).setUsage(THREE.DynamicDrawUsage); sewn.setAttribute('position', trims.lines); trims.faces = new THREE.BufferAttribute(new Float32Array(at * 3), 3).setUsage(THREE.DynamicDrawUsage); sewn.setAttribute('faces', trims.faces); sewn.setIndex(idx); parts.push(new THREE.LineSegments(sewn, setBack(new THREE.LineBasicMaterial({ color: lineColor, transparent: true, opacity: 0.7 }), nearer - 0.006, -0.006))) }
     }
-    for (const p of parts) p.frustumCulled = false; mesh.userData.piece = id
-    this.scene.add(...parts); this.worn.set(id, { parts, mesh, inside, geo, textures, stuffs: own.length + 1, from, whole, trims, flat }); this.move(id, g.positions)
+    for (const p of parts) p.frustumCulled = false; mesh.userData.piece = id; if (inside) inside.userData.piece = id
+    this.scene.add(...parts); const panel = g.pattern?.panel; this.worn.set(id, { cut: panel && { panel: Uint16Array.from(order, (t) => panel[t]), keys: g.pattern!.panels.map((p) => p.key) }, nearer, parts, mesh, inside, geo, textures, stuffs: own.length + 1, from, whole, trims, flat }); if (this.shown?.id === id) this.light(id); this.move(id, g.positions)
+  }
+  /** the piece of a garment that is shown on the figure, and which panels are of it */
+  private shown?: { id: string; piece: string; is: (panel: string) => boolean }
+  /** Show where one piece of a garment is: highlighter over it and a thread round it, as on tracing paper. If it is round the other side, the figure turns until it is seen. */
+  showPiece(id = '', piece = '', is: (panel: string) => boolean = () => false) {
+    if ((this.shown?.id ?? '') === id && (this.shown?.piece ?? '') === piece) return
+    const was = this.shown?.id; this.shown = piece ? { id, piece, is } : undefined; if (was) this.light(was); if (!piece) return
+    this.light(id); const w = this.worn.get(id); if (w) this.turnTo(w)
+  }
+  private light(id: string) {
+    const w = this.worn.get(id); if (!w) return
+    for (const o of (w.lit ?? []) as (THREE.Mesh | THREE.LineSegments)[]) { this.scene.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose() } w.parts = w.parts.filter((p) => !w.lit?.includes(p)); w.lit = undefined
+    const s = this.shown, tris = s?.id === id ? this.threads(w) : []; if (!tris.length) return
+    const all = w.geo.index!.array, corners = tris.flatMap((t) => [all[t * 3], all[t * 3 + 1], all[t * 3 + 2]]), once = new Map<string, [number, number]>()
+    for (const t of tris) for (let k = 0; k < 3; k++) { const a = all[t * 3 + k], b = all[t * 3 + ((k + 1) % 3)], [p, q] = [w.from[a], w.from[b]], key = `${w.cut!.panel[t]},${Math.min(p, q)},${Math.max(p, q)}`; if (!once.delete(key)) once.set(key, [a, b]) } // an edge with cloth on one side only is where the piece ends
+    const on = (index: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', w.geo.attributes.position); g.setAttribute('normal', w.geo.attributes.normal); g.setAttribute('faces', w.geo.attributes.normal); g.setIndex(index); return g }, el = this.renderer.domElement, dab = document.createElement('canvas').getContext('2d')!
+    dab.fillStyle = getComputedStyle(el).getPropertyValue('--glow').trim(); dab.fillRect(0, 0, 1, 1) // however the style sheet writes it
+    const [r, g, b, a] = dab.getImageData(0, 0, 1, 1).data, glow = new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace), near = w.nearer - 0.003
+    w.lit = [new THREE.Mesh(on(corners), setBack(new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: a / 255, side: THREE.DoubleSide, depthWrite: false }), near, -0.003)), new THREE.LineSegments(on([...once.values()].flat()), setBack(new THREE.LineBasicMaterial({ color: cssColor(el, '--seam') }), near - 0.004, -0.004))]
+    for (const o of w.lit) { o.frustumCulled = false; o.position.copy(w.mesh.position); o.quaternion.copy(w.mesh.quaternion); o.scale.copy(w.mesh.scale) }
+    this.scene.add(...w.lit); w.parts.push(...w.lit)
+  }
+  /** the threads of the piece that is shown */
+  private threads(w: Worn) { const s = this.shown, c = w.cut; return s && c ? [...c.panel.keys()].filter((t) => s.is(c.keys[c.panel[t]])) : [] }
+  private turnTo(w: Worn) {
+    const P = w.geo.attributes.position as THREE.BufferAttribute, all = w.geo.index!.array, [a, b, c, sum] = Array.from({ length: 4 }, () => new THREE.Vector3()), eye = this.camera.position.clone().sub(this.orbit.target).setY(0).normalize(); let seen = 0, whole = 0
+    for (const t of this.threads(w)) { a.fromBufferAttribute(P, all[t * 3]); b.fromBufferAttribute(P, all[t * 3 + 1]).sub(a); c.fromBufferAttribute(P, all[t * 3 + 2]).sub(a); b.cross(c).applyQuaternion(w.mesh.quaternion).setY(0); const d = b.length(); whole += d; if (b.dot(eye) > 0) seen += d; sum.add(b) }
+    if (seen > whole * 0.4 || sum.length() < whole * 0.2) return // enough of it is seen, or it goes all the way round
+    const now = this.orbit.getAzimuthalAngle(), by = Math.atan2(sum.x, sum.z) - now; this.swing(now + Math.atan2(Math.sin(by), Math.cos(by)))
   }
   /** `carry` takes the cloth from where it was worked out to where the figure is. */
   move(id: string, positions: Float32Array, carry = new THREE.Matrix4()) {
@@ -162,11 +191,11 @@ export class Stage {
   show(garments: boolean, floor: boolean) { for (const w of this.worn.values()) for (const p of w.parts) p.visible = garments; this.floor.visible = floor }
 
   /** Where on which garment is the pen? Lets people draw on cloth from any angle. */
-  pick(ndcX: number, ndcY: number): { piece: string; side: 'front' | 'back'; uv: [number, number] } | undefined {
+  pick(ndcX: number, ndcY: number): { piece: string; /** which piece of its pattern */ panel?: string; side: 'front' | 'back'; uv: [number, number] } | undefined {
     this.ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera)
     const meshes = [...this.worn.values()].flatMap((w) => (w.inside ? [w.mesh, w.inside] : [w.mesh])).filter((m) => m.visible); for (const m of meshes) { m.geometry.computeBoundingSphere() }
     const h = this.ray.intersectObjects(meshes, false)[0]
-    return h && { piece: h.object.userData.piece, side: h.face!.materialIndex === 0 ? 'front' : 'back', uv: [h.uv!.x, h.uv!.y] }
+    const c = h && this.worn.get(h.object.userData.piece)?.cut; return h && { piece: h.object.userData.piece, panel: c?.keys[c.panel[h.faceIndex!]], side: h.face!.materialIndex! % 2 === 0 ? 'front' : 'back', uv: [h.uv!.x, h.uv!.y] }
   }
   /** Keep the camera with the figure as it walks. */
   follow(at: THREE.Vector3) {

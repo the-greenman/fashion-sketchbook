@@ -105,9 +105,9 @@
   $effect(() => { if (t && drawer === 'records') { void t.book; const s = t, [type, key] = s.record, soon = setTimeout(() => void s.records.show(type, key), untrack(() => s.records.card) ? 900 : 0); return () => clearTimeout(soon) } })
   const at = (e: PointerEvent) => { const r = leaf.getBoundingClientRect(), v = t!.view; return [v.x + ((e.clientX - r.left) / r.width) * v.w, v.y + ((e.clientY - r.top) / r.height) * v.h, e.pressure || 0.5] as [number, number, number] }
   function down(e: PointerEvent) { if (!e.button) leaf.setPointerCapture(e.pointerId); laid.down(e) }
-  /** A tap on the figure goes to that garment's pattern. A drag turns the figure, which the stage does itself. */
+  /** A tap on the figure goes to that garment's pattern, or beside the pieces to the piece. A drag turns the figure, which the stage does itself. */
   let from: [number, number] | undefined
-  function tapped(e: PointerEvent) { const f = from; from = undefined; if (!f || !t?.mat || Math.hypot(e.clientX - f[0], e.clientY - f[1]) > 6) return; if (only) return laid.whole(); const r = stageEl.getBoundingClientRect(); t.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2) }
+  function tapped(e: PointerEvent) { const f = from; from = undefined; if (!f || !t?.mat || Math.hypot(e.clientX - f[0], e.clientY - f[1]) > 6) return; if (only) return laid.whole(); const r = stageEl.getBoundingClientRect(); t.tap(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); if (t.pieces && t.chosen) { rolled = false; const p = t.pieces.pieces.find((q) => twins(q.key) === t!.piece); if (p) showCloth([p.x + p.w / 2, p.y + p.h / 2]) } }
   /** the other button of a mouse asks for what a hold asks for */
   function other(e: MouseEvent) { if (t?.tool !== 'pin') return; e.preventDefault(); if (t.pieces) return t.hold(onCloth(e), 24 * cloth.dot); const [x, y] = at(e as PointerEvent); t.hold([x, y], 24 * units) }
   const showCloth = (q: Pt) => laid.show(onScreen(q))
@@ -258,7 +258,7 @@
         {:else}
           <Card yours title="{g.name}, pieces" bind:rolled>
             <p>What its pattern is cut into, laid flat: {s.pieces.pieces.length} pieces, each as large as its cloth. They are cut again whenever the pattern changes.</p>
-            <p class="does">Tap a piece to give it a cloth, dye or print of its own. Draw on a piece to paint its cloth: the figure wears the paint.</p>
+            <p class="does">Tap a piece to see where it is on the figure, or tap the figure to find its piece. A piece can have a cloth, dye or print of its own. Draw on a piece to paint its cloth: the figure wears the paint.</p>
             {@render nib(false)}{@render notes()}
             <Fold name="More" bind:open={more}>{@render toss()}</Fold>
           </Card>
