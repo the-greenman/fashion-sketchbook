@@ -103,11 +103,16 @@ export function sew(panels: Panel[], h: number, cuts: FlatCut[] = [], { ON_RIM =
 export function trim(s: Sewn, f: (v: number, panel: number) => number, h: number): Sewn {
   const n = s.pos.length / 3, F = new Float64Array(n).fill(NaN); s.tri.forEach((v, i) => { if (Number.isNaN(F[v])) F[v] = f(v, s.panel[(i / 3) | 0]) })
   const pos = [...s.pos], flat = s.flat.map((p) => [...p] as Pt), onSeam = new Set(s.seams.flat()), corners = new Map<number, number[]>(); s.tri.forEach((v, i) => { const l = corners.get(v); if (l) l.push(i); else corners.set(v, [i]) })
+  const along = new Map<number, number[]>(); for (const [a, b] of s.seams) { along.set(a, [...(along.get(a) ?? []), b]); along.set(b, [...(along.get(b) ?? []), a]) }
+  /** a stitch may only be moved along its seam, and on every piece it is on: left where it is, the edge would jump at each seam */
+  const slide = (v: number) => { for (const w of along.get(v) ?? []) { if (F[v] * F[w] >= 0) continue; const t = F[v] / (F[v] - F[w]); if (t > 0.45) continue
+      const to = corners.get(v)!.map((c) => { const p = s.panel[(c / 3) | 0]; let best: Pt | undefined; for (const k of corners.get(w)!) if (s.panel[(k / 3) | 0] === p && (!best || dist(flat[k], flat[c]) < dist(best, flat[c]))) best = flat[k]; return best && dist(best, flat[c]) < h * 1.6 ? best : undefined }); if (to.some((q) => !q)) continue
+      corners.get(v)!.forEach((c, i) => { flat[c] = lerpP(flat[c], to[i]!, t) }); for (let x = 0; x < 3; x++) pos[v * 3 + x] = lerp(pos[v * 3 + x], pos[w * 3 + x], t); return } }
   // points almost on the line are moved onto it, or the cut would leave slivers
   for (let v = 0; v < n; v++) if (Math.abs(F[v]) < h * 0.3) { if (!onSeam.has(v)) { let gx = 0, gy = 0, k = 0; const c0 = corners.get(v)!; const J: number[][] = []
       for (const c of c0) { const t = c - (c % 3), [A, B, C] = [flat[t], flat[t + 1], flat[t + 2]], [a, b, d] = [s.tri[t], s.tri[t + 1], s.tri[t + 2]], den = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (Math.abs(den) < 1e-9) continue
         const grad = (q: (i: number) => number) => { const u = q(b) - q(a), w = q(d) - q(a); return [(u * (C[1] - A[1]) - w * (B[1] - A[1])) / den, (w * (B[0] - A[0]) - u * (C[0] - A[0])) / den] }; const g = grad((i) => F[i]); gx += g[0]; gy += g[1]; k++; J.push([0, 1, 2].flatMap((x) => grad((i) => s.pos[i * 3 + x]))) }
-      gx /= k; gy /= k; const l = gx * gx + gy * gy; if (l > 0.05) { let dx = (-F[v] * gx) / l, dy = (-F[v] * gy) / l; const m = Math.hypot(dx, dy); if (m > h * 0.4) { dx *= (h * 0.4) / m; dy *= (h * 0.4) / m } for (const c of c0) { flat[c][0] += dx; flat[c][1] += dy } for (let x = 0; x < 3; x++) pos[v * 3 + x] += J.reduce((q, j) => q + j[x * 2] * dx + j[x * 2 + 1] * dy, 0) / J.length } } F[v] = 0 }
+      gx /= k; gy /= k; const l = gx * gx + gy * gy; if (l > 0.05) { let dx = (-F[v] * gx) / l, dy = (-F[v] * gy) / l; const m = Math.hypot(dx, dy); if (m > h * 0.4) { dx *= (h * 0.4) / m; dy *= (h * 0.4) / m } for (const c of c0) { flat[c][0] += dx; flat[c][1] += dy } for (let x = 0; x < 3; x++) pos[v * 3 + x] += J.reduce((q, j) => q + j[x * 2] * dx + j[x * 2 + 1] * dy, 0) / J.length } } else slide(v); F[v] = 0 }
   const mid = new Map<string, number>(), out = { tri: [] as number[], flat: [] as Pt[], panel: [] as number[] }, seams: [number, number][] = [], seamed = new Set(s.seams.map(([a, b]) => `${Math.min(a, b)},${Math.max(a, b)}`))
   const cut = (a: number, b: number) => { if (a > b) [a, b] = [b, a]; const k = `${a},${b}`; let i = mid.get(k); if (i === undefined) { const t = F[a] / (F[a] - F[b]); i = pos.length / 3; for (let x = 0; x < 3; x++) pos.push(lerp(pos[a * 3 + x], pos[b * 3 + x], t)); mid.set(k, i); if (seamed.has(k)) seams.push([F[a] > 0 ? a : b, i]) } return i }
   for (let t = 0; t < s.tri.length; t += 3) { const v = [0, 1, 2].map((k) => s.tri[t + k]), p = [0, 1, 2].map((k) => flat[t + k]); if (v.every((i) => F[i] <= 0)) continue
@@ -136,13 +141,13 @@ export function evenCut(s: Sewn, above: number) {
 }
 
 /** Each flat panel as it is after cutting, as closed lines. */
-export const outlinesOf = (s: Sewn): { key: string; name: string; lines: Pt[][] }[] => s.panels.map((panel, p) => {
-  const once = new Map<string, [Pt, Pt]>(), k = (q: Pt) => q.map((v) => Math.round(v * 1e5)).join()
-  s.panel.forEach((q, t) => { if (q !== p) return; for (let i = 0; i < 3; i++) { const a = s.flat[t * 3 + i], b = s.flat[t * 3 + ((i + 1) % 3)]; if (!once.delete(`${k(b)}|${k(a)}`)) once.set(`${k(a)}|${k(b)}`, [a, b]) } })
-  const next = new Map([...once.values()].map(([a, b]) => [k(a), [a, b]])), lines: Pt[][] = []
-  while (next.size) { let [at] = next.keys(); const l: Pt[] = []; while (next.has(at)) { const [a, b] = next.get(at)!; next.delete(at); l.push(a); at = k(b) } if (l.length > 3) lines.push(l) }
-  return { key: panel.key, name: panel.name, lines }
-})
+export const outlinesOf = (s: Sewn): { key: string; name: string; lines: Pt[][]; ends: boolean[][] }[] => { const sewn = new Set(s.seams.flatMap(([a, b]) => [`${a},${b}`, `${b},${a}`])); return s.panels.map((panel, p) => {
+  const once = new Map<string, [Pt, Pt, boolean]>(), k = (q: Pt) => q.map((v) => Math.round(v * 1e5)).join()
+  s.panel.forEach((q, t) => { if (q !== p) return; for (let i = 0; i < 3; i++) { const a = s.flat[t * 3 + i], b = s.flat[t * 3 + ((i + 1) % 3)]; if (!once.delete(`${k(b)}|${k(a)}`)) once.set(`${k(a)}|${k(b)}`, [a, b, sewn.has(`${s.tri[t * 3 + i]},${s.tri[t * 3 + ((i + 1) % 3)]}`)]) } })
+  const next = new Map([...once.values()].map((e) => [k(e[0]), e])), lines: Pt[][] = [], ends: boolean[][] = []
+  while (next.size) { let [at] = next.keys(); const l: Pt[] = [], on: boolean[] = []; while (next.has(at)) { const [a, b, seam] = next.get(at)!; next.delete(at); l.push(a); on.push(seam); at = k(b) } if (l.length > 3) { lines.push(l); ends.push(on.map((v, i) => v !== on.at(i - 1))) } }
+  return { key: panel.key, name: panel.name, lines, ends }
+}) }
 
 /**
  * Part the cloth along a line without taking any away: a slit. `f` is nought on the line, and only the triangles `where` says are parted. Where the line leaves them the cloth is whole again.

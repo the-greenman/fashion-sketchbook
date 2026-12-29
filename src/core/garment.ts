@@ -42,7 +42,7 @@ export interface Pattern {
   seams: [number, number][]
   /** length of the thread between two vertices as it was cut; without it the solver would take the shape it is given for the shape at rest */
   rest: (a: number, b: number) => number | undefined
-  panels: { key: string; name: string; lines: Pt[][] }[]
+  panels: { key: string; name: string; lines: Pt[][]; /** for each point of each line, whether a seam starts or ends there */ ends?: boolean[][] }[]
   /** seams of one's own that could not be laid on the pieces, by id, and why */
   unlaid?: Record<string, string>
   /** the edges of the pieces that can be moved. Worked out when it is asked for. */

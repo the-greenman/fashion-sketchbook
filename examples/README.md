@@ -55,8 +55,8 @@ Shortened, from the skirt:
 ```json
 {
   "name": "Skirt front",
-  "key": "aw32j0zi/now/skirt.front",
-  "cut_from": "0331a7dc-58e6-438d-9c4b-7a186c6bce51",
+  "key": "kv8vhe3s/now/skirt.front",
+  "cut_from": "0977d99b-467f-4816-a5be-02ce08b3c407",
   "piece": "skirt.front",
   "place": 0,
   "cloth": "wool", "colour": "#1b1b1f", "print": "none",
@@ -64,9 +64,9 @@ Shortened, from the skirt:
   "cut_edges": [
     { "piece_edge": "seam.side-front.r",
       "edge_line": [ "..." ],
-      "edge_long": 0.75567,
+      "edge_long": 0.75035,
       "sewn_to": [ { "sewn_piece": "skirt.side-front.r", "sewn_edge": "seam.front" } ] },
-    { "piece_edge": "waist", "edge_line": [ "..." ], "edge_long": 0.06406 }
+    { "piece_edge": "waist", "edge_line": [ "..." ], "edge_long": 0.06407 }
   ]
 }
 ```
@@ -88,7 +88,7 @@ A plain piece is its `colour`, with its `print` all over if it has one. What was
 
 ```json
 { "picture_of": "<instanceId of the cut-piece>", "piece_picture": "<documentId>",
-  "flat_right": -0.08636, "flat_up": 0.00102, "picture_wide": 0.1727, "picture_tall": 0.7541 }
+  "flat_right": -0.08599, "flat_up": 0.00102, "picture_wide": 0.17197, "picture_tall": 0.75412 }
 ```
 
 `flat_right` and `flat_up` are where its **top left** corner lies on the piece, in the same metres as the outline. Cut it off at the outline. Pieces with nothing drawn on them have no such record.
@@ -100,7 +100,7 @@ To draw a print all over: its square repeats `times` times over 40 cm of cloth, 
 ## What to know before relying on it
 
 - **They follow from the pattern**, and are written down when the notebook is saved as a file. The sketchbook does not read them back: a piece changed in the file is not changed in the sketchbook.
-- **Outlines come from the sewn mesh**, a point about every 2 to 3 cm. Necks and hems are a little angular, and a toothed hem comes out rough.
+- **Outlines are close-set points**, about 4 mm apart where a line bends: smooth curves drawn through the points of the sewn cloth, with its corners kept. Join them with straight lines.
 - **Cut for the sketchbook's one figure**, about 1.75 m tall. There are no other sizes.
 - **Closures, facings, collars and waistbands** are not pieces yet. `pattern-makings` says what was chosen.
 - **A placed print is given on the body**: metres from the middle and up from the floor, seen from the front or the back. One that is put on `round` goes along the cloth all the way round the body and each sleeve or leg at that height, as many as fit in whole ones, so each is a little wider or narrower than it says; it has no `in_a_row`. Where it falls on each piece is in the `piece-picture` records, as pixels, about 7 to a centimetre.

@@ -1,3 +1,4 @@
+import { curved, curvedPart } from './curve.ts'
 import type { Pattern } from './garment.ts'
 import { dist, length, type Pt } from './geom.ts'
 import { nearest } from './moved.ts'
@@ -40,7 +41,9 @@ export function finished(p: Pattern): Finished[] {
     const sewn = lies[i].map(({ e, line, at }): NamedEdge => ({ edge: e.edge, line, long: length(line), to: (e.sewnToAll ?? (e.sewnTo ? [e.sewnTo] : [])).flatMap((t) => { const all = cut.filter((_, j) => lies[j].some((x) => x.e.piece === t.piece && x.e.edge === t.edge)), beside = cut.filter((_, j) => lies[j].some((x) => x.e.piece === t.piece && x.e.edge === t.edge && Math.min(x.at[1], at[1]) - Math.max(x.at[0], at[0]) > 0.03)), has = all.length > 1 && beside.length ? beside : all /* the same share of the way along is the same place on both */; return has.map((h) => ({ piece: h.key, edge: t.edge })) }) }))
     // two parts of one piece lie on the same flat place: where their outlines meet is the seam of one's own between them
     const own = parts(whole(c.key)).filter((d) => d !== c).flatMap((d) => c.lines.flatMap((o) => on([...o, o[0]], d.lines)).map((line): NamedEdge => ({ edge: `cut.${d.key}`, line, long: length(line), to: [{ piece: d.key, edge: `cut.${c.key}` }] })))
-    return { key: c.key, name: c.name, outlines: c.lines, edges: [...sewn, ...own] }
+    // the cloth has straight threads from point to point; what is cut out is drawn smoothly through the points
+    const drawn = c.lines.map((l, i) => curved(l, c.ends?.[i])), round = (e: NamedEdge): NamedEdge => { const q = e.line[e.line.length >> 1], ds = c.lines.map((o) => nearest([[...o, o[0]]], q).d), k = ds.indexOf(Math.min(...ds)), line = curvedPart(c.lines[k], drawn[k], e.line, c.ends?.[k]); return { ...e, line, long: length(line) } }
+    return { key: c.key, name: c.name, outlines: drawn.map((d) => d.line), edges: [...sewn, ...own].map(round) }
   })
 }
 

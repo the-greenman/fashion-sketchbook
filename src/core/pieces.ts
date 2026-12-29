@@ -1,3 +1,4 @@
+import { curved } from './curve.ts'
 import type { Pt } from './geom.ts'
 
 /** One cut piece of a pattern, lying flat on the table among the others: metres, x to the right and y down, as a sheet is read. */
@@ -8,10 +9,10 @@ export interface Layout { pieces: Piece[]; w: number; h: number }
  * Lays the cut pieces of a pattern out flat, in the order they were cut, in the rows that fill a table `aspect` times as wide as it is tall best.
  * Nothing is turned or scaled: a piece is as large as the cloth it is cut from. `gap` is the room between two pieces, and under each for its name.
  */
-export function layOut(panels: readonly { name: string; lines: Pt[][] }[], aspect = 2 / 3, gap = 0.05): Layout {
+export function layOut(panels: readonly { name: string; lines: Pt[][]; ends?: boolean[][] }[], aspect = 2 / 3, gap = 0.05): Layout {
   const cut = panels.filter((p) => p.lines.length).map((p) => {
     const all = p.lines.flat(), xs = all.map((q) => q[0]), ys = all.map((q) => q[1]), x0 = Math.min(...xs), y1 = Math.max(...ys)
-    return { name: p.name, lines: p.lines.map((l) => l.map(([x, y]): Pt => [x - x0, y1 - y])), w: Math.max(...xs) - x0, h: y1 - Math.min(...ys), off: [-x0, y1] as Pt } // cloth is cut with y up, and a sheet is read with y down
+    return { name: p.name, lines: p.lines.map((l, i) => curved(l, p.ends?.[i]).line.map(([x, y]): Pt => [x - x0, y1 - y])), w: Math.max(...xs) - x0, h: y1 - Math.min(...ys), off: [-x0, y1] as Pt } // cloth is cut with y up, and a sheet is read with y down
   })
   if (!cut.length) return { pieces: [], w: 0, h: 0 }
   const rows = (wide: number) => { const pieces: Piece[] = []; let x = gap, y = gap, tall = 0, w = 0; for (const p of cut) { if (x > gap && x + p.w + gap > wide) { x = gap; y += tall + gap * 1.6; tall = 0 } pieces.push({ ...p, x, y }); x += p.w + gap; tall = Math.max(tall, p.h); w = Math.max(w, x) } return { pieces, w, h: y + tall + gap * 1.6 } }
