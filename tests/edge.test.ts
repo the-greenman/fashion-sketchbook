@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addPin, backOf, frontOf, lay, meant, movePin, pinCorner, pinned, pinsOf, pull, pullBack, takePin, taut, tautEdge } from '../src/core/edge.ts'
+import { addPin, apart, backOf, bringBack, frontOf, lay, letGo, meant, movePin, pinCorner, pinned, pinsOf, pull, pullBack, takePin, taut, tautEdge } from '../src/core/edge.ts'
 import { area, dist, type Pt } from '../src/core/geom.ts'
 
 const both = (h: Pt[]): Pt[] => [...h, ...h.toReversed().filter((p) => p[0]).map(([x, y]): Pt => [-x, y])]
@@ -41,9 +41,32 @@ test('a line that is not along the edge is only a mark', () => { expect(lay(top,
 test('what you see of the pins, and what a pin takes along', () => {
   expect(pinsOf(skirt, false).map((p) => p.half[0] + p.id)).toEqual(['rmid', 'rin', 'rhem', 'rlow', 'lin', 'lhem']); expect(pinsOf(skirt, true).filter((p) => p.free).map((p) => p.id)).toEqual(['mid', 'low'])
   const down = movePin(skirt, 'left', 'hem', [-0.3, 0.5], false), at = (e: typeof skirt, id: string) => e.right.pins.find((p) => p.id === id)!.p; expect(down.left).toBe(down.right); expect(at(down, 'hem')).toEqual([0.3, 0.5]); expect(at(down, 'low')[1] - at(skirt, 'low')[1]).toBeCloseTo(0.5 - at(skirt, 'hem')[1], 5) // the hem goes down as a whole
-  const loose = { ...skirt, left: { ...skirt.left } }, one = movePin(loose, 'left', 'in', [-0.2, 1.4], false); expect(one.right).toBe(loose.right); expect(one.left.pins.find((p) => p.id === 'in')!.p).toEqual([0.2, 1.4])
+  const loose = { ...skirt, left: { ...skirt.left } }, one = movePin(loose, 'left', 'in', [-0.2, 1.4], false); expect(one.right.pins).toEqual(loose.right.pins); expect(one.left.pins.find((p) => p.id === 'in')!.p).toEqual([0.2, 1.4])
   const narrowTop = pinsOf(top, false).map((p) => p.id); expect(narrowTop.includes('out')).toBe(false); const moved = movePin(top, 'right', 'in', [0.09, 1.7], false); expect(at(moved, 'out')[0] - at(top, 'out')[0]).toBeCloseTo(0.09 - at(top, 'in')[0], 5)
   expect(movePin(top, 'right', 'arm', [0.3, 1.2], true)).toBe(top); expect(frontOf(movePin(top, 'right', 'mid', [0, 1.4], true))).toEqual(frontOf(top))
+})
+test('I51: a pin let go moves alone while the rest move as pairs, and it is brought back to its twin', () => {
+  const p = (e: typeof top, half: 'left' | 'right', id: string) => e[half].pins.find((q) => q.id === id)!.p, lone = (e: typeof top) => pinsOf(e, false).filter((q) => q.alone).map((q) => q.half[0] + q.id), free = letGo(skirt, 'left', 'hem')!
+  expect(lone(skirt)).toEqual([]); expect(lone(free)).toEqual(['rhem', 'lhem']); expect(frontOf(free)).toEqual(frontOf(skirt)); expect(letGo(skirt, 'left', 'low')).toBeUndefined()
+  // one side of the hem longer: the other stays, and the middle goes half as far for both
+  const was = p(skirt, 'left', 'hem'), slant = movePin(free, 'left', 'hem', [-was[0], was[1] - 0.1], false); expect(p(slant, 'right', 'hem')).toEqual(was); expect(p(slant, 'left', 'hem')[1]).toBeCloseTo(was[1] - 0.1); for (const h of ['left', 'right'] as const) expect(p(slant, h, 'low')[1]).toBeCloseTo(p(skirt, h, 'low')[1] - 0.05)
+  // the thread runs on over the middle, and does not lie level there
+  const low = p(slant, 'right', 'low')[1], by = (h: 'left' | 'right') => slant[h].runs.at(-1)!.reduce((a, q) => (Math.abs(q[0] - 0.05) < Math.abs(a[0] - 0.05) ? q : a))[1] - low; expect(by('right')).toBeGreaterThan(0.005); expect(by('left')).toBeLessThan(by('right') - 0.01)
+  // the rest is still a pair, and a pin put in between two of a pair has a twin
+  const waist = movePin(slant, 'right', 'in', [0.2, 1.4], false); expect(p(waist, 'left', 'in')).toEqual([0.2, 1.4]); expect(lone(waist)).toEqual(['rhem', 'lhem'])
+  const up = letGo(skirt, 'right', 'in')!, mid = skirt.right.runs[2][skirt.right.runs[2].length >> 1], both = addPin(up, mid)!; expect(both.left.pins.length).toBe(up.left.pins.length + 1); expect(lone(both)).toEqual(['rin', 'lin'])
+  // next to a pin that is alone it goes in on one side only, and has no twin to go back to
+  const at = skirt.right.runs[1][skirt.right.runs[1].length >> 1], one = addPin(free, [-at[0], at[1]])!; expect(one.right.pins.length).toBe(free.right.pins.length); const id = one.left.pins.find((q) => !free.left.pins.some((o) => o.id === q.id))!.id; expect(bringBack(one, 'left', id)).toBeUndefined(); expect(takePin(one, 'left', id)!.left.pins.map((q) => q.id)).toEqual(['mid', 'in', 'hem', 'low'])
+  // back to its twin, and the two sides are alike again, as they were
+  const back = bringBack(slant, 'left', 'hem')!; expect(back.left).toBe(back.right); expect(back.pairs).toBeUndefined(); const near = frontOf(skirt); frontOf(back).forEach((q, i) => { expect(q[0]).toBeCloseTo(near[i][0], 6); expect(q[1]).toBeCloseTo(near[i][1], 6) })
+  // all let go, then one brought back
+  const all = apart(skirt); expect(lone(all)).toEqual(['rin', 'rhem', 'lin', 'lhem']); expect(lone(bringBack(all, 'left', 'in')!)).toEqual(['rhem', 'lhem'])
+  expect(tautEdge(slant)).toEqual(slant)
+})
+test('I51: a slanted line lets go only the pins it moves, and a stretch where all are pairs is drawn on both sides', () => {
+  const hem = skirt.right.pins.find((q) => q.id === 'hem')!.p, slant = lay(skirt, through([-hem[0], hem[1] - 0.06], [0, hem[1] - 0.02], [hem[0], hem[1] + 0.06]), false)!; expect(slant.left).not.toBe(slant.right); expect(slant.pairs).toEqual(['in'])
+  const free = letGo(skirt, 'left', 'in')!, n = (e: typeof skirt) => [e.right.pins.length, e.left.pins.length], hems = lay(free, through([0.25, 0.612], [0.13, 0.7], [0.01, 0.6]), false)!; expect(n(hems)[0]).toBeGreaterThan(4); expect(n(hems)[1]).toBe(n(hems)[0]); expect(pinsOf(hems, false).filter((q) => q.alone).map((q) => q.id)).toEqual(['in', 'in'])
+  const side = lay(free, through([0.15, 1.2], [0.26, 1.05], [0.215, 0.9]), false)!; expect(n(side)[0]).toBeGreaterThan(4); expect(n(side)[1]).toBe(4) // beside a pin that was let go, only the side it is drawn on
 })
 test('no stretch drawn along the edge folds a garment flat, wherever it starts, ends or strays over the middle', () => {
   const lop: Pt[] = [], c: Pt[] = [[-0.13, 1.0], [0.13, 1.0], [0.15, 0.55], [0, 0.47], [-0.14, 0.45]]; c.forEach((a, i) => { const b = c[(i + 1) % c.length]; for (let t = 0; t < 1; t += 0.02) lop.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) })

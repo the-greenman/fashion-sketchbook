@@ -1,4 +1,4 @@
-import { taut, type Edge, type Half } from './edge.ts'
+import { joined, taut, type Edge, type Half } from './edge.ts'
 import type { Pt } from './geom.ts'
 import { LIBRARY, type Shape, type Where } from './library.ts'
 
@@ -16,12 +16,13 @@ export const SHAPES: Record<Stretch, { name: string; one: string; shapes: readon
 }
 /** Put a shape on its stretch of the edge, on both sides. The pins that held that stretch give way to the shape's own. */
 export function putShape(e: Edge, where: Stretch, shape: Shape): Edge {
+  const neck = where === 'neck', tip = (h: Half) => h.pins.find((p) => p.id === (neck ? 'in' : 'hem'))!.p[1], high = (tip(e.right) + tip(e.left)) / 2 // the middle is one place, though the ends may not lie level
   const one = (h: Half): Half => {
-    const neck = where === 'neck', k = h.pins.findIndex((p) => p.id === (neck ? 'in' : 'hem')), end = h.pins[k], at = (u: number, v: number): Pt => [Math.max(0.004, u * end.p[0]), end.p[1] - v * shape.deep]
-    const mid = { id: neck ? 'mid' : 'low', p: [0, end.p[1] - shape.mid * shape.deep] as Pt, ...(shape.sharp && { corner: true as const }) }, own = shape.pins.map(([u, v, c], i) => ({ id: (neck ? 'n' : 'h') + (i + 1), p: at(u, v), ...(c && { corner: true as const }) }))
+    const k = h.pins.findIndex((p) => p.id === (neck ? 'in' : 'hem')), end = h.pins[k], at = (u: number, v: number): Pt => [Math.max(0.004, u * end.p[0]), end.p[1] - v * shape.deep]
+    const mid = { id: neck ? 'mid' : 'low', p: [0, high - shape.mid * shape.deep] as Pt, ...(shape.sharp && { corner: true as const }) }, own = shape.pins.map(([u, v, c], i) => ({ id: (neck ? 'n' : 'h') + (i + 1), p: at(u, v), ...(c && { corner: true as const }) }))
     return taut(neck ? [mid, ...own, { ...end, corner: true }, ...h.pins.slice(k + 1)] : [...h.pins.slice(0, k), { ...end, corner: true }, ...own.toReversed(), mid])
   }
-  const right = one(e.right); return { ...e, right, left: e.left === e.right ? right : one(e.left) }
+  const right = one(e.right); return e.left === e.right ? { ...e, right, left: right } : joined(e, right, one(e.left), [...(e.pairs ?? []), ...right.pins.map((p) => p.id).filter((id) => /^[nh]\d+$/.test(id))])
 }
 
 /**

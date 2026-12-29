@@ -10,6 +10,7 @@
   import Library from '@lucide/svelte/icons/library'
   import Pin from '@lucide/svelte/icons/pin'
   import PinOff from '@lucide/svelte/icons/pin-off'
+  import Unlink from '@lucide/svelte/icons/unlink-2'
   import Before from '@lucide/svelte/icons/undo-dot'
   import Upright from '@lucide/svelte/icons/align-vertical-justify-center'
   import Corner from '@lucide/svelte/icons/chevron-up'
@@ -112,7 +113,7 @@
   const showCloth = (q: Pt) => laid.show(onScreen(q))
   /** pixels to one dot of the size of a mark */
   const marking = $derived(t?.pieces ? 1 / PAINT / cloth.dot : rect.w / INK_W)
-  const CAN = { smooth: Spline, corner: Corner, out: PinOff, pin: Pin, straight: Upright, drafted: Before }
+  const CAN = { smooth: Spline, corner: Corner, alone: Unlink, out: PinOff, pin: Pin, straight: Upright, drafted: Before }
   /** where a place on the sheet in front of you lies on the table */
   const onScreen = (q: Pt): Pt => { if (t!.pieces) { const v = cloth.seen; return [rect.x + SIDES / 2 + (q[0] - v.x) / cloth.dot, rect.y + HEAD + (q[1] - v.y) / cloth.dot] } const v = t!.view; return [rect.x + ((q[0] - v.x) / v.w) * rect.w, rect.y + ((q[1] - v.y) / v.h) * rect.h] }
   function keys(e: KeyboardEvent) { if (e.key === 'Escape' && t?.offer) return t.putAway(); if (!t || photo || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'z' || e.key === 'y')) { e.preventDefault(); return e.shiftKey || e.key === 'y' ? t.redo() : t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (sheet) { if (e.key === '+' || e.key === '=') laid.by(1.4); if (e.key === '-') laid.by(1 / 1.4); if (e.key === '0') laid.whole() } if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
@@ -221,7 +222,7 @@
         <Card title={TOOLS[s.tool].name} dot={s.tool === 'pen' || s.tool === 'crayon' ? s.color : undefined} bind:rolled>
           {#if s.marks}{@render nib(true)}
           {:else if s.tool === 'scissors'}<p class="does">{TOOLS[s.tool].does}</p>{#if s.seam}{const x = $derived(s.seams.find((q) => q.picked))}{#if x?.why}<p>This seam is not sewn. {x.why}</p>{/if}<Button onclick={() => s.takeSeam()}>Take this seam out</Button>{:else if s.seams.some((q) => q.why)}<p>A dotted seam is not sewn: the edge has changed under it. Tap it to see why.</p>{/if}
-          {:else if s.pin}{const q = $derived(s.pin)}<Segments flat label="The thread at this pin" options={[{ id: 'smooth', name: 'Smooth' }, { id: 'corner', name: 'Corner' }]} value={q.corner ? 'corner' : 'smooth'} onpick={(c) => s.pinCorner(c === 'corner')} /><Button icon={Pin} disabled={!s.spare} onclick={() => s.takePin()}>Take this pin out</Button>{#if s.pinNote}{const n = $derived(s.pinNote)}<Button onclick={() => s.toNote(n)}>Read its note</Button>{/if}<p class="does">{q.id === 'mid' || q.id === 'low' ? 'A pin on the middle line stays, and only moves up and down.' : s.spare ? 'The thread closes over the gap.' : 'This pin stays: it holds the shape.'}</p>
+          {:else if s.pin}{const q = $derived(s.pin)}<Segments flat label="The thread at this pin" options={[{ id: 'smooth', name: 'Smooth' }, { id: 'corner', name: 'Corner' }]} value={q.corner ? 'corner' : 'smooth'} onpick={(c) => s.pinCorner(c === 'corner')} /><Button pressed={q.alone} disabled={!s.twin.can} onclick={() => s.pinAlone()}>Alone</Button><Button icon={Pin} disabled={!s.spare} onclick={() => s.takePin()}>Take this pin out</Button>{#if s.pinNote}{const n = $derived(s.pinNote)}<Button onclick={() => s.toNote(n)}>Read its note</Button>{/if}<p class="does">{q.id === 'mid' || q.id === 'low' ? 'A pin on the middle line stays, and only moves up and down.' : q.alone ? (s.twin.can ? 'It moves alone. Tap Alone again and it goes back to its twin.' : 'It moves alone, and has no twin on the other side.') : `It moves with its twin on the other side. Alone lets it go its own way.${s.spare ? '' : ' It stays: it holds the shape.'}`}</p>
           {:else}<p class="does">{TOOLS[s.tool].does}</p>{#if s.side === 'back'}<p class="does">From behind, only the {topOf(g?.kind)} and the hem are free. Crosses are sewn to the front.</p>{/if}{/if}
         </Card>
       {/if}

@@ -305,6 +305,13 @@
     },
     {
       "definitionType": "field",
+      "id": "449f509f-a426-573a-b732-12bcf86d7e79",
+      "name": "pairs_of_tracing",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "463c33fc-14f1-56e3-ba6d-5e1751a43558",
       "name": "lines",
       "namespace": "org.greenman.sketchbook",
@@ -549,6 +556,13 @@
       "version": 1
     },
     {
+      "definitionType": "field",
+      "id": "7ce04d5e-7011-524d-aa6c-6e2489509698",
+      "name": "paired_pins",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "type",
       "id": "7f2a31d0-4f49-59e2-80fa-cf2998ba254f",
       "name": "place-along-edge",
@@ -769,6 +783,13 @@
       "definitionType": "field",
       "id": "a4633594-4a17-5fc6-a7d4-8c7c7d80728a",
       "name": "weight",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "a54008f6-7450-5059-afba-dff216d8a18d",
+      "name": "pairs_of_pattern",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1749,6 +1770,25 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The tracing whose edge has these pins."
+      },
+      "createdAt": "2026-12-29T18:00:00Z",
+      "description": "The tracing whose edge has these pins.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "fa783252-9786-5ffd-aca0-fba4323abbb1",
+          "typeVersion": 1
+        }
+      },
+      "id": "449f509f-a426-573a-b732-12bcf86d7e79",
+      "name": "pairs_of_tracing",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The document id of the attached picture of the pen’s lines alone, which part one garment from the next."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -2219,6 +2259,21 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The pins that still move as a pair, by their name (pin_id), which is the same in both halves."
+      },
+      "createdAt": "2026-12-29T18:00:00Z",
+      "description": "The pins that still move as a pair, by their name (pin_id), which is the same in both halves.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "string"
+      },
+      "id": "7ce04d5e-7011-524d-aa6c-6e2489509698",
+      "name": "paired_pins",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "What was said of its standard elements. One left out is plain."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -2632,6 +2687,25 @@
       },
       "id": "a4633594-4a17-5fc6-a7d4-8c7c7d80728a",
       "name": "weight",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The pattern whose edge has these pins."
+      },
+      "createdAt": "2026-12-29T18:00:00Z",
+      "description": "The pattern whose edge has these pins.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+          "typeVersion": 1
+        }
+      },
+      "id": "a54008f6-7450-5059-afba-dff216d8a18d",
+      "name": "pairs_of_pattern",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3375,8 +3449,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.9.0",
-  "publishedAt": "2026-12-29T02:00:00Z",
+  "packageVersion": "1.10.0",
+  "publishedAt": "2026-12-29T18:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -4120,6 +4194,46 @@
       "id": "801092ea-4fab-5b0e-90f4-04975be9e10c",
       "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "Which pins of an edge still move as a pair across the middle, while others were let go and move alone. Only for an edge whose left half is written down. Without this record every pin of such an edge moves alone. Pins on the middle line belong to both halves and are not named."
+      },
+      "createdAt": "2026-12-29T18:00:00Z",
+      "description": "Which pins of an edge still move as a pair across the middle, while others were let go and move alone. Only for an edge whose left half is written down. Without this record every pin of such an edge moves alone. Pins on the middle line belong to both halves and are not named.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "a54008f6-7450-5059-afba-dff216d8a18d",
+          "order": 2,
+          "required": false
+        },
+        {
+          "fieldId": "449f509f-a426-573a-b732-12bcf86d7e79",
+          "order": 3,
+          "required": false
+        },
+        {
+          "fieldId": "7ce04d5e-7011-524d-aa6c-6e2489509698",
+          "order": 4,
+          "required": true
+        }
+      ],
+      "id": "80ee0ca2-456c-574d-9a98-7092a41aeb6b",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "pin-pairs",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

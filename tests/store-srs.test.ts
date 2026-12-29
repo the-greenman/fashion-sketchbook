@@ -4,7 +4,7 @@ import { isPicture, srsStore, unpack, type Engine, type Files } from '../src/ada
 import * as B from '../src/core/book.ts'
 import type { SavedBook } from '../src/core/book.ts'
 import { PLAIN } from '../src/core/cloth.ts'
-import { pinned, pull } from '../src/core/edge.ts'
+import { letGo, movePin, pinned } from '../src/core/edge.ts'
 import { addNote, changeNote } from '../src/core/note.ts'
 import { ORDERS } from './cutter-contract.ts'
 import { pagePose, parseBody, snapshot } from '../src/adapters/figure-gltf.ts'
@@ -23,7 +23,7 @@ function disk() {
 function full() {
   const a = B.addSheet(B.emptyBook<string>(), 'ink a', 'lines a'), b = B.addSheet(a.book, 'ink b', 'lines b'), posed = B.poseSheet(b.book, b.id, { hips: 1, back: -2, shoulders: 3.5, arm_l: 4, fore_l: 5, arm_r: 6, fore_r: 7, thigh_l: 8, calf_l: 9, thigh_r: 10, calf_r: 11 })
   const d = B.addGarment(posed, a.id, 'dress', pinned(ORDERS.dress.front, 'dress'), PLAIN, 'df', 'db'), s = B.addGarment(d.book, b.id, 'skirt', pinned(ORDERS.skirt.front, 'skirt'), { ...PLAIN, cloth: 'denim', colour: '#24305e' }, 'sf', 'sb')
-  const of = (k: B.Book<string>, id: string) => k.garments.find((g) => g.id === id)!, e = of(s.book, d.id).tries[0].edge, uneven = { ...e, left: pull(e.left, 'hem', [0, e.left.pins.at(-1)!.p[1] - 0.1]), back: { mid: [[0, 1.4], [0.04, 1.41], [0.08, 1.42]] as [number, number][] } }
+  const of = (k: B.Book<string>, id: string) => k.garments.find((g) => g.id === id)!, e = of(s.book, d.id).tries[0].edge, hem = e.left.pins.find((p) => p.id === 'hem')!.p, uneven = { ...movePin(letGo(e, 'left', 'hem')!, 'left', 'hem', [-hem[0], hem[1] - 0.1], false), back: { mid: [[0, 1.4], [0.04, 1.41], [0.08, 1.42]] as [number, number][] } }
   let k = B.edit(s.book, d.id, { makings: { slit: 'left' }, fit: { arm_l: true, arm_r: false, legs: true } }); k = B.cutPattern(k, d.id, of(k, d.id).tries[0].id); k = B.edit(k, d.id, { cut: { ...of(k, d.id).cut!, edge: uneven, sleeves: true, sleeve: 'puff' } }); k = B.cutPattern(k, d.id, of(k, d.id).tries[0].id); k = B.cutPattern(k, s.id, of(k, s.id).tries[0].id)
   k = B.addSeam(B.dressPiece(k, d.id, 'skirt.front', { cloth: 'satin' }), d.id, 'front', [[-0.2, 1], [0.2, 1.05]]).book; k = B.paintPieces(k, d.id, { 'skirt.front': 'paint' })
   const [one, two] = k.outfits; k = { ...k, outfits: [{ ...one, wears: [d.id, s.id] }, { ...two, wears: [s.id] }] } // the skirt is worn in both
@@ -36,7 +36,7 @@ function full() {
   return { book: k, dress: d.id, skirt: s.id, sheet: a.id }
 }
 /** its patterns without what they were cut for: the first types had no place for that */
-const bareOf = ({ cut, was }: B.Garment<string>) => { const plain = (c?: B.Cut) => { if (!c) return; const { makings: _, ...rest } = c; return rest }; return { cut: plain(cut), was: plain(was) } }
+const bareOf = ({ cut, was }: B.Garment<string>) => { const plain = (c?: B.Cut) => { if (!c) return; const { makings: _, edge: { pairs: __, ...edge }, ...rest } = c; return { ...rest, edge } }; return { cut: plain(cut), was: plain(was) } }
 const J = (x: unknown) => JSON.parse(JSON.stringify(x))
 
 test('the SRS engine is here to be tested with', () => { expect(existsSync(wasm), 'run: node scripts/fetch-srs.mjs').toBe(true) })

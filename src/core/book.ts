@@ -16,7 +16,7 @@ import { readPlaced, type Placed } from './placed.ts'
  * A book is never changed, only replaced, so an earlier book is an undo step and two books can share what did not change.
  */
 /** Version 22 added prints put on a garment once, at a place. Version 21 added the edges of a pattern's pieces that were moved by hand. Version 20 writes down the makings each pattern was cut for, which were lost before: an open front came back sewn shut. Older patterns take them from their garment. Version 19 added how a pattern's hem is cut. Version 18 added prints of a notebook's own. Version 17 added notes. Version 16 says what an assistant made. Version 11 added seams of one's own to a pattern. Version 10 added the basket: what was thrown away, kept so that it can be taken out again. Version 9 made an outfit a thing of its own: a name, its sketches, and what it wears from the skin out. A garment no longer says whether it is worn: any outfit may wear it. Older notebooks open as one outfit a sketch, wearing what was worn. Version 6 added what was said about sleeves, version 7 a sheet's pose and the limbs a garment's drawing followed on it. Version 8 added what single pieces of a pattern are made of. Notebooks from 5 to 8 open: a sheet without a pose stands straight, and every piece is made as its garment. */
-export const VERSION = 23, OLDEST = 5
+export const VERSION = 24, OLDEST = 5
 export type Side = 'front' | 'back'
 /** Who made a thing, where that was not you. Said once, when it is made: a change by someone else does not alter it. */
 export interface Signed { by?: 'assistant' }
@@ -44,7 +44,7 @@ export interface OwnPrint extends Print, Signed {}
 
 // --- what is written down
 /** Both sides alike is said in words, since two equal halves could also have been drawn that way. */
-export interface SavedEdge { right: Half; left: Half | null; back: Edge['back'] }
+export interface SavedEdge { right: Half; left: Half | null; back: Edge['back']; /** since version 24: the pins that still move as a pair, while the halves are two */ pairs?: string[] }
 export interface SavedCut extends Signed { kind: Kind; edge: SavedEdge; from: string; /** the try has not changed since */ fresh: boolean; sleeves?: boolean; sleeve?: string; /** since version 20 */ makings?: Record<string, string>; seams?: Seam[]; edging?: Edging & Signed; moves?: (Move & Signed)[] }
 export interface SavedGarment extends Omit<Garment<string>, 'tries' | 'cut' | 'was'> { /** `paint` holds ids, as `ink` does */ tries: (Omit<Try<string>, 'edge'> & { edge: SavedEdge })[]; cut?: SavedCut; was?: SavedCut }
 type SavedTry = Omit<Try<string>, 'edge'> & { edge: SavedEdge }
@@ -53,9 +53,9 @@ export interface SavedBook { version: typeof VERSION; sheets: Sheet<string>[]; g
 type Before = { sheets: (Sheet<string> & { name?: string })[]; garments: (SavedGarment & { worn?: boolean; layer?: number })[] }
 
 const signature = (x: { by?: unknown }): Signed => (x.by === 'assistant' ? { by: 'assistant' } : {})
-const packEdge = (e: Edge): SavedEdge => ({ right: e.right, left: e.left === e.right ? null : e.left, back: e.back })
+const packEdge = (e: Edge): SavedEdge => ({ right: e.right, left: e.left === e.right ? null : e.left, back: e.back, ...(e.left !== e.right && e.pairs?.length && { pairs: e.pairs }) })
 /** threads kept before version 13 were as drawn: `tautEdge` gives them the pins that hold their shape */
-const openEdge = (s: SavedEdge): Edge => tautEdge({ right: s.right, left: s.left ?? s.right, back: s.back ?? {} })
+const openEdge = (s: SavedEdge): Edge => tautEdge({ right: s.right, left: s.left ?? s.right, back: s.back ?? {}, ...(s.left && s.pairs?.length && { pairs: s.pairs }) })
 /** Write a book down. `inkId` says under which id a sheet's pixels are kept. */
 export async function saved<I>(b: Book<I>, inkId: (ink: I) => Promise<string>): Promise<SavedBook> {
   const cut = (g: Garment<I>, c?: Cut): SavedCut | undefined => c && { kind: c.kind, edge: packEdge(c.edge), from: c.from, fresh: g.tries.some((t) => t.id === c.from && t.edge === c.of), sleeves: c.sleeves, ...(c.sleeve && { sleeve: c.sleeve }), ...(c.makings && { makings: c.makings }), ...(c.seams?.length && { seams: c.seams }), ...(c.edging && { edging: c.edging }), ...(c.moves?.length && { moves: c.moves }), ...signature(c) }

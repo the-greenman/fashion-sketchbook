@@ -15,7 +15,7 @@ export interface Hand { on: string; what: What; topic: Topic; /** left out: the 
 
 /** The topic of each command. One that is not here changes nothing of a garment, a sketch or an outfit that is worth telling. */
 const OF: Record<string, Topic> = {
-  dress: 'cloth', dress_piece: 'cloth', piece_as_garment: 'cloth', place_print: 'prints', move_print: 'prints', take_off_print: 'prints', move_pin: 'edge', add_pin: 'edge', take_pin: 'edge', pin_corner: 'edge', redraw_edge: 'edge', sides_alike: 'edge', put_shape: 'edge',
+  dress: 'cloth', dress_piece: 'cloth', piece_as_garment: 'cloth', place_print: 'prints', move_print: 'prints', take_off_print: 'prints', move_pin: 'edge', add_pin: 'edge', take_pin: 'edge', pin_corner: 'edge', pin_alone: 'edge', redraw_edge: 'edge', sides_alike: 'edge', put_shape: 'edge',
   edge_hem: 'hem', sleeves: 'sleeves', cut_seam: 'seams', take_out_seam: 'seams', move_edge: 'pieces', make: 'making', cut_pattern: 'pattern', pattern_before: 'pattern', new_try: 'tracings', call_it: 'kind', rename: 'name', name_outfit: 'name', wear: 'worn', layer: 'worn', new_sketch: 'sketches', pose_sheet: 'pose',
 }
 export const topicOf = (what: { do: string; where?: unknown } | string): Topic | undefined => (what === 'by hand' ? 'drawing' : typeof what === 'string' ? undefined : what.do === 'put_shape' && what.where === 'sleeve' ? 'sleeves' : OF[what.do])

@@ -14,7 +14,7 @@ import { answersTo, notesOn, type Note } from './note.ts'
 type Book = B.Book<unknown>
 export const mm = (v: number) => Math.round(v * 1000) / 1000 + 0 // never minus nought
 const what = (m: { cloth: string; colour: string; print: string }) => ({ cloth: m.cloth, colour: m.colour, print: m.print })
-const pins = (e: Edge) => ({ alike: e.left === e.right, front: pinsOf(e, false).map((p) => ({ pin: p.id, half: p.half, x: mm(p.at[0]), y: mm(p.at[1]) })), back: pinsOf(e, true).filter((p) => p.free).map((p) => ({ pin: p.id, half: p.half, x: mm(p.at[0]), y: mm(p.at[1]) })) })
+const pins = (e: Edge) => ({ alike: e.left === e.right, front: pinsOf(e, false).map((p) => ({ pin: p.id, half: p.half, x: mm(p.at[0]), y: mm(p.at[1]), ...(p.alone && { alone: true }) })), back: pinsOf(e, true).filter((p) => p.free).map((p) => ({ pin: p.id, half: p.half, x: mm(p.at[0]), y: mm(p.at[1]) })) })
 
 const who = (n: Note) => ({ by: n.by === 'assistant' ? 'assistant' : 'the person', written: new Date(n.when).toISOString() })
 /** Who changed what of a thing since it was made, the last first. */

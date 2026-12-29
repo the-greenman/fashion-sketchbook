@@ -4,7 +4,7 @@ import { HUNG, type Kind } from './kind.ts'
 /** The edge of a garment is a thread held by pins. Each half runs from the middle of the top round the side to the middle of the hem, as if it were the right one (x from 0 up). */
 /** The thread is pulled taut: between its pins it is one smooth curve, and it only turns sharply at a pin that holds a corner. So `runs` always follow from the pins. */
 export interface Half { pins: { id: string; p: Pt; corner?: boolean }[]; /** the thread between one pin and the next, without its ends */ runs: Pt[][] }
-export interface Edge { right: Half; left: Half; /** what the back has of its own, middle first; its ends are the front's pins */ back: Partial<Record<Own, Pt[]>> }
+export interface Edge { right: Half; left: Half; /** While the halves are two: the pins that still move as a pair, by name. Left out, none does. Pins on the middle belong to both and are not named. */ pairs?: string[]; /** what the back has of its own, middle first; its ends are the front's pins */ back: Partial<Record<Own, Pt[]>> }
 /** The back only owns its top and its hem: it is as wide as the front, and hangs from the same shoulders. */
 export type Own = 'mid' | 'low'
 
@@ -30,10 +30,10 @@ function curve(a: Pt, b: Pt, c: Pt, d: Pt): Pt[] {
   const mix = (p: Pt, q: Pt, tp: number, tq: number, t: number): Pt => [(p[0] * (tq - t) + q[0] * (t - tp)) / (tq - tp), (p[1] * (tq - t) + q[1] * (t - tp)) / (tq - tp)]
   return Array.from({ length: n - 1 }, (_, k) => { const t = t1 + ((k + 1) / n) * (t2 - t1), A1 = mix(a, b, 0, t1, t), A2 = mix(b, c, t1, t2, t), A3 = mix(c, d, t2, t3, t), [x, y] = mix(mix(A1, A2, 0, t2, t), mix(A2, A3, t1, t3, t), t1, t2, t); return [Math.max(0.004, x), y] as Pt })
 }
-/** Pull the thread taut through its pins. It crosses the middle level, unless the pin there holds a corner. */
-export function taut(pins: Half['pins']): Half {
+/** Pull the thread taut through its pins. It runs on over the middle to the `other` half, unless the pin there holds a corner; with both sides alike it crosses level. */
+export function taut(pins: Half['pins'], other = pins): Half {
   const n = pins.length, past = (b: Pt, c: Pt): Pt => [2 * b[0] - c[0], 2 * b[1] - c[1]]
-  return { pins, runs: pins.slice(0, -1).map((b, i) => { const c = pins[i + 1]; return curve(b.corner ? past(b.p, c.p) : i === 0 ? mir(c.p) : pins[i - 1].p, b.p, c.p, c.corner ? past(c.p, b.p) : i === n - 2 ? mir(b.p) : pins[i + 2].p) }) }
+  return { pins, runs: pins.slice(0, -1).map((b, i) => { const c = pins[i + 1]; return curve(b.corner ? past(b.p, c.p) : i === 0 ? mir(other[1].p) : pins[i - 1].p, b.p, c.p, c.corner ? past(c.p, b.p) : i === n - 2 ? mir(other.at(-2)!.p) : pins[i + 2].p) }) }
 }
 const toLine = (p: Pt, l: Pt[]) => { let best = Infinity; for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1))); best = Math.min(best, Math.hypot(p[0] - a[0] - vx * t, p[1] - a[1] - vy * t)) } return best }
 const turns = (l: Pt[], i: number, k = 3) => { const a = l[Math.max(0, i - k)], p = l[i], b = l[Math.min(l.length - 1, i + k)], t = Math.abs(Math.atan2(b[1] - p[1], b[0] - p[0]) - Math.atan2(p[1] - a[1], p[0] - a[0])); return Math.min(t, 2 * Math.PI - t) > 0.9 }
@@ -54,7 +54,48 @@ function fit(h: Half, which?: Set<number>, eps = 0.012): Half {
   return taut(pins)
 }
 /** An edge kept before threads were taut: pins go in to hold the shape it had. Sides that were alike stay alike. */
-export function tautEdge(e: Edge): Edge { const one = (h: Half) => (h.runs.every((r, k) => { const t = taut(h.pins).runs[k]; return r.length === t.length && r.every((p, i) => dist(p, t[i]) < 1e-6) }) ? h : fit(h)), right = one(e.right); return { ...e, right, left: e.left === e.right ? right : one(e.left) } }
+export function tautEdge(e: Edge): Edge {
+  const as = (h: Half, t: Half) => h.runs.every((r, k) => r.length === t.runs[k].length && r.every((p, i) => dist(p, t.runs[k][i]) < 1e-6)), one = (h: Half, o: Half) => (as(h, taut(h.pins)) || as(h, taut(h.pins, o.pins)) ? h : fit(h)), right = one(e.right, e.left); if (e.left === e.right) return { ...e, right, left: right }
+  const left = one(e.left, e.right); return tied({ ...e, right, left: { ...left, pins: [right.pins[0], ...left.pins.slice(1, -1), right.pins.at(-1)!] } })
+}
+
+// --- the two sides: alike, or two halves of which some pins are still a pair (I51)
+const middle = (id: string) => id === 'mid' || id === 'low', beyond = (half: 'right' | 'left') => (half === 'right' ? 'left' : 'right')
+const at = (h: Half, id: string) => h.pins.find((p) => p.id === id), still = (a?: Half['pins'][number], b?: Half['pins'][number]) => !!a && !!b && a.id === b.id && dist(a.p, b.p) < 1e-9 && !a.corner === !b.corner
+const pairsOf = (e: Edge) => (e.left === e.right ? e.right.pins.map((p) => p.id).filter((id) => !middle(id)) : (e.pairs ?? []))
+/** This pin goes its own way, whatever the other side does. */
+const alone = (e: Edge, id: string) => !middle(id) && !pairsOf(e).includes(id)
+/** Over the middle the thread runs on from one half to the other, so each is pulled taut with the other in view. */
+const tied = (e: Edge): Edge => ({ ...e, right: taut(e.right.pins, e.left.pins), left: taut(e.left.pins, e.right.pins) })
+/** An edge with these halves. Of the pins said to be a pair, those that lie alike are one; when every pin is, the two sides are alike again. A pin on the middle goes for both where either half moved it. */
+export function joined(e: Edge, right: Half, left: Half, said: string[] = pairsOf(e)): Edge {
+  const { pairs: _, ...rest } = e, both = (i: 0 | -1) => { const r = right.pins.at(i)!, l = left.pins.at(i)!; return still(r, e.right.pins.at(i)) ? l : r }, half = (h: Half): Half => ({ ...h, pins: [both(0), ...h.pins.slice(1, -1), both(-1)] }), R = half(right), L = half(left)
+  const pairs = R.pins.map((p) => p.id).filter((id) => !middle(id) && said.includes(id) && still(at(R, id), at(L, id)))
+  if (pairs.length && pairs.length === R.pins.length - 2 && R.pins.length === L.pins.length && R.pins.every((p, i) => p.id === L.pins[i].id)) { const h = taut(R.pins); return { ...rest, right: h, left: h } }
+  return tied({ ...rest, right: R, left: L, ...(pairs.length && { pairs }) })
+}
+/** Every pin goes its own way. */
+export const apart = (e: Edge): Edge => { const { pairs: _, ...rest } = e; return { ...rest, left: e.left === e.right ? { ...e.right } : e.left } }
+/** the pins that go where this one goes: a strap too narrow for two shows one */
+const along = (h: Half, id: string) => (id === 'in' && narrow(h) ? ['in', 'out'] : [id])
+/** Let one pin go from its twin. Nothing moves yet. */
+export function letGo(e: Edge, half: 'right' | 'left', id: string): Edge | undefined { if (middle(id) || !at(e[half], id)) return; const go = along(e[half], id), pairs = pairsOf(e).filter((x) => !go.includes(x)); return { ...apart(e), ...(pairs.length && { pairs }) } }
+/** Bring a pin back to its twin: it goes to where the twin is, and from then on they move as a pair. Nothing comes back if it has no twin. */
+export function bringBack(e: Edge, half: 'right' | 'left', id: string): Edge | undefined {
+  const h = e[half], o = e[beyond(half)], go = along(h, id).filter((x) => at(o, x)); if (middle(id) || !at(h, id) || !go.includes(id)) return; if (!alone(e, id)) return e
+  let n: Half = { ...h, pins: h.pins.map((p) => (go.includes(p.id) ? at(o, p.id)! : p)) }; const rise = id === 'hem' ? (at(o, id)!.p[1] - at(h, id)!.p[1]) / 2 : 0
+  let m = o; if (rise) { const low = h.pins.at(-1)!.p, to: Pt = [0, low[1] + rise]; n = pull(n, 'low', to); m = pull(o, 'low', to) }
+  return half === 'right' ? joined(e, n, m, [...pairsOf(e), ...go]) : joined(e, m, n, [...pairsOf(e), ...go])
+}
+/** New pins of one half get names that the other half does not have, or they would pass for twins. */
+const named = (h: Half, was: Half, other: Half): Half => { const pins = h.pins.map((p) => ({ ...p })); for (const p of pins) if (!at(was, p.id) && at(other, p.id)) p.id = fresh([...pins, ...other.pins, ...was.pins]); return { ...h, pins } }
+/** One half was changed along a stretch. If every pin there is one of a pair, the other half is changed with it. */
+function withTwin(e: Edge, half: 'right' | 'left', next: Half): Edge {
+  const was = e[half], o = e[beyond(half)], n = named(next, was, o), W = was.pins, N = n.pins, put = (x: Half, said?: string[]) => (half === 'right' ? joined(e, n, x, said) : joined(e, x, n, said))
+  let a = 0, b = 0; while (a < Math.min(W.length, N.length) && still(W[a], N[a])) a++; while (b < Math.min(W.length, N.length) - a && still(W.at(-1 - b), N.at(-1 - b))) b++
+  const from = Math.max(0, a - 1), old = W.slice(from, W.length - Math.max(0, b - 1)), i = o.pins.findIndex((p) => p.id === old[0]?.id), same = i >= 0 && old.every((p, k) => !alone(e, p.id) && o.pins[i + k]?.id === p.id)
+  if (!same) return put(o); const now = N.slice(from, N.length - Math.max(0, b - 1)); return put({ ...o, pins: [...o.pins.slice(0, i), ...now, ...o.pins.slice(i + old.length)] }, [...pairsOf(e), ...now.map((p) => p.id)])
+}
 /** Move a pin. The thread on both sides of it comes along, as far as the next pins. */
 export function pull(h: Half, id: string, to: Pt): Half {
   const i = h.pins.findIndex((p) => p.id === id); if (i < 0) return h
@@ -76,7 +117,9 @@ export function pinned(o: Pt[], kind: Kind): Edge {
     const steep = (q: Pt, y: number) => Math.abs(q[1] - y) > 0.7 * Math.abs(q[0]), sharp = (c: boolean) => (c ? { corner: true } : {})
     return fit({ pins: [{ id: 'mid', p: [0, top], ...sharp(steep(r[Math.min(5, r.length - 1)], top)) }, ...at.map(([id, i]) => ({ id, p: r[i], ...sharp(turns(r, i)) })), { id: 'low', p: [0, low], ...sharp(steep(r[Math.max(0, r.length - 6)], low)) }], runs: cuts.slice(1).map((c, k) => { const a = k ? r[cuts[k]] : ([0, top] as Pt), b = c < r.length ? r[c] : ([0, low] as Pt); return calm([a, ...r.slice(cuts[k] + 1, c), b]).slice(1, -1) }) })
   }
-  const right = half(1), left = half(-1), f = line(right), off = Math.max(...line(left).map((p) => Math.min(...f.map((q) => dist(p, q))))); return { right, left: off < 0.05 ? right : left, back: {} }
+  const right = half(1), left = half(-1), f = line(right), off = Math.max(...line(left).map((p) => Math.min(...f.map((q) => dist(p, q))))); if (off < 0.05) return { right, left: right, back: {} }
+  const names = ['mid', 'in', 'out', 'arm', 'waist', 'hem', 'low'], own = left.pins.map((p) => ({ ...p })); for (const p of own) if (!names.includes(p.id) && at(right, p.id)) p.id = fresh([...own, ...right.pins]) // what the drawing put on one side only is no twin of what it put on the other
+  return tied({ right, left: { ...left, pins: own }, back: {} })
 }
 /** The thread of a half as one line, and where its pins are on it. */
 const span = (h: Half) => { const l: Pt[] = [], at: number[] = []; h.pins.forEach(({ p }, i) => { at.push(l.length); l.push(p, ...(h.runs[i] ?? [])) }); return { l, at } }
@@ -113,12 +156,13 @@ export function lay(e: Edge, drawn: Pt[], back: boolean, reach = 0.07): Edge | u
     if (back) return { ...e, back: { ...e.back, [which]: R } }
     // sides that were alike stay alike only if the line was drawn alike: a slanted hem makes them two
     const near = (A: Pt[], B: Pt[]) => A.every((p) => B.some((q) => dist(p, q) < 0.03)), one = alike && near(R, L) && near(L, R)
-    const right = splice(e.right, R, which === 'mid' ? 0 : -1), left = one ? right : splice(e.left, L, which === 'mid' ? 0 : -1); if (!right || !left) return; const r = keepNames(right); return { ...e, right: r, left: one ? r : keepNames(left) }
+    const from = which === 'mid' ? 0 : -1, right = splice(e.right, R, from); if (!right) return; const r = keepNames(right); if (one) return { ...e, right: r, left: r }
+    const left = splice(e.left, L, from); return left && joined(e, r, named(keepNames(left), e.left, r))
   }
   if (back || parts.length !== 1) return
   let p = parts[0]; const m = p[Math.floor(p.length / 2)][0] < 0; if (z && !a) p = p.toReversed()
   const from = a || z ? (end(p[0][1]) === 'mid' ? 0 : -1) : undefined, n = splice(m ? e.left : e.right, from === undefined ? out(p) : [[0, p[0][1]], ...out(p)], from); if (!n) return
-  const k = keepNames(n); return alike ? { ...e, right: k, left: k } : { ...e, [m ? 'left' : 'right']: k }
+  const k = keepNames(n); return alike ? { ...e, right: k, left: k } : withTwin(e, m ? 'left' : 'right', k)
 }
 /** An open line with no two points closer than a step. */
 export function resampleOpen(l: Pt[], step: number): Pt[] { const r: Pt[] = [l[0]]; for (const p of l) if (dist(r.at(-1)!, p) >= step) r.push(p); if (dist(r.at(-1)!, l.at(-1)!) > 0) r.push(l.at(-1)!); return r }
@@ -129,29 +173,29 @@ function keepNames(h: Half): Half { if (['in', 'hem'].every((n) => h.pins.some((
 
 /** A strap too narrow for two pins has one, and moves as a whole. */
 const narrow = (h: Half) => { const at = (id: string) => h.pins.find((p) => p.id === id)?.p, a = at('in'), b = at('out'); return !!a && !!b && dist(a, b) < 0.07 }
-export interface Pin { id: string; half: 'right' | 'left'; /** where it is, as seen from the side you look at */ at: Pt; /** the thread turns sharply here */ corner: boolean; /** from behind, a pin the back shares with the front is sewn down */ free: boolean }
+export interface Pin { id: string; half: 'right' | 'left'; /** where it is, as seen from the side you look at */ at: Pt; /** the thread turns sharply here */ corner: boolean; /** from behind, a pin the back shares with the front is sewn down */ free: boolean; /** it was let go from its twin, or never had one */ alone: boolean }
 /** The pins you can see on one side of a garment. */
 export function pinsOf(e: Edge, back: boolean): Pin[] {
   return (['right', 'left'] as const).flatMap((half) => e[half].pins.flatMap(({ id, p }): Pin[] => {
     const own = id === 'mid' || id === 'low'; if ((own && half === 'left') || (id === 'out' && narrow(e[half]))) return []
-    const q = back && own ? ownRun(e, id)[0] : p, m = half === 'left' ? -1 : 1; return [{ id, half, corner: !!e[half].pins.find((x) => x.id === id)!.corner, free: !back || own, at: [q[0] * m * (back ? -1 : 1), q[1]] }]
+    const q = back && own ? ownRun(e, id)[0] : p, m = half === 'left' ? -1 : 1; return [{ id, half, corner: !!e[half].pins.find((x) => x.id === id)!.corner, free: !back || own, alone: alone(e, id), at: [q[0] * m * (back ? -1 : 1), q[1]] }]
   }))
 }
 /**
- * A pin goes to where you put it, and what belongs to it goes along: both sides while they are alike, the other pin of a narrow strap, and the whole hem up and down.
+ * A pin goes to where you put it, and what belongs to it goes along: its twin, unless it was let go; the other pin of a narrow strap; and the whole hem up and down. With a hem pin that is alone the middle goes half as far, so the hem slants.
  * From behind only the neck and the hem move, and only up and down.
  */
 export function movePin(e: Edge, half: 'right' | 'left', id: string, to: Pt, back: boolean): Edge {
   if (back) return id === 'mid' || id === 'low' ? pullBack(e, id, to[1]) : e
   const p: Pt = [half === 'left' ? -to[0] : to[0], to[1]]
-  const one = (h: Half) => {
+  const lone = alone(e, id), one = (h: Half) => {
     const was = h.pins.find((q) => q.id === id)!.p; let n = pull(h, id, p)
     if (id === 'in' && narrow(h)) { const o = h.pins.find((q) => q.id === 'out')!.p; n = pull(n, 'out', [o[0] + p[0] - was[0], o[1] + p[1] - was[1]]) }
-    if (id === 'hem') { const low = h.pins.at(-1)!.p; n = pull(n, 'low', [0, low[1] + p[1] - was[1]]) }
+    if (id === 'hem') { const low = h.pins.at(-1)!.p; n = pull(n, 'low', [0, low[1] + (p[1] - was[1]) * (lone ? 0.5 : 1)]) }
     return n
   }
   if (e.right === e.left) { const r = one(e.right); return { ...e, right: r, left: r } }
-  return id === 'mid' || id === 'low' ? { ...e, right: one(e.right), left: one(e.left) } : { ...e, [half]: one(e[half]) }
+  if (!lone) return joined(e, one(e.right), one(e.left)); const n = one(e[half]), o = id === 'hem' ? pull(e[beyond(half)], 'low', n.pins.at(-1)!.p) : e[beyond(half)]; return half === 'right' ? joined(e, n, o) : joined(e, o, n)
 }
 
 /**
@@ -164,14 +208,18 @@ export function meant(pins: Pt[], thread: Pt[], at: Pt, reach: number): number |
   return thread.some((q) => dist(q, at) < reach) ? 'thread' : k >= 0 && far[k] < reach * 2.5 ? k : undefined
 }
 
-/** Change one half, or both while they are alike. */
-function onHalf(e: Edge, half: 'right' | 'left', f: (h: Half) => Half | undefined): Edge | undefined { const h = f(e.right === e.left ? e.right : e[half]); return h && (e.right === e.left ? { ...e, right: h, left: h } : { ...e, [half]: h }) }
-/** Put a pin in the thread where it is touched. Nothing comes back when the touch is off the thread, or on a pin. */
+/** Change what a pin is about: on both halves while it is one of a pair. */
+function onPin(e: Edge, half: 'right' | 'left', id: string, f: (h: Half) => Half | undefined): Edge | undefined {
+  if (e.right === e.left) { const h = f(e.right); return h && { ...e, right: h, left: h } }
+  const both = !alone(e, id), right = both || half === 'right' ? f(e.right) : e.right, left = both || half === 'left' ? f(e.left) : e.left; return right && left && joined(e, right, left)
+}
+/** Put a pin in the thread where it is touched. Between two pins that are each one of a pair it gets a twin too. Nothing comes back when the touch is off the thread, or on a pin. */
 export function addPin(e: Edge, to: Pt, reach = 0.04): Edge | undefined {
   const half = to[0] < 0 && e.left !== e.right ? 'left' : 'right', p: Pt = [Math.abs(to[0]), to[1]]
-  return onHalf(e, half, (h) => { const { l, at } = span(h), k = l.reduce((b, q, i) => (dist(q, p) < dist(l[b], p) ? i : b), 0); if (dist(l[k], p) > reach || h.pins.some((q) => dist(q.p, l[k]) < 0.025)) return; const after = at.findLastIndex((i) => i <= k); return taut([...h.pins.slice(0, after + 1), { id: fresh(h.pins), p: l[k] }, ...h.pins.slice(after + 1)]) })
+  const h = e[half], { l, at } = span(h), k = l.reduce((b, q, i) => (dist(q, p) < dist(l[b], p) ? i : b), 0); if (dist(l[k], p) > reach || h.pins.some((q) => dist(q.p, l[k]) < 0.025)) return
+  const after = at.findLastIndex((i) => i <= k), next = taut([...h.pins.slice(0, after + 1), { id: fresh([...h.pins, ...e[beyond(half)].pins]), p: l[k] }, ...h.pins.slice(after + 1)]); return e.right === e.left ? { ...e, right: next, left: next } : withTwin(e, half, next)
 }
 /** Take a pin out, and the thread closes over the gap. The two pins on the middle stay, and so do enough to hold a shape. */
-export const takePin = (e: Edge, half: 'right' | 'left', id: string) => onHalf(e, half, (h) => (id === 'mid' || id === 'low' || h.pins.length < 5 || !h.pins.some((p) => p.id === id) ? undefined : taut(keepNames({ ...h, pins: h.pins.filter((p) => p.id !== id) }).pins)))
+export const takePin = (e: Edge, half: 'right' | 'left', id: string) => onPin(e, half, id, (h) => (id === 'mid' || id === 'low' || h.pins.length < 5 || !h.pins.some((p) => p.id === id) ? undefined : taut(keepNames({ ...h, pins: h.pins.filter((p) => p.id !== id) }).pins)))
 /** A pin holds a corner, or lets the thread run smoothly through. */
-export const pinCorner = (e: Edge, half: 'right' | 'left', id: string, corner: boolean) => onHalf(e, half, (h) => (h.pins.some((p) => p.id === id) ? taut(h.pins.map((p) => (p.id === id ? { id, p: p.p, ...(corner && { corner }) } : p))) : undefined))
+export const pinCorner = (e: Edge, half: 'right' | 'left', id: string, corner: boolean) => onPin(e, half, id, (h) => (h.pins.some((p) => p.id === id) ? taut(h.pins.map((p) => (p.id === id ? { id, p: p.p, ...(corner && { corner }) } : p))) : undefined))

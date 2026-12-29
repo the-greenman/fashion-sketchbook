@@ -327,7 +327,7 @@
     },
     {
       "name": "move_pin",
-      "description": "Move one pin of a garment’s edge. The thread comes along as far as the next pins, and both sides move while they are alike.",
+      "description": "Move one pin of a garment’s edge. The thread comes along as far as the next pins, and its twin on the other half moves with it, unless it was let go (pin_alone).",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -549,6 +549,64 @@
       }
     },
     {
+      "name": "pin_alone",
+      "description": "Let one pin of a garment’s edge go from its twin on the other half, so that it moves alone while the rest still move as pairs: one shoulder dropped, one side of a hem longer. Or bring it back: it goes to where its twin is, and they move as a pair again.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "on": {
+            "type": "string",
+            "description": "the pattern, or a tracing",
+            "enum": [
+              "pattern",
+              "tracing"
+            ]
+          },
+          "try": {
+            "type": "string",
+            "description": "with a tracing: its id. Left out: the newest"
+          },
+          "side": {
+            "type": "string",
+            "description": "the side looked at",
+            "enum": [
+              "front",
+              "back"
+            ]
+          },
+          "half": {
+            "type": "string",
+            "description": "which half the pin is on",
+            "enum": [
+              "right",
+              "left"
+            ]
+          },
+          "pin": {
+            "type": "string",
+            "description": "the id of the pin"
+          },
+          "alone": {
+            "type": "boolean",
+            "description": "true: it goes its own way. false: back to its twin"
+          }
+        },
+        "required": [
+          "garment",
+          "on",
+          "side",
+          "half",
+          "pin",
+          "alone"
+        ]
+      }
+    },
+    {
       "name": "put_shape",
       "description": "Put a shape from the library on a garment’s edge: a neckline or a hem. It fits itself to the garment, on both sides, and its pins can then be moved like any others. Which libraries a garment has depends on what kind it is.",
       "inputSchema": {
@@ -734,7 +792,7 @@
           },
           "alike": {
             "type": "boolean",
-            "description": "true: left becomes what right is. false: each can be changed alone"
+            "description": "true: left becomes what right is. false: every pin can be changed alone. For one pin use pin_alone"
           }
         },
         "required": [

@@ -2,7 +2,7 @@
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.9.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.10.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -116,6 +116,10 @@ T='2026-12-29T02:00:00Z' # since 1.9.0
 field('changed_garment',ref('garment'),'The garment that was changed.'); field('changed_sketch',ref('sketch'),'The sketch that was changed.'); field('changed_outfit',ref('outfit'),'The outfit that was changed.')
 field('topic',S,'What of it was changed: cloth, prints, drawing, edge, hem, sleeves, seams, pieces, making, pattern, tracings, kind, name, worn, sketches or pose. pieces: the edges of its cut pieces. making: how it opens, its shaping, its slit. worn: what the figure has on. The others are what they say.'); field('last_changed',S,'The last time, as an ISO date and time.'); field('times_changed',I,'How often.')
 typ('change','Who changed what of a thing since it was made: createdBy says who, the person or an assistant. One for each thing, topic and person, and not a history. What was taken back is not in it.','name key changed_garment? changed_sketch? changed_outfit? topic last_changed times_changed')
+T='2026-12-29T18:00:00Z' # since 1.10.0
+field('pairs_of_pattern',ref('pattern'),'The pattern whose edge has these pins.'); field('pairs_of_tracing',ref('tracing'),'The tracing whose edge has these pins.')
+field('paired_pins',dict(S,cardinality='list'),'The pins that still move as a pair, by their name (pin_id), which is the same in both halves.')
+typ('pin-pairs','Which pins of an edge still move as a pair across the middle, while others were let go and move alone. Only for an edge whose left half is written down. Without this record every pin of such an edge moves alone. Pins on the middle line belong to both halves and are not named.','name key pairs_of_pattern? pairs_of_tracing? paired_pins')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))

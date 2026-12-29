@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 85 rules (its parts are not counted here): 36 are as the guide says, 40 partly, 5 are not built, 4 wait for a test. Not built: tools on your other side (I7), alike pin by pin (I51), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 85 rules (its parts are not counted here): 37 are as the guide says, 40 partly, 4 are not built, 4 wait for a test. Not built: tools on your other side (I7), a part is cut cloth (I58), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -54,7 +54,7 @@ Reviewed 2026-12-29. Stages 1 and 2 are done, and of stage 3 all but the chalk. 
 
 1. ~~Only the page on every sheet, and the two sets of rules (I50, I72, I73)~~: **done** 2026-12-29.
 2. ~~Undo and redo with two and three fingers (I4)~~: **done** 2026-12-29, with a Redo button and keys. To try on the iPad. Not under tracing paper: what is chosen there can be taken back and not done again.
-3. **Alike, pin by pin** (I51), since pins are the main work: a pin let go alone, and brought back. It would be the fourth thing on the slip of a pin.
+3. ~~Alike, pin by pin (I51)~~: **done** 2026-12-29. *Alone* is the fourth thing on the slip of a pin. Seen on the way: the turned corner of a page (*Back*) and the way-on button can lie over a pin at the hem. With only the page, or the page pulled larger, it can be reached; better that they give way while Pins is in hand.
 4. **A waistband, a cuff, a collar as true pieces** (stage 6, items 1 to 4). The largest gap between this and a pattern someone can sew from.
 5. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
 6. **The board** (stage 4), after tests H, I and N on the iPad. Chalk after test L.
@@ -192,7 +192,7 @@ It can be built at any time after stage 2, since nothing else waits for it. An o
 
 ### Kept from the order before this one
 
-Not dropped, and to be fitted in where they touch a stage: alike pin by pin (I51); sewn-on things with a shape, and in the picture and 3D file; paint on the figure itself (I49), with Test D's two changes; a sheet of its own for a sleeve, which becomes a close-up on the board and a piece on the mat.
+Not dropped, and to be fitted in where they touch a stage: sewn-on things with a shape, and in the picture and 3D file; paint on the figure itself (I49), with Test D's two changes; a sheet of its own for a sleeve, which becomes a close-up on the board and a piece on the mat.
 
 Known rough edges, all small: a piece with a slit shows as two parts on the Pieces sheet; marks are thin on a small garment; a gathered seam ends 15 to 20% longer than asked; a puff is modest in soft cloth; "See it worn" has no undo of its own; the basket cannot be emptied.
 
@@ -367,7 +367,7 @@ Trials are on the page `trials.html` (**Tests**, not built into the sketchbook):
 3. **Makings (I52).** **Built**, and its trial is off the page too, as far as the table in *Standard elements, by kind and by side* says: kept on the garment, offered by kind and side, marked on the sheet, and cut for an open front, a slit and a vent.
 4. **Shapes from a drawer (I54).** **Built** for necklines (eight) and hems (five): a library of shapes written as a few pins without a size (`src/library`), put on by the command `put_shape`. A kind of garment is one whole in `src/library/kinds.json`: its names, whether it can be cut, its makings and its shelves of shapes. Sleeves have a shelf too (nine, chosen on the pattern). **To build**: shelves for cuffs, collars and waists, which wait for more than one piece on an edge.
    **Decided 2026-12-28**: the drawer and the slip stay two, and say how they differ. The drawer is *Cut line*: it changes the outline of the garment. The slip says *How the front is made*, and never changes that outline, even where it opens the cloth, as a slit does. A pattern someone can sew from needs both, and needs to know which is which. The owner asked for a merge or for clarity, and not to break what only needs clarity.
-5. **Alike, pin by pin (I51).** **To build.** Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
+5. **Alike, pin by pin (I51).** **Built** (2026-12-29). Each pin has a twin; a pin can be let go alone (an off-the-shoulder dress), and brought back.
 6. **What you can do comes to your hand (I72).** Asked for by the owner 2026-12-29: managing pins is the main work on the pattern, and it should not mean going back and forth to a slip. **Tried on the iPad**, and works. The rules, asked for after that:
    - **When**: the thing lies on the page under the hand; what is done to it is done again and again with the same tool in hand; one tap does it, and Undo takes it back. All three, or it stays on the slip at the side.
    - **With which tool**: Pins, the one that takes hold of things. A pen held still is drawing a dot.

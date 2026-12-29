@@ -24,7 +24,7 @@ import { Session } from '../core/session.ts'
 import { mcp } from '../adapters/mcp.ts'
 import { eyesOf } from './desk.ts'
 import { Door } from './door.svelte.ts'
-import { backOf, flip, frontOf, lay, meant, movePin, pinned, pinsOf, type Edge, takePin } from '../core/edge.ts'
+import { backOf, bringBack, flip, frontOf, lay, meant, movePin, pinned, pinsOf, type Edge, takePin } from '../core/edge.ts'
 import { PAGE, type Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
 import { even, area, inside as within, resample, type Pt } from '../core/geom.ts'
@@ -69,7 +69,7 @@ const FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern'
 const HOLD = 450
 const BOX = CRAYONS.map((c) => c[1])
 /** One thing on the slip at your hand. `no` lies there pale, and `says` tells why. */
-export interface Can { id: 'smooth' | 'corner' | 'out' | 'pin' | 'straight' | 'drafted'; name: string; says: string; on?: boolean; no?: boolean; go: () => void }
+export interface Can { id: 'smooth' | 'corner' | 'alone' | 'out' | 'pin' | 'straight' | 'drafted'; name: string; says: string; on?: boolean; no?: boolean; go: () => void }
 /**
  * What is on the table: which sheet of the notebook is in front of you, the tool in hand, and the figure that wears what is cut. No markup.
  * The notebook itself is a `Book` from the core, and every change to it is one of the core's own. This class only says which change, and shows the result.
@@ -134,7 +134,7 @@ export class Table {
   /** What is offered, for which thing, and where on the page. By the rules of I72: what the thing is first, then what is done to it, and what takes it away last. Any change, and going anywhere else, puts it away. */
   get offer(): { at: Pt; of: string; can: Can[] } | undefined {
     const o = this.asked; if (!o || o.book !== this.book || o.here !== this.spot_ || this.tool !== 'pin') return; const at = o.at, x = this.cutEdges
-    if (o.of === 'pin') { const q = this.pin; return q && { at, of: 'pin', can: [{ id: 'smooth', name: 'Smooth', says: 'Smooth: the thread runs on through this pin', on: !q.corner, go: () => q.corner && this.pinCorner(false) }, { id: 'corner', name: 'Corner', says: 'Corner: the thread turns sharply at this pin', on: q.corner, go: () => q.corner || this.pinCorner(true) }, { id: 'out', name: 'Take out', says: this.spare ? 'Take this pin out' : 'This pin stays: it holds the shape', no: !this.spare, go: () => this.takePin() }] } }
+    if (o.of === 'pin') { const q = this.pin; return q && { at, of: 'pin', can: [{ id: 'smooth', name: 'Smooth', says: 'Smooth: the thread runs on through this pin', on: !q.corner, go: () => q.corner && this.pinCorner(false) }, { id: 'corner', name: 'Corner', says: 'Corner: the thread turns sharply at this pin', on: q.corner, go: () => q.corner || this.pinCorner(true) }, { id: 'alone', name: 'Alone', says: this.twin.says, on: q.alone, no: !this.twin.can, go: () => this.pinAlone() }, { id: 'out', name: 'Take out', says: this.spare ? 'Take this pin out' : 'This pin stays: it holds the shape', no: !this.spare, go: () => this.takePin() }] } }
     if (o.of === 'thread') return { at, of: 'place on the thread', can: [{ id: 'pin', name: 'Pin here', says: 'Put a pin in here', go: () => this.addPin(at) }] }
     if (o.of === 'seam') return this.seam ? { at, of: 'seam', can: [{ id: 'out', name: 'Take out', says: 'Take this seam out', go: () => this.takeSeam() }] } : undefined
     if (o.of === 'print') { const p = this.placedNow?.p; return p && { at, of: 'print', can: [{ id: 'straight', name: 'Straight', says: 'Stand it straight', no: !p.turn, go: () => this.movePut({ turn: 0 }) }, { id: 'out', name: 'Take off', says: 'Take it off', go: () => this.takeOff() }] } }
@@ -191,6 +191,9 @@ export class Table {
   /** whether the pin can go: the ones that hold the shape stay */
   get spare() { const p = this.pin, e = this.base, n = p && e && this.side === 'front' ? takePin(e, p.half, p.id) : undefined; return !!n && !!e && pinsOf(n, false).length < pinsOf(e, false).length }
   pinCorner(corner: boolean) { const p = this.pin; if (p && this.edit({ do: 'pin_corner', half: p.half, pin: p.id, corner })) this.fitted() }
+  /** whether the pin can be let go from its twin, or brought back, and what that does */
+  get twin(): { can: boolean; says: string } { const p = this.pin, e = this.base; if (!p || !e || this.side === 'back' || p.id === 'mid' || p.id === 'low') return { can: false, says: 'A pin on the middle belongs to both sides' }; return !p.alone ? { can: true, says: 'Alone: let this pin go from its twin' } : bringBack(e, p.half, p.id) ? { can: true, says: 'Alone: tap to bring it back to its twin' } : { can: false, says: 'Alone: it has no twin on the other side' } }
+  pinAlone() { const p = this.pin; if (p && this.edit({ do: 'pin_alone', half: p.half, pin: p.id, alone: !p.alone })) this.fitted() }
   takePin() { const p = this.pin; if (p && this.edit({ do: 'take_pin', half: p.half, pin: p.id })) { this.picked = undefined; this.fitted() } }
   /** where you are, and how you have it */
   get at(): Stop { const p = this.place, g = p === 'trace' || p === 'pattern' || p === 'pieces'; return { place: p, ...(p !== 'book' && { outfit: this.suit }), ...(p !== 'book' && p !== 'figure' && { sheet: this.sheet }), ...(g && { garment: this.garment }), ...(p === 'trace' && { attempt: this.attempt }), ...(g && { side: this.side }), ...(HAS[p].length > 0 && { tool: this.tool }) } }
