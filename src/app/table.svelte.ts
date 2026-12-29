@@ -72,7 +72,7 @@ const BOX = CRAYONS.map((c) => c[1])
 /** One thing on the slip at your hand. `no` lies there pale, and `says` tells why. */
 export interface Can { id: 'smooth' | 'corner' | 'alone' | 'out' | 'pin' | 'straight' | 'drafted'; name: string; says: string; on?: boolean; no?: boolean; go: () => void }
 /** What was picked out under tracing paper. `two`: it goes on past the waist, so it could be one garment or two. */
-interface Found { outline: Pt[]; kind: Kind; as?: 'one' | 'two'; two?: { below: boolean; names: string; other: Pt[]; /** the thread they part at, on the page */ y: number; from: number; to: number; tap: Pt } }
+interface Found { outline: Pt[]; kind: Kind; /** the drawing itself says whether it is two, so nobody has to be asked */ sure?: boolean; as?: 'one' | 'two'; two?: { below: boolean; names: string; other: Pt[]; /** the thread they part at, on the page */ y: number; from: number; to: number; tap: Pt } }
 /**
  * What is on the table: which sheet of the notebook is in front of you, the tool in hand, and the figure that wears what is cut. No markup.
  * The notebook itself is a `Book` from the core, and every change to it is one of the core's own. This class only says which change, and shows the result.
@@ -481,7 +481,7 @@ export class Table {
     if (!f.two) return this.guessed(f.one.map(fromHalf))
     const as = said?.as ?? (f.sure ? 'two' : 'one'), { mine, other, below } = f.two, o = { mine: this.guessed(mine.map(fromHalf)), other: this.guessed(other.map(fromHalf)) }
     const low = (below ? o.mine : o.other).outline, is = guessTwo(this.flat(low)?.outline ?? low, this.fig), two = { below, names: is.names, other: o.other.outline, y: f.two.at * 2, from: f.two.from * 2, to: f.two.to * 2, tap: at }
-    return { ...(as === 'one' ? { ...this.guessed(f.one.map(fromHalf)), kind: is.one } : { ...o.mine, kind: below ? is.low : is.top }), as, two }
+    return { ...(as === 'one' ? { ...this.guessed(f.one.map(fromHalf)), kind: is.one } : { ...o.mine, kind: below ? is.low : is.top }), as, sure: f.sure && !(said?.at !== undefined), two }
   }
   /** Say that what was tapped is one garment, or two, or where the two part. */
   partAs(as: 'one' | 'two', y?: number) {

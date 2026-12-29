@@ -63,7 +63,14 @@
   import Thread from './Thread.svelte'
   /** The one screen: a sheet in the middle, tools on one side, slips on the other, piles and pads at the near edge. Which sheet it is decides the rest. */
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
-  let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), more = $state(false), draft = $state(''), noteOn = $state<string>(), said = $state(false), once = $state(false), photo = $state.raw<PhotoImport>()
+  let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), line = $state<Line | ''>(''), draft = $state(''), noteOn = $state<string>(), photo = $state.raw<PhotoImport>()
+  /** The closed lines of a slip (I77). One is open at a time, and it is still open on the next thing you go to. */
+  type Line = 'two' | 'over' | 'made' | 'making' | 'once' | 'notes' | 'more'
+  const opened = (x: Line) => (t?.noting ? 'notes' : line) === x
+  function unfold(x: Line, on: boolean) { if (on) { t!.noting = x === 'notes'; line = x === 'notes' ? '' : x } else if (opened(x)) { t!.noting = false; line = '' } }
+  /** what a garment is made of, as its line says it */
+  const madeSaid = (m: Made) => { const p = [...PRINTS, ...(t?.prints ?? [])].find((q) => q.id === m.print); return [CLOTHS.find((c) => c.id === m.cloth)?.name, p?.marks.length ? p.name.toLowerCase() : ''].filter(Boolean).join(', ') }
+  const makingSaid = () => { const l = (t?.makings ?? []).flatMap((m) => (m.value === m.choices[0].id ? [] : [m.choices.find((c) => c.id === m.value)?.name ?? ''])); return l.length > 2 ? `${l.length} things` : l.join(', ') || 'Plain' }
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
   const mm = ([x, y]: Pt): Pt => [x * 1000, y * 1000]
   /** Every sheet lies on the table, as large as it is pulled, and the table leaves it the room (I50). */
@@ -82,7 +89,7 @@
   /** the colours of this page, looked for when it is given the table */
   $effect(() => { if (only) { void [t!.here, t!.side]; untrack(() => t!.lookAtColours()) } })
   const named = (c: string) => CRAYONS.find((x) => x[1] === c) ?? (['Fetched from the page', c] as const)
-  const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'The thread runs smoothly from pin to pin. Drag a pin to move it. Tap the thread to put a pin in. Hold a pin, or the thread, and what you can do there comes up beside it. This tool draws nothing.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
+  const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'Drag a pin to change the shape. Tap the thread to put in one more. Hold still on either and see what else you can do.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
   const NOTES = [{ id: 'plain', name: 'A note' }, { id: 'aim', name: 'What I am after' }, { id: 'question', name: 'A question' }, { id: 'decision', name: 'Decided' }] as const
   /** how large one repeat of a print can be, by how many go across the 40 cm a cloth repeats in. The `big` ones are offered; another is there while it is the one chosen. */
   const SIZES = Array.from({ length: 16 }, (_, i) => ({ id: `${i + 1}`, name: `${Math.round((ACROSS * 1000) / (i + 1)) / 10} cm`, big: [1, 2, 4, 8, 16].includes(i + 1) }))
@@ -144,16 +151,18 @@
   <!-- throwing away the sheet in front of you: on its slip, never among the tools -->
   {#snippet toss()}{#each t?.hands ?? [] as h (h)}<p>{h}</p>{/each}{#if t?.throwable}<Button onclick={() => t!.throwAway()}>{t.throwable.says}</Button>{/if}{/snippet}
   <!-- the notes on what is in front of you: the same fold on every slip that is about a thing -->
-  {#snippet notes()}{#if t}{const l = $derived(t.notes)}<Fold name={l.items.length ? `Notes (${l.items.length})` : 'Notes'} bind:open={t.noting}><Notes items={l.items} abouts={l.abouts} kinds={NOTES} bind:about={noteOn} bind:draft bind:open={() => t!.noted, (id) => (id ? t!.toNote(id) : (t!.noted = ''))} onwrite={(x, on) => t!.writeNote(x, on)} onanswer={(id, x) => t!.answerNote(id, x)} onagain={(id, x) => t!.changeNote(id, x)} onkind={(id, k) => t!.callNote(id, k)} ontake={(id) => t!.takeNote(id)} /></Fold>{/if}{/snippet}
+  {#snippet notes()}{#if t}{const l = $derived(t.notes)}<Fold name="Notes" holds={l.items.length ? `${l.items.length}` : 'None'} bind:open={() => opened('notes'), (o) => unfold('notes', o)}><Notes items={l.items} abouts={l.abouts} kinds={NOTES} bind:about={noteOn} bind:draft bind:open={() => t!.noted, (id) => (id ? t!.toNote(id) : (t!.noted = ''))} onwrite={(x, on) => t!.writeNote(x, on)} onanswer={(id, x) => t!.answerNote(id, x)} onagain={(id, x) => t!.changeNote(id, x)} onkind={(id, k) => t!.callNote(id, k)} ontake={(id) => t!.takeNote(id)} /></Fold>{/if}{/snippet}
   <!-- the nib in hand and its colours: the same on paper and on cloth. Only paper has colours to fetch from. -->
   {#snippet nib(fetches: boolean)}{#if t}<Nib color={t.color} size={t.size[t.tool as 'pen']} scale={marking} crayon={t.tool === 'crayon'} rubs={t.tool === 'eraser'} onsize={(x) => (t!.size = { ...t!.size, [t!.tool]: x })} />
     {#if t.tool !== 'eraser'}<Paints colors={CRAYONS} color={t.color} fetching={fetches && t.fetching} onpick={(c) => (t!.color = c)} onfetch={() => fetches && (t!.fetching = !t!.fetching)} />{/if}{/if}{/snippet}
   <!-- what a garment is called, and what kind of thing it is: the same two wherever a garment is in front of you -->
-  {#snippet makings()}{#if t?.makings.length}<Fold name={t.side === 'back' ? 'How the back is made' : 'How the front is made'} bind:open={said}>{#each t.makings as m (m.id)}<Segments flat label={m.name} options={m.choices} value={m.value} onpick={(c) => t!.make(m.id, c)} />{#if m.why}<p>{m.why}</p>{/if}{/each}<p>None of these changes the outline of the garment. The drawer Cut line does that.</p></Fold>{/if}{/snippet}
+  {#snippet makings()}{#if t?.makings.length}<Fold name={t.side === 'back' ? 'How the back is made' : 'How the front is made'} holds={makingSaid()} bind:open={() => opened('making'), (o) => unfold('making', o)}>{#each t.makings as m (m.id)}<Segments flat label={m.name} options={m.choices} value={m.value} onpick={(c) => t!.make(m.id, c)} />{#if m.why}<p>{m.why}</p>{/if}{/each}<p>None of these changes the outline of the garment. The drawer Cut line does that.</p></Fold>{/if}{/snippet}
   {#snippet what(g: { name: string; kind: Kind })}<Field label="Its name" value={g.name} onset={(v) => t!.name('garment', v)} /><Segments flat label="What is it?" options={KIND} value={g.kind} onpick={(k) => t!.callIt(k)} />{/snippet}
+  <!-- what only a person can know of a drawing that goes on past the waist -->
+  {#snippet oneOrTwo(two: { names: string })}<Segments flat label="One, or two?" options={[{ id: 'one' as const, name: 'One dress' }, { id: 'two' as const, name: two.names }]} value={t?.found?.as ?? 'one'} onpick={(x) => t!.partAs(x)} />{#if t?.found?.as === 'two'}<p class="does">Drag the blue thread to where one ends and the other begins.</p>{/if}{/snippet}
   <!-- what a garment, or one piece of it, is made of: the same three choices wherever they are made -->
   {#snippet stuff(m: Made, pick: (x: PieceMade) => void)}
-    <Segments flat label="What it is made of" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(k) => (part = k as typeof part)} />
+    <Segments flat label="Change its" options={[{ id: 'colour', name: 'Dye' }, { id: 'cloth', name: 'Cloth' }, { id: 'print', name: 'Print' }]} value={part} onpick={(k) => (part = k as typeof part)} />
     {#if part === 'colour'}<div class="colours">{#each CRAYONS as [name, c] (c)}<Swatch small {name} image={swatch(m, { colour: c })} on={m.colour === c} onclick={() => pick({ colour: c })} />{/each}</div>
     {:else if part === 'cloth'}<div class="cloths">{#each CLOTHS as c (c.id)}<Swatch name={c.name} image={swatch(m, { cloth: c.id })} on={m.cloth === c.id} onclick={() => pick({ cloth: c.id })} />{/each}</div>
     {:else}<div class="cloths">{#each [...PRINTS, ...(t?.prints ?? [])] as p (p.id)}<Swatch name={p.name} image={swatch(m, { print: p.id })} on={m.print === p.id} onclick={() => pick({ print: p.id })} />{/each}</div>
@@ -217,7 +226,7 @@
     <div class={{ slip: true, trace: s.place === 'trace' }} inert={only}>
       {#if s.place === 'pick'}
         <Card title="Tracing paper" bind:rolled>
-          {#if s.found?.two}<Segments flat label="One, or two?" options={[{ id: 'one' as const, name: 'One dress' }, { id: 'two' as const, name: s.found.two.names }]} value={s.found.as ?? 'one'} onpick={(x) => s.partAs(x)} />{#if s.found.as === 'two'}<p class="does">Drag the blue thread to where one ends and the other begins.</p>{/if}{:else if s.found}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => (s.found = { ...s.found!, kind: k })} />{/if}{#if s.found}<Button onclick={() => s.wipe()}>Choose nothing</Button>{/if}
+          {#if s.found?.two}{const two = $derived(s.found.two)}{#if s.found.sure}<Fold name="One, or two?" holds={s.found.as === 'two' ? two.names : 'One dress'} bind:open={() => opened('two'), (o) => unfold('two', o)}>{@render oneOrTwo(two)}</Fold>{:else}{@render oneOrTwo(two)}{/if}{:else if s.found}<Segments flat label="What is it?" options={KIND} value={s.found.kind} onpick={(k) => (s.found = { ...s.found!, kind: k })} />{/if}{#if s.found}<Button onclick={() => s.wipe()}>Choose nothing</Button>{/if}
           <p class="does">Tap a garment to choose it, and tap another to change. You can also scribble over just the part you mean.</p>
         </Card>
       {:else if s.tools.length && !s.pieces}
@@ -230,10 +239,8 @@
       {/if}
       {#if s.place === 'trace' && g && tr}
         <Card yours title={tr.n > 1 ? `${g.name}, try ${tr.n}` : g.name}>
-          <Button onclick={() => s.again()}>Try again on a new sheet</Button>
-          {#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}
           {#if s.why}<p class="does">{s.why}</p>{/if}
-          {@render makings()}{@render notes()}<Fold name="More" bind:open={more}><Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{@render what(g)}{@render toss()}</Fold>
+          {@render makings()}{@render notes()}<Fold name="More" holds="A new try, its name" bind:open={() => opened('more'), (o) => unfold('more', o)}><Button onclick={() => s.again()}>Try again on a new sheet</Button>{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}<Slider label="Shows through" min={0} max={100} value={s.through} onchange={(x) => (s.through = x)} />{@render what(g)}{@render toss()}</Fold>
         </Card>
       {:else if s.pieces && g}
         {#if s.tool === 'pin' && s.cutEdges.chosen}{const x = $derived(s.cutEdges)}{const c = $derived(x.chosen!)}
@@ -246,7 +253,7 @@
           </Card>
         {:else if s.tool === 'pin' && !s.chosen}
           <Card title="Pins" bind:rolled>
-            <p class="does">Tap a blue edge to choose it. It gets its pins, and the edge it is sewn to is shown. Tap the cloth to give a piece a dye, cloth or print of its own.</p>
+            <p class="does">Tap a blue edge to change it, and see the edge it is sewn to. Tap the cloth to choose the whole piece.</p>
             <p class="does">The neck and the hem are changed on the pattern.</p>
           </Card>
         {:else if s.chosen}{const mine = $derived(s.pieces.pieces.filter((p) => twins(p.key) === s.piece))}
@@ -259,10 +266,10 @@
           </Card>
         {:else}
           <Card yours title="{g.name}, pieces" bind:rolled>
-            <p>What its pattern is cut into, laid flat: {s.pieces.pieces.length} pieces, each as large as its cloth. They are cut again whenever the pattern changes.</p>
-            <p class="does">Tap a piece to see where it is on the figure, or tap the figure to find its piece. A piece can have a cloth, dye or print of its own. Draw on a piece to paint its cloth: the figure wears the paint.</p>
+            <p>The {s.pieces.pieces.length} pieces it is sewn from, lying flat.</p>
+            <p class="does">Tap a piece to see where it is on the figure, and to give it a cloth of its own. Draw on it, and the figure wears the paint.</p>
             {@render nib(false)}{@render notes()}
-            <Fold name="More" bind:open={more}>{@render toss()}</Fold>
+            <Fold name="More" holds="Throw away" bind:open={() => opened('more'), (o) => unfold('more', o)}>{@render toss()}</Fold>
           </Card>
         {/if}
       {:else if s.place === 'pattern' && s.placedNow}{const o = $derived(s.placedNow)}
@@ -274,21 +281,20 @@
         </Card>
       {:else if s.place === 'pattern' && g?.cut}
         <Card yours title="{g.name}, pattern" bind:rolled>
-          <p>Cut from {s.cutFrom > 1 ? `try ${s.cutFrom}` : 'its first sheet'}. The figure wears every change.</p>
-          {@render stuff(g.made, (x) => s.dress(x))}
-          <Fold name={g.placed ? `Prints put on once (${g.placed.length})` : 'Put a print on once'} bind:open={once}>{#each g.placed ?? [] as p, i (p.id)}<Button onclick={() => s.choosePut(p.id)}>{[...PRINTS, ...s.prints].find((q) => q.id === p.print)?.name}, {i + 1}</Button>{/each}<div class="cloths">{#each [...s.prints, ...PRINTS].filter((p) => p.marks.length) as p (p.id)}<Swatch name={p.name} image={stamp(p, g.made.colour)} on={false} onclick={() => { s.putOn(p.id); rolled = false }} />{/each}</div><p class="does">One picture at one place, and not all over the cloth.</p></Fold>
-          {#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}
-          {@render makings()}{@render notes()}<Fold name="More" bind:open={more}>{@render what(g)}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{@render toss()}</Fold>
+          <p>{s.cutFrom > 1 ? `Cut from try ${s.cutFrom}. ` : ''}The figure wears every change.</p>
+          <Fold name="What it is made of" holds={madeSaid(g.made)} dot={g.made.colour === 'drawing' ? undefined : g.made.colour} bind:open={() => opened('made'), (o) => unfold('made', o)}>{@render stuff(g.made, (x) => s.dress(x))}</Fold>
+          <Fold name="Prints put on once" holds={g.placed?.length ? `${g.placed.length}` : 'None'} bind:open={() => opened('once'), (o) => unfold('once', o)}>{#each g.placed ?? [] as p, i (p.id)}<Button onclick={() => s.choosePut(p.id)}>{[...PRINTS, ...s.prints].find((q) => q.id === p.print)?.name}, {i + 1}</Button>{/each}<div class="cloths">{#each [...s.prints, ...PRINTS].filter((p) => p.marks.length) as p (p.id)}<Swatch name={p.name} image={stamp(p, g.made.colour)} on={false} onclick={() => { s.putOn(p.id); rolled = false }} />{/each}</div><p class="does">One picture at one place, and not all over the cloth.</p></Fold>
+          {@render makings()}{@render notes()}<Fold name="More" holds="Its name, its sides" bind:open={() => opened('more'), (o) => unfold('more', o)}>{#if s.side === 'front'}<Button pressed={s.alike} onclick={() => s.match()}>Both sides alike</Button>{/if}{@render what(g)}{#if g.was}<Button onclick={() => s.before()}>Swap with the pattern before</Button>{/if}{@render toss()}</Fold>
         </Card>
       {:else if s.place === 'figure'}
         <Card title="{s.onTable.name}, worn" bind:rolled>
-          {#if s.worn.length}<Order label="What goes over what" first="Outermost" last="Next to the skin" items={s.worn.toReversed().map((x) => ({ id: x.id, name: x.name, image: s.thumb({ edge: frontOf(x.cut!.edge), dye: x.made.colour }) }))} chosen={s.garment} onpick={(id) => (s.garment = id)} onmove={(a, b) => s.relayer(a, b)} />
-            {#if g?.cut && s.onTable.wears.includes(g.id)}<div class="row"><Button onclick={() => s.toPattern(g.id)}>To its pattern</Button><Button onclick={() => s.wear(g, false)}>Take off</Button></div>{/if}
+          {#if s.worn.length}<Fold name="What is worn" holds={s.worn.toReversed().map((x) => x.name).join(', ')} bind:open={() => opened('over'), (o) => unfold('over', o)}><Order label="What goes over what" first="Outermost" last="Next to the skin" items={s.worn.toReversed().map((x) => ({ id: x.id, name: x.name, image: s.thumb({ edge: frontOf(x.cut!.edge), dye: x.made.colour }) }))} chosen={s.garment} onpick={(id) => (s.garment = id)} onmove={(a, b) => s.relayer(a, b)} />
+            {#if g?.cut && s.onTable.wears.includes(g.id)}<div class="row"><Button onclick={() => s.toPattern(g.id)}>To its pattern</Button><Button onclick={() => s.wear(g, false)}>Take off</Button></div>{/if}</Fold>
           {:else if wardrobe.length}<p>Nothing is on.</p>{/if}
-          {#if wardrobe.length}<Shelf label="Wardrobe" across={3}>{#each wardrobe as w (w.garment.id)}<Tile name={w.garment.name} image={w.image} on={w.on} onclick={() => s.wear(w.garment, !w.on)} />{/each}</Shelf><p class="does">The wardrobe: every garment that has a pattern. Tap one to put it on, and again to take it off. It is the same garment in every outfit that wears it.</p>
+          {#if wardrobe.length}<Shelf label="Wardrobe" across={3}>{#each wardrobe as w (w.garment.id)}<Tile name={w.garment.name} image={w.image} on={w.on} onclick={() => s.wear(w.garment, !w.on)} />{/each}</Shelf><p class="does">The wardrobe. Tap a garment to put it on, and again to take it off.</p>
           {:else}<p>The wardrobe is empty. Trace a garment and cut its pattern, and it hangs here for any outfit.</p>{/if}
           {#if s.walking}<Slider label="Wind" min={0} max={100} value={s.air * 100} onchange={(x) => s.setAir(x / 100)} />{/if}
-          {@render notes()}<Fold name="More" bind:open={more}><Field label="The outfit’s name" value={s.onTable.name} onset={(v) => s.name('outfit', v)} />{@render toss()}</Fold>
+          {@render notes()}<Fold name="More" holds="Its name" bind:open={() => opened('more'), (o) => unfold('more', o)}><Field label="The outfit’s name" value={s.onTable.name} onset={(v) => s.name('outfit', v)} />{@render toss()}</Fold>
         </Card>
       {:else if s.place === 'book' && s.books}{const k = $derived(s.books)}
         <Card title="Notebooks" bind:rolled>
@@ -300,7 +306,7 @@
       {:else if s.place === 'sketch'}
         <Card yours title={s.title} bind:rolled>
           <p class="does">A sketch of the whole outfit. Lay tracing paper over it to work on one garment.</p>
-          {@render notes()}<Fold name="More" bind:open={more}>{@render toss()}</Fold>
+          {@render notes()}<Fold name="More" holds="Throw away" bind:open={() => opened('more'), (o) => unfold('more', o)}>{@render toss()}</Fold>
         </Card>
       {/if}
       <div class="chest"><Drawers label="The notebook" drawers={[...(s.place === 'sketch' ? [{ id: 'poses' as const, name: 'Poses', icon: Standing, holds: s.poses.find((p) => p.on)?.name ?? 'From a photo' }] : []), ...(s.shapes.length ? [{ id: 'shapes' as const, name: 'Cut line', icon: Shapes, holds: s.shapes.map((l) => l.name).join(', ') }] : []), { id: 'files' as const, name: 'In and out', icon: Camera, holds: 'Photo, picture, 3D' }, { id: 'door' as const, name: 'Assistant', icon: DoorOpen, holds: s.door.front }, { id: 'basket' as const, name: 'Basket', icon: Basket, holds: s.basket.length ? `${s.basket.length} thrown away` : 'Empty' }, ...(s.kept ? [{ id: 'records' as const, name: 'Records', icon: Library, holds: 'Kept in SRS' }] : [])]} bind:open={drawer}>{#snippet children(id)}
