@@ -803,6 +803,38 @@
       }
     },
     {
+      "name": "measure",
+      "description": "Cut the pieces of a garment for other measurements than the figure’s: one measurement at a time. What the figure wears stays cut for the figure, and only the flat pieces change. The hips and the bust go along when the waist outgrows them. This is there to learn how a pattern follows a body, and to have one that fits somebody.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "garment": {
+            "type": "string",
+            "description": "the id of the garment"
+          },
+          "measurement": {
+            "type": "string",
+            "description": "which one: bust (round the fullest part, 0.7 to 1.3), waist (round the narrowest part, 0.5 to 1.2), hip (round the widest part, 0.75 to 1.4), arm (from the shoulder to the wrist, 0.45 to 0.7), floor (down the side, 0.8 to 1.45). Left out: all of them, and they go back to the figure’s",
+            "enum": [
+              "bust",
+              "waist",
+              "hip",
+              "arm",
+              "floor"
+            ]
+          },
+          "metres": {
+            "type": "number",
+            "description": "how much, in metres. Left out: the figure’s own"
+          }
+        },
+        "required": [
+          "garment"
+        ]
+      }
+    },
+    {
       "name": "pattern_before",
       "description": "Swap a garment’s pattern with the one it had before it was last cut.",
       "inputSchema": {

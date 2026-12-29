@@ -99,7 +99,7 @@
       {:else if p.id === 'P13'}<span class="row"><Button main onclick={none}>Make 2 pieces</Button><Button onclick={none}>Take off</Button><Button pressed={both} onclick={() => (both = !both)}>Both sides</Button></span>
       {:else if p.id === 'P14'}<div class="cuts">{#each cloths.slice(0, 4) as m (m.id)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}{#each CRAYONS.slice(3, 7) as [name, c] (c)}<Swatch {name} color={c} on={cut === name} onclick={() => (cut = name)} />{/each}{#each TRIMS as m (m.name)}<Swatch name={m.name} image={m.src} on={cut === m.name} onclick={() => (cut = m.name)} />{/each}</div>
       {:else if p.id === 'P15'}{@render chart6()}
-      {:else if p.id === 'P16'}<div class="wide slip"><Slider label="Wind" min={0} max={100} value={size} onchange={(v) => (size = v)} /></div>
+      {:else if p.id === 'P16'}<div class="wide slip"><Slider label="Wind" min={0} max={100} value={size} onchange={(v) => (size = v)} /><Slider label="Waist" says="{50 + size / 2} cm" min={0} max={100} value={size} onchange={(v) => (size = v)} /></div>
       {:else if p.id === 'P27'}<div class="wide slip"><Field label="A code for the assistant" value="K7M2Q-9XWT4" fixed /><Field label="Relay key" bind:value={written} secret /></div>
       {:else if p.id === 'P17'}<div class="wide slip"><Pick label="This is" options={[{ id: 'top', name: 'Top' }, { id: 'skirt', name: 'Skirt' }]} value={kind} onpick={(k) => (kind = k)} /></div>
       {:else if p.id === 'P18'}<div class="wide">{@render sheets()}</div>

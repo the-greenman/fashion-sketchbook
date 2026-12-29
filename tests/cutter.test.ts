@@ -12,7 +12,7 @@ const glb = readFileSync('public/body.glb'), body = await parseBody(glb.buffer.s
 contract('the house cutter', () => house(fig))
 
 test('the workroom cuts a pattern once, and again only when its edge or what was said of it changes', () => {
-  let cuts = 0; const real = house(fig), counting: Cutter = { waist: real.waist, refuses: real.refuses, cut: (o) => { cuts++; return real.cut(o) } }, room = new Workroom(counting)
+  let cuts = 0; const real = house(fig), counting: Cutter = { waist: real.waist, sizes: real.sizes, refuses: real.refuses, cut: (o) => { cuts++; return real.cut(o) } }, room = new Workroom(counting)
   const edge = pinned(ORDERS.skirt.front, 'skirt'), cut = { kind: 'skirt' as const, edge }
   const a = room.made(cut); expect(room.made({ ...cut })).toBe(a); expect(room.laid(cut)!.pieces.length).toBeGreaterThan(3); expect(cuts).toBe(1)
   expect(room.made(cut, 1)).not.toBe(a); expect(room.made({ ...cut, edge: { ...edge } })).not.toBe(a); expect(cuts).toBe(3); expect(orderOf(cut).front).toEqual(ORDERS.skirt.front.length ? orderOf(cut).front : [])
@@ -22,5 +22,5 @@ test('the workroom answers what a command asks of the world: the pieces by key, 
   expect(room.world.fits(bare)).toBe(false); expect(room.world.pieces(bare)).toEqual([]) // nothing is cut
   const g = B.cutPattern(g0.book, g0.id, g0.first).garments[0], pieces = room.world.pieces(g); expect(room.world.fits(g)).toBe(true)
   expect(pieces.map((p) => p.key)).toContain('skirt.front'); for (const p of pieces) { expect(p.wide).toBeGreaterThan(0.02); expect(p.tall).toBeGreaterThan(0.1) }
-  const failing = new Workroom({ waist: 1.37, refuses: () => undefined, cut: () => { throw new Error('no') } }); expect(failing.world.fits(g)).toBe(false); expect(failing.world.pieces(g)).toEqual([]); expect(failing.laid(g.cut!)).toBeUndefined()
+  const failing = new Workroom({ waist: 1.37, sizes: {} as never, refuses: () => undefined, cut: () => { throw new Error('no') } }); expect(failing.world.fits(g)).toBe(false); expect(failing.world.pieces(g)).toEqual([]); expect(failing.laid(g.cut!)).toBeUndefined()
 })

@@ -1,13 +1,16 @@
 import { dist, even, inside, length, resample, smooth, type Pt } from './geom.ts'
-import { toUV, type Figure, type V3 } from './figure.ts'
+import { fromUV, toUV, type Figure, type V3 } from './figure.ts'
 import type { EdgeOf, GarmentMesh } from './garment.ts'
 import { atNeck, atWaist, banded, withBand, type Where } from './band.ts'
 import { edged, raised } from './edging.ts'
 import type { Edging, SewnOn } from './library.ts'
 import { trimsOf } from './making.ts'
 import { CUT, cutFrom, KINDS, pieceOn, rank, saidOf, type Kind } from './kind.ts'
-import type { Cutter } from './cutter.ts'
-import { along, Mould, type Ring } from './mould.ts'
+import { shaped, type Shaped } from './carry.ts'
+import { NotYet, type Cutter, type Order } from './cutter.ts'
+import type { Measured } from './measures.ts'
+import { bodiceTape, measured, trouserTape } from './tape.ts'
+import { along, type Mould, type Ring } from './mould.ts'
 import { slit, CannotCut, evenCut, lerp, outlinesOf, sew, threads, trim, type FlatCut, type Panel, type Run, type Sewn } from './sew.ts'
 import { CannotLay, layLine } from './lay.ts'
 import type { Seam } from './book.ts'
@@ -16,7 +19,7 @@ import { lowerOf, trousers } from './trousers.ts'
 import { forked } from './leg.ts'
 import { edgesLeft, sewnWith } from './alter.ts'
 import type { Move } from './moved.ts'
-import block from '../library/blocks/bodice.json'
+import { blocksOf, type Blocks, type Drafter } from './blocks.ts'
 
 /**
  * From a drawing to a garment cut from a pattern. The drawing says where the neck, straps and hem are and how full it is;
@@ -86,7 +89,7 @@ type Drawing = ReturnType<typeof read>
 type Named<T> = Record<keyof T, Pt>
 /** The bodice block for this body, front and back, each cut on the fold. `waist` counts the stitches from the middle front round to the middle back, between darts and sides. The armholes on the sides in `arms` are sewn, not left open; `armhole` says to what. */
 function bodice(m: Mould, h: number, off: number, arms: number[] = []): { panels: Panel[]; waist: number[]; armhole: (s: 1 | -1) => { front: Stitches; back: Stitches } } {
-  const { waistY, hpsY } = block, f = block.front.runs as Pt[][], b = structuredClone(block.back.runs) as Pt[][], fp = block.front.at as unknown as Named<typeof block.front.at>, bp = block.back.at as unknown as Named<typeof block.back.at>; b[1][0][0] = 0
+  const block = blocksOf(m.fig).bodice, { waistY, hpsY } = block, f = block.front.runs as Pt[][], b = structuredClone(block.back.runs) as Pt[][], fp = block.front.at as unknown as Named<typeof block.front.at>, bp = block.back.at as unknown as Named<typeof block.back.at>; b[1][0][0] = 0
   // front: waist1 dart dart waist2 sideLow bust bust sideHigh arm arm shoulder neck fold | back: fold waist1 dart dart waist2 side arm arm shoulder neck
   const n = (l: Pt[], k = h) => Math.max(1, Math.round(length(l) / k)), c = { w1: n(f[0]), wd: n(f[1]), w2: n(f[3]), low: n(f[4]), bust: n(f[5]), high: n(f[7]), sh: n(f[10]), bw1: n(b[1]), bd: n(b[2]), bw2: n(b[4]), arm1: n(f[8], h * 0.6), arm2: n(f[9], h * 0.6), neck: n(f[11], h * 0.6), b1: n(b[6], h * 0.6), b2: n(b[7], h * 0.6), bn: n(b[9], h * 0.6) }
   const half = c.w1 + c.w2 + c.bw2 + c.bw1, all = half * 2, mir = (l: Pt[]) => l.map(([x, y]): Pt => [-x, y]), bs = even(b[5], 200), k = Math.round((200 * length(f[4])) / (length(f[4]) + length(f[7])))
@@ -136,14 +139,29 @@ function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look
 
 /** Cut and sewn, standing round the body and ready to hang. `layer` counts garments from the skin out. `sleeves` is what somebody said about them: without it, cloth drawn down an arm is a sleeve. */
 /** The house cutter: this engine, for one figure. The only thing of the engine that the rest of the sketchbook may hold. */
-export function house(fig: Figure): Cutter {
-  const m = new Mould(fig)
-  return { waist: block.waistY, refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: (o) => { const g = tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, sleeve: o.sleeve, made: o.made, seams: o.seams, edging: o.edging, moves: o.moves }), trims = trimsOf(g, o.kind, o.made, o.front, o.back?.map(([x, y]): Pt => [-x, y])); return trims ? { ...g, trims } : g } }
+export function house(fig: Figure, /** who drafts for other measurements, once there is somebody */ drafter: () => Drafter | undefined = () => undefined): Cutter {
+  const { mould: m, own, at } = measured(fig), bodies = new Map<string, Shaped>()
+  const bodyFor = (b: Measured) => {
+    const k = JSON.stringify(b); let s = bodies.get(k); if (s) return s
+    const d = drafter(); if (!d) throw new NotYet('Nobody is here yet to draft for other measurements.')
+    s = shaped(fig, b); const { mould, ratios } = s; let bodice: Blocks['bodice'], trousers: Blocks['trousers']
+    // each is drafted when it is first asked for: a skirt never needs a trouser block
+    s.fig.blocks = { get bodice() { return (bodice ??= d.bodice(bodiceTape(mould, ratios, at.waist))) }, get trousers() { const l = lowerOf(mould.fig); return (trousers ??= d.trousers(trouserTape(mould, l.skin, l.solid, at.waist))) } }
+    if (bodies.size > 5) bodies.delete(bodies.keys().next().value!); bodies.set(k, s); return s
+  }
+  const cut = (o: Order, m: Mould) => { const g = tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, sleeve: o.sleeve, made: o.made, seams: o.seams, edging: o.edging, moves: o.moves }), trims = trimsOf(g, o.kind, o.made, o.front, o.back?.map(([x, y]): Pt => [-x, y])); return trims ? { ...g, trims } : g }
+  return { waist: at.waist, sizes: own, refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: ({ body, ...o }) => {
+    if (!body) return cut(o, m)
+    const s = bodyFor(body), legs = cutFrom(o.kind, 'trousers'), over = (l: Pt[]) => l.map((p) => s.carry(p, legs)), fine = (l: Pt[]) => over(l.flatMap((a, i) => { const b = l[(i + 1) % l.length], n = Math.ceil(dist(a, b) / 0.02); return Array.from({ length: n || 1 }, (_, j): Pt => [a[0] + ((b[0] - a[0]) * j) / (n || 1), a[1] + ((b[1] - a[1]) * j) / (n || 1)]) }))
+    const g = cut({ ...o, front: fine(o.front), back: o.back && fine(o.back), seams: o.seams?.map((q) => ({ ...q, line: over(q.line) })) }, s.mould)
+    // what is drawn on the cloth stays where it was on the garment
+    const uvs = g.uvs.slice(); for (let i = 0; i < uvs.length; i += 2) uvs.set(toUV(s.back(fromUV([uvs[i], uvs[i + 1]]), legs)), i); return { ...g, uvs, lies: (y) => s.carry([0, y])[1] }
+  } }
 }
 
 export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, layer = 0, spacing = 0.028, behind = undefined as Pt[] | undefined, sleeves = undefined as boolean | undefined, sleeve = undefined as SleeveCut | undefined, made = undefined as Record<string, string> | undefined, seams = [] as Seam[], edging = undefined as Edging | undefined, /** edges of pieces moved by hand */ moves = [] as Move[] } = {}): GarmentMesh {
   if (cutFrom(kind, 'trousers')) { const g = trousers(outline, m.fig, { layer, spacing, edging, moves, belt: pieceOn(kind, 'waist', made) }); if (!g) throw new Error('No pattern fits this drawing.'); if (seams.length) g.pattern!.unlaid = Object.fromEntries(seams.map((s) => [s.id, 'Trousers cannot be cut with the scissors.'])); return g }
-  const { waistY } = block, up = raised(edging), off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }
+  const { waistY } = blocksOf(m.fig).bodice, up = raised(edging), off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }
   const found = !cutFrom(kind, 'bodice') || sleeves === false ? undefined : sleevesOf(outline, m, sleeves), worn = found && sleeve ? styled(found, m, sleeve) : found, cuff = pieceOn(kind, 'cuff', made), arms = (worn?.sleeves ?? []).map((a) => (cuff ? cuffed(a, cuff) : a)), sleeved = { on: [1, -1].map((s) => arms.some((a) => a.arm.s === s)), shelf: worn?.shelf ?? 0 }; if (arms.length) outline = worn!.body
   const top = bodice(m, spacing * 0.9, off, arms.map((a) => a.arm.s)), upper = cutFrom(kind, 'bodice') ? top.panels : [], n = upper.length
   const collar = n ? pieceOn(kind, 'neck', made) : undefined, belt = n ? undefined : pieceOn(kind, 'waist', made) // what hangs from the waist is cut shorter by its band, so that the top is where it was drawn

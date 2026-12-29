@@ -10,7 +10,7 @@ import type { Edging, SewnOn } from './library.ts'
 import { along } from './mould.ts'
 import { LEG_PADDING } from './sim.ts'
 import { evenCut, lerp, outlinesOf, sew, threads, trim, type Panel, type Run, type Sewn } from './sew.ts'
-import block from '../library/blocks/trousers.json'
+import { blocksOf, type Blocks } from './blocks.ts'
 
 /**
  * Trousers. The drawing says where the waist is, where the legs part, where each leg stops and how wide it is on the way down.
@@ -46,7 +46,7 @@ export function hipCurve(need: Pt[]): Pt[] {
 }
 
 /** The four pieces, each placed round its side of the body. `ease` is how far off the skin this layer lies. */
-export function trouserPanels(d: Forked, { skin, solid }: Lower, h: number, ease: number): Panel[] {
+export function trouserPanels(d: Forked, { skin, solid }: Lower, h: number, ease: number, block: Blocks['trousers']): Panel[] {
   const { waistY } = block, forkY = d.fork, F = block.front as unknown as Piece, B = block.back as unknown as Piece
   const stitches = (l: Pt[]) => Math.max(2, Math.round(length(l) / h)), nSide = Math.round((stitches(F.side) + stitches(B.side)) / 2), nC = { front: stitches(F.centre), back: stitches(B.centre) }
   // --- the block's rise stands for the body's: when the drawn fork is lower, the rise is cut that much longer
@@ -105,8 +105,8 @@ export function trouserPanels(d: Forked, { skin, solid }: Lower, h: number, ease
 export function trousers(outline: Pt[], fig: Figure, { layer = 0, spacing = 0.028, edging = undefined as Edging | undefined, moves = [] as Move[], /** its waistband */ belt = undefined as SewnOn | undefined } = {}): GarmentMesh | undefined {
   const lower = lowerOf(fig), read = forked(outline, lower.skin); if (!read) return
   const d = { ...read, legs: read.legs.map((l) => ({ ...l, end: l.end + raised(edging) })) }
-  const { waistY } = block, ease = 0.008 + layer * 0.007, band = clamp(d.waist, d.fork + 0.06, waistY) - (belt?.deep ?? 0)
-  const drafted = trouserPanels(d, lower, spacing, ease), { made, panels, unmoved } = sewnWith(drafted, moves, (p) => sew(p, spacing)); let s = made
+  const block = blocksOf(fig).trousers, { waistY } = block, ease = 0.008 + layer * 0.007, band = clamp(d.waist, d.fork + 0.06, waistY) - (belt?.deep ?? 0)
+  const drafted = trouserPanels(d, lower, spacing, ease, block), { made, panels, unmoved } = sewnWith(drafted, moves, (p) => sew(p, spacing)); let s = made
   // a waist drawn below the natural one is cut there
   if (band < waistY - 0.02) { const P = s.pos; s = trim(s, (v) => band - P[v * 3 + 1], spacing); evenCut(s, d.fork) }
   if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) return

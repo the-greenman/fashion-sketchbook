@@ -17,6 +17,7 @@ test('an entry that is wrong is refused in words that name it', () => {
   expect(but('kinds', 'skirt', { makings: ['waist', 'ruffle'] })).toThrow('kinds, skirt: there is no making called ruffle.')
   expect(but('kinds', 'coat', { offered: 5 })).toThrow('kinds, coat: it is offered to be cut')
   expect(but('kinds', 'top', { offered: 2 })).toThrow('two of them are offered at the same place')
+  expect(but('kinds', 'skirt', { measures: ['height'] })).toThrow('what is cut has measurements, of bust')
   expect(but('kinds', 'skirt', { blocks: ['kimono'] })).toThrow('the blocks are bodice, skirt, trousers')
   expect(but('kinds', 'skirt', { bocks: [] })).toThrow('nothing is called bocks')
   expect(but('hems', 'curved', { pins: [[0.6]] })).toThrow('hems, curved: each pin')
@@ -28,7 +29,7 @@ test('an entry that is wrong is refused in words that name it', () => {
   expect(() => readLibrary({ ...raw(), cloths: undefined })).toThrow('The library has no cloths.')
 })
 test('a new kind of garment is an entry and no code: it is offered, dressed with its makings, and cut', async () => {
-  const kinds = [...shelf('kinds'), { id: 'tunic', name: 'Tunic', many: 'Tunics', a: 'A tunic', this: 'this tunic', offered: 5, blocks: ['bodice', 'skirt'], makings: ['front', 'slit'], shapes: ['neck'] }]
+  const kinds = [...shelf('kinds'), { id: 'tunic', name: 'Tunic', many: 'Tunics', a: 'A tunic', this: 'this tunic', offered: 5, blocks: ['bodice', 'skirt'], measures: ['bust'], makings: ['front', 'slit'], shapes: ['neck'] }]
   vi.resetModules(); vi.doMock('../src/library/kinds.json', () => ({ default: kinds }))
   const { CUT, makingsFor } = await import('../src/core/kind.ts'), { house } = await import('../src/core/pattern.ts'), { forms } = await import('../src/core/command.ts')
   expect(CUT.at(-1)).toBe('tunic'); expect(makingsFor('tunic').map((m) => m.id)).toEqual(['front', 'slit'])

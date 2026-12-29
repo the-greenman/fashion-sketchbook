@@ -7,6 +7,7 @@ export type Edge = 'seam' | 'open'
 
 /** A sewn garment standing around the body. Front and back share vertices along seams. */
 export interface GarmentMesh {
+  /** cut for another body than the figure's: how high a height of the drawing lies on that one */ lies?: (y: number) => number
   positions: Float32Array
   uvs: Float32Array
   front: Uint32Array

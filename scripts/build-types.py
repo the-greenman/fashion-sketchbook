@@ -2,7 +2,7 @@
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.10.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.11.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -120,6 +120,11 @@ T='2026-12-29T18:00:00Z' # since 1.10.0
 field('pairs_of_pattern',ref('pattern'),'The pattern whose edge has these pins.'); field('pairs_of_tracing',ref('tracing'),'The tracing whose edge has these pins.')
 field('paired_pins',dict(S,cardinality='list'),'The pins that still move as a pair, by their name (pin_id), which is the same in both halves.')
 typ('pin-pairs','Which pins of an edge still move as a pair across the middle, while others were let go and move alone. Only for an edge whose left half is written down. Without this record every pin of such an edge moves alone. Pins on the middle line belong to both halves and are not named.','name key pairs_of_pattern? pairs_of_tracing? paired_pins')
+T='2026-12-29T21:00:00Z' # since 1.11.0
+field('measurement',en('bust','waist','hip','arm','floor'),'What is measured. bust, waist and hip: round the body, at its fullest, its narrowest and its widest. arm: from the shoulder to the wrist. floor: from the waist down the side to the floor.'); field('metres',N,'How much, in metres.')
+typ('body-measurement','One measurement of the body a pattern is cut for.','measurement metres')
+field('measured_for',ref('pattern'),'The pattern whose pieces are cut for these measurements.'); field('measured',many('body-measurement'),'Those that were changed. The others are those of the figure in the sketchbook, a fashion drawing with a bust of 0.735, a waist of 0.533, hips of 0.78, an arm of 0.56 and 1.37 from waist to floor.')
+typ('pattern-measures','The measurements the pieces of one pattern are cut for, where they are not the figure’s. The outline and the pins of the pattern stay as they were drawn on the figure; its finished pieces (cut-piece) are for these measurements. A pattern without this record is cut for the figure.','name key measured_for measured')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))

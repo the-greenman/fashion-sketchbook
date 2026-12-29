@@ -33,6 +33,8 @@ import type { Edging } from '../core/library.ts'
 import { saidOf, makingsFor, CUT, guessKind, guessTwo, kindSaid, topOf, type Kind, type Where } from '../core/kind.ts'
 import { marksOf } from '../core/making.ts'
 import { house } from '../core/pattern.ts'
+import type { Drafter } from '../core/blocks.ts'
+import { MEASURES, sizesOf, type Measure, type Measured } from '../core/measures.ts'
 import { silhouette, touched } from '../core/photo.ts'
 import { CutEdges } from './cut-edges.svelte.ts'
 import type { Layout } from '../core/pieces.ts'
@@ -106,12 +108,16 @@ export class Table {
   constructor(canvas: C, bodyIn: Body, book?: Book, store?: Kept, ids = new WeakMap<C, string>(), books?: Books) {
     this.books = books; if (books) books.leave = async () => { await this.saveNow(); const o = this.store && this.outfits[0]; return o && this.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) }
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
-    this.walker = new Walker(bodyIn); this.walker.update(0); this.standing = this.walker.matrices().slice(); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig), { blank: () => sheet(), drawnOn: (ink) => this.inked(ink as C) }); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
+    this.walker = new Walker(bodyIn); this.walker.update(0); this.standing = this.walker.matrices().slice(); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig, () => this.drafter), { blank: () => sheet(), drawnOn: (ink) => this.inked(ink as C) }); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
     if (book?.sheets.length) this.book = book; else { const s = (books?.list.length ?? 0) > 1 ? { ink: sheet(), lines: sheet() } : sampleSheet(); /* only the very first notebook shows how it is done */ this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
     this.session = new Session<C>(this.book, this.room.world, (b, was) => this.shown(b, was), 24 /* a pen stroke keeps a whole page of pixels: more steps than this runs a tablet out of room for drawings, and then nothing can be saved */); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
+    if (this.garments.some((g) => g.cut?.measures)) void this.draftsman()
     requestAnimationFrame(this.frame)
     for (const e of ['visibilitychange', 'pagehide']) addEventListener(e, () => { if (this.unsaved && (e === 'pagehide' || document.hidden)) void this.saveNow() }, true) // a tablet puts a page away without closing it, and may never come back to it
   }
+  /** Who drafts for other measurements than the figure's: fetched when somebody first asks for some, or when a notebook has them. */
+  private drafter = $state.raw<Drafter>(); private coming?: Promise<void>
+  private draftsman() { return (this.coming ??= import('../adapters/draft-freesewing.ts').then((m) => { this.drafter = m.draft }, () => { this.coming = undefined; this.say('What is needed to cut for other measurements could not be fetched. Until it is, the pieces are the figure’s.') })) }
   get sheets() { return this.book.sheets }
   get garments() { return this.book.garments }
   /** the name of the outfit a sketch belongs to */
@@ -277,7 +283,7 @@ export class Table {
   private ask(c: Command, undo: boolean | '' = true) { try { return this.run(c, 'you', undo !== '') } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
   private put(b: Book, by: Who = 'you', what: Command | string = 'by hand', at?: string) { this.session.put(b, by, what, at) }
   /** the session has a new book: show it, and write it down a moment later */
-  private shown(b: Book, was = this.book) { this.book = b; this.drawn++; this.stay(was); if (this.place === 'pattern' && !this.moving && this.now?.placed !== was.garments.find((g) => g.id === this.garment)?.placed) this.fit() /* a picture on a sleeve is out past the drawn edge */; if (!this.store) return; clearTimeout(this.timer); this.unsaved = true; this.timer = window.setTimeout(() => void this.saveNow(), 400) }
+  private shown(b: Book, was = this.book) { this.book = b; if (!this.drafter && b.garments.some((g) => g.cut?.measures)) void this.draftsman(); this.drawn++; this.stay(was); if (this.place === 'pattern' && !this.moving && this.now?.placed !== was.garments.find((g) => g.id === this.garment)?.placed) this.fit() /* a picture on a sleeve is out past the drawn edge */; if (!this.store) return; clearTimeout(this.timer); this.unsaved = true; this.timer = window.setTimeout(() => void this.saveNow(), 400) }
   private unsaved = false
   /** If the sheet in front of you has gone into the basket, whoever threw it, you are at the nearest sheet above it that is still there. The way you came loses the sheets that are gone. */
   private stay(was: Book) { if (there(this.book, this.at) || !this.book.outfits.length) return; let to = up(was, this.at); while (to && !there(this.book, to)) to = up(was, to); this.trail = this.trail.filter((s) => there(this.book, s)); this.restore(to ?? { place: 'book' }) }
@@ -526,15 +532,30 @@ export class Table {
   }
   toPattern(g: string, sheet: 'pattern' | 'pieces' = 'pattern') { const x = this.garments.find((y) => y.id === g); if (!x?.cut) return; this.moved(() => { this.garment = g; this.sheet = x.sheet; this.seat(x); this.side = 'front'; this.arrive(sheet) }) }
   /** The pieces a garment's pattern is cut into, laid flat, each with its key and what it is made of. Nothing if no pattern fits it. */
-  cutUp(g: Garment) { const l = g.cut && this.room.laid(g.cut); return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, made: madeOf(g.made, g.pieces, p.key) })) } }
+  cutUp(g: Garment, /** as the figure wears it, whatever it is cut for */ own = false) { const l = g.cut && this.room.laid(g.cut, own); return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, made: madeOf(g.made, g.pieces, p.key) })) } }
   /** the cut pieces of the garment in front of you, on their own sheet */
-  get pieces() { const g = this.now, on = g?.placed && this.place === 'pieces' ? this.onPieces(g) : undefined, l = this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined; return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, paint: this.painted(g!.paint?.[p.key]), placed: this.painted(on?.get(p.key)) })) } }
+  get pieces() { const g = this.trying, on = g?.placed && this.place === 'pieces' ? this.onPieces(g) : undefined, l = this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined; return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, paint: this.painted(g!.paint?.[p.key]), placed: this.painted(on?.get(p.key)) })) } }
+
+  /** the measurements while a tape is being pulled: seen on the sheet, and kept when it is let go */
+  private pulled = $state.raw<{ of: string; measures: Measured }>(); private rest = 0
+  private get trying() { const g = this.now, p = this.pulled; return g?.cut && p?.of === g.id ? { ...g, cut: { ...g.cut, measures: p.measures } } : g }
+  /** What the pieces are cut for: those measurements that matter to this garment, in centimetres. */
+  get sizes() {
+    const g = this.trying; if (this.place !== 'pieces' || !g?.cut) return; const own = this.room.cutter.sizes, all = sizesOf(g.cut.measures, own), cm = (v: number) => Math.round(v * 200) / 2, keys = this.room.world.pieces(g).map((p) => p.key), has = (k: string) => keys.some((x) => x.startsWith(k))
+    // a tape that no piece would follow is not offered: an arm without a sleeve, the hips of a top that ends at the waist
+    const list = kindSaid(g.kind).measures.filter((k) => (k !== 'arm' || has('sleeve')) && (k !== 'hip' || !has('bodice') || has('skirt'))).map((id) => { const { name, least, most } = MEASURES[id]; return { id, name, least: least * 100, most: most * 100, cm: cm(all[id]), other: Math.abs(all[id] - own[id]) > 0.0026 } })
+    return { list, changed: list.filter((x) => x.other), why: this.room.unsized(g.cut), waiting: !!g.cut.measures && !this.drafter }
+  }
+  /** Pull one tape. The pieces follow when the hand rests: cutting them takes up to half a second. */
+  pull(id: Measure, cm: number) { const g = this.now; if (!g?.cut) return; void this.draftsman(); clearTimeout(this.rest); this.rest = window.setTimeout(() => (this.pulled = { of: g.id, measures: { ...g.cut!.measures, [id]: cm / 100 } }), 120) }
+  /** Let it go. Without a measurement, all of them go back to the figure's. */
+  measure(id?: Measure, cm?: number) { clearTimeout(this.rest); this.ask({ do: 'measure', garment: this.garment, ...(id && { measurement: id, metres: cm! / 100 }) }); this.pulled = undefined }
 
   // --- prints put on a garment once
-  private flats = new WeakMap<readonly Placed[], { of: unknown[]; on: Map<string, C> }>()
+  private flats = new WeakMap<readonly Placed[], WeakMap<GarmentMesh, { prints: unknown; on: Map<string, C> }>>()
   /** Those prints as they lie on each flat piece, cut apart where the pieces are. */
-  private onPieces(g: Garment): Map<string, C> | undefined {
-    if (!g.cut || !g.placed) return; const l = this.room.laid(g.cut); if (!l) return; const m = this.mesh(g, 0), of = [m, this.book.prints], had = this.flats.get(g.placed); if (had?.of.every((x, i) => x === of[i])) return had.on; if (!m.pattern) return
+  private onPieces(g: Garment, own = false): Map<string, C> | undefined {
+    if (!g.cut || !g.placed) return; const l = this.room.laid(g.cut, own); if (!l) return; const m = own ? this.mesh(g, 0) : this.room.sized(g.cut), prints = this.book.prints; let flat = this.flats.get(g.placed); if (!flat) this.flats.set(g.placed, (flat = new WeakMap())); const had = flat.get(m); if (had && had.prints === prints) return had.on; if (!m.pattern) return
     const sides = (['front', 'back'] as const).map((side) => look({ placed: { list: g.placed, side } }, g.made, 'glass', this.book.prints)), on = new Map<string, C>(), { grain, panel, panels } = m.pattern, tri = [...m.front, ...m.back], nF = m.front.length / 3
     for (const p of l.pieces) { const threads = [[], []] as { from: Pt[]; to: Pt[] }[][], k = panels.findIndex((q) => q.key === p.key)
       panel.forEach((of, t) => { if (of === k) threads[t < nF ? 0 : 1].push({ from: [0, 1, 2].map((i): Pt => { const v = tri[t * 3 + i]; return [m.uvs[v * 2] * INK_W, (1 - m.uvs[v * 2 + 1]) * INK_H] }), to: [0, 1, 2].map((i): Pt => [(p.off[0] + grain[(t * 3 + i) * 2] - p.x) * PAINT, (p.off[1] - grain[(t * 3 + i) * 2 + 1] - p.y) * PAINT]) }) })
@@ -542,11 +563,11 @@ export class Table {
     const rings = g.placed.filter((p) => p.side === 'round'), way = rings.length ? roundOf(m) : undefined
     if (way) for (const p of l.pieces) { const k = panels.findIndex((q) => q.key === p.key), c = on.get(p.key) ?? sheet(undefined, Math.max(1, Math.round(p.w * PAINT)), Math.max(1, Math.round(p.h * PAINT)))
       for (const q of rings) { const print = this.printed(q.print); if (!print) continue; const threads: { from: Pt[]; to: Pt[] }[] = []
-        panel.forEach((of, t) => { if (of !== k) return; const long = way.girth(way.tube[t], q.at[1]), many = manyRound(long, q.wide), s = way.at(t), h = way.high(t); if (!long) return
-          threads.push({ from: [0, 1, 2].map((i): Pt => [(s[i] - q.at[0] / long) * many, 0.5 + (q.at[1] - h[i]) / q.wide]), to: [0, 1, 2].map((i): Pt => [(p.off[0] + grain[(t * 3 + i) * 2] - p.x) * PAINT, (p.off[1] - grain[(t * 3 + i) * 2 + 1] - p.y) * PAINT]) }) })
+        panel.forEach((of, t) => { if (of !== k) return; const high = m.lies?.(q.at[1]) ?? q.at[1], long = way.girth(way.tube[t], high), many = manyRound(long, q.wide), s = way.at(t), h = way.high(t); if (!long) return
+          threads.push({ from: [0, 1, 2].map((i): Pt => [(s[i] - q.at[0] / long) * many, 0.5 + (high - h[i]) / q.wide]), to: [0, 1, 2].map((i): Pt => [(p.off[0] + grain[(t * 3 + i) * 2] - p.x) * PAINT, (p.off[1] - grain[(t * 3 + i) * 2 + 1] - p.y) * PAINT]) }) })
         ringed(c, print, q.turn ?? 0, q.wide * PAINT, threads) }
       on.set(p.key, c) }
-    this.flats.set(g.placed, { of, on }); return on
+    flat.set(m, { prints, on }); return on
   }
   /** the one that was tapped, by its id, and as it is while it is dragged */
   putId = $state(''); private shifting = $state.raw<Placed>(); private grip?: { by: 'all' | 'size' | 'turn'; was: Placed; over: boolean }; private near = 0
@@ -611,15 +632,15 @@ export class Table {
   private ringsOf(all: readonly Placed[], rings: Placed[]) { let l = this.rings.get(all); if (!l) this.rings.set(all, (l = rings)); return l }
   /** A garment's paint as the figure's cloth takes it: one picture of the flat pieces, and where each panel of the sewn pattern lies in it. */
   private paintFor(g: Garment, mesh: GarmentMesh) {
-    const rings = g.placed?.filter((p) => p.side === 'round') ?? [], on = rings.length ? this.onPieces({ ...g, placed: this.ringsOf(g.placed!, rings) }) : undefined, l = g.cut && mesh.pattern && (on || (g.paint && Object.keys(g.paint).length)) ? this.room.laid(g.cut) : undefined; if (!l) return
+    const rings = g.placed?.filter((p) => p.side === 'round') ?? [], on = rings.length ? this.onPieces({ ...g, placed: this.ringsOf(g.placed!, rings) }, true) : undefined, l = g.cut && mesh.pattern && (on || (g.paint && Object.keys(g.paint).length)) ? this.room.laid(g.cut, true) : undefined; if (!l) return
     const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!; for (const p of l.pieces) for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(c, p.x * PAINT, p.y * PAINT, p.w * PAINT, p.h * PAINT)
     return { picture, boxes: this.boxesIn(l, mesh, picture) }
   }
   private boxesIn(l: { pieces: { key: string; x: number; y: number; w: number; h: number }[] }, mesh: GarmentMesh, c: C) { return mesh.pattern!.panels.map((q) => { const p = l.pieces.find((x) => x.key === q.key); return p && { x: (p.x * PAINT) / c.width, y: (p.y * PAINT) / c.height, w: (p.w * PAINT) / c.width, h: (p.h * PAINT) / c.height } }) }
   /** A garment as one picture of its flat pieces, with everything on them: cloth along the grain, prints put on once, paint. For programs that know nothing of our layers. */
   private flatPicture(id: string) {
-    const g = this.garments.find((x) => x.id === id), l = g && this.cutUp(g), mesh = g?.cut && this.mesh(g, 0); if (!g || !l || !mesh || !mesh.pattern) return
-    const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!, on = this.onPieces(g), u = (REPEAT * PAINT) / TILE, over = 3 // a little more cloth than the piece, so that no gap shows at a seam
+    const g = this.garments.find((x) => x.id === id), l = g && this.cutUp(g, true), mesh = g?.cut && this.mesh(g, 0); if (!g || !l || !mesh || !mesh.pattern) return
+    const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!, on = this.onPieces(g, true), u = (REPEAT * PAINT) / TILE, over = 3 // a little more cloth than the piece, so that no gap shows at a seam
     for (const p of l.pieces) { const x = p.x * PAINT, y = p.y * PAINT, w = p.w * PAINT, h = p.h * PAINT, cloth = k.createPattern(tile(p.made, this.book.prints), 'repeat')!; cloth.setTransform(new DOMMatrix([u, 0, 0, u, p.off[0] * PAINT, p.off[1] * PAINT])); k.fillStyle = '#fff'; k.fillRect(x - over, y - over, w + 2 * over, h + 2 * over); k.fillStyle = cloth; k.fillRect(x - over, y - over, w + 2 * over, h + 2 * over)
       for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(c, x, y, w, h) }
     return { picture, boxes: this.boxesIn(l, mesh, picture) }
@@ -787,7 +808,7 @@ export class Table {
   /** The whole notebook as one file, which any SRS tool can open. */
   async takeAlong() {
     if (!this.store) return; this.busy = 'Packing the notebook'
-    try { await this.saveNow(); const s = await this.store.level(); const { list, png } = await this.drawnOn(), along = handed(this.book, (id) => { const c = this.garments.find((g) => g.id === id)?.cut; try { return c && this.room.made(c).pattern } catch { return undefined /* no pattern fits: it goes along without pieces */ } })
+    try { if (this.garments.some((g) => g.cut?.measures)) await this.draftsman(); await this.saveNow(); const s = await this.store.level(); const { list, png } = await this.drawnOn(), along = handed(this.book, (id) => { const c = this.garments.find((g) => g.id === id)?.cut; try { return c && this.room.sized(c).pattern } catch { return undefined /* no pattern fits: it goes along without pieces */ } })
       await saveFile(`${s.title}.srs`, new Blob([(await s.archive({ ...along, pictures: list }, png)) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
     this.busy = ''
   }

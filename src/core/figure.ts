@@ -1,3 +1,4 @@
+import type { Blocks } from './blocks.ts'
 import type { Pt } from './geom.ts'
 
 export type V3 = [number, number, number]
@@ -11,6 +12,8 @@ export interface Figure {
   skinIndex: ArrayLike<number>
   skinWeight: ArrayLike<number>
   bones: Bone[]
+  /** the basic patterns drafted for this body, if it is not the figure's own (`blocks.ts`) */
+  blocks?: Blocks
 }
 
 /** The figure as someone sees it who has walked `angle` radians round it, and the way back for whatever they made there. */

@@ -60,6 +60,13 @@
     },
     {
       "definitionType": "field",
+      "id": "0e886f17-838e-5501-82f7-4809c2706019",
+      "name": "measured_for",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "0fcc1de4-4913-5038-82a1-cffa244684e0",
       "name": "worn_in",
       "namespace": "org.greenman.sketchbook",
@@ -312,6 +319,13 @@
     },
     {
       "definitionType": "field",
+      "id": "458d4fa7-4846-54ae-9cab-3f3070838051",
+      "name": "measured",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "463c33fc-14f1-56e3-ba6d-5e1751a43558",
       "name": "lines",
       "namespace": "org.greenman.sketchbook",
@@ -412,6 +426,13 @@
       "definitionType": "type",
       "id": "5fbca765-be2f-51f9-9ccb-53c179ac9659",
       "name": "print",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "618948f8-c130-54d4-ab02-49918a12c50d",
+      "name": "measurement",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -664,6 +685,13 @@
       "definitionType": "field",
       "id": "9243848a-e590-5643-82fe-20b4b5a07a68",
       "name": "turn_hips",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "type",
+      "id": "93a24d32-cee6-5274-991c-f4a01064c2cb",
+      "name": "body-measurement",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1005,6 +1033,13 @@
     },
     {
       "definitionType": "field",
+      "id": "e1426fad-3b75-5ee6-8a28-7cd5cec8bcf2",
+      "name": "metres",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "e20b172e-393f-53ea-a4ca-2d2de42f89db",
       "name": "edge_long",
       "namespace": "org.greenman.sketchbook",
@@ -1285,6 +1320,25 @@
       },
       "id": "0e4848c6-4cf4-56b9-82fd-919ace0dfcd7",
       "name": "along",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "The pattern whose pieces are cut for these measurements."
+      },
+      "createdAt": "2026-12-29T21:00:00Z",
+      "description": "The pattern whose pieces are cut for these measurements.",
+      "fieldType": {
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "e5ca9ddc-2649-5589-bdd7-242abe3ddb49",
+          "typeVersion": 1
+        }
+      },
+      "id": "0e886f17-838e-5501-82f7-4809c2706019",
+      "name": "measured_for",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1789,6 +1843,26 @@
     },
     {
       "aiGuidance": {
+        "purpose": "Those that were changed. The others are those of the figure in the sketchbook, a fashion drawing with a bust of 0.735, a waist of 0.533, hips of 0.78, an arm of 0.56 and 1.37 from waist to floor."
+      },
+      "createdAt": "2026-12-29T21:00:00Z",
+      "description": "Those that were changed. The others are those of the figure in the sketchbook, a fashion drawing with a bust of 0.735, a waist of 0.533, hips of 0.78, an arm of 0.56 and 1.37 from waist to floor.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "93a24d32-cee6-5274-991c-f4a01064c2cb",
+          "typeVersion": 1
+        }
+      },
+      "id": "458d4fa7-4846-54ae-9cab-3f3070838051",
+      "name": "measured",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The document id of the attached picture of the pen’s lines alone, which part one garment from the next."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -1992,6 +2066,28 @@
       },
       "id": "5eb83687-ae06-5d45-9dd6-3f04aa8d9ced",
       "name": "turn_calf_l",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "What is measured. bust, waist and hip: round the body, at its fullest, its narrowest and its widest. arm: from the shoulder to the wrist. floor: from the waist down the side to the floor."
+      },
+      "createdAt": "2026-12-29T21:00:00Z",
+      "description": "What is measured. bust, waist and hip: round the body, at its fullest, its narrowest and its widest. arm: from the shoulder to the wrist. floor: from the waist down the side to the floor.",
+      "fieldType": {
+        "allowedValues": [
+          "bust",
+          "waist",
+          "hip",
+          "arm",
+          "floor"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "618948f8-c130-54d4-ab02-49918a12c50d",
+      "name": "measurement",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3171,6 +3267,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "How much, in metres."
+      },
+      "createdAt": "2026-12-29T21:00:00Z",
+      "description": "How much, in metres.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "e1426fad-3b75-5ee6-8a28-7cd5cec8bcf2",
+      "name": "metres",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "How long it is, in metres. Of two that are sewn together the longer is eased in."
       },
       "createdAt": "2026-12-29T00:00:00Z",
@@ -3449,8 +3559,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.10.0",
-  "publishedAt": "2026-12-29T18:00:00Z",
+  "packageVersion": "1.11.0",
+  "publishedAt": "2026-12-29T21:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -3909,6 +4019,41 @@
     {
       "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
       "aiGuidance": {
+        "purpose": "The measurements the pieces of one pattern are cut for, where they are not the figure’s. The outline and the pins of the pattern stay as they were drawn on the figure; its finished pieces (cut-piece) are for these measurements. A pattern without this record is cut for the figure."
+      },
+      "createdAt": "2026-12-29T21:00:00Z",
+      "description": "The measurements the pieces of one pattern are cut for, where they are not the figure’s. The outline and the pins of the pattern stay as they were drawn on the figure; its finished pieces (cut-piece) are for these measurements. A pattern without this record is cut for the figure.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "0e886f17-838e-5501-82f7-4809c2706019",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "458d4fa7-4846-54ae-9cab-3f3070838051",
+          "order": 3,
+          "required": true
+        }
+      ],
+      "id": "60282715-1f91-5173-af91-52d2b08813de",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "pattern-measures",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
         "purpose": "A closed line to cut along. There is no cloth to spare in it: what a seam or a hem needs is added by whoever cuts."
       },
       "createdAt": "2026-12-29T00:00:00Z",
@@ -4279,6 +4424,30 @@
       "id": "90c39c4e-5480-56f2-b14e-7acd89877580",
       "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "notebook",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "One measurement of the body a pattern is cut for."
+      },
+      "createdAt": "2026-12-29T21:00:00Z",
+      "description": "One measurement of the body a pattern is cut for.",
+      "fields": [
+        {
+          "fieldId": "618948f8-c130-54d4-ab02-49918a12c50d",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "e1426fad-3b75-5ee6-8a28-7cd5cec8bcf2",
+          "order": 1,
+          "required": true
+        }
+      ],
+      "id": "93a24d32-cee6-5274-991c-f4a01064c2cb",
+      "name": "body-measurement",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

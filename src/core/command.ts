@@ -7,6 +7,7 @@ import { apart, backOf, bringBack, frontOf, addPin, lay, letGo, movePin, pinCorn
 import type { EdgeOf } from './garment.ts'
 import { even, type Pt } from './geom.ts'
 import { addNote, changeNote, NOTE_KINDS, takeNote, type About, type NoteKind } from './note.ts'
+import { MEASURES, type Measure, type Sizes } from './measures.ts'
 import { FURTHEST } from './moved.ts'
 import { CUT, HUNG, KINDS, kindSaid, makingsFor, saidOf, topOf, type Where } from './kind.ts'
 import { POSES, samePose } from './pose.ts'
@@ -19,7 +20,7 @@ import { POSES, samePose } from './pose.ts'
 export interface Command { do: string; [key: string]: unknown }
 export type Who = 'you' | 'assistant'
 /** What a command cannot work out from the book: what a garment's pattern is cut into, and whether a pattern can be cut for it at all. */
-export interface World { pieces(g: Garment): { key: string; name: string; /** its size as cut, in metres */ wide?: number; tall?: number }[]; fits(g: Garment): boolean; /** as far as its sewn cloth shows on the pattern’s sheet, from the lowest left to the highest right: a sleeve from the library hangs outside the drawn edge */ reach?(g: Garment): [Pt, Pt] | undefined; /** the edges of its pieces that can be moved, and the moved ones that were left out, by `piece/edge`, and why */ edges(g: Garment): { edges: EdgeOf[]; unmoved: Record<string, string>; /** parts asked for that could not be sewn on, by the edge they go on, and why */ unsewn?: Record<string, string> }; /** why a seam of one's own cannot be cut into a garment's pattern. Nothing if it can. */ lays(g: Garment, seam: B.Seam): string | undefined; /** a blank sheet, as the notebook keeps its pixels */ blank(): unknown; /** whether anything is drawn on a sheet's pixels */ drawnOn(ink: unknown): boolean }
+export interface World { /** the figure's own measurements */ sizes?(): Sizes; /** why its pieces cannot be cut for its measurements. Nothing if they can, or if nobody can tell yet */ unsized?(g: Garment): string | undefined; pieces(g: Garment): { key: string; name: string; /** its size as cut, in metres */ wide?: number; tall?: number }[]; fits(g: Garment): boolean; /** as far as its sewn cloth shows on the pattern’s sheet, from the lowest left to the highest right: a sleeve from the library hangs outside the drawn edge */ reach?(g: Garment): [Pt, Pt] | undefined; /** the edges of its pieces that can be moved, and the moved ones that were left out, by `piece/edge`, and why */ edges(g: Garment): { edges: EdgeOf[]; unmoved: Record<string, string>; /** parts asked for that could not be sewn on, by the edge they go on, and why */ unsewn?: Record<string, string> }; /** why a seam of one's own cannot be cut into a garment's pattern. Nothing if it can. */ lays(g: Garment, seam: B.Seam): string | undefined; /** a blank sheet, as the notebook keeps its pixels */ blank(): unknown; /** whether anything is drawn on a sheet's pixels */ drawnOn(ink: unknown): boolean }
 /** A change that was not made, in words a person or an assistant can read. */
 export class Refused extends Error {}
 
@@ -152,6 +153,14 @@ export const COMMANDS: Record<string, Spec> = {
     run: (b, x, w) => { const e = edgeOf(b, x, w), back = x.side === 'back', edge = lay(e.was, even(points(x.line), 160).map(([px, py]): Pt => [back ? -px : px, py]), back) ?? no(back ? `From behind, draw the ${topOf(e.g.kind)} or the hem again, right across.` : 'Start and end on the thread, and that stretch is replaced.'); return e.put(edge) } },
   sides_alike: { says: 'Make the left of a garment’s edge the same as its right, or let the two go their own ways.', needs: { garment: GARMENT, on: EDGE.on, try: EDGE.try, alike: { is: 'yes-no', says: 'true: left becomes what right is. false: every pin can be changed alone. For one pin use pin_alone' } },
     run: (b, x, w) => { const e = edgeOf(b, x, w); if (!x.alike) return e.put(apart(e.was)); const { pairs: _, ...was } = e.was; return was.left === was.right ? b : e.put({ ...was, left: was.right }) } },
+  measure: { says: 'Cut the pieces of a garment for other measurements than the figure’s: one measurement at a time. What the figure wears stays cut for the figure, and only the flat pieces change. The hips and the bust go along when the waist outgrows them. This is there to learn how a pattern follows a body, and to have one that fits somebody.', needs: { garment: GARMENT, measurement: { is: 'text', says: `which one: ${Object.entries(MEASURES).map(([k, m]) => `${k} (${m.says}, ${m.least} to ${m.most})`).join(', ')}. Left out: all of them, and they go back to the figure’s`, one: Object.keys(MEASURES), may: true }, metres: { is: 'number', says: 'how much, in metres. Left out: the figure’s own', may: true } },
+    run: (b, x, w) => {
+      const g = garment(b, x.garment), { measures: had, ...plain } = cutOf(g), k = x.measurement as Measure | undefined, fits = kindSaid(g.kind).measures; if (!k) { if (x.metres !== undefined) no('Say which measurement.'); return had ? B.edit(b, g.id, { cut: plain }) : b }
+      if (!fits.includes(k)) no(fits.length ? `${kindSaid(g.kind).a} is cut by: ${fits.join(', ')}.` : `${kindSaid(g.kind).a} is not cut by measurements.`)
+      const { [k]: was, ...rest } = had ?? {}, { least, most } = MEASURES[k], to = x.metres === undefined ? undefined : Math.round(Number(x.metres) * 200) / 200; if (to !== undefined && !(to >= least && to <= most)) no(`${MEASURES[k].name} goes from ${least} to ${most} m.`)
+      const own = to === undefined || (!!w.sizes && Math.abs(to - w.sizes()[k]) < 0.0026), measures = own ? rest : { ...rest, [k]: to }; if (own ? was === undefined : was === to) return b
+      const cut = Object.keys(measures).length ? { ...plain, measures } : plain, why = w.unsized?.({ ...g, cut }); if (why) no(why); return B.edit(b, g.id, { cut })
+    } },
   pattern_before: { says: 'Swap a garment’s pattern with the one it had before it was last cut.', needs: { garment: GARMENT },
     run: (b, x) => { const g = garment(b, x.garment); if (!g.was) no(`${g.name} has no pattern before this one.`); return B.swapCut(b, g.id) } },
   make: { says: 'Say one of a garment’s standard elements: how it opens, its shaping, a slit. Each kind of garment has its own; the plain choice takes it back.', needs: { garment: GARMENT, making: { is: 'text', says: 'which element: ' + KINDS.filter((k) => k.makings.length).map((k) => `${k.id}: ${k.makings.map((m) => `${m.id} (${m.choices.map((c) => c.id).join(', ')})`).join('; ')}`).join('. ') }, choice: { is: 'text', says: 'the id of the choice' } },
@@ -229,8 +238,10 @@ const alike = (a: Book, b: Book) => a === b || ((['notes', 'prints'] as const).e
 const shape = (g: Garment) => JSON.stringify(g, (k, v) => (k === 'ink' ? undefined : v)) + [...g.tries.map((t) => t.edge), g.cut?.edge, g.was?.edge].map((e) => +(e?.left === e?.right)).join('')
 
 const cloths = (g: Garment) => Object.entries(g.pieces ?? {}).filter(([, m]) => m.cloth).map(([k, m]) => `${k}:${m.cloth}`).sort().join()
+/** whether two patterns are worn alike: the figure's is cut for the figure, whatever its pieces are cut for */
+const sameWorn = (a?: B.Cut, b?: B.Cut) => a === b || (!!a && !!b && ([...new Set([...Object.keys(a), ...Object.keys(b)])] as (keyof B.Cut)[]).every((k) => k === 'measures' || a[k] === b[k]))
 /** Whether a change could move cloth on the figure: a new shape, another cloth, another order. A dye or a print only changes how it looks. */
-export const moves = (was: Book, now: Book) => now.garments.length !== was.garments.length || now.garments.some((g, i) => { const o = was.garments[i]; return g !== o && (g.id !== o.id || g.cut !== o.cut || g.made.cloth !== o.made.cloth || cloths(g) !== cloths(o)) }) || (now.outfits !== was.outfits && now.outfits.map((o) => o.wears.join()).join('|') !== was.outfits.map((o) => o.wears.join()).join('|'))
+export const moves = (was: Book, now: Book) => now.garments.length !== was.garments.length || now.garments.some((g, i) => { const o = was.garments[i]; return g !== o && (g.id !== o.id || !sameWorn(g.cut, o.cut) || g.made.cloth !== o.made.cloth || cloths(g) !== cloths(o)) }) || (now.outfits !== was.outfits && now.outfits.map((o) => o.wears.join()).join('|') !== was.outfits.map((o) => o.wears.join()).join('|'))
 
 /** Every command as a form to fill in, in the words of JSON Schema: what an assistant is shown. */
 export const forms = () => Object.entries(COMMANDS).map(([name, s]) => ({ name, description: s.says, inputSchema: { type: 'object' as const, additionalProperties: false,

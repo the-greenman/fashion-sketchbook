@@ -1,3 +1,4 @@
+import { isMeasure, MEASURES, type Measure } from './measures.ts'
 import type { Fabric } from './sim.ts'
 import kinds from '../library/kinds.json'
 import makings from '../library/makings.json'
@@ -34,6 +35,7 @@ export interface KindOf {
   /** the blocks its pattern is cut from */ blocks: readonly Block[]
   /** it hangs from its own top edge, the waist */ hung?: true
   /** how far down from the neck a back that opens goes, in metres. Left out: to the hem */ backOpens?: number
+  /** which measurements of a body its pieces follow, the ones to begin with first */ measures: readonly Measure[]
   makings: readonly Making[]; shapes: readonly Where[]
 }
 /** A shape for a stretch of the edge, without a size. See `detail.ts` for what the numbers mean. */
@@ -108,15 +110,16 @@ export function readLibrary(raw: { [K in keyof Library]: unknown }): Library {
     for (const { piece: p } of c as { piece?: Row }[]) if (p !== undefined && !(p && text(p.key) && /^[a-z-]+$/.test(p.key as string) && text(p.name) && FREE.includes(p.edge as (typeof FREE)[number]) && num(p.deep, 0.01, 0.2))) no(`a piece that is sewn on has a key in small letters, a name, an edge (${FREE.join(', ')}) and how deep it is, 0.01 to 0.2 metres.`)
     return x as unknown as Making
   })
-  const kinds = each('kinds', ['many', 'a', 'this', 'offered', 'blocks', 'hung', 'backOpens', 'makings', 'shapes'], (x, no): KindOf => {
+  const kinds = each('kinds', ['many', 'a', 'this', 'offered', 'blocks', 'hung', 'backOpens', 'measures', 'makings', 'shapes'], (x, no): KindOf => {
     for (const k of ['many', 'a', 'this']) if (!text(x[k])) no(`it does not say how it is spoken of: ${k}.`)
     const blocks = x.blocks ?? []; if (!all(blocks, (b) => BLOCKS.includes(b as Block))) no(`the blocks are ${BLOCKS.join(', ')}.`)
     if (x.offered !== undefined && (!num(x.offered, 1) || !(blocks as unknown[]).length)) no('it is offered to be cut, so it needs a place and the blocks it is cut from.')
     if (!flag(x.hung) || (x.hung && (blocks as unknown[]).includes('bodice'))) no('it cannot hang from the waist and have a bodice.')
     if (x.backOpens !== undefined && !num(x.backOpens, 0.05, 2)) no('how far its back opens is in metres.')
+    const measures = x.measures ?? []; if (!all(measures, (m) => typeof m === 'string' && isMeasure(m)) || !!(measures as unknown[]).length !== (x.offered !== undefined)) no(`what is cut has measurements, of ${Object.keys(MEASURES).join(', ')}.`)
     if (!all(x.shapes, (w) => WHERES.includes(w as Where))) no(`the shelves of shapes are ${WHERES.join(', ')}.`)
     const own = all(x.makings, text) ? x.makings.map((id) => makings.find((m) => m.id === id) ?? no(`there is no making called ${id}.`)) : no('its makings are a list of ids.')
-    return { ...(x as unknown as KindOf), blocks: blocks as Block[], makings: own }
+    return { ...(x as unknown as KindOf), blocks: blocks as Block[], measures: measures as Measure[], makings: own }
   })
   const places = kinds.flatMap((k) => k.offered ?? []); if (new Set(places).size < places.length) throw new Error('kinds: two of them are offered at the same place.')
   const edge = (shelf: 'necklines' | 'hems') => each(shelf, ['deep', 'mid', 'sharp', 'pins'], (x, no) => {

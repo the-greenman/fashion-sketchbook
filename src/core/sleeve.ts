@@ -4,7 +4,7 @@ import type { SewnOn, SleeveStyle } from './library.ts'
 import type { Where } from './band.ts'
 import type { Mould } from './mould.ts'
 import { lerp, type Panel, type Run } from './sew.ts'
-import block from '../library/blocks/bodice.json'
+import { blocksOf } from './blocks.ts'
 
 /**
  * Sleeves. The drawing says how far down the arm the cloth goes and how wide it is on the way. The block's sleeve head says how it
@@ -122,7 +122,7 @@ export interface Stitches { ids: string[]; at: V3[]; far: number[] }
 
 /** The flat sleeve for one arm. `off` is how far out this layer lies. */
 export function sleevePanel(sl: Sleeve, front: Stitches, back: Stitches, m: Mould, h: number, off: number): Panel {
-  const { arm } = sl, s = arm.s, wide = sl.head?.wide ?? 1, tall = sl.head?.tall ?? 1, cap = (block.sleeve.cap as Pt[]).map(([x, y]): Pt => [x * wide, y * tall]), B = block.sleeve.at, W = B.bicepsRight[0] - B.bicepsLeft[0], ease = 0.008 + off
+  const { arm } = sl, block = blocksOf(m.fig).bodice, s = arm.s, wide = sl.head?.wide ?? 1, tall = sl.head?.tall ?? 1, cap = (block.sleeve.cap as Pt[]).map(([x, y]): Pt => [x * wide, y * tall]), B = block.sleeve.at, W = B.bicepsRight[0] - B.bicepsLeft[0], ease = 0.008 + off
   const frame = (d: number) => { const { p, t } = arm.down(d), k = s * t[0], o = unit([s - t[0] * k, -t[1] * k, -t[2] * k]), f = cross(t, o); return { p, o, f: f[2] < 0 ? add([0, 0, 0], f, -1) : f } }
   // the seam under the arm starts where the armhole is lowest
   const under = (front.at[0][1] + back.at[0][1]) / 2; let pit = 0; for (; pit < 0.3; pit += 0.002) { const { p, o } = frame(pit); if (p[1] - (o[1] * W) / (2 * Math.PI) <= under) break }

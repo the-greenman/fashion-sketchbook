@@ -5,6 +5,8 @@ import { EDGES } from './detail.ts'
 import { pinsOf, type Edge } from './edge.ts'
 import { noticed, type Fitting } from './hang.ts'
 import { handsOn, TOPICS } from './hands.ts'
+import { kindSaid } from './kind.ts'
+import { sizesOf } from './measures.ts'
 import { answersTo, notesOn, type Note } from './note.ts'
 
 /**
@@ -42,6 +44,7 @@ export function garment(b: Book, id: string, w: World) {
     pattern: g.cut ? {
       cutFrom: g.cut.from, tracingChangedSince: !g.tries.some((t) => B.fresh(g, t)), sleeves: g.cut.sleeves === undefined ? 'drawn' : g.cut.sleeves ? 'yes' : 'no', patternBefore: !!g.was, hem: g.cut.edging ? { name: g.cut.edging.name, wide: g.cut.edging.wide, deep: g.cut.edging.deep, line: g.cut.edging.line } : 'plain', pins: pins(g.cut.edge), seams: (g.cut.seams ?? []).map((s) => ({ id: s.id, side: s.side, from: s.line[0].map(mm), to: s.line.at(-1)!.map(mm), ...(w.lays(g, s) && { notSewn: w.lays(g, s) }) })),
       movedEdges: (g.cut.moves ?? []).map((m) => ({ piece: m.piece, edge: m.edge, pins: m.pins.map((p) => [p.at, ...p.by]), by: m.by ?? 'person', ...(unmoved[`${m.piece}/${m.edge}`] && { notMoved: unmoved[`${m.piece}/${m.edge}`] }) })),
+      piecesCutFor: g.cut.measures && w.sizes ? { ...Object.fromEntries(kindSaid(g.kind).measures.map((k) => [k, mm(sizesOf(g.cut!.measures, w.sizes!())[k])])), changed: Object.keys(g.cut.measures), ...(w.unsized?.(g) && { notCut: w.unsized(g) }) } : 'the figure',
       ...(unsewn && { notSewnOn: Object.values(unsewn) }),
       pieces: w.pieces(g).map((p) => ({ key: p.key, both: twins(p.key), name: p.name, ...(p.wide && { wide: mm(p.wide), tall: mm(p.tall!) }), edges: edges.filter((e) => e.piece === p.key).map((e) => ({ edge: e.edge, long: fine(e.long), from: e.from.map(mm), to: e.to.map(mm), ...(e.sewnTo && { sewnTo: `${e.sewnTo.piece}/${e.sewnTo.edge}`, thatIsLong: fine(e.sewnTo.long) }) })), made: what(madeOf(g.made, g.pieces, p.key)), own: g.pieces?.[p.key] ?? g.pieces?.[twins(p.key)] ?? null })),
     } : null,

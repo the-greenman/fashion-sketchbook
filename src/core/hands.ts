@@ -6,7 +6,7 @@ import type { Book } from './book.ts'
  */
 /** What of a thing was changed. In saved work, so a key is never changed. The words follow "changed". */
 export const TOPICS = {
-  cloth: 'its cloth, dye or print', prints: 'the prints put on it', drawing: 'what is drawn on it', edge: 'its outline', hem: 'how its hem is cut', sleeves: 'its sleeves', seams: 'its seams', pieces: 'the edges of its pieces', making: 'how it is made',
+  cloth: 'its cloth, dye or print', prints: 'the prints put on it', drawing: 'what is drawn on it', edge: 'its outline', hem: 'how its hem is cut', sleeves: 'its sleeves', seams: 'its seams', pieces: 'the edges of its pieces', making: 'how it is made', measures: 'the measurements its pieces are cut for',
   pattern: 'its pattern', tracings: 'its tracings', kind: 'what kind of thing it is', name: 'its name', worn: 'what is worn', sketches: 'its sketches', pose: 'how the figure stands',
 } as const
 export type Topic = keyof typeof TOPICS
@@ -16,7 +16,7 @@ export interface Hand { on: string; what: What; topic: Topic; /** left out: the 
 /** The topic of each command. One that is not here changes nothing of a garment, a sketch or an outfit that is worth telling. */
 const OF: Record<string, Topic> = {
   dress: 'cloth', dress_piece: 'cloth', piece_as_garment: 'cloth', place_print: 'prints', move_print: 'prints', take_off_print: 'prints', move_pin: 'edge', add_pin: 'edge', take_pin: 'edge', pin_corner: 'edge', pin_alone: 'edge', redraw_edge: 'edge', sides_alike: 'edge', put_shape: 'edge',
-  edge_hem: 'hem', sleeves: 'sleeves', cut_seam: 'seams', take_out_seam: 'seams', move_edge: 'pieces', make: 'making', cut_pattern: 'pattern', pattern_before: 'pattern', new_try: 'tracings', call_it: 'kind', rename: 'name', name_outfit: 'name', wear: 'worn', layer: 'worn', new_sketch: 'sketches', pose_sheet: 'pose',
+  edge_hem: 'hem', sleeves: 'sleeves', cut_seam: 'seams', take_out_seam: 'seams', move_edge: 'pieces', make: 'making', measure: 'measures', cut_pattern: 'pattern', pattern_before: 'pattern', new_try: 'tracings', call_it: 'kind', rename: 'name', name_outfit: 'name', wear: 'worn', layer: 'worn', new_sketch: 'sketches', pose_sheet: 'pose',
 }
 export const topicOf = (what: { do: string; where?: unknown } | string): Topic | undefined => (what === 'by hand' ? 'drawing' : typeof what === 'string' ? undefined : what.do === 'put_shape' && what.where === 'sleeve' ? 'sleeves' : OF[what.do])
 

@@ -7,7 +7,7 @@ import { CUT, KINDS } from '../src/core/kind.ts'
 /** Who may import whom. Each layer lists the folders it may use, and the packages it owns. */
 const MAY: Record<string, { from: string[]; packages: RegExp }> = {
   core: { from: ['core', 'library'], packages: /^(delaunator|@kninnug\/constrainautor|d3-contour|perfect-freehand)$/ },
-  adapters: { from: ['core', 'adapters'], packages: /^(three|three\/addons\/.*|jolt-physics\/.*|idb|vendor\/srs-bindings\/.*)$/ },
+  adapters: { from: ['core', 'adapters'], packages: /^(three|three\/addons\/.*|jolt-physics\/.*|idb|@freesewing\/(bella|titan)|vendor\/srs-bindings\/.*)$/ },
   stage: { from: ['core', 'stage'], packages: /^(three|three\/addons\/.*)$/ },
   ui: { from: ['ui'], packages: /^(svelte|@lucide\/svelte\/.*|@fontsource-variable\/.*)$/ },
   app: { from: ['core', 'adapters', 'stage', 'ui', 'app'], packages: /^(svelte|@lucide\/svelte\/.*)$/ },
@@ -47,7 +47,7 @@ test('B11: every core module is used by a test of its own, unless it only descri
 })
 
 /** The pattern engine: the files that know blocks, gores, sleeves and seams. */
-const ENGINE = ['pattern', 'sew', 'lay', 'sleeve', 'trousers', 'leg', 'mould', 'garment', 'edging', 'alter']
+const ENGINE = ['pattern', 'sew', 'lay', 'sleeve', 'trousers', 'leg', 'mould', 'garment', 'edging', 'alter', 'tape', 'carry', 'blocks']
 test('B15: the pattern engine is reached only through a Cutter', () => {
   const wrong: string[] = []
   for (const layer of Object.keys(MAY)) for (const { f, s } of read(layer)) {
@@ -96,7 +96,7 @@ test('B17: nothing asks whether a garment is one kind by name', () => {
 
 test('B17: the library is data and nothing else, and has one reader', () => {
   const files = readdirSync('src/library', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => f.name); expect(files.length).toBeGreaterThan(8); expect(files.filter((f) => !f.endsWith('.json'))).toEqual([])
-  // the blocks are read by the part of the engine that cuts them, until pieces are entries like any other (docs/plan.md, stage 6)
+  // the blocks are read by one file of the engine, until pieces are entries like any other (docs/plan.md, stage 6)
   const wrong = ['core', 'adapters', 'stage', 'ui', 'app'].flatMap((l) => read(l).flatMap(({ f, s }) => [...s.matchAll(/from\s+['"]([^'"]*library\/[^'"]+)['"]/g)].map((m) => `${f} reads ${m[1].replace(/.*library\//, '')}`))).filter((x) => !x.startsWith('library.ts reads '))
-  expect(wrong.sort()).toEqual(['pattern.ts reads blocks/bodice.json', 'sleeve.ts reads blocks/bodice.json', 'trousers.ts reads blocks/trousers.json']) // this list may only get shorter
+  expect(wrong.sort()).toEqual(['blocks.ts reads blocks/bodice.json', 'blocks.ts reads blocks/trousers.json']) // this list may only get shorter
 })
