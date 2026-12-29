@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 85 rules (its parts are not counted here): 37 are as the guide says, 41 partly, 3 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 86 rules (its parts are not counted here): 37 are as the guide says, 41 partly, 4 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63), measurements (I74). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Where it is going
 
@@ -56,8 +56,9 @@ Reviewed 2026-12-29. Stages 1 and 2 are done, and of stage 3 all but the chalk. 
 2. ~~Undo and redo with two and three fingers (I4)~~: **done** 2026-12-29, with a Redo button and keys. To try on the iPad. Not under tracing paper: what is chosen there can be taken back and not done again.
 3. ~~Alike, pin by pin (I51)~~: **done** 2026-12-29. *Alone* is the fourth thing on the slip of a pin. Seen on the way: the turned corner of a page (*Back*) and the way-on button can lie over a pin at the hem. With only the page, or the page pulled larger, it can be reached; better that they give way while Pins is in hand.
 4. **A waistband, a cuff, a collar as true pieces** (stage 6, items 1 to 4). The waistband (skirts and trousers) and the cuff (any sleeve) are **done** (2026-12-29). So is a **stand collar** (2026-12-29): one curved piece, its ends meeting where the front opens or else behind, for a neck no lower than the round one; a lower or wider neck refuses it in words. An open front is now cut straight on the flat piece, with a corner at the neck. Left: a collar that folds over.
-5. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
-6. **The board** (stage 4), after tests H, I and N on the iPad. Chalk after test L.
+5. **Measurements** (owner, 2026-12-29: "We now have a whole way to make real patterns. But we don't have any way to define any measurements. We should be able to manage these... Without adding complexity for anyone who was just playing"). The rule is written (I74), and Test O says it can be done. Steps under stage 6, *Cut for somebody*. Before a pattern on paper, which is of no use without it.
+6. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
+7. **The board** (stage 4), after tests H, I and N on the iPad. Chalk after test L.
 
 ### Stage 1. Data apart from code
 
@@ -150,6 +151,20 @@ The nine photos are private. They stay in `input/`, which git ignores, and a tes
 6. Versions of a pattern, side by side.
 7. Panel lines as real seams, darts and pleats, a slit's own pin: what the older list had, now as changes to pieces.
 8. **A pattern someone can sew from** (owner, 2026-12-28: "We should eventually be getting a usable pattern out of this"). The pieces at life size on paper, each with its name, how many to cut, the grain, the fold, notches where two edges meet, and cloth to spare at the seams and hems. How a garment is made decides much of this: a turned hem needs cloth to turn, a zip needs a seam, a collar and a waistband are pieces to cut (item 4). What is only stitched on the figure today has to become true pieces first. It is cut for the sketchbook's one figure until there are measures. Needs its rule in the guide before it is built. Found by Test K: in a dress the front of the skirt is cut 6 to 8 cm wider at the waist than the bodice it is sewn to, and is silently gathered in; the back fits. On paper that must be either cut to fit or marked as a gather.
+
+### Cut for somebody
+
+The figure is a fashion drawing: bust 73.5 cm, waist 53 cm, 137 cm from waist to floor. No pattern cut for it fits anyone. Making its pieces larger does not help, because the proportions differ, so the design is **carried over**: the drawing stays on the figure, a second body nobody sees is shaped to the measurements, the drawing is laid on that body by the same landmarks (neck, waist, fork, knee, floor), and the same engine cuts for it. The waist of both lies at the same height and the floor moves, because the engine holds heights near the shoulders as numbers.
+
+1. `core/measures.ts`: a person's measurements, those worked out from the first four, and what is not possible, in words.
+2. `core/carry.ts`: the body shaped to them, and a drawing carried over to it. From the test.
+3. The blocks drafted for that body. Today `scripts/build-block.ts` and `build-trouser-block.ts` do it once, for the figure; the same code has to run in the browser, fetched when somebody is first chosen, and the engine has to be handed its blocks in place of reading them as files. FreeSewing (MIT) becomes part of the app, fetched only then.
+4. `Order.body`, so another cutter can be asked the same.
+5. People in the notebook, in saved work and as a type of its own in SRS (added; nothing published changes). Left out of a saved file unless asked for.
+6. The screen, from the guide: a part for typing an exact number, "Who it is for", and the row "Cut for".
+7. An assistant may read lengths of pieces, and measurements only if the owner lets it.
+8. **Trousers first need their seat put right.** They are cut for the solver's body, whose legs are thicker than the figure's: 103 cm round hips of 78, and 149 round hips of 100. On the figure it is needed; on paper it is far too wide.
+9. Also to settle before paper: at the waist a skirt is cut wider than its bodice and silently gathered in (Test K found it), and more so on a real body. Edges moved by hand on a piece are moved by as many centimetres on every body.
 
 ### For others to read: the notebook as an exchange format
 
@@ -269,6 +284,7 @@ Offers (changes shown in chalk and not done, taken or left as one step); the lis
 | L | Is a chalk in the roll the right way to point, or is choosing a thing enough? | The trials page: ten things to point out, with the chalk and by choosing | Made (2026-12-28): *Pointing*, waiting for the owner. A script said all ten with the chalk; by choosing, four of them cannot be said (two stretches of an edge, a place on the cloth, a button) |
 | M | Can a printed figure be known again under a drawing? | The nine photos: ten or more figures whose joints are first set by hand, then found by the machine | To do |
 | N | Do two fingers, the pen and a resting hand get along on the iPad, for the board? | *The board* and *Under the tracing* on the trials page; the board counts how often a resting hand was ignored | Made (2026-12-28), waiting for the owner |
+| O | Can a design made on the figure be cut for a body with real measurements? | In Node: three bodies (bust, waist, hips 80/64/89, 88/72/97, 104/88/112 cm), each shaped from the figure, its blocks drafted anew, and a skirt, trousers, a top with sleeves, cuffs and a stand collar, and a dress carried over and cut (`lab/private/exp-measures`) | **Yes** (2026-12-29). All twelve were cut, with every piece the figure's has. Chest and waist of the bodies came out within 1 cm, hips within 4 cm. Not good enough yet: trousers (see *Cut for somebody*), and the waist seam of tops and dresses. Not checked: hung on such a body, sewn in cloth, or how long it takes on the tablet |
 | G | Is a full outfit (three garments, sleeves) fast enough on the tablet? | The sketchbook on an iPad | Waiting for the owner |
 
 Done, and their answers:
