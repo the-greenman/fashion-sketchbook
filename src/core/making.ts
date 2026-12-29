@@ -1,6 +1,6 @@
 import type { GarmentMesh, Spot, Trims } from './garment.ts'
 import { inside, type Pt } from './geom.ts'
-import { HUNG, kindSaid, saidOf, type Kind, type Side } from './kind.ts'
+import { HUNG, kindSaid, pieceOn, saidOf, type Kind, type Side } from './kind.ts'
 
 /** Quiet marks on a sheet for what was said about a garment: lines and dots, in the metres of the body, on the side shown. */
 export interface Marks { lines: Pt[][]; dots: Pt[] }
@@ -30,7 +30,8 @@ export function marksOf(kind: Kind, said: Record<string, string> | undefined, si
     if (mid && made.fastening === 'back') { down(-0.006, mid[1] - 0.004, mid[1] - 0.18); down(0.006, mid[1] - 0.004, mid[1] - 0.18) }
     if (mid && made.vent === 'vent') { down(0, mid[0] + 0.16, mid[0] + 0.004); line([0, mid[0] + 0.16], [0.03, mid[0] + 0.13]) } }
   // --- on both sides
-  if (hung && made.waist && made.waist !== 'plain') { const w = across(outline, high - 0.035); if (w) { line(...Array.from({ length: 9 }, (_, k): Pt => [w[0] + 0.004 + ((w[1] - w[0] - 0.008) * k) / 8, high - 0.035])); if (made.waist === 'elastic') dot(Array.from({ length: 7 }, (_, k): Pt => [w[0] + ((w[1] - w[0]) * (k + 1)) / 8, high - 0.018])); if (made.waist === 'tie' && side === 'front') line([-0.05, high - 0.07], [0, high - 0.02], [0.05, high - 0.07]) } }
+  const deep = pieceOn(kind, 'waist', said)?.deep ?? 0.035
+  if (hung && made.waist && made.waist !== 'plain') { const w = across(outline, high - deep); if (w) { line(...Array.from({ length: 9 }, (_, k): Pt => [w[0] + 0.004 + ((w[1] - w[0] - 0.008) * k) / 8, high - deep])); if (made.waist === 'elastic') dot(Array.from({ length: 7 }, (_, k): Pt => [w[0] + ((w[1] - w[0]) * (k + 1)) / 8, high - 0.018])); if (made.waist === 'tie' && side === 'front') line([-0.05, high - 0.07], [0, high - 0.02], [0.05, high - 0.07]) } }
   // the wearer's right is where x is positive from the front, and where it is negative from behind
   const flank = (s: number, to: number, from: number) => { const lineUp = Array.from({ length: 9 }, (_, k): Pt => { const y = from + ((to - from) * k) / 8, w = across(outline, y); return [w ? (s > 0 ? w[1] - 0.012 : w[0] + 0.012) : 0, y] }); line(...lineUp) }
   const turn = side === 'front' ? 1 : -1
@@ -47,7 +48,7 @@ const CUT_FOR: Record<string, string[]> = { front: ['open'], slit: ['left', 'rig
  * Each lands on the outermost cloth under its mark, seen from the side it is on. `back` is the outline seen from behind; left out, the back is as the front.
  */
 export function trimsOf(g: GarmentMesh, kind: Kind, said: Record<string, string> | undefined, front: Pt[], back?: Pt[]): Trims | undefined {
-  const sewn = Object.fromEntries(Object.entries(said ?? {}).filter(([k, v]) => !CUT_FOR[k]?.includes(v))), t: Trims = { buttons: [], lines: [] }, P = g.positions; if (!Object.keys(sewn).length) return
+  const sewn = Object.fromEntries(Object.entries(said ?? {}).filter(([k, v]) => !CUT_FOR[k]?.includes(v) && !kindSaid(kind).makings.some((m) => m.id === k && m.choices.some((c) => c.id === v && c.piece)))), t: Trims = { buttons: [], lines: [] }, P = g.positions; if (!Object.keys(sewn).length) return
   for (const side of ['front', 'back'] as const) { const m = marksOf(kind, sewn, side, side === 'front' ? front : (back ?? front.map(([x, y]): Pt => [-x, y]))), T = g[side], turn = side === 'front' ? 1 : -1; if (!m.lines.length && !m.dots.length) continue
     const spot = ([mx, y]: Pt): Spot | undefined => { const x = mx * turn; let best: Spot | undefined, far = -Infinity
       for (let i = 0; i < T.length; i += 3) { const a = T[i], b = T[i + 1], c = T[i + 2], ax = P[a * 3], ay = P[a * 3 + 1], bx = P[b * 3], by = P[b * 3 + 1], cx = P[c * 3], cy = P[c * 3 + 1], den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(den) < 1e-12) continue

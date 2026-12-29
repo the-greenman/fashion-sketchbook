@@ -126,7 +126,7 @@ Book
 | File | An entry is | Read through |
 |---|---|---|
 | `kinds.json` | a kind of garment, whole: how it is spoken of, the blocks its pattern is cut from, its place among those offered, what it hangs from, how far its back opens, its makings and its shelves of shapes. In the order they are worn, from the skin out | `core/kind.ts` |
-| `makings.json` | a standard element (an opening, a slit), the side it belongs to, and its choices, the plain one first | `core/kind.ts` |
+| `makings.json` | a standard element (an opening, a slit), the side it belongs to, and its choices, the plain one first. A choice may be a `piece` of cloth: its key, the edge it is sewn to and how deep it is (`core/band.ts` cuts it as long as that edge) | `core/kind.ts` |
 | `necklines.json`, `hems.json` | a shape: a few pins without a size, which `putShape` fits to an edge | `core/detail.ts` |
 | `edges.json` | a way to cut a hem: one repeat, as places in hundredths, and how wide and deep it is in metres | `core/edging.ts` |
 | `sleeves.json` | a sleeve said instead of drawn: a length and its widths | `core/detail.ts` |

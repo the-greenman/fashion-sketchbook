@@ -102,5 +102,5 @@ To draw a print all over: its square repeats `times` times over 40 cm of cloth, 
 - **They follow from the pattern**, and are written down when the notebook is saved as a file. The sketchbook does not read them back: a piece changed in the file is not changed in the sketchbook.
 - **Outlines are close-set points**, about 4 mm apart where a line bends: smooth curves drawn through the points of the sewn cloth, with its corners kept. Join them with straight lines.
 - **Cut for the sketchbook's one figure**, about 1.75 m tall. There are no other sizes.
-- **Closures, facings, collars and waistbands** are not pieces yet. `pattern-makings` says what was chosen.
+- **Closures, facings and collars** are not pieces yet. A waistband is: `waistband.front` and `waistband.back`. `pattern-makings` says what was chosen.
 - **A placed print is given on the body**: metres from the middle and up from the floor, seen from the front or the back. One that is put on `round` goes along the cloth all the way round the body and each sleeve or leg at that height, as many as fit in whole ones, so each is a little wider or narrower than it says; it has no `in_a_row`. Where it falls on each piece is in the `piece-picture` records, as pixels, about 7 to a centimetre.

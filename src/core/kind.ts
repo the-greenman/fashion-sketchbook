@@ -1,6 +1,6 @@
 import type { Figure } from './figure.ts'
 import { inside, type Pt } from './geom.ts'
-import { LIBRARY, type Block } from './library.ts'
+import { LIBRARY, type Block, type SewnOn } from './library.ts'
 
 export type { Side, Where } from './library.ts'
 import type { Side } from './library.ts'
@@ -25,6 +25,8 @@ export const HUNG: readonly Kind[] = KINDS.filter((k) => k.hung).map((k) => k.id
 export const topOf = (k?: Kind) => (k && HUNG.includes(k) ? 'waist' : 'neck')
 /** The makings that fit a kind; with a side, only those offered on that side. */
 export const makingsFor = (k: Kind, side?: Side) => kindSaid(k).makings.filter((m) => !side || m.side === 'all' || m.side === side)
+/** The piece that is sewn to an edge of a garment for what was said about it, if one is. */
+export const pieceOn = (k: Kind, edge: SewnOn['edge'], said?: Record<string, string>) => { const now = saidOf(k, said); for (const m of kindSaid(k).makings) { const p = m.choices.find((c) => c.id === now[m.id])?.piece; if (p?.edge === edge) return p } }
 /** What is said about a garment for each making that fits it: the plain choice where nothing was said. What was said for another kind is not read. */
 export const saidOf = (k: Kind, said: Record<string, string> = {}): Record<string, string> => Object.fromEntries(kindSaid(k).makings.map((m) => [m.id, m.choices.some((c) => c.id === said[m.id]) ? said[m.id] : m.choices[0].id]))
 

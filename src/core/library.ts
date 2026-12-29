@@ -16,7 +16,11 @@ import poses from '../library/poses.json'
  */
 export type Side = 'front' | 'back'
 /** A standard element of a garment that is said and not drawn, such as how it opens. The plain choice comes first. It is offered, and marked, on its side. */
-export interface Making { id: string; name: string; side: Side | 'all'; choices: readonly { id: string; name: string }[] }
+export interface Making { id: string; name: string; side: Side | 'all'; choices: readonly { id: string; name: string; /** it is a piece of cloth of its own */ piece?: SewnOn }[] }
+/** A straight piece sewn to a free edge. `key` names it in saved work, `edge` says which edge it asks for, `deep` how far it reaches from there, in metres. */
+export interface SewnOn { key: string; name: string; edge: (typeof FREE)[number]; deep: number }
+/** the free edges a piece can be sewn to so far */
+export const FREE = ['waist'] as const
 /** What a shelf of shapes can be put on: a stretch of the edge, the sleeves, or the cut edge of the hem. */
 export const WHERES = ['neck', 'hem', 'sleeve', 'edge'] as const
 export type Where = (typeof WHERES)[number]
@@ -101,6 +105,7 @@ export function readLibrary(raw: { [K in keyof Library]: unknown }): Library {
   const makings = each('makings', ['side', 'choices'], (x, no) => {
     if (!['front', 'back', 'all'].includes(x.side as string)) no('its side is front, back or all.')
     const c = x.choices as Row[]; if (!all(c, (q) => text((q as Row)?.id) && text((q as Row)?.name)) || c.length < 2 || new Set(c.map((q) => q.id)).size < c.length) no('it needs two or more choices, each with an id of its own and a name.')
+    for (const { piece: p } of c as { piece?: Row }[]) if (p !== undefined && !(p && text(p.key) && /^[a-z-]+$/.test(p.key as string) && text(p.name) && FREE.includes(p.edge as (typeof FREE)[number]) && num(p.deep, 0.01, 0.2))) no(`a piece that is sewn on has a key in small letters, a name, an edge (${FREE.join(', ')}) and how deep it is, 0.01 to 0.2 metres.`)
     return x as unknown as Making
   })
   const kinds = each('kinds', ['many', 'a', 'this', 'offered', 'blocks', 'hung', 'backOpens', 'makings', 'shapes'], (x, no): KindOf => {

@@ -5,7 +5,7 @@
   {"id": "backShaping", "name": "Its shaping", "side": "back", "choices": [{"id": "plain", "name": "Plain"}, {"id": "darts", "name": "Darts"}, {"id": "panels", "name": "Panel lines"}]},
   {"id": "vent", "name": "A vent", "side": "back", "choices": [{"id": "none", "name": "Plain"}, {"id": "vent", "name": "Vent"}]},
   {"id": "collar", "name": "Sewn at the neck", "side": "all", "choices": [{"id": "none", "name": "Plain"}, {"id": "collar", "name": "Collar"}, {"id": "hood", "name": "Hood"}]},
-  {"id": "waist", "name": "At the waist", "side": "all", "choices": [{"id": "plain", "name": "Plain"}, {"id": "band", "name": "Band"}, {"id": "elastic", "name": "Elastic"}, {"id": "tie", "name": "Tie"}]},
+  {"id": "waist", "name": "At the waist", "side": "all", "choices": [{"id": "plain", "name": "Plain"}, {"id": "band", "name": "Band", "piece": {"key": "waistband", "name": "Waistband", "edge": "waist", "deep": 0.035}}, {"id": "elastic", "name": "Elastic"}, {"id": "tie", "name": "Tie"}]},
   {"id": "fastening", "name": "It fastens", "side": "all", "choices": [{"id": "none", "name": "Pulls on"}, {"id": "side", "name": "At the side"}, {"id": "back", "name": "At the back"}]},
   {"id": "fly", "name": "The fly", "side": "front", "choices": [{"id": "none", "name": "None"}, {"id": "zip", "name": "Zip"}, {"id": "buttons", "name": "Buttons"}]},
   {"id": "pleats", "name": "Below the waist", "side": "front", "choices": [{"id": "plain", "name": "Plain"}, {"id": "pleats", "name": "Pleats"}, {"id": "darts", "name": "Darts"}]},
