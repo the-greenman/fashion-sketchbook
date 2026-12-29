@@ -46,5 +46,18 @@ test('a band goes on what was changed by hand, and is as long as that', () => {
 })
 test('without an edge that goes all the way round nothing is sewn on', () => {
   const s: Sewn = { pos: [0, 0, 0, 1, 0, 0, 0, 1, 0], tri: [0, 1, 2], flat: [[0, 0], [1, 0], [0, 1]], panel: [0], panels: [{ key: 'a', name: 'A', side: 'front', runs: [], place: () => [0, 0, 0] }], seams: [] }
-  expect(banded(s, { key: 'waistband', name: 'Waistband', edge: 'waist', deep: 0.03 }, 0.4).sewn).toBe(s); expect(pieceOn('skirt', 'waist', { waist: 'tie' })).toBeUndefined(); expect(pieceOn('dress', 'waist', { waist: 'band' })).toBeUndefined()
+  expect(banded(s, { key: 'waistband', name: 'Waistband', edge: 'waist', deep: 0.03 }, { on: (_, y) => y > 0.4, out: (p) => p }).sewn).toBe(s); expect(pieceOn('skirt', 'waist', { waist: 'tie' })).toBeUndefined(); expect(pieceOn('dress', 'waist', { waist: 'band' })).toBeUndefined()
+})
+
+const NECK: Pt[] = [[0, 1.548], [0.04, 1.635], [0.08, 1.706], [0.165, 1.69]], LONG: Pt[] = [[0.293, 1.423], [0.337, 1.175], [0.259, 1.159], [0.201, 1.385], [0.145, 1.51]], REST: Pt[] = [[0.125, 1.4], [0.136, 1.145], [0, 1.134]]
+test.each([['a plain sleeve', { length: 1, width: [[0, 1.1], [1, 1.1]] }], ['a bishop sleeve', { length: 1, width: [[0, 1.1], [0.3, 1.2], [1, 2]], drawnIn: true }], ['a short sleeve', { length: 0.3, width: [[0, 1.15], [1, 1.15]] }]] as [string, object][])('I58: %s ends in a cuff, one piece round the arm', async (name, sleeve) => {
+  const o = { kind: 'top', front: both([...NECK, ...LONG, ...REST]), sleeve } as Parameters<typeof cutter.cut>[0], plain = cutter.cut(o), g = cutter.cut({ ...o, made: { cuffs: 'cuff' } }), l = finished(g.pattern!), cuff = l.find((p) => p.key === 'sleeve-cuff.r')!, on = l.find((p) => p.key === 'sleeve.r')!.edges.find((e) => e.edge === 'cuff')!
+  expect(loops(g)).toBe(loops(plain)); expect(l.filter((p) => p.name === 'Cuff')).toHaveLength(2); expect(plain.pattern!.panels.some((p) => p.name === 'Cuff')).toBe(false); const ys = cuff.outlines[0].map((p) => p[1]); expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(0.05, 3)
+  const mine = cuff.edges.find((e) => e.edge === 'sleeve')!; expect(mine.to).toEqual([{ piece: 'sleeve.r', edge: 'cuff' }]); expect(on.to).toEqual([{ piece: 'sleeve-cuff.r', edge: 'sleeve' }]); expect(mine.long).toBeLessThan(on.long + 0.004); if (name.includes('bishop')) expect(on.long / mine.long).toBeGreaterThan(1.3)
+  expect(cuff.edges.find((e) => e.edge === 'end.l')!.to).toEqual([{ piece: 'sleeve-cuff.r', edge: 'end.r' }]); expect(g.pattern!.edges!(false).find((e) => e.piece === 'sleeve.r' && e.edge === 'cuff')!.sewnTo?.piece).toBe('sleeve-cuff.r')
+  // the sleeve ends where it did
+  const foot = (m: GarmentMesh) => { const T = [...m.front, ...m.back]; let y = 9; T.forEach((v, i) => { if (m.pattern!.panels[m.pattern!.panel[(i / 3) | 0]].key.startsWith('sleeve')) y = Math.min(y, m.positions[v * 3 + 1]) }); return y }; expect(Math.abs(foot(g) - foot(plain))).toBeLessThan(0.03)
+  const w = new Walker(body); w.update(0); const sim = await createJoltSim(fig, w.matrices()); sim.setAir(0); const id = sim.addGarment(g, { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 }); for (let k = 0; k < 40; k++) sim.step(1 / 60, w.matrices()); w.play('stroll'); let through = 0
+  for (let k = 0; k < 120; k++) { w.blend = Math.min(1, w.blend + 1 / 60); w.stride = g.stride; w.speed = 1.1 * g.stride; w.update(1 / 60); sim.step(1 / 60, w.matrices()); if (k % 5 === 0) through += pierced(g, sim.positions(id), fig, w.matrices()) }
+  expect(through).toBe(0); expect(sim.positions(id).every(Number.isFinite)).toBe(true); sim.dispose()
 })

@@ -2,7 +2,7 @@ import { toUV, type Figure, type V3 } from './figure.ts'
 import type { GarmentMesh } from './garment.ts'
 import { dist, even, length, type Pt } from './geom.ts'
 import { forked, Legs, type DrawnLeg, type Forked, type HalfRing } from './leg.ts'
-import { banded, withBand } from './band.ts'
+import { atWaist, banded, withBand } from './band.ts'
 import { edged, raised } from './edging.ts'
 import { edgesLeft, sewnWith } from './alter.ts'
 import type { Move } from './moved.ts'
@@ -111,7 +111,7 @@ export function trousers(outline: Pt[], fig: Figure, { layer = 0, spacing = 0.02
   if (band < waistY - 0.02) { const P = s.pos; s = trim(s, (v) => band - P[v * 3 + 1], spacing); evenCut(s, d.fork) }
   if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) return
   if (edging) s = edged(s, edging, d.fork)
-  const on = belt ? banded(s, belt, band - 0.05) : { sewn: s, edges: [] }, g = toMesh(on.sewn, fig, d, band), left = g.pattern!; left.edges = (all) => { const l = edgesLeft(drafted, panels, left.panels, all); return all ? withBand(l, on.edges) : l }; if (unmoved) left.unmoved = unmoved; return g
+  const on = belt ? banded(s, belt, atWaist(belt, band - 0.05)) : { sewn: s, edges: [] }, g = toMesh(on.sewn, fig, d, band), left = g.pattern!; left.edges = (all) => { const l = edgesLeft(drafted, panels, left.panels, all); return withBand(l, on.edges, all) }; if (unmoved) left.unmoved = unmoved; return g
 }
 
 /** Ready for the solver and the stage. The waistband rests on the hips; each leg of cloth stays near its own leg, as a sleeve stays near its arm. */

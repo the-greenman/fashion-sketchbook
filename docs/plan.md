@@ -55,7 +55,7 @@ Reviewed 2026-12-29. Stages 1 and 2 are done, and of stage 3 all but the chalk. 
 1. ~~Only the page on every sheet, and the two sets of rules (I50, I72, I73)~~: **done** 2026-12-29.
 2. ~~Undo and redo with two and three fingers (I4)~~: **done** 2026-12-29, with a Redo button and keys. To try on the iPad. Not under tracing paper: what is chosen there can be taken back and not done again.
 3. ~~Alike, pin by pin (I51)~~: **done** 2026-12-29. *Alone* is the fourth thing on the slip of a pin. Seen on the way: the turned corner of a page (*Back*) and the way-on button can lie over a pin at the hem. With only the page, or the page pulled larger, it can be reached; better that they give way while Pins is in hand.
-4. **A waistband, a cuff, a collar as true pieces** (stage 6, items 1 to 4). The waistband is **done** (2026-12-29), on skirts and trousers. The largest gap between this and a pattern someone can sew from.
+4. **A waistband, a cuff, a collar as true pieces** (stage 6, items 1 to 4). The waistband (skirts and trousers) and the cuff (any sleeve) are **done** (2026-12-29). The collar is left: it is no straight strip, so it needs a shape of its own. The largest gap between this and a pattern someone can sew from.
 5. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
 6. **The board** (stage 4), after tests H, I and N on the iPad. Chalk after test L.
 
@@ -145,7 +145,7 @@ The nine photos are private. They stay in `input/`, which git ignores, and a tes
 1. `Pattern`, `Piece`, `Edge` and `Seam` as plain values in the core, and `sew` fed from them.
 2. The four drafters write a `Pattern`. The same garments must come out as before: the comparison of stage 1 is run again.
 3. The blocks become entries of the library like any other, and the three exceptions in `tests/layers.test.ts` go.
-4. **More than one piece for an edge** (`core/band.ts`: a straight piece sewn to the free edge of a garment that is already sewn, so it fits whatever was changed; **built** for a waistband, which is an entry of the library): a cuff, a waistband, a collar, a flounce, each an entry in the library with the edge it asks for (I58).
+4. **More than one piece for an edge** (`core/band.ts`: a straight piece sewn to the free edge of a garment that is already sewn, so it fits whatever was changed; **built** for a waistband and a cuff, which are entries of the library): a cuff, a waistband, a collar, a flounce, each an entry in the library with the edge it asks for (I58).
 5. **Pieces changed by hand** on the mat, with the edge sewn to them shown to fit or not (I57). Test K says yes. The engine can do it (`core/alter.ts`), and the moves are kept with the pattern, in SRS too, and made by the command `move_edge`, by an assistant or with Pins on the sheet of pieces (I69, P30). Left: the waist seam, which its darts divide; the seams of one's own; paint that keeps its size when a piece grows.
 6. Versions of a pattern, side by side.
 7. Panel lines as real seams, darts and pleats, a slit's own pin: what the older list had, now as changes to pieces.
@@ -157,7 +157,7 @@ From the owner, 2026-12-28: "SRS is a transfer format. It would let a generic re
 
 So the demonstration is a tool for one craft whose work joins a wider conversation, and a transform into another format is written outside the app, by anyone. What a reader outside would miss today:
 
-1. **The cut pieces are not in it.** A pattern's record has the outline, the seams and the settings, and the app works out the pieces. To write DXF one would have to build the cutter again. **Built** (2026-12-28): *Save the whole notebook* writes a `cut-piece` record for each (`core/finished.ts`): outline, edges, what each is sewn to, cloth. What is drawn on a piece goes along as a picture in its place (`piece-picture`). They are written only then, and never read back. Necks and hems are cut in smooth lines (**done**, `core/curve.ts`). Waistbands go along as pieces. Left: facings and collars (stage 6).
+1. **The cut pieces are not in it.** A pattern's record has the outline, the seams and the settings, and the app works out the pieces. To write DXF one would have to build the cutter again. **Built** (2026-12-28): *Save the whole notebook* writes a `cut-piece` record for each (`core/finished.ts`): outline, edges, what each is sewn to, cloth. What is drawn on a piece goes along as a picture in its place (`piece-picture`). They are written only then, and never read back. Necks and hems are cut in smooth lines (**done**, `core/curve.ts`). Waistbands and cuffs go along as pieces. Left: facings and collars (stage 6).
 2. **Names that lead nowhere**: a cloth, a sleeve or a kind is named by its id in the app's library. **Built**: what a notebook uses goes along as `library-part` records.
 3. **Units** are said in the repository's guidance and in the words of some fields, not on every field.
 4. **Links that are only text**: a pattern names its tracing by key, and a garment its print. A print that is put on once has a true link (`own_print`); new types are made like that.

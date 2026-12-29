@@ -162,7 +162,7 @@ export class Table {
   /** the edge on the side in front of you, as seen on it */
   get edge() { const e = this.shape; return e && (this.side === 'front' ? frontOf(e) : flip(backOf(e))) }
   /** The standard elements offered for the garment in front of you, on the side shown, each with what is said now. */
-  get makings() { const g = this.now; if (!g || (this.place !== 'trace' && this.place !== 'pattern')) return []; const said = saidOf(g.kind, g.makings); return makingsFor(g.kind, this.side).map((m) => ({ ...m, value: said[m.id] })) }
+  get makings() { const g = this.now; if (!g || (this.place !== 'trace' && this.place !== 'pattern')) return []; const said = saidOf(g.kind, g.makings); const sleeved = this.place === 'pattern' && this.room.world.pieces(g).some((p) => p.key.startsWith('sleeve')); return makingsFor(g.kind, this.side).filter((m) => sleeved || !m.choices.some((c) => c.piece?.edge === 'cuff')).map((m) => ({ ...m, value: said[m.id] })) }
   make(making: string, choice: string) { this.ask({ do: 'make', garment: this.garment, making, choice }) }
   /** The quiet marks of what was said, on the side shown. */
   get said() { const g = this.now, e = this.edge; return g && e ? marksOf(g.kind, g.makings, this.side, e) : { lines: [], dots: [] } }

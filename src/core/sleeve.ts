@@ -1,6 +1,7 @@
 import { dist, inside, length, resample, smooth, type Pt } from './geom.ts'
 import type { Figure, V3 } from './figure.ts'
-import type { SleeveStyle } from './library.ts'
+import type { SewnOn, SleeveStyle } from './library.ts'
+import type { Where } from './band.ts'
 import type { Mould } from './mould.ts'
 import { lerp, type Panel, type Run } from './sew.ts'
 import block from '../library/blocks/bodice.json'
@@ -144,4 +145,12 @@ export function sleevePanel(sl: Sleeve, front: Stitches, back: Stitches, m: Moul
     return at }
   // drafted with its front to the right, which is the arm where x is negative; the other arm's is its mirror image
   return { key: `sleeve.${s > 0 ? 'r' : 'l'}`, name: 'Sleeve', side: 'front', arm: s, place, runs: s > 0 ? runs.toReversed().map((r) => ({ pts: r.pts.map(([x, y]): Pt => [-x, y]).toReversed(), ids: r.ids?.toReversed() })) : runs }
+}
+
+/** A sleeve that ends in a cuff is that much shorter, so that the cuff ends where the sleeve did. The cuff holds it in, and no elastic. */
+export const cuffed = (a: Sleeve, cuff: SewnOn): Sleeve => { const { drawnIn: _, ...rest } = a; return { ...rest, end: Math.max(LEAST, a.end - cuff.deep) } }
+/** Where a cuff goes on a sleeve: round the arm, on down it, with room for a hand to move. A wider sleeve is gathered onto it. */
+export function atWrist(a: Sleeve, cuff: SewnOn, off: number): Where {
+  const thick = Math.max(a.arm.radius(a.end), a.arm.radius(a.end + cuff.deep)) + 0.012 + off, foot = a.arm.down(a.end + cuff.deep), { p: q, t } = foot
+  return { arm: a.arm.s, down: true, long: 2 * Math.PI * thick, on: (p) => p.arm === a.arm.s, out: (p) => { const d = add(p, q, -1), k = d[0] * t[0] + d[1] * t[1] + d[2] * t[2]; return add(q, unit(add(d, t, -k)), thick) } }
 }
