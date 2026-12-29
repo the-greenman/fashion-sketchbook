@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 89 rules (its parts are not counted here): 39 are as the guide says, 43 partly, 3 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 90 rules (its parts are not counted here): 40 are as the guide says, 43 partly, 3 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Who it is for
 
@@ -21,7 +21,7 @@ So there are steps, and each is worth having if somebody goes no further. What i
 | | Step | What they learn | Where it stands |
 |---|---|---|---|
 | 1 | **See it worn** | My drawing can be a garment | Built: five taps from the example's sketch, and what can be changed lies one closed line down (I75, I77). To be tried by a child |
-| 2 | **See what it is made of** | Which piece is which part, and what is sewn to what | Well begun. After cutting, the pieces lie flat with their names, and each can have a cloth, dye or print of its own, which the figure then wears. Tapped, a piece lights up on the figure, and the other way round. An edge shows what it is sewn to with Pins in hand. *Watch it being sewn* shows the pieces go to the body and become the garment (I76). Next: which edge is sewn to which, seen without taking Pins |
+| 2 | **See what it is made of** | Which piece is which part, and what is sewn to what | Well begun. After cutting, the pieces lie flat with their names, and each can have a cloth, dye or print of its own, which the figure then wears. Tapped, a piece lights up on the figure, and the other way round. An edge shows what it is sewn to with Pins in hand. *Watch it being sewn* shows the pieces go to the body and become the garment (I76). Tapped, a piece also has a number at each seam, and the edge it meets has the same (I78) |
 | 3 | **Change it and see** | Why a piece has its shape | Edges, seams, sleeves, collars, cuffs, bands, measurements (I74): built. To be tried on the iPad, and by a child |
 | 4 | **Print it and sew it** | It becomes real | Not in the app; a script in `examples/` draws the pieces at life size. Here a pattern has to be right: measurements of a real person, trousers and waist seams that fit, cloth to spare, notches, and in which order it is sewn |
 

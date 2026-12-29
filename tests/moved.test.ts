@@ -65,6 +65,10 @@ test('the two lengths are said beside the edges: on the sheet, and on no pin, no
     for (const q of at) { expect(q[0]).toBeGreaterThan(24 * dot); expect(q[0]).toBeLessThan(w - 24 * dot); for (const p of s.c.chosen!.heads) expect(Math.abs(p.at[0] - q[0]) > 24 * dot || Math.abs(p.at[1] - q[1]) > 8 * dot, `${e.piece} ${e.edge}`).toBe(true) }
     if (at[1]) expect(Math.abs(at[0][0] - at[1][0]) > 44 * dot || Math.abs(at[0][1] - at[1][1]) > 14 * dot, `${e.piece} ${e.edge}`).toBe(true) }
 })
+test('on the cloth of a narrow piece the piece is meant, close to an edge the edge, and beside the cloth the edge again', () => {
+  const s = sheet('skirt'), x = s.c.quiet.find((q) => q.e.piece === 'skirt.side-front.r')!, at = mid(x.lines), way = x.label.out, off = (d: number): Pt => [at[0] + way[0] * d, at[1] + way[1] * d], tap = (q: Pt) => { s.c.letGo(); s.c.down(q, 0.05); s.c.up(); return s.c.on?.edge }
+  expect(tap(off(-0.035))).toBeUndefined(); expect(s.taps).toHaveLength(1); expect(tap(off(-0.01))).toBe(x.e.edge); expect(tap(off(0.015))).toBeDefined(); expect(s.taps).toHaveLength(1)
+})
 test('a piece that was cut in two by the scissors still has its edges, each part where it lies', () => {
   const s = sheet('dress', { seams: [{ id: 'mine', side: 'front', line: [[-0.4, 0.8], [0.4, 0.8]] }] }); expect(s.now.laid.pieces.some((p) => p.key.includes('/mine'))).toBe(true); const x = s.c.quiet.find((q) => q.e.piece === 'skirt.front' && q.e.edge === 'seam.side-front.r')!; expect(x.lines).toHaveLength(2); expect(x.e.long).toBeCloseTo(sheet('dress').c.quiet.find((q) => q.e.piece === 'skirt.front' && q.e.edge === 'seam.side-front.r')!.e.long, 2)
 })

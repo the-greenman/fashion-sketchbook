@@ -26,13 +26,14 @@ import { eyesOf } from './desk.ts'
 import { Door } from './door.svelte.ts'
 import { backOf, bringBack, flip, frontOf, lay, meant, movePin, pinned, pinsOf, type Edge, takePin } from '../core/edge.ts'
 import { PAGE, type Figure } from '../core/figure.ts'
-import type { GarmentMesh } from '../core/garment.ts'
+import type { EdgeOf, GarmentMesh } from '../core/garment.ts'
 import { even, area, inside as within, resample, type Pt } from '../core/geom.ts'
 import { EDGES, putShape, SHAPES, shelf, SLEEVES } from '../core/detail.ts'
 import type { Edging } from '../core/library.ts'
 import { saidOf, makingsFor, CUT, guessKind, guessTwo, kindSaid, topOf, type Kind, type Where } from '../core/kind.ts'
 import { marksOf } from '../core/making.ts'
 import { house } from '../core/pattern.ts'
+import { matches, meetsWhat } from '../core/match.ts'
 import type { Drafter } from '../core/blocks.ts'
 import { MEASURES, sizesOf, type Measure, type Measured } from '../core/measures.ts'
 import { silhouette, touched } from '../core/photo.ts'
@@ -627,6 +628,13 @@ export class Table {
     (e, pins) => this.ask({ do: 'move_edge', garment: this.garment, piece: e.piece, edge: e.edge, ...(pins && { pins: JSON.stringify(pins.map((p) => [p.at, ...p.by])) }), both_sides: this.now!.cut!.edge.left === this.now!.cut!.edge.right }),
     (text) => this.say(text), (at) => this.tapPiece(at))
 
+  /** What the chosen piece is sewn to: each seam with its number, and where its edges lie on the sheet. Not while one edge is being worked on. */
+  readonly joins = $derived.by(() => {
+    const g = this.trying, laid = this.piece && !this.cutEdges.on ? this.pieces : undefined; if (!g?.cut || !laid) return []
+    let all: EdgeOf[]; try { all = this.room.sized(g.cut).pattern?.edges?.(true) ?? [] } catch { return [] }
+    const called = (key: string) => laid.pieces.find((p) => p.key === key || p.key.startsWith(`${key}/`))?.name.replace(/, part \d+$/, '') ?? 'Piece'
+    return matches(all, this.piece).map((m) => ({ n: m.n, name: m.name, to: meetsWhat(m, called), edges: [...m.own, ...m.to].map((e) => this.cutEdges.lies({ laid }, e)) }))
+  })
   private rings = new WeakMap<readonly Placed[], Placed[]>()
   /** those that go round, by themselves: the same list for as long as the prints are the same, so that they are drawn once */
   private ringsOf(all: readonly Placed[], rings: Placed[]) { let l = this.rings.get(all); if (!l) this.rings.set(all, (l = rings)); return l }

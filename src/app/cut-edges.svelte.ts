@@ -1,5 +1,5 @@
 import type { EdgeOf } from '../core/garment.ts'
-import { dist, length, type Pt } from '../core/geom.ts'
+import { dist, inside as within, length, type Pt } from '../core/geom.ts'
 import { alongAt, cm, dragged, edgeName, foreseen, forTheOther, meets, MOST_PINS, nearest, pinsOn, samePins, type Move, type MovePin } from '../core/moved.ts'
 import type { Piece } from '../core/pieces.ts'
 import type { Window } from '../core/window.ts'
@@ -36,6 +36,8 @@ export class CutEdges {
       r.forEach((q, i) => { const step = i ? dist(q, r[i - 1]) : 0; far += step; const t = far / all; if (t < e.kept[0] - 0.01 || t > e.kept[1] + 0.01) return end(); const p = this.spot(b, e.piece, q); if (now.length && Math.abs(dist(p, now.at(-1)!) - step) > 0.004) end(); now.push(p) }); end() }
     return out
   }
+  /** Any edge of these pieces where it lies on the sheet, also one that has no pins. */
+  lies(b: Pick<Bench, 'laid'>, e: EdgeOf): Laid { return this.lay({ edges: [], moves: [], pair: false, ...b }, e) }
   private lay(b: Bench, e: EdgeOf, line = e.line, long = e.long): Laid { const lines = this.run(b, e, line), l = lines.toSorted((x, y) => length(y) - length(x))[0] ?? [[0, 0]]; return { e, name: this.name(b, e), lines, label: { at: l[l.length >> 1], out: [e.out[0], -e.out[1]], text: cm(long) } } }
 
   /** every edge but the chosen one and the one it is sewn to */
@@ -81,7 +83,9 @@ export class CutEdges {
     // a tap beside a pin and on the thread is for the thread
     if (h.pin !== undefined && c && (drag || h.on || !c.lines.length || nearest(c.lines, h.from).d > h.reach)) { const { along, picked } = c.heads[h.pin]; if (!drag) this.tapped = picked ? undefined : along; else if (this.put(c.e, dragged(this.pins(c.e), drag.pin, drag.by))) { this.more = []; this.tapped = along } return }
     const hit = this.under(h.from)
-    if (!hit || hit.d > h.reach) { this.letGo(); return this.elsewhere(h.from) }
+    // on the cloth the piece is meant, unless the edge is touched closely: many a piece is hardly wider than a finger reaches
+    const cloth = this.at?.laid.pieces.some((p) => p.lines.some((o) => within(o, h.from[0], h.from[1]))), reach = cloth && !same(hit?.x.e, c?.e) ? h.reach * 0.4 : h.reach
+    if (!hit || hit.d > reach) { this.letGo(); return this.elsewhere(h.from) }
     if (!same(hit.x.e, c?.e)) return this.choose(hit.x.e)
     if (this.full) return this.say('Eight pins are enough for one edge.')
     this.addPin(h.from)
