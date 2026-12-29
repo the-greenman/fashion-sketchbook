@@ -66,7 +66,7 @@
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
   let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), toolRolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), line = $state<Line | ''>(''), draft = $state(''), noteOn = $state<string>(), photo = $state.raw<PhotoImport>()
   /** The closed lines of a slip (I77). One is open at a time, and it is still open on the next thing you go to. */
-  type Line = 'two' | 'over' | 'made' | 'making' | 'once' | 'sewn' | 'sizes' | 'notes' | 'more'
+  type Line = 'two' | 'over' | 'made' | 'making' | 'once' | 'sewn' | 'sizes' | 'colours' | 'shelf' | 'notes' | 'more'
   /** the tape that is being pulled, and what it says */
   let pull = $state<{ id: string; cm: number }>()
   const opened = (x: Line) => (t?.noting ? 'notes' : line) === x
@@ -90,7 +90,7 @@
   /** the small figure beside a pattern that has the table */
   let inset = $state<{ x: number; y: number; w: number; h: number }>()
   /** the colours of this page, looked for when it is given the table */
-  $effect(() => { if (only) { void [t!.here, t!.side]; untrack(() => t!.lookAtColours()) } })
+  $effect(() => { if (t?.marks && t.tools.length) { void [t.here, t.side, only]; untrack(() => t!.lookAtColours()) } })
   const named = (c: string) => CRAYONS.find((x) => x[1] === c) ?? (['Fetched from the page', c] as const)
   const TOOLS: Record<ToolId, { name: string; icon: typeof Pen | typeof Crayon; does?: string }> = { pen: { name: 'Pen', icon: Pen }, crayon: { name: 'Crayon', icon: Crayon }, eraser: { name: 'Eraser', icon: Eraser }, pin: { name: 'Pins', icon: Pin, does: 'Drag a pin to change the shape. Tap the thread to put in one more. Hold still on either and see what else you can do.' }, edge: { name: 'Edge', icon: Spline, does: 'Draw a stretch of the edge again. Start and end on the thread, and only that stretch is replaced. This tool moves no pin.' } , scissors: { name: 'Scissors', icon: Scissors, does: 'Draw a line across the cloth, from edge to edge, and it is cut there: a seam of your own. The pieces it crosses are two, and each can have its own cloth. The edge does not move. Tap a seam to take it out.' } }, KIND = CUT.map((id) => ({ id, name: kindName(id) }))
   const NOTES = [{ id: 'plain', name: 'A note' }, { id: 'aim', name: 'What I am after' }, { id: 'question', name: 'A question' }, { id: 'decision', name: 'Decided' }] as const
@@ -157,7 +157,8 @@
   {#snippet notes()}{#if t}{const l = $derived(t.notes)}<Fold name="Notes" holds={l.items.length ? `${l.items.length}` : 'None'} bind:open={() => opened('notes'), (o) => unfold('notes', o)}><Notes items={l.items} abouts={l.abouts} kinds={NOTES} bind:about={noteOn} bind:draft bind:open={() => t!.noted, (id) => (id ? t!.toNote(id) : (t!.noted = ''))} onwrite={(x, on) => t!.writeNote(x, on)} onanswer={(id, x) => t!.answerNote(id, x)} onagain={(id, x) => t!.changeNote(id, x)} onkind={(id, k) => t!.callNote(id, k)} ontake={(id) => t!.takeNote(id)} /></Fold>{/if}{/snippet}
   <!-- the nib in hand and its colours: the same on paper and on cloth. Only paper has colours to fetch from. -->
   {#snippet nib(fetches: boolean)}{#if t}<Nib color={t.color} size={t.size[t.tool as 'pen']} scale={marking} crayon={t.tool === 'crayon'} rubs={t.tool === 'eraser'} onsize={(x) => (t!.size = { ...t!.size, [t!.tool]: x })} />
-    {#if t.tool !== 'eraser'}<Paints colors={CRAYONS} color={t.color} fetching={fetches && t.fetching} onpick={(c) => (t!.color = c)} onfetch={() => fetches && (t!.fetching = !t!.fetching)} />{/if}{/if}{/snippet}
+    {#if t.tool !== 'eraser'}<Paints colors={t.few(5, true).map(named)} color={t.color} onpick={(c) => (t!.color = c)} />
+      <Fold name="All the colours" holds={named(t.color)[0]} dot={t.color} bind:open={() => opened('colours'), (o) => unfold('colours', o)}><Paints colors={CRAYONS} color={t.color} fetching={fetches && t.fetching} onpick={(c) => (t!.color = c)} onfetch={() => fetches && (t!.fetching = !t!.fetching)} /></Fold>{/if}{/if}{/snippet}
   <!-- what a garment is called, and what kind of thing it is: the same two wherever a garment is in front of you -->
   {#snippet makings()}{#if t?.makings.length}<Fold name={t.side === 'back' ? 'How the back is made' : 'How the front is made'} holds={makingSaid()} bind:open={() => opened('making'), (o) => unfold('making', o)}>{#each t.makings as m (m.id)}<Segments flat label={m.name} options={m.choices} value={m.value} onpick={(c) => t!.make(m.id, c)} />{#if m.why}<p>{m.why}</p>{/if}{/each}<p>None of these changes the outline of the garment. The drawer Cut line does that.</p></Fold>{/if}{/snippet}
   {#snippet what(g: { name: string; kind: Kind })}<Field label="Its name" value={g.name} onset={(v) => t!.name('garment', v)} /><Segments flat label="What is it?" options={KIND} value={g.kind} onpick={(k) => t!.callIt(k)} />{/snippet}
@@ -304,11 +305,11 @@
           {@render notes()}<Fold name="More" holds="Its name" bind:open={() => opened('more'), (o) => unfold('more', o)}><Field label="The outfit’s name" value={s.onTable.name} onset={(v) => s.name('outfit', v)} />{@render toss()}</Fold>
         </Card>
       {:else if s.place === 'book' && s.books}{const k = $derived(s.books)}
-        <Card title="Notebooks" bind:rolled>
-          <Field label="This notebook’s name" value={k.title} onset={(v) => void k.rename(v)} />
-          <Shelf label="The shelf" across={3}>{#each k.list as v (v.id)}<Tile tall name={v.name} image={v.id === k.here ? outfits[0]?.image : v.cover} on={v.id === k.here} onclick={() => void k.take(v.id)} />{/each}<Tile tall name="A new notebook" onclick={() => void k.begin()} /></Shelf>
+        <Card yours title={k.title} bind:rolled>
+          <Fold name="Notebooks" holds={k.list.length > 1 ? `${k.list.length} on the shelf` : 'Only this one'} bind:open={() => opened('shelf'), (o) => unfold('shelf', o)}><Shelf label="The shelf" across={3}>{#each k.list as v (v.id)}<Tile tall name={v.name} image={v.id === k.here ? outfits[0]?.image : v.cover} on={v.id === k.here} onclick={() => void k.take(v.id)} />{/each}<Tile tall name="A new notebook" onclick={() => void k.begin()} /></Shelf>
           <label class="file"><input type="file" accept=".srs" onchange={(e) => { void s.bring(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /><span>Open a notebook file</span></label>
-          <p class="does">A notebook from a file gets a place of its own here. This one stays as it is.</p>
+          <p>A notebook from a file gets a place of its own here. This one stays as it is.</p></Fold>
+          <Fold name="More" holds="Its name" bind:open={() => opened('more'), (o) => unfold('more', o)}><Field label="This notebook’s name" value={k.title} onset={(v) => void k.rename(v)} /></Fold>
         </Card>
       {:else if s.place === 'sketch'}
         <Card yours title={s.title} bind:rolled>

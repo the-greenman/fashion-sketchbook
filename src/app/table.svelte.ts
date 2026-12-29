@@ -72,6 +72,8 @@ const FULL: View = { x: 0, y: 0, w: INK_W, h: INK_H }, MAT: Place[] = ['pattern'
 /** how long a hand is still before it is a hold and not a tap, in milliseconds */
 const HOLD = 450
 const BOX = CRAYONS.map((c) => c[1])
+/** what an empty page has in sight, the first first */
+const FIRST = ['Navy', 'Red', 'Yellow', 'Pine', 'Blue', 'Orange'].map((n) => CRAYONS.find((c) => c[0] === n)![1])
 /** One thing on the slip at your hand. `no` lies there pale, and `says` tells why. */
 export interface Can { id: 'smooth' | 'corner' | 'alone' | 'out' | 'pin' | 'straight' | 'drafted'; name: string; says: string; on?: boolean; no?: boolean; go: () => void }
 /** What was picked out under tracing paper. `two`: it goes on past the waist, so it could be one garment or two. */
@@ -381,14 +383,14 @@ export class Table {
   /** those drawn with here since the notebook was opened, the last first */
   private last = $state.raw<Record<string, string[]>>({}); private onPage = $state.raw<string[]>([])
   private drewWith() { const l = this.last[this.here] ?? []; if (l[0] !== this.color) this.last = { ...this.last, [this.here]: [this.color, ...l.filter((c) => c !== this.color)] } }
-  /** Look at what the page is drawn in. Done once, when it is given the table: a page is a million dots. */
+  /** Look at what the page is drawn in. Done once, when you come to it: a page is a million dots. */
   lookAtColours() {
     const inks = this.place === 'sketch' || this.place === 'pick' ? [this.page.ink] : this.place === 'trace' ? [this.tr!.ink[this.side], this.page.ink] : this.place === 'pieces' ? Object.values(this.now?.paint ?? {}) : [], small = sheet(undefined, 256, 384), g = small.getContext('2d')!, px: Uint8ClampedArray[] = []; g.imageSmoothingEnabled = false
     for (const c of inks) { g.clearRect(0, 0, 256, 384); g.drawImage(c, 0, 0, 256, 384); px.push(g.getImageData(0, 0, 256, 384).data) }
     this.onPage = [...new Set(px.flatMap((p) => coloursOn(p, BOX)))]
   }
-  /** at most so many colours for beside the page */
-  few(most: number) { return besidePage(this.color, this.last[this.here] ?? [], this.onPage, BOX, most) }
+  /** at most so many colours for beside the page; `full` makes up the number on a page with few */
+  few(most: number, full = false) { return besidePage(this.color, this.last[this.here] ?? [], this.onPage, BOX, most, full ? FIRST : []) }
   private brush(): Brush { const t = this.tool as Marks; return { kind: t, color: this.color, size: this.size[t] } }
   /** The dropper: the next touch takes the colour under it. */
   private fetch(p: Sample) {

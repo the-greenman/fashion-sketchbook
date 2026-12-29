@@ -26,7 +26,7 @@ export class PhotoImport {
     this.raster = flatten(g.getImageData(0, 0, this.w, this.h)); g.putImageData(new ImageData(this.raster.data as Uint8ClampedArray<ArrayBuffer>, this.w, this.h), 0, 0)
     this.ink = inkMap(this.raster); this.page = page
     this.find()
-    if (this.regions.length) this.toggle(0)
+    if (this.regions.length) this.toggle(0); else this.tool = 'trace'
   }
   private find() { this.regions = [...findRegions(this.ink, this.w, this.h).filter(({ box: [x, y, X, Y] }) => (X - x) * (Y - y) < 0.6 * this.w * this.h), ...this.regions.filter((r) => r.traced)] }
   /** Croquis pages in the wild put about two thirds of the sheet between neck and ankles. */

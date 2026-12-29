@@ -7,5 +7,6 @@ test('I73: the colours of a page are those it is drawn in, the most first; a pho
 })
 test('I73: an empty page has the colour in hand and no other; one that is taken up does not move the rest', () => {
   expect(besidePage('#d8352f', [], [], BOX, 5)).toEqual(['#d8352f']); const a = besidePage('#24305e', [], ['#1f7a43', '#ee8420'], BOX, 5); expect(a).toEqual(['#24305e', '#1f7a43', '#ee8420']); expect(besidePage('#ee8420', ['#24305e'], ['#1f7a43', '#ee8420'], BOX, 5)).toEqual(a)
+  expect(besidePage('#1b1b1f', [], ['#ee8420'], BOX, 3, ['#d8352f', '#1f7a43'])).toEqual(['#1b1b1f', '#d8352f', '#ee8420']); expect(besidePage('#1b1b1f', [], [], BOX, 3, ['#1b1b1f', '#d8352f', '#1f7a43'])).toHaveLength(3)
   expect(besidePage('#d8352f', ['#1b1b1f'], ['#1f7a43', '#ee8420'], BOX, 3)).toEqual(['#1b1b1f', '#d8352f', '#1f7a43']); expect(besidePage('#abcdef', [], ['#1f7a43'], BOX, 5)).toEqual(['#1f7a43', '#abcdef'])
 })
