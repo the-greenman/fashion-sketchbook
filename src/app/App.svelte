@@ -63,7 +63,7 @@
   import Thread from './Thread.svelte'
   /** The one screen: a sheet in the middle, tools on one side, slips on the other, piles and pads at the near edge. Which sheet it is decides the rest. */
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
-  let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), more = $state(false), draft = $state(''), noteOn = $state<string>(), said = $state(true), once = $state(false), photo = $state.raw<PhotoImport>()
+  let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), more = $state(false), draft = $state(''), noteOn = $state<string>(), said = $state(false), once = $state(false), photo = $state.raw<PhotoImport>()
   const d = (l: Pt[], z = true) => 'M' + l.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + (z ? 'Z' : '')
   const mm = ([x, y]: Pt): Pt => [x * 1000, y * 1000]
   /** Every sheet lies on the table, as large as it is pulled, and the table leaves it the room (I50). */

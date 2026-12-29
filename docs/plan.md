@@ -6,7 +6,13 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 86 rules (its parts are not counted here): 37 are as the guide says, 41 partly, 4 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63), measurements (I74). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted on 2026-12-29, the guide's 87 rules (its parts are not counted here): 37 are as the guide says, 42 partly, 4 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63), measurements (I74). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+
+## Who it is for
+
+The owner, 2026-12-29: "Our goal with this tool is not to produce a 100% working pattern straight off. It's about education and learning what the journey is like. So someone with no experience (a 10 year old) should be able to take their drawings all the way to a model, and not give up because of too many options along the way."
+
+This comes before everything below. A thing that makes a pattern better and the way harder is not built, or is put where only those who look for it find it. The guide has it as I75.
 
 ## Where it is going
 
@@ -56,9 +62,10 @@ Reviewed 2026-12-29. Stages 1 and 2 are done, and of stage 3 all but the chalk. 
 2. ~~Undo and redo with two and three fingers (I4)~~: **done** 2026-12-29, with a Redo button and keys. To try on the iPad. Not under tracing paper: what is chosen there can be taken back and not done again.
 3. ~~Alike, pin by pin (I51)~~: **done** 2026-12-29. *Alone* is the fourth thing on the slip of a pin. Seen on the way: the turned corner of a page (*Back*) and the way-on button can lie over a pin at the hem. With only the page, or the page pulled larger, it can be reached; better that they give way while Pins is in hand.
 4. **A waistband, a cuff, a collar as true pieces** (stage 6, items 1 to 4). The waistband (skirts and trousers) and the cuff (any sleeve) are **done** (2026-12-29). So is a **stand collar** (2026-12-29): one curved piece, its ends meeting where the front opens or else behind, for a neck no lower than the round one; a lower or wider neck refuses it in words. An open front is now cut straight on the flat piece, with a corner at the neck. Left: a collar that folds over.
-5. **Measurements** (owner, 2026-12-29: "We now have a whole way to make real patterns. But we don't have any way to define any measurements. We should be able to manage these... Without adding complexity for anyone who was just playing"). The rule is written (I74), and Test O says it can be done. Steps under stage 6, *Cut for somebody*. Before a pattern on paper, which is of no use without it.
-6. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
-7. **The board** (stage 4), after tests H, I and N on the iPad. Chalk after test L.
+5. **The way from a drawing to the model, made quieter** (I75). Counted 2026-12-29 on a sideways tablet, with nothing opened: the paper 34 things to press, a garment picked 22, the tracing 27, the pattern 36, the figure 19 (the tracing and the pattern had seven and four more until how a garment is made was folded away). One is needed at each. Go through them step by step and fold away what does not have to be seen; then have a child try it.
+6. **Make it my size** (I74; owner, 2026-12-29: "We want the simplest way to start with a measurement. It should not intrude"). One number, how tall. Test O says it can be done. Steps under stage 6, *Cut for somebody*.
+7. **The team's notebook** for the demonstration: house style, cloths, a theme and some decisions, and an assistant asked whether an outfit follows them.
+8. **The board** (stage 4), after tests H, I and N on the iPad. Chalk after test L.
 
 ### Stage 1. Data apart from code
 
@@ -156,14 +163,14 @@ The nine photos are private. They stay in `input/`, which git ignores, and a tes
 
 The figure is a fashion drawing: bust 73.5 cm, waist 53 cm, 137 cm from waist to floor. No pattern cut for it fits anyone. Making its pieces larger does not help, because the proportions differ, so the design is **carried over**: the drawing stays on the figure, a second body nobody sees is shaped to the measurements, the drawing is laid on that body by the same landmarks (neck, waist, fork, knee, floor), and the same engine cuts for it. The waist of both lies at the same height and the floor moves, because the engine holds heights near the shoulders as numbers.
 
-1. `core/measures.ts`: a person's measurements, those worked out from the first four, and what is not possible, in words.
+1. `core/measures.ts`: from a height, every other measurement as is usual for somebody that tall, from published tables of sizes, a child's too; any of them replaced by one that was measured.
 2. `core/carry.ts`: the body shaped to them, and a drawing carried over to it. From the test.
 3. The blocks drafted for that body. Today `scripts/build-block.ts` and `build-trouser-block.ts` do it once, for the figure; the same code has to run in the browser, fetched when somebody is first chosen, and the engine has to be handed its blocks in place of reading them as files. FreeSewing (MIT) becomes part of the app, fetched only then.
 4. `Order.body`, so another cutter can be asked the same.
-5. People in the notebook, in saved work and as a type of its own in SRS (added; nothing published changes). Left out of a saved file unless asked for.
-6. The screen, from the guide: a part for typing an exact number, "Who it is for", and the row "Cut for".
+5. The height in the notebook, in saved work and as a type of its own in SRS (added; nothing published changes). Left out of a saved file unless asked for. More than one person: later, if somebody asks.
+6. The screen, from the guide: a part for typing an exact number, and one closed line on the sheet of pieces.
 7. An assistant may read lengths of pieces, and measurements only if the owner lets it.
-8. **Trousers first need their seat put right.** They are cut for the solver's body, whose legs are thicker than the figure's: 103 cm round hips of 78, and 149 round hips of 100. On the figure it is needed; on paper it is far too wide.
+8. **The seat of trousers.** Does not hold up the first version, which is a guess and says so. They are cut for the solver's body, whose legs are thicker than the figure's: 103 cm round hips of 78, and 149 round hips of 100. On the figure it is needed; on paper it is far too wide.
 9. Also to settle before paper: at the waist a skirt is cut wider than its bodice and silently gathered in (Test K found it), and more so on a real body. Edges moved by hand on a piece are moved by as many centimetres on every body.
 
 ### For others to read: the notebook as an exchange format
