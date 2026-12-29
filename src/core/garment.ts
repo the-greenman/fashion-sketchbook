@@ -49,6 +49,8 @@ export interface Pattern {
   edges?: (/** also those that cannot be moved, as a waist seam */ all?: boolean) => EdgeOf[]
   /** moved edges that were left out, by `piece/edge`, and why */
   unmoved?: Record<string, string>
+  /** pieces that were asked for and could not be sewn on, by the edge they go on, and why */
+  unsewn?: Record<string, string>
 }
 
 const SKIN = 0.014 // metres of air between skin and cloth

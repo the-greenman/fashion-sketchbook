@@ -147,7 +147,7 @@
   {#snippet nib(fetches: boolean)}{#if t}<Nib color={t.color} size={t.size[t.tool as 'pen']} scale={marking} crayon={t.tool === 'crayon'} rubs={t.tool === 'eraser'} onsize={(x) => (t!.size = { ...t!.size, [t!.tool]: x })} />
     {#if t.tool !== 'eraser'}<Paints colors={CRAYONS} color={t.color} fetching={fetches && t.fetching} onpick={(c) => (t!.color = c)} onfetch={() => fetches && (t!.fetching = !t!.fetching)} />{/if}{/if}{/snippet}
   <!-- what a garment is called, and what kind of thing it is: the same two wherever a garment is in front of you -->
-  {#snippet makings()}{#if t?.makings.length}<Fold name={t.side === 'back' ? 'How the back is made' : 'How the front is made'} bind:open={said}>{#each t.makings as m (m.id)}<Segments flat label={m.name} options={m.choices} value={m.value} onpick={(c) => t!.make(m.id, c)} />{/each}<p>None of these changes the outline of the garment. The drawer Cut line does that.</p></Fold>{/if}{/snippet}
+  {#snippet makings()}{#if t?.makings.length}<Fold name={t.side === 'back' ? 'How the back is made' : 'How the front is made'} bind:open={said}>{#each t.makings as m (m.id)}<Segments flat label={m.name} options={m.choices} value={m.value} onpick={(c) => t!.make(m.id, c)} />{#if m.why}<p>{m.why}</p>{/if}{/each}<p>None of these changes the outline of the garment. The drawer Cut line does that.</p></Fold>{/if}{/snippet}
   {#snippet what(g: { name: string; kind: Kind })}<Field label="Its name" value={g.name} onset={(v) => t!.name('garment', v)} /><Segments flat label="What is it?" options={KIND} value={g.kind} onpick={(k) => t!.callIt(k)} />{/snippet}
   <!-- what a garment, or one piece of it, is made of: the same three choices wherever they are made -->
   {#snippet stuff(m: Made, pick: (x: PieceMade) => void)}

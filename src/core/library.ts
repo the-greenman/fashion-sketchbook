@@ -17,10 +17,10 @@ import poses from '../library/poses.json'
 export type Side = 'front' | 'back'
 /** A standard element of a garment that is said and not drawn, such as how it opens. The plain choice comes first. It is offered, and marked, on its side. */
 export interface Making { id: string; name: string; side: Side | 'all'; choices: readonly { id: string; name: string; /** it is a piece of cloth of its own */ piece?: SewnOn }[] }
-/** A straight piece sewn to a free edge. `key` names it in saved work, `edge` says which edge it asks for, `deep` how far it reaches from there, in metres. */
+/** A piece sewn to a free edge. `key` names it in saved work, `edge` says which edge it asks for, `deep` how far it reaches from there, in metres. */
 export interface SewnOn { key: string; name: string; edge: (typeof FREE)[number]; deep: number }
 /** the free edges a piece can be sewn to so far */
-export const FREE = ['waist', 'cuff'] as const
+export const FREE = ['waist', 'cuff', 'neck'] as const
 /** What a shelf of shapes can be put on: a stretch of the edge, the sleeves, or the cut edge of the hem. */
 export const WHERES = ['neck', 'hem', 'sleeve', 'edge'] as const
 export type Where = (typeof WHERES)[number]

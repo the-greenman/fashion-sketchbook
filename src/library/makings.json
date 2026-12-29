@@ -4,7 +4,7 @@
   {"id": "back", "name": "The back", "side": "back", "choices": [{"id": "closed", "name": "Closed"}, {"id": "zip", "name": "Zip"}, {"id": "buttons", "name": "Buttons"}]},
   {"id": "backShaping", "name": "Its shaping", "side": "back", "choices": [{"id": "plain", "name": "Plain"}, {"id": "darts", "name": "Darts"}, {"id": "panels", "name": "Panel lines"}]},
   {"id": "vent", "name": "A vent", "side": "back", "choices": [{"id": "none", "name": "Plain"}, {"id": "vent", "name": "Vent"}]},
-  {"id": "collar", "name": "Sewn at the neck", "side": "all", "choices": [{"id": "none", "name": "Plain"}, {"id": "collar", "name": "Collar"}, {"id": "hood", "name": "Hood"}]},
+  {"id": "collar", "name": "Sewn at the neck", "side": "all", "choices": [{"id": "none", "name": "Plain"}, {"id": "stand", "name": "Stand", "piece": {"key": "collar", "name": "Collar", "edge": "neck", "deep": 0.04}}, {"id": "collar", "name": "Collar"}, {"id": "hood", "name": "Hood"}]},
   {"id": "cuffs", "name": "The end of the sleeve", "side": "all", "choices": [{"id": "plain", "name": "Plain"}, {"id": "cuff", "name": "Cuff", "piece": {"key": "sleeve-cuff", "name": "Cuff", "edge": "cuff", "deep": 0.05}}]},
   {"id": "waist", "name": "At the waist", "side": "all", "choices": [{"id": "plain", "name": "Plain"}, {"id": "band", "name": "Band", "piece": {"key": "waistband", "name": "Waistband", "edge": "waist", "deep": 0.035}}, {"id": "elastic", "name": "Elastic"}, {"id": "tie", "name": "Tie"}]},
   {"id": "fastening", "name": "It fastens", "side": "all", "choices": [{"id": "none", "name": "Pulls on"}, {"id": "side", "name": "At the side"}, {"id": "back", "name": "At the back"}]},

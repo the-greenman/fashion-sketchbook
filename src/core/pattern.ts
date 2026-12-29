@@ -1,9 +1,9 @@
 import { dist, even, inside, length, resample, smooth, type Pt } from './geom.ts'
 import { toUV, type Figure, type V3 } from './figure.ts'
-import type { GarmentMesh } from './garment.ts'
-import { atWaist, banded, withBand } from './band.ts'
+import type { EdgeOf, GarmentMesh } from './garment.ts'
+import { atNeck, atWaist, banded, withBand, type Where } from './band.ts'
 import { edged, raised } from './edging.ts'
-import type { Edging } from './library.ts'
+import type { Edging, SewnOn } from './library.ts'
 import { trimsOf } from './making.ts'
 import { CUT, cutFrom, KINDS, pieceOn, rank, saidOf, type Kind } from './kind.ts'
 import type { Cutter } from './cutter.ts'
@@ -146,7 +146,7 @@ export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, l
   const { waistY } = block, up = raised(edging), off = layer * 0.007, look = { fullness, ease: 0.008 + off, spacing }
   const found = !cutFrom(kind, 'bodice') || sleeves === false ? undefined : sleevesOf(outline, m, sleeves), worn = found && sleeve ? styled(found, m, sleeve) : found, cuff = pieceOn(kind, 'cuff', made), arms = (worn?.sleeves ?? []).map((a) => (cuff ? cuffed(a, cuff) : a)), sleeved = { on: [1, -1].map((s) => arms.some((a) => a.arm.s === s)), shelf: worn?.shelf ?? 0 }; if (arms.length) outline = worn!.body
   const top = bodice(m, spacing * 0.9, off, arms.map((a) => a.arm.s)), upper = cutFrom(kind, 'bodice') ? top.panels : [], n = upper.length
-  const belt = n ? undefined : pieceOn(kind, 'waist', made) // what hangs from the waist is cut shorter by its band, so that the top is where it was drawn
+  const collar = n ? pieceOn(kind, 'neck', made) : undefined, belt = n ? undefined : pieceOn(kind, 'waist', made) // what hangs from the waist is cut shorter by its band, so that the top is where it was drawn
   const from = n ? waistY : clamp(bandOf(outline), 0.75, waistY + 0.08) - (belt?.deep ?? 0), d = read(outline, m, from, waistY, sleeved, spacing), e = behind ? read(arms.length ? sleevesOf(behind, m, sleeves).body : behind, m, from, waistY, sleeved, spacing) : d, full = !n || d.bottom < waistY - 0.06 // shortcut: a top that ends at the waist is cut straight across
   const drafted = [...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, from, look) : []), ...arms.map((a) => { const hole = top.armhole(a.arm.s); return sleevePanel(a, hole.front, hole.back, m, spacing, off) })]
   // --- makings the cloth is cut for: a front that is open, a slit up a side seam, a vent up the middle of the back
@@ -162,12 +162,19 @@ export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, l
       const side = (y: number, of: number[]) => { const u = (y - low) / B + 50 - 0.5, k = Math.floor(u), a = of[k] ?? of[k + 1] ?? 0, b = of[k + 1] ?? a; return lerp(a, b, u - k) }
       s = slit(s, (v) => P[v * 3 + 2] - side(P[v * 3 + 1], fore), (t) => mean(s, t, 1) < slitTop && all(s, t, (v) => !arm[v] && P[v * 3] * q > side(P[v * 3 + 1], out) * 0.6)); P = s.pos }
     return s }
-  const finish = (s: Sewn) => { const P = s.pos, parted = (v: number, p: number, f: number) => (said.front === 'open' && s.panels[p].side === 'front' ? Math.min(f, Math.abs(P[v * 3]) - 0.012) : f)
-  s = trim(s, (v, p) => { const x = P[v * 3], y = P[v * 3 + 1]; if (s.panels[p].arm) return 0.1; const f = s.panels[p].key.startsWith('bodice') && y > waistY + (full ? 0.03 : -1) ? Math.min(behind ? (s.panels[p].side === 'back' ? e : d).top(x, y, false) : d.top(x, y, s.panels[p].side === 'back'), full ? 9 : y - d.bottom - up) : y < from - 0.1 ? y - lerp((behind ? e.hem : d.hemBack)(x), d.hem(x), step(-0.12, 0.12, P[v * 3 + 2])) - up : 0.1; return parted(v, p, d.open && s.panels[p].side === 'front' ? Math.min(f, d.open(x, y)) : f) }, spacing)
-  s = part(s); evenCut(s, waistY + 0.03); if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) throw new Error('No pattern fits this drawing.'); return s }
+  const finish = (s: Sewn) => { const P = s.pos
+  s = trim(s, (v, p) => { const x = P[v * 3], y = P[v * 3 + 1]; if (s.panels[p].arm) return 0.1; const f = s.panels[p].key.startsWith('bodice') && y > waistY + (full ? 0.03 : -1) ? Math.min(behind ? (s.panels[p].side === 'back' ? e : d).top(x, y, false) : d.top(x, y, s.panels[p].side === 'back'), full ? 9 : y - d.bottom - up) : y < from - 0.1 ? y - lerp((behind ? e.hem : d.hemBack)(x), d.hem(x), step(-0.12, 0.12, P[v * 3 + 2])) - up : 0.1; return d.open && s.panels[p].side === 'front' ? Math.min(f, d.open(x, y)) : f }, spacing)
+  s = part(s); evenCut(s, waistY + 0.03); // a front that is open is opened after that: evened together with the neck, the corner between them would be lost
+  if (said.front === 'open') s = opened(s, 0.012, spacing)
+  if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) throw new Error('No pattern fits this drawing.'); return s }
   /** the edge goes on last: seams of one's own are laid on the garment without it */
   const hemmed = (s: Sewn) => (edging ? edged(s, edging, waistY + 0.1) : s)
-  const { made: plain, panels, unmoved } = sewnWith(drafted, moves, (p) => finish(sew(p, spacing))), mesh = (s: Sewn) => { const on = belt ? banded(hemmed(s), belt, atWaist(belt, from - 0.05)) : { sewn: hemmed(s), edges: [] }; for (const a of arms) if (cuff) { const next = banded(on.sewn, cuff, atWrist(a, cuff, off)); on.sewn = next.sewn; on.edges = [...on.edges, ...next.edges] } const g = toMesh(on.sewn, m.fig, from, d, !n, arms), left = g.pattern!; left.edges = (all) => { const l = edgesLeft(drafted, panels, left.panels, all); return withBand(l, on.edges, all) }; if (unmoved) left.unmoved = unmoved; return g }
+  const { made: plain, panels, unmoved } = sewnWith(drafted, moves, (p) => finish(sew(p, spacing))), mesh = (s: Sewn) => { 
+    const on = { sewn: hemmed(s), edges: [] as EdgeOf[] }, unsewn: Record<string, string> = {}, put = (piece: SewnOn, where: Where) => { const next = banded(on.sewn, piece, where); on.sewn = next.sewn; on.edges.push(...next.edges); if (next.why) unsewn[piece.edge] = next.why; return next.from }
+    if (belt) put(belt, atWaist(belt, from - 0.05)); if (cuff) { for (const a of arms) put(cuff, atWrist(a, cuff, off)); if (!arms.length) unsewn.cuff = 'There are no sleeves here to put a cuff on.' }
+    const inks = collar && put(collar, atNeck(collar, m.shoulder, said.front, off)), g = toMesh(on.sewn, m.fig, from, d, !n, arms), left = g.pattern!; if (Object.keys(unsewn).length) left.unsewn = unsewn
+    for (const [v, u] of inks ?? []) g.uvs.copyWithin(v * 2, u * 2, u * 2 + 2) // nothing is drawn above the neck: the collar has the colour of the edge it is sewn to
+     left.edges = (all) => { const l = edgesLeft(drafted, panels, left.panels, all); return withBand(l, on.edges, all) }; if (unmoved) left.unmoved = unmoved; return g }
   if (!seams.length) return mesh(plain)
   // seams of one's own: each line is laid on the garment as it stands, seen from the side it was drawn on, and the pieces are sewn again with the lines in them. A line that cannot be laid is left out, and why is kept.
   const unlaid: Record<string, string> = {}, why = (e: unknown) => { if (e instanceof CannotLay) return e.message; if (e instanceof CannotCut) return 'That line cannot be cut here. Draw it a little to one side.'; throw e }
@@ -176,6 +183,17 @@ export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, l
   for (const seam of seams) { const back = seam.side === 'back'; try { const mine = layLine(plain, back ? seam.line.map(([x, y]): Pt => [-x, y]) : seam.line, seam.id, { h: spacing, back }).cuts; if (mine.some((a) => cuts.some((b) => a.panel === b.panel && crossing(a.line, b.line)))) { unlaid[seam.id] = 'That line crosses another seam of your own. Two of them cannot cross.'; continue }
       const more = [...cuts, ...mine], next = finish(sew(panels, spacing, more)); cuts = more; s = next } catch (e) { unlaid[seam.id] = why(e) } }
   const g = mesh(s); if (Object.keys(unlaid).length) g.pattern!.unlaid = unlaid; return g
+}
+/** The front parted down its middle, `gap` to either side: straight on the flat pieces, whose middle is their fold. */
+function opened(s: Sewn, gap: number, h: number): Sewn {
+  const mid = (s: Sewn, t: number) => /^(bodice|skirt)\.front(\/|$)/.test(s.panels[s.panel[(t / 3) | 0]].key), X = new Map<number, number>(), F = new Map<number, number>(); s.tri.forEach((v, t) => { if (mid(s, t) && !X.has(v)) X.set(v, s.flat[t][0]) })
+  // first apart, and then each side back to its line: a thread that ran from one side to the other would not be seen to cross the two. Beside the fold and not on it, where points of the cloth lie
+  const FOLD = gap / 3; s = slit(s, (v) => (X.get(v) ?? 1) - FOLD, (t) => mid(s, t * 3)); s.tri.forEach((v, t) => { if (!mid(s, t) || F.has(v)) return; const o = t - (t % 3), right = s.flat[o][0] + s.flat[o + 1][0] + s.flat[o + 2][0] > FOLD * 3; F.set(v, (right ? s.flat[t][0] : -s.flat[t][0]) - gap) })
+  const r = trim(s, (v) => F.get(v) ?? 0.1, h), n = r.pos.length / 3, once = new Map<number, [number, number]>(), rim = new Set<number>(); r.tri.forEach((a, t) => { const b = r.tri[t % 3 === 2 ? t - 2 : t + 1], k = Math.min(a, b) * n + Math.max(a, b); if (!once.delete(k)) once.set(k, [a, b]) }); for (const e of once.values()) e.forEach((v) => rim.add(v))
+  // the scissors went from thread to thread: what lies beside the line is laid on it
+  const moved = new Set<number>(); r.tri.forEach((v, t) => { const [x, y] = r.flat[t], by = Math.sign(x) * gap - x; if (!mid(r, t) || !rim.has(v) || Math.abs(by) > h * 0.4) return; r.flat[t] = [x + by, y]; if (!moved.has(v)) { moved.add(v); r.pos[v * 3] += by } })
+  const flat = (t: number) => mid(r, t * 3) && [0, 1, 2].every((k) => Math.abs(r.flat[t * 3 + k][0] - Math.sign(r.flat[t * 3][0]) * gap) < 1e-6), keep = <T>(l: T[]) => l.filter((_, t) => !flat((t / 3) | 0)) // a scrap that lies in the line has no width left
+  return { ...r, tri: keep(r.tri), flat: keep(r.flat), panel: r.panel.filter((_, t) => !flat(t)) }
 }
 /** The height a skirt hangs from: its drawn top edge, near the middle. */
 function bandOf(outline: Pt[]) { const y = resample(outline, 0.01).filter((p) => Math.abs(p[0]) < 0.096).map((p) => p[1]), mid = (Math.max(...y) + Math.min(...y)) / 2, up = y.filter((v) => v > mid).sort((a, b) => a - b); return up[up.length >> 1] }
