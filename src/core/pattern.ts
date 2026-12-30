@@ -88,7 +88,7 @@ type Drawing = ReturnType<typeof read>
 
 type Named<T> = Record<keyof T, Pt>
 /** The bodice block for this body, front and back, each cut on the fold. `waist` counts the stitches from the middle front round to the middle back, between darts and sides. The armholes on the sides in `arms` are sewn, not left open; `armhole` says to what. */
-function bodice(m: Mould, h: number, off: number, arms: number[] = []): { panels: Panel[]; waist: number[]; armhole: (s: 1 | -1) => { front: Stitches; back: Stitches } } {
+function bodice(m: Mould, h: number, off: number, arms: number[] = []): { panels: Panel[]; waist: number[]; /** how long each of those stretches of the waist is */ wide: number[]; armhole: (s: 1 | -1) => { front: Stitches; back: Stitches } } {
   const block = blocksOf(m.fig).bodice, { waistY, hpsY } = block, f = block.front.runs as Pt[][], b = structuredClone(block.back.runs) as Pt[][], fp = block.front.at as unknown as Named<typeof block.front.at>, bp = block.back.at as unknown as Named<typeof block.back.at>; b[1][0][0] = 0
   // front: waist1 dart dart waist2 sideLow bust bust sideHigh arm arm shoulder neck fold | back: fold waist1 dart dart waist2 side arm arm shoulder neck
   const n = (l: Pt[], k = h) => Math.max(1, Math.round(length(l) / k)), c = { w1: n(f[0]), wd: n(f[1]), w2: n(f[3]), low: n(f[4]), bust: n(f[5]), high: n(f[7]), sh: n(f[10]), bw1: n(b[1]), bd: n(b[2]), bw2: n(b[4]), arm1: n(f[8], h * 0.6), arm2: n(f[9], h * 0.6), neck: n(f[11], h * 0.6), b1: n(b[6], h * 0.6), b2: n(b[7], h * 0.6), bn: n(b[9], h * 0.6) }
@@ -112,26 +112,35 @@ function bodice(m: Mould, h: number, off: number, arms: number[] = []): { panels
     return [lerp(q[0], flat[0], k) * s, Y, lerp(q[1], flat[2], k)]
   }
   const stitches = (s: 1 | -1, front: boolean): Stitches => { const pts = front ? [...even(f[8], c.arm1), ...even(f[9], c.arm2).slice(1)] : [...even(b[6], c.b1), ...even(b[7], c.b2).slice(1)], far = [0]; for (let i = 1; i < pts.length; i++) far.push(far[i - 1] + dist(pts[i - 1], pts[i])); return { ids: pts.map((_, i) => `${front ? 'af' : 'ab'}${s}.${i}`), far, at: pts.map(([x, y]) => put(front)([x * s, y])) } }
-  return { waist: [c.w1, c.w2, c.bw2, c.bw1], armhole: (s) => ({ front: stitches(s, true), back: stitches(s, false) }), panels: [{ key: 'bodice.front', name: 'Front', side: 'front', runs: whole(FR), place: put(true) }, { key: 'bodice.back', name: 'Back', side: 'back', turned: true, runs: whole(BR), place: put(false) }] }
+  return { waist: [c.w1, c.w2, c.bw2, c.bw1], wide: [f[0], f[3], b[4], b[1]].map(length), armhole: (s) => ({ front: stitches(s, true), back: stitches(s, false) }), panels: [{ key: 'bodice.front', name: 'Front', side: 'front', runs: whole(FR), place: put(true) }, { key: 'bodice.back', name: 'Back', side: 'back', turned: true, runs: whole(BR), place: put(false) }] }
 }
 
-/** Gores: narrow panels from the waist down, each as wide at every height as its share of the shape that was drawn. */
-function skirt(m: Mould, d: Drawing, waist: number[], waistY: number, look: Look): Panel[] {
-  const [w1, w2, bw2, bw1] = waist, F = w1 + w2, H = F + bw2 + bw1, counts = [2 * w1, w2, bw2, 2 * bw1, bw2, w2], names = ['Skirt front', 'Side front', 'Side back', 'Skirt back', 'Side back', 'Side front'], sides = ['front', 'front', 'back', 'back', 'back', 'front'] as const, keys = ['skirt.front', 'skirt.side-front.r', 'skirt.side-back.r', 'skirt.back', 'skirt.side-back.l', 'skirt.side-front.l']
+/** How far down a skirt goes from its waist, which fits, to the width that was drawn: the curve of a hip. It opens at once and runs out slowly: the other way round it pulls under the waist, and ends in a corner that would be sewn as a bump. */
+const HIP = 0.1
+/** Gores: narrow panels from the waist down, each as wide at every height as its share of the shape that was drawn. At the top each is as wide as what it is sewn to: `upon` goes with `waist`. */
+function skirt(m: Mould, d: Drawing, waist: number[], upon: number[], waistY: number, look: Look): Panel[] {
+  const [w1, w2, bw2, bw1] = waist, F = w1 + w2, H = F + bw2 + bw1, counts = [2 * w1, w2, bw2, 2 * bw1, bw2, w2], tops = [2 * upon[0], upon[1], upon[2], 2 * upon[3], upon[2], upon[1]], names = ['Skirt front', 'Side front', 'Side back', 'Skirt back', 'Side back', 'Side front'], sides = ['front', 'front', 'back', 'back', 'back', 'front'] as const, keys = ['skirt.front', 'skirt.side-front.r', 'skirt.side-back.r', 'skirt.back', 'skirt.side-back.l', 'skirt.side-front.l']
   const low = Math.max(0.015, d.bottom - 0.03), N = Math.ceil((waistY - low) / look.spacing), Y = Array.from({ length: N + 1 }, (_, i) => lerp(waistY, low, i / N))
   const rings = Y.map((y) => m.ring(y, (t) => look.ease + 0.012 + d.off(t, y))), wide = Y.map((y) => m.ring(y, (t) => look.ease + d.off(t, y) * look.fullness).girth) // cloth is cut fuller than it is shown: it falls in folds
   /** from a stitch at the waist to how far round the ring that is */
   const round = (r: Ring, u: number): number => { const v = Math.abs(u), [side, back] = u < 0 ? [r.left, r.girth - r.back] : [r.side, r.back], d = v <= F ? (side * v) / F : v <= H ? side + ((back - side) * (v - F)) / (H - F) : 0; return v > H ? r.girth + round(r, u - 2 * H) : u < 0 ? -d : d }
+  /** How far it is down the cloth from one ring to the next. Cloth goes out over the seat with the body, and hangs straight down from there: it does not follow the body in again. */
+  const fall = (p: Pt, q: Pt, dy: number) => (Math.hypot(...q) > Math.hypot(...p) ? Math.hypot(q[0] - p[0], q[1] - p[1], dy) : Math.abs(dy))
   let from = -w1
   return counts.map((c, g): Panel => {
-    const a = from, b = from + c, mid = (a + b) / 2, seam = [`g${g}`, `g${(g + 1) % 6}`]; from = b
-    let w = wide.map((v, i) => ((round(rings[i], b) - round(rings[i], a)) / rings[i].girth) * v), at = (i: number, t: number) => along(rings[i], round(rings[i], mid + t * c)), s = [0]; for (let i = 1; i <= N; i++) { const p = at(i - 1, 0), q = at(i, 0); s.push(s[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1], Y[i] - Y[i - 1])) }
-    for (let k = 0; k < 40; k++) w = w.map((v, i) => (i && i < N ? (v * 2 + w[i - 1] + w[i + 1]) / 4 : v))
+    const a = from, b = from + c, mid = (a + b) / 2; from = b
+    let w = wide.map((v, i) => ((round(rings[i], b) - round(rings[i], a)) / rings[i].girth) * v); const at = (i: number, t: number) => along(rings[i], round(rings[i], mid + t * c)), s = [0]; for (let i = 1; i <= N; i++) { const p = at(i - 1, 0), q = at(i, 0); s.push(s[i - 1] + fall(p, q, Y[i] - Y[i - 1])) }
+    for (let k = 0; k < 40; k++) w = w.map((v, i) => (i && i < N ? (v * 2 + w[i - 1] + w[i + 1]) / 4 : v)); const by = tops[g] - w[0]; w = w.map((v, i) => v + by * Math.max(0, 1 - s[i] / HIP) ** 2)
     const raw = s.map((_, i) => { const a = Math.max(0, i - 3), b = Math.min(N, i + 3); return (w[b] - w[a]) / (s[b] - s[a]) }); let ln = raw; for (let k = 0; k < 20; k++) ln = ln.map((v, i) => (v * 2 + (ln[i - 1] ?? v) + (ln[i + 1] ?? v)) / 4)
-    const lean = (i: number) => Math.min(1.2, ln[i])
-    const flat = (i: number, t: number): Pt => [w[i] * t, -s[i] + (w[i] * lean(i) * t * t) / 2] // a level hem on a flared panel is an arc
+    const lean = ln.map((v) => Math.min(1.2, v)); w[0] /= 1 + lean[0] ** 2 / 24 // the edge is an arc, and it is the arc that is sewn
+    /** A side is as long as the seam is on the garment as it stands, which is one line for both its pieces: this much higher or lower than the arc puts it lies the side `t` in each row. */
+    const evened = (t: number) => { const up = [0]; for (let i = 1; i <= N; i++) { const p = at(i - 1, t), q = at(i, t), x = (w[i] - w[i - 1]) / 2, down = (k: number) => s[k] - (w[k] * lean[k]) / 8; up.push(up[i - 1] + down(i) - down(i - 1) - Math.sqrt(Math.max(0, fall(p, q, Y[i] - Y[i - 1]) ** 2 - x * x))) } return up }
+    const left = evened(-0.5), right = evened(0.5)
+    const seam = [`g${g}`, `g${(g + 1) % 6}`]
+    const lift = (i: number, t: number) => ((w[i] * lean[i]) / 2 + 2 * (left[i] + right[i])) * t * t + (right[i] - left[i]) * t // a level hem on a flared panel is an arc
+    const flat = (i: number, t: number): Pt => [w[i] * t, -s[i] + lift(i, t)]
     const line = (t: number) => s.map((_, i) => flat(i, t)), ids = (n: string) => s.map((_, i) => `${n}.${i}`), hem = Array.from({ length: 13 }, (_, k) => flat(N, k / 12 - 0.5))
-    const place = ([x, y]: Pt): V3 => { let i = 0, t = 0; for (let k = 0; k < 4; k++) { const ww = lerp(w[Math.floor(i)], w[Math.min(N, Math.floor(i) + 1)], i % 1); t = clamp(x / ww, -0.5, 0.5); const ss = -y + (ww * lean(Math.round(i)) * t * t) / 2; let j = 0; while (j < N - 1 && s[j + 1] < ss) j++; i = clamp(j + (ss - s[j]) / (s[j + 1] - s[j]), 0, N) } const j = Math.min(N - 1, Math.floor(i)), f = i - j, p = at(j, t), q = at(j + 1, t); return [lerp(p[0], q[0], f), lerp(Y[j], Y[j + 1], f), lerp(p[1], q[1], f)] }
+    const place = ([x, y]: Pt): V3 => { let i = 0, t = 0; for (let k = 0; k < 4; k++) { const ww = lerp(w[Math.floor(i)], w[Math.min(N, Math.floor(i) + 1)], i % 1); t = clamp(x / ww, -0.5, 0.5); const ss = -y + lift(Math.round(i), t); let j = 0; while (j < N - 1 && s[j + 1] < ss) j++; i = clamp(j + (ss - s[j]) / (s[j + 1] - s[j]), 0, N) } const j = Math.min(N - 1, Math.floor(i)), f = i - j, p = at(j, t), q = at(j + 1, t); return [lerp(p[0], q[0], f), lerp(Y[j], Y[j + 1], f), lerp(p[1], q[1], f)] }
     return { key: keys[g], name: names[g], side: sides[g], place, runs: [{ pts: line(-0.5), ids: ids(seam[0]) }, { pts: even(hem, Math.max(2, Math.round(length(hem) / look.spacing))) }, { pts: line(0.5).toReversed(), ids: ids(seam[1]).toReversed() },
       { pts: Array.from({ length: c + 1 }, (_, k) => flat(0, 0.5 - k / c)), ids: Array.from({ length: c + 1 }, (_, k) => 'waist' + ((((b - k) % (2 * H)) + 2 * H) % (2 * H))) }] }
   })
@@ -166,7 +175,9 @@ export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, l
   const top = bodice(m, spacing * 0.9, off, arms.map((a) => a.arm.s)), upper = cutFrom(kind, 'bodice') ? top.panels : [], n = upper.length
   const collar = n ? pieceOn(kind, 'neck', made) : undefined, belt = n ? undefined : pieceOn(kind, 'waist', made) // what hangs from the waist is cut shorter by its band, so that the top is where it was drawn
   const from = n ? waistY : clamp(bandOf(outline), 0.75, waistY + 0.08) - (belt?.deep ?? 0), d = read(outline, m, from, waistY, sleeved, spacing), e = behind ? read(arms.length ? sleevesOf(behind, m, sleeves).body : behind, m, from, waistY, sleeved, spacing) : d, full = !n || d.bottom < waistY - 0.06 // shortcut: a top that ends at the waist is cut straight across
-  const drafted = [...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, from, look) : []), ...arms.map((a) => { const hole = top.armhole(a.arm.s); return sleevePanel(a, hole.front, hole.back, m, spacing, off) })]
+  /** what hangs by itself is as wide at its top as the body is there, with the ease of a top */
+  const snug = () => { const round = m.ring(from, () => look.ease).girth / (2 * top.wide.reduce((a, b) => a + b, 0)); return top.wide.map((v) => v * round) }
+  const drafted = [...upper, ...(full ? skirt(m, { ...d, bottom: Math.min(d.bottom, e.bottom) }, top.waist, n ? top.wide : snug(), from, look) : []), ...arms.map((a) => { const hole = top.armhole(a.arm.s); return sleevePanel(a, hole.front, hole.back, m, spacing, off) })]
   // --- makings the cloth is cut for: a front that is open, a slit up a side seam, a vent up the middle of the back
   const said = saidOf(kind, made), slits = said.slit === 'both' ? [1, -1] : said.slit === 'right' ? [1] : said.slit === 'left' ? [-1] : []
   const low = Math.min(d.bottom, e.bottom), slitTop = Math.min(low + 0.3, lerp(low, from, 0.6))

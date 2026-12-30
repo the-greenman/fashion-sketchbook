@@ -25,5 +25,5 @@ test('a hem does not jump where it comes to a seam', () => {
 test('a side seam runs down to the hem, also where the hem is cut in teeth, and is as long on both pieces', () => {
   for (const edging of [undefined, { name: 'Teeth', wide: 0.06, deep: 0.03, line: [[0, 0], [50, 100], [100, 0]] as Pt[] }]) { const l = pieces({ ...ORDERS.skirt, edging }), at = (piece: string, edge: string) => l.find((p) => p.key === piece)!.edges.find((e) => e.edge === edge)!
     for (const p of l) { const sewn = p.edges.map((e) => e.line), o = p.outlines[0], free = o.filter((q) => nearest(sewn, q).d > 1e-3), side = sewn.flat().filter((q) => Math.abs(q[1]) > 0.1), low = side.reduce((a, b) => (b[1] < a[1] ? b : a)); expect(nearest([free], low).d, p.key).toBeLessThan(0.008) }
-    expect(Math.abs(at('skirt.front', 'seam.side-front.r').long - at('skirt.side-front.r', 'seam.front').long)).toBeLessThan(0.015) /* the wider piece is drafted a hundredth longer, and eased in */ }
+    expect(Math.abs(at('skirt.front', 'seam.side-front.r').long - at('skirt.side-front.r', 'seam.front').long)).toBeLessThan(0.002) }
 })

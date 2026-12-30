@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { pagePose, parseBody, snapshot } from '../src/adapters/figure-gltf.ts'
 import { pdf } from '../src/adapters/pdf.ts'
 import type { Order } from '../src/core/cutter.ts'
-import { finished } from '../src/core/finished.ts'
+import { finished, type Finished } from '../src/core/finished.ts'
 import { area, dist, inside, type Pt } from '../src/core/geom.ts'
 import { booklet, opening, steps } from '../src/core/making-up.ts'
 import { seams } from '../src/core/match.ts'
@@ -39,9 +39,10 @@ test('the numbers at the edges are those of the seams, and a notch has one that 
   const notches = (k: string, key: string) => find(k, key).marks.filter((m) => 'line' in m && m.as === 'cut' && m.line.length === 2).length; expect(notches('sleeves', 'sleeve.r')).toBe(6) // at the armhole one in front and two at the back, one on each side of the seam under the arm, one at the cuff
 })
 test('an edge that is longer than what it is sewn to says how short it is made, and then they are equally long', () => {
-  const { l } = made.dress, d = drawnIn(l), sum = (r: RegExp) => l.flatMap((p) => p.edges.filter((e) => r.test(p.key) && /^waist(#|$)/.test(e.edge)).map((e) => d.get(`${p.key} ${e.edge}`)?.to ?? e.long)), short = sum(/^skirt\.(front|side-front)/).reduce((n, v) => n + v, 0)
-  expect(d.get('skirt.front waist')!.gather).toBe(true); expect(short).toBeCloseTo(sum(/^bodice\.front/).reduce((n, v) => n + v, 0), 2)
+  const edge = (piece: string, long: number, to: string): Finished => ({ ...made.dress.l[0], key: piece, edges: [{ edge: 'waist', long, line: [[0, 0], [long, 0]], to: [{ piece: to, edge: 'waist' }] }] }) as Finished
+  const d = drawnIn([edge('skirt.front', 0.4, 'bodice.front'), edge('bodice.front', 0.3, 'skirt.front')]); expect([...d]).toEqual([['skirt.front waist', { to: expect.closeTo(0.3, 9), gather: true }]])
 })
+test('the skirt of a dress is cut to the waist of its top, so nothing there is gathered', () => { for (const k of ['dress', 'open', 'own']) expect([...drawnIn(made[k].l).keys()].filter((e) => /waist/.test(e)), k).toEqual([]) })
 
 /** where a point of a piece lies, as counted from the upper left corner of its sheet, in millimetres */
 const lies = (at: Pt, [x, y]: Pt): Pt => [x * 1000 + at[0], -(y * 1000 + at[1])]
