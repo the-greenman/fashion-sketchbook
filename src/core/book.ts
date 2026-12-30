@@ -112,6 +112,8 @@ export async function opened<I>(json: unknown, ink: (id: string) => Promise<I>):
   return notes.length ? { ...b, notes } : b
 }
 /** Every id of pixels a written book needs, so the rest can be thrown away. */
+/** every drawing of an open notebook, in the basket too */
+export const inksOf = <I>(b: Book<I>): I[] => { const of = (t: Try<I>) => [t.ink.front, t.ink.back], g = (x: Garment<I>) => [...x.tries.flatMap(of), ...Object.values(x.paint ?? {})]; return [...b.sheets.flatMap((s) => [s.ink, s.lines]), ...b.garments.flatMap(g), ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? g(t.garment) : t.what === 'try' ? of(t.try) : []))] }
 export const inkIds = (b: SavedBook) => new Set([...b.sheets.flatMap((s) => [s.ink, s.lines]), ...[...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))].flatMap((g) => g.tries).concat((b.basket ?? []).flatMap((t) => (t.what === 'try' ? [t.try] : []))).flatMap((t) => [t.ink.front, t.ink.back]), ...[...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))].flatMap((g) => Object.values(g.paint ?? {}))])
 
 /** Sign what is new in a book since the one before it: the sheets, tries, garments, outfits, patterns, cut hems, notes and prints an assistant made. What only came back out of the basket, or was swapped with the pattern before, is not new. */

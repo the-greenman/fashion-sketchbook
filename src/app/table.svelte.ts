@@ -50,7 +50,7 @@ import { mainColour } from '../core/smooth.ts'
 import { backTo, key, line, name as nameOf, short, step, there, up, type Place, type Stop } from '../core/trail.ts'
 import { covers, holdsOf, moved as shifted, seenFrom, sized, turned, type Placed } from '../core/placed.ts'
 import { nearest } from '../core/moved.ts'
-import { carried, fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, look, path, ringed, REPEAT, TILE, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
+import { carried, fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, inks, look, path, ringed, REPEAT, TILE, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
 import { Stage } from '../stage/stage.ts'
 
 /** Where you are (`core/trail.ts`). The notebook, sketch and tracing are on the wooden table; pattern, pieces and the outfit's figure on the cutting mat. */
@@ -102,7 +102,9 @@ export class Table {
   static async open(canvas: C, bodyUrl: string): Promise<Table> {
     const body = await fetchBody(bodyUrl), ids = new WeakMap<C, string>(); let [store, books] = (await Promise.race([Books.open().then(async (k) => [beside(await idbStore(k.places.main), () => openSrs(k.places.srs, () => k.title)), k] as const), new Promise<undefined>((ok) => setTimeout(ok, 3000))]).catch(() => undefined)) ?? [], // some frames neither open a store nor refuse one
       book: Book | undefined, told = ''
-    try { const json = store && (await store.load()); if (json) book = await B.opened(json, async (id) => { const b = await store!.getInk(id), c = b ? await inkFrom(b) : sheet(); ids.set(c, id); return c }) }
+    try { const json = store && (await store.load()); if (json) { let turn: Promise<unknown> = Promise.resolve(), lost = 0 // one drawing after the other, each folded up before the next: all at once they would not fit a tablet
+      const one = async (id: string) => { const b = await store!.getInk(id), c = b ? await inkFrom(b) : sheet(); if (b) ids.set(c, id); else lost++; inks.add(c); if (inks.opened > 8) inks.tidy(); return c }
+      book = await B.opened(json, (id) => { const c = turn.then(() => one(id)); turn = c.catch(() => {}); return c }); if (lost) told = 'A drawing of this notebook could not be found, and its sheet is empty.' } }
     catch (e) { told = `${e instanceof Error ? e.message : 'The notebook could not be read.'} It is left as it is, and nothing is saved this time.`; store = undefined } // never write over what could not be read
     const t = new Table(canvas, body, book, store, ids, books); if (told) t.say(told)
     if (new URLSearchParams(location.search).has('desk')) (globalThis as { desk?: unknown }).desk = t.assistant // a door for trying the assistant's side by hand, until a relay is joined to it
@@ -113,10 +115,10 @@ export class Table {
     pagePose(bodyIn); this.rig = bodyIn; this.canvas = canvas; this.stage = new Stage(canvas, bodyIn); this.stage.stand(false); this.stage.noPage()
     this.walker = new Walker(bodyIn); this.walker.update(0); this.standing = this.walker.matrices().slice(); this.fig = snapshot(bodyIn); this.room = new Workroom(house(this.fig, () => this.drafter), { blank: () => sheet(), drawnOn: (ink) => this.inked(ink as C) }); this.body = silhouette(this.fig); this.stands.set('', { ...this.still, fig: this.fig }); this.store = store; this.kept = !!store; this.ids = ids
     if (book?.sheets.length) this.book = book; else { const s = (books?.list.length ?? 0) > 1 ? { ink: sheet(), lines: sheet() } : sampleSheet(); /* only the very first notebook shows how it is done */ this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
-    this.session = new Session<C>(this.book, this.room.world, (b, was) => this.shown(b, was), 24 /* a pen stroke keeps a whole page of pixels: more steps than this runs a tablet out of room for drawings, and then nothing can be saved */); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
+    this.session = new Session<C>(this.book, this.room.world, (b, was) => this.shown(b, was), 24 /* a pen stroke keeps a whole page of pixels: more steps than this runs a tablet out of room for drawings, and then nothing can be saved */); for (const c of B.inksOf(this.book)) inks.add(c); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
     if (this.garments.some((g) => g.cut?.measures)) void this.draftsman()
     requestAnimationFrame(this.frame)
-    for (const e of ['visibilitychange', 'pagehide']) addEventListener(e, () => { if (this.unsaved && (e === 'pagehide' || document.hidden)) void this.saveNow() }, true) // a tablet puts a page away without closing it, and may never come back to it
+    for (const e of ['visibilitychange', 'pagehide']) addEventListener(e, () => { if (!document.hidden && inks.mendAll()) this.drawn++; if (this.unsaved && (e === 'pagehide' || document.hidden)) void this.saveNow() }, true) // a tablet puts a page away without closing it, and may never come back to it
   }
   /** Who drafts for other measurements than the figure's: fetched when somebody first asks for some, or when a notebook has them. */
   private drafter = $state.raw<Drafter>(); private coming?: Promise<void>
@@ -286,7 +288,7 @@ export class Table {
   private ask(c: Command, undo: boolean | '' = true) { try { return this.run(c, 'you', undo !== '') } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message); return false } }
   private put(b: Book, by: Who = 'you', what: Command | string = 'by hand', at?: string) { this.session.put(b, by, what, at) }
   /** the session has a new book: show it, and write it down a moment later */
-  private shown(b: Book, was = this.book) { this.book = b; if (!this.drafter && b.garments.some((g) => g.cut?.measures)) void this.draftsman(); this.drawn++; this.stay(was); if (this.place === 'pattern' && !this.moving && this.now?.placed !== was.garments.find((g) => g.id === this.garment)?.placed) this.fit() /* a picture on a sleeve is out past the drawn edge */; if (!this.store) return; clearTimeout(this.timer); this.unsaved = true; this.timer = window.setTimeout(() => void this.saveNow(), 400) }
+  private shown(b: Book, was = this.book) { for (const c of B.inksOf(b)) inks.add(c); this.book = b; if (!this.drafter && b.garments.some((g) => g.cut?.measures)) void this.draftsman(); this.drawn++; this.stay(was); if (this.place === 'pattern' && !this.moving && this.now?.placed !== was.garments.find((g) => g.id === this.garment)?.placed) this.fit() /* a picture on a sleeve is out past the drawn edge */; if (!this.store) return; clearTimeout(this.timer); this.unsaved = true; this.timer = window.setTimeout(() => void this.saveNow(), 400) }
   private unsaved = false
   /** If the sheet in front of you has gone into the basket, whoever threw it, you are at the nearest sheet above it that is still there. The way you came loses the sheets that are gone. */
   private stay(was: Book) { if (there(this.book, this.at) || !this.book.outfits.length) return; let to = up(was, this.at); while (to && !there(this.book, to)) to = up(was, to); this.trail = this.trail.filter((s) => there(this.book, s)); this.restore(to ?? { place: 'book' }) }
@@ -303,7 +305,7 @@ export class Table {
     try { if (this.session.run({ do: 'throw_away', what: t.what, id: t.id }, 'you', key(to ?? { place: 'book' }))) this.say(`${gone.basket?.[0].name ?? 'It'} is in the basket. Undo brings it back.`) } catch (e) { if (!(e instanceof Refused)) throw e; this.say(e.message) }
   }
   /** what lies in the basket, the last thrown first, each with its picture and why it cannot come out yet */
-  get basket() { void this.drawn; return (this.book.basket ?? []).map((t) => { const sheet = (id?: string) => this.sheets.find((s) => s.id === id), s = t.what === 'sketch' ? sheet(t.id) : t.what === 'outfit' ? sheet(t.outfit.sheets[0]) : undefined, g = t.what === 'garment' ? t.garment : undefined, x = t.what === 'try' ? t.try : g && !g.cut ? g.tries.at(-1) : undefined
+  get basket() { return (this.book.basket ?? []).map((t) => { const sheet = (id?: string) => this.sheets.find((s) => s.id === id), s = t.what === 'sketch' ? sheet(t.id) : t.what === 'outfit' ? sheet(t.outfit.sheets[0]) : undefined, g = t.what === 'garment' ? t.garment : undefined, x = t.what === 'try' ? t.try : g && !g.cut ? g.tries.at(-1) : undefined
     return { id: t.id, name: t.name, held: B.held(this.book, t.id), image: this.thumb(g?.cut ? { edge: frontOf(g.cut.edge), dye: g.made.colour } : x ? { ink: x.ink.front, edge: frontOf(x.edge) } : s ? { ink: s.ink, pose: s.pose } : {}) } }) }
   /** Take something out of the basket: it is back where it was. */
   takeOut(id: string) { if (this.ask({ do: 'take_out', id })) this.say('It is back where it was.') }
@@ -325,7 +327,7 @@ export class Table {
   /** keep the whole pattern in sight */
   private fit() { const e = this.now?.cut?.edge; if (e && !inside(this.around(e, 0), this.view)) this.view = this.around(e) }
   private async write() {
-    const store = this.store!, going = new Map<C, Promise<string>>(), keep = async (c: C) => { const id = B.newId(); await store.putInk(id, await inkBlob(c)); this.ids.set(c, id); return id }, inkId = async (c: C) => { const id = this.ids.get(c); if (id) return id; let p = going.get(c); if (!p) going.set(c, (p = keep(c))); return p } /* named only once it is kept: a drawing that could not be kept is tried again at the next save */
+    const store = this.store!, there = new Set(await store.kept()), going = new Map<C, Promise<string>>(), keep = async (c: C) => { const id = B.newId(); await store.putInk(id, await inkBlob(c)); this.ids.set(c, id); return id }, inkId = async (c: C) => { const id = this.ids.get(c); if (id && there.has(id)) return id /* a drawing that Undo brought back was cleared away when it was gone, and is kept again */; let p = going.get(c); if (!p) going.set(c, (p = keep(c))); return p } /* named only once it is kept: a drawing that could not be kept is tried again at the next save */
     try { await store.save(await B.saved(this.book, inkId)) } catch (e) { this.say(`This could not be saved. It is here until you close the page. (${e instanceof Error ? e.message : e})`) }
   }
 
@@ -363,7 +365,7 @@ export class Table {
   private flat(outline: Pt[]) { const p = this.page.pose; return p && straighten(outline, this.stance(p).joints, this.stance().joints) }
   private bent(from: C, back: (p: Pt) => Pt) { const c = sheet(from), g = c.getContext('2d')!, r = bend(g.getImageData(0, 0, INK_W, INK_H), (p) => toInk(back(fromInk(p)))); g.putImageData(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, INK_W, INK_H), 0, 0); return c }
   /** The sketch as it lies under a garment's tracing paper: straightened the way the garment was, so the two still fit. The sketch itself is never changed. */
-  private sketch(g: Garment) { const p = this.page; if (!p.pose || !g.fit) return p.ink; let m = this.under.get(p.ink); if (!m) this.under.set(p.ink, (m = new Map())); let c = m.get(g.id); if (!c) m.set(g.id, (c = this.bent(p.ink, shift(this.stance(p.pose).joints, this.stance().joints, g.fit).back))); return c }
+  private sketch(g: Garment) { const p = this.page; if (!p.pose || !g.fit) return inks.whole(p.ink); let m = this.under.get(p.ink); if (!m) this.under.set(p.ink, (m = new Map())); let c = m.get(g.id); if (!c) m.set(g.id, (c = inks.add(this.bent(p.ink, shift(this.stance(p.pose).joints, this.stance().joints, g.fit).back)))); return inks.whole(c) }
   turn(to: string) { this.moved(() => { this.sheet = to; this.suit = B.outfitOf(this.book, to)?.id ?? this.suit; this.garment = ''; this.arrive('sketch') }) }
   wipe() { this.found = undefined; this.glow = sheet(); this.picks = []; this.drawn++ }
   /** A garment comes to the table in the outfit that is open if that one wears it or drew it, and in its own outfit if not. */
@@ -378,15 +380,15 @@ export class Table {
 
   // --- the pen
   /** the pixels the pen is on */
-  private get ink() { return this.place === 'sketch' ? this.page.ink : this.tr!.ink[this.side] }
+  private get ink() { return inks.whole(this.place === 'sketch' ? this.page.ink : this.tr!.ink[this.side]) }
   // --- the colours of the page in front of you (I73)
   /** those drawn with here since the notebook was opened, the last first */
   private last = $state.raw<Record<string, string[]>>({}); private onPage = $state.raw<string[]>([])
   private drewWith() { const l = this.last[this.here] ?? []; if (l[0] !== this.color) this.last = { ...this.last, [this.here]: [this.color, ...l.filter((c) => c !== this.color)] } }
   /** Look at what the page is drawn in. Done once, when you come to it: a page is a million dots. */
   lookAtColours() {
-    const inks = this.place === 'sketch' || this.place === 'pick' ? [this.page.ink] : this.place === 'trace' ? [this.tr!.ink[this.side], this.page.ink] : this.place === 'pieces' ? Object.values(this.now?.paint ?? {}) : [], small = sheet(undefined, 256, 384), g = small.getContext('2d')!, px: Uint8ClampedArray[] = []; g.imageSmoothingEnabled = false
-    for (const c of inks) { g.clearRect(0, 0, 256, 384); g.drawImage(c, 0, 0, 256, 384); px.push(g.getImageData(0, 0, 256, 384).data) }
+    const seen = this.place === 'sketch' || this.place === 'pick' ? [this.page.ink] : this.place === 'trace' ? [this.tr!.ink[this.side], this.page.ink] : this.place === 'pieces' ? Object.values(this.now?.paint ?? {}) : [], small = sheet(undefined, 256, 384), g = small.getContext('2d')!, px: Uint8ClampedArray[] = []; g.imageSmoothingEnabled = false
+    for (const c of seen) { g.clearRect(0, 0, 256, 384); g.drawImage(inks.whole(c), 0, 0, 256, 384); px.push(g.getImageData(0, 0, 256, 384).data) }
     this.onPage = [...new Set(px.flatMap((p) => coloursOn(p, BOX)))]
   }
   /** at most so many colours for beside the page; `full` makes up the number on a page with few */
@@ -394,7 +396,7 @@ export class Table {
   private brush(): Brush { const t = this.tool as Marks; return { kind: t, color: this.color, size: this.size[t] } }
   /** The dropper: the next touch takes the colour under it. */
   private fetch(p: Sample) {
-    this.fetching = false; const back = this.place === 'trace' && this.side === 'back', at = (c: C, x: number) => c.getContext('2d')!.getImageData(Math.round(x), Math.round(p[1]), 1, 1).data
+    this.fetching = false; const back = this.place === 'trace' && this.side === 'back', at = (c: C, x: number) => inks.whole(c).getContext('2d')!.getImageData(Math.round(x), Math.round(p[1]), 1, 1).data
     for (const [r, g, b, a] of this.place === 'sketch' ? [at(this.page.ink, p[0])] : [at(this.tr!.ink[this.side], p[0]), at(this.page.ink, back ? INK_W - p[0] : p[0])]) if (a > 60) { this.color = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''); return }
     this.say('There is no colour there.')
   }
@@ -411,6 +413,7 @@ export class Table {
       return
     }
     if (this.tool === 'edge' || this.tool === 'scissors') { this.live = this.line; return }
+    if (inks.mend(this.ink)) this.drawn++
     this.stroke = new Stroke(this.ink, this.brush(), stylus, false); this.stroke.add(p); this.drawn++
   }
   /** What was begun was never meant: a second finger came down, and it is the sheet that is moved. */
@@ -447,7 +450,7 @@ export class Table {
     if (!st) return; if (this.tool !== 'eraser') this.drewWith()
     if (this.place === 'sketch') {
       let lines: C | undefined; const s = this.page, t = this.tool as Marks
-      if (t !== 'crayon') { lines = sheet(s.lines); const g = lines.getContext('2d')!; g.globalCompositeOperation = t === 'eraser' ? 'destination-out' : 'source-over'; g.lineWidth = this.size[t]; g.lineCap = g.lineJoin = 'round'; g.stroke(path(l, false)) }
+      if (t !== 'crayon') { inks.whole(s.lines); inks.mend(s.lines); lines = sheet(s.lines); const g = lines.getContext('2d')!; g.globalCompositeOperation = t === 'eraser' ? 'destination-out' : 'source-over'; g.lineWidth = this.size[t]; g.lineCap = g.lineJoin = 'round'; g.stroke(path(l, false)) }
       this.change(B.inkSheet(this.book, s.id, st.result, lines)); return
     }
     const t = this.tr!; this.change(B.editTry(this.book, this.garment, t.id, { ink: { ...t.ink, [this.side]: st.result } }))
@@ -515,7 +518,7 @@ export class Table {
   private inked(c: C) { let m = this.marked.get(c); if (m === undefined) { const s = sheet(c, 24, 36); m = s.getContext('2d')!.getImageData(0, 0, 24, 36).data.some((v, i) => i % 4 === 3 && v > 8); this.marked.set(c, m) } return m }
   /** What the highlighter found goes onto a tracing sheet of its own, with its edge pinned. */
   pick() {
-    const f = this.found; if (!f) return; const c = sheet(), g = c.getContext('2d')!; g.save(); g.clip(path(f.outline.map(toInk))); g.drawImage(this.page.ink, 0, 0); g.restore()
+    const f = this.found; if (!f) return; const c = sheet(), g = c.getContext('2d')!; g.save(); g.clip(path(f.outline.map(toInk))); g.drawImage(inks.whole(this.page.ink), 0, 0); g.restore()
     const made = { ...PLAIN, colour: mainColour(halfSize(c), Math.abs(area(f.outline.map(toInk))) / 4) ?? '#e6d9bd' } // no colour in the sketch: unbleached calico, as first tries are cut from
     const s = this.flat(f.outline) // drawn in a pose, traced on the straight figure
     const { book, id } = B.addGarment(this.book, this.sheet, f.kind, pinned(cutFrom(f.kind, 'trousers') ? parted(s?.outline ?? f.outline, this.room.cutter.crotch) : (s?.outline ?? f.outline), f.kind), made, s ? this.bent(c, s.back) : c, sheet(), s?.fit); this.put(book); this.wipe(); this.open(id)
@@ -600,7 +603,7 @@ export class Table {
 
   // --- paint on cloth
   /** a piece's paint as a picture the sheet can show */
-  private painted(c?: C) { if (!c) return; let u = this.pictures.get(c); if (!u) this.pictures.set(c, (u = c.toDataURL())); return u }
+  private painted(c?: C) { if (!c) return; let u = this.pictures.get(c); if (!u) this.pictures.set(c, (u = inks.whole(c).toDataURL())); return u }
   private pictures = new WeakMap<C, string>()
   /** the stroke being painted on the sheet of pieces: its samples in dots of paint, and whether a pen with pressure draws it */
   private daubing = $state<Sample[]>([]); private nib = false; private steady = 6
@@ -645,7 +648,7 @@ export class Table {
   /** A garment's paint as the figure's cloth takes it: one picture of the flat pieces, and where each panel of the sewn pattern lies in it. */
   private paintFor(g: Garment, mesh: GarmentMesh) {
     const rings = g.placed?.filter((p) => p.side === 'round') ?? [], on = rings.length ? this.onPieces({ ...g, placed: this.ringsOf(g.placed!, rings) }, true) : undefined, l = g.cut && mesh.pattern && (on || (g.paint && Object.keys(g.paint).length)) ? this.room.laid(g.cut, true) : undefined; if (!l) return
-    const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!; for (const p of l.pieces) for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(c, p.x * PAINT, p.y * PAINT, p.w * PAINT, p.h * PAINT)
+    const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!; for (const p of l.pieces) for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(inks.whole(c), p.x * PAINT, p.y * PAINT, p.w * PAINT, p.h * PAINT)
     return { picture, boxes: this.boxesIn(l, mesh, picture) }
   }
   private boxesIn(l: { pieces: { key: string; x: number; y: number; w: number; h: number }[] }, mesh: GarmentMesh, c: C) { return mesh.pattern!.panels.map((q) => { const p = l.pieces.find((x) => x.key === q.key); return p && { x: (p.x * PAINT) / c.width, y: (p.y * PAINT) / c.height, w: (p.w * PAINT) / c.width, h: (p.h * PAINT) / c.height } }) }
@@ -654,7 +657,7 @@ export class Table {
     const g = this.garments.find((x) => x.id === id), l = g && this.cutUp(g, true), mesh = g?.cut && this.mesh(g, 0); if (!g || !l || !mesh || !mesh.pattern) return
     const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!, on = this.onPieces(g, true), u = (REPEAT * PAINT) / TILE, over = 3 // a little more cloth than the piece, so that no gap shows at a seam
     for (const p of l.pieces) { const x = p.x * PAINT, y = p.y * PAINT, w = p.w * PAINT, h = p.h * PAINT, cloth = k.createPattern(tile(p.made, this.book.prints), 'repeat')!; cloth.setTransform(new DOMMatrix([u, 0, 0, u, p.off[0] * PAINT, p.off[1] * PAINT])); k.fillStyle = '#fff'; k.fillRect(x - over, y - over, w + 2 * over, h + 2 * over); k.fillStyle = cloth; k.fillRect(x - over, y - over, w + 2 * over, h + 2 * over)
-      for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(c, x, y, w, h) }
+      for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(inks.whole(c), x, y, w, h) }
     return { picture, boxes: this.boxesIn(l, mesh, picture) }
   }
   /** Back to the pattern before this one. The sheets stay as they are. */
@@ -771,29 +774,32 @@ export class Table {
   // --- what the page shows
   paint(under: C, over: C) {
     const u = under.getContext('2d')!, o = over.getContext('2d')!; for (const g of [u, o]) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, INK_W, INK_H) }
-    if (this.place === 'pick') { u.globalAlpha = 0.6; u.drawImage(this.page.ink, 0, 0); u.globalAlpha = 1; return }
-    if (this.place === 'sketch') { o.drawImage(this.stroke?.result ?? this.page.ink, 0, 0); return }
+    if (this.place === 'pick') { u.globalAlpha = 0.6; u.drawImage(inks.whole(this.page.ink), 0, 0); u.globalAlpha = 1; return }
+    if (this.place === 'sketch') { o.drawImage(this.stroke?.result ?? inks.whole(this.page.ink), 0, 0); return }
     const g = this.now, t = this.tr; if (this.place !== 'trace' || !g || !t) return; const last = g.tries.find((x) => x.n === t.n - 1)
     if (this.side === 'back') u.setTransform(-1, 0, 0, 1, INK_W, 0) // from behind, the same sketch the other way round
-    u.globalAlpha = this.through / 100; u.drawImage(this.sketch(g), 0, 0); if (last) { u.globalAlpha = 0.3; u.drawImage(last.ink.front, 0, 0) }
+    u.globalAlpha = this.through / 100; u.drawImage(this.sketch(g), 0, 0); if (last) { u.globalAlpha = 0.3; u.drawImage(inks.whole(last.ink.front), 0, 0) }
     u.globalAlpha = 0.5; const shape = path(this.edge!.map(toInk)); u.save(); u.setTransform(1, 0, 0, 1, 0, 0); u.fillStyle = g.made.colour; u.fill(shape); u.restore() // the garment as it is now, wherever its edge has gone
-    if (this.side === 'back') { u.globalAlpha = Math.max(0.25, this.through / 100); u.drawImage(t.ink.front, 0, 0); u.globalAlpha = 0.55; u.strokeStyle = '#535c80'; u.lineWidth = 4; u.stroke(path(frontOf(this.shape!).map(toInk))) }
-    u.globalAlpha = 1; o.drawImage(this.stroke?.result ?? t.ink[this.side], 0, 0)
+    if (this.side === 'back') { u.globalAlpha = Math.max(0.25, this.through / 100); u.drawImage(inks.whole(t.ink.front), 0, 0); u.globalAlpha = 0.55; u.strokeStyle = '#535c80'; u.lineWidth = 4; u.stroke(path(frontOf(this.shape!).map(toInk))) }
+    u.globalAlpha = 1; o.drawImage(this.stroke?.result ?? inks.whole(t.ink[this.side]), 0, 0)
   }
+  /** a drawing as small as the piles show it, made once: the drawing itself can stay folded up */
+  private little(c: C) { let s = this.littles.get(c); if (!s) this.littles.set(c, (s = sheet(c, 200, 300))); return s }
+  private littles = new WeakMap<C, C>()
   /** A small picture of a sheet for the piles: paper with its ink, a try with its edge, a pattern piece, or the figure as it is dressed. */
   thumb(of: { ink?: C; edge?: Pt[]; dye?: string; paper?: string; worn?: Garment[]; pose?: Pose; laid?: Layout & { pieces: { made?: Made }[] } }) {
     const c = sheet(undefined, 200, 300), g = c.getContext('2d')!; g.fillStyle = of.paper ?? '#fff'; g.fillRect(0, 0, 200, 300)
     if (of.laid?.w) { const l = of.laid, k = Math.min(184 / l.w, 284 / l.h); g.translate(100 - (l.w * k) / 2, 150 - (l.h * k) / 2); g.scale(k, k); g.strokeStyle = '#1c2547'; g.lineWidth = 3 / k; for (const p of l.pieces) for (const line of p.lines) { g.fillStyle = p.made?.colour ?? of.dye!; g.fill(path(line)); g.stroke(path(line)) } return c.toDataURL() }
     g.save(); g.save(); g.scale(200 / INK_W, 300 / INK_H)
     for (const w of of.worn ?? []) { g.fillStyle = w.made.colour; g.fill(path(frontOf(w.cut!.edge).map(toInk))) }
-    if (of.edge && of.dye) { g.fillStyle = of.dye; g.fill(path(of.edge.map(toInk))) } g.restore(); if (of.ink) g.drawImage(of.ink, 0, 0, 200, 300); g.scale(200 / INK_W, 300 / INK_H)
+    if (of.edge && of.dye) { g.fillStyle = of.dye; g.fill(path(of.edge.map(toInk))) } g.restore(); if (of.ink) g.drawImage(this.little(of.ink), 0, 0); g.scale(200 / INK_W, 300 / INK_H)
     if (!of.paper) { g.strokeStyle = '#8ba2e2'; g.lineWidth = 5; g.stroke(path(this.stance(of.pose).outline.map(toInk))); g.lineWidth = 3; for (const l of this.lines(of.pose)) g.stroke(path(l.map(toInk), false)) } if (of.edge) { g.strokeStyle = '#1c2547'; g.lineWidth = 9; g.stroke(path(of.edge.map(toInk))) } return c.toDataURL()
   }
 
   // --- out
   /** What is in front of you, as a picture. */
   async picture(): Promise<Blob> {
-    let c = this.canvas; if (this.mat) this.stage.render(); else { c = sheet(); const g = c.getContext('2d')!, t = this.tr; g.fillStyle = '#fff'; g.fillRect(0, 0, INK_W, INK_H); g.drawImage(t ? t.ink[this.side] : this.page.ink, 0, 0); if (t) { g.strokeStyle = '#1c2547'; g.lineWidth = 4; g.stroke(path(this.edge!.map(toInk))) } }
+    let c = this.canvas; if (this.mat) this.stage.render(); else { c = sheet(); const g = c.getContext('2d')!, t = this.tr; g.fillStyle = '#fff'; g.fillRect(0, 0, INK_W, INK_H); g.drawImage(inks.whole(t ? t.ink[this.side] : this.page.ink), 0, 0); if (t) { g.strokeStyle = '#1c2547'; g.lineWidth = 4; g.stroke(path(this.edge!.map(toInk))) } }
     return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The picture could not be made.'))), 'image/png'))
   }
   /** What is in front of you, small, as a picture an assistant can be sent. */
@@ -812,7 +818,7 @@ export class Table {
   private async drawnOn() {
     const list: NonNullable<Handed['pictures']> = [], png = new Map<string, Blob>()
     for (const g of this.garments) { if (!g.cut || !(g.placed?.length || g.paint)) continue; const l = this.room.laid(g.cut), on = this.onPieces(g)
-      for (const p of l?.pieces ?? []) { const a = on?.get(p.key), b = g.paint?.[p.key]; if (!a && !b) continue; const c = sheet(undefined, Math.max(1, Math.round(p.w * PAINT)), Math.max(1, Math.round(p.h * PAINT))), k = c.getContext('2d')!; for (const x of [a, b]) if (x) k.drawImage(x, 0, 0, c.width, c.height)
+      for (const p of l?.pieces ?? []) { const a = on?.get(p.key), b = g.paint?.[p.key]; if (!a && !b) continue; const c = sheet(undefined, Math.max(1, Math.round(p.w * PAINT)), Math.max(1, Math.round(p.h * PAINT))), k = c.getContext('2d')!; for (const x of [a, b]) if (x) k.drawImage(inks.whole(x), 0, 0, c.width, c.height)
         if (!k.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v)) continue
         const blob = await inkBlob(c), ink = `piece-${calledBy(new Uint8Array(await blob.arrayBuffer()))}`
         png.set(ink, blob); list.push({ garment: g.id, piece: p.key, name: p.name, ink, at: [p.x - p.off[0], p.off[1] - p.y], wide: p.w, tall: p.h }) } }

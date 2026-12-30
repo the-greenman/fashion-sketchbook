@@ -1,11 +1,11 @@
 import { inkIds, type SavedBook } from '../core/book.ts'
-import type { BookStore } from '../core/store.ts'
+import type { BookStore, MainStore } from '../core/store.ts'
 
 /**
  * Two stores for one notebook. The first is the one that counts: it is read, and a save is done when it is done.
  * The second follows behind, one save at a time and always to the newest, and whatever goes wrong there never holds up or loses anything.
  */
-export function beside<S extends BookStore>(main: BookStore, open: () => Promise<S>) {
+export function beside<S extends BookStore>(main: MainStore, open: () => Promise<S>) {
   let second: S | undefined, opening: Promise<S> | undefined, next: SavedBook | undefined, going: Promise<void> | undefined, trouble: Error | undefined
   const ready = async () => (second ??= await (opening ??= (async () => { const s = await open(); await s.load(); return s })()))
   const follow = () => (going ??= (async () => {
@@ -14,7 +14,7 @@ export function beside<S extends BookStore>(main: BookStore, open: () => Promise
     finally { going = undefined }
   })())
   return {
-    load: () => main.load(), getInk: (id: string) => main.getInk(id), putInk: (id: string, png: Blob) => main.putInk(id, png),
+    load: () => main.load(), kept: () => main.kept(), getInk: (id: string) => main.getInk(id), putInk: (id: string, png: Blob) => main.putInk(id, png),
     async save(b: SavedBook) { await main.save(b); next = b; if (second || opening) void follow() },
     /** Bring the second level with the first, and hand it over. */
     async level(): Promise<S> { next ??= (await main.load()) as SavedBook | undefined; await follow(); if (next) await follow(); if (trouble) throw trouble; return ready() },

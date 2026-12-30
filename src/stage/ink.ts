@@ -5,15 +5,18 @@ import { clothOf, printOf, PRINTS, type Cloth, type Made, type Print } from '../
 import { ACROSS } from '../core/library.ts'
 import { affine, seenFrom, type Placed } from '../core/placed.ts'
 import { smoothInk } from '../core/smooth.ts'
+import { Folded } from './folded.ts'
 
 /** Every ink layer has this size, whatever the screen. */
 export const INK_W = 1024, INK_H = Math.round((INK_W * PAGE.h) / PAGE.w)
 export const toInk = (p: Pt): Pt => { const [u, v] = toUV(p); return [u * INK_W, (1 - v) * INK_H] }
 export const fromInk = ([x, y]: Pt): Pt => fromUV([x / INK_W, 1 - y / INK_H])
 
+/** every drawing of the notebook: whoever reads its pixels asks here for them (`inks.whole`) */
+export const inks = new Folded()
 export function sheet(from?: CanvasImageSource, w = INK_W, h = INK_H): HTMLCanvasElement {
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h })
-  if (from) c.getContext('2d')!.drawImage(from, 0, 0, w, h)
+  if (from) c.getContext('2d')!.drawImage(inks.whole(from), 0, 0, w, h)
   return c
 }
 export const path = (pts: Pt[], close = true) => { const p = new Path2D(); pts.forEach((q) => p.lineTo(q[0], q[1])); if (close) p.closePath(); return p }
@@ -33,7 +36,7 @@ export function tooth() {
 /** One stroke in progress over a layer. The layer itself is never touched: `result` is a new one. */
 export class Stroke {
   readonly result: HTMLCanvasElement
-  private samples: Sample[] = []
+  private samples: Sample[] = []; /** the tooth of the paper in the colour of the crayon */ private wax?: HTMLCanvasElement
   private base: HTMLCanvasElement
   private brush: Brush
   private stylus: boolean
@@ -44,11 +47,11 @@ export class Stroke {
   add(s: Sample, done = false) {
     this.samples.push(s)
     const g = this.result.getContext('2d')!
-    g.globalCompositeOperation = 'copy'; g.globalAlpha = 1; g.drawImage(this.base, 0, 0)
+    g.globalCompositeOperation = 'copy'; g.globalAlpha = 1; g.drawImage(inks.whole(this.base), 0, 0)
     g.globalCompositeOperation = this.brush.kind === 'eraser' ? 'destination-out' : 'source-over'
     if (this.brush.kind === 'crayon') {
-      const t = sheet(tooth(), 128, 128), q = t.getContext('2d')!; q.globalCompositeOperation = 'source-in'; q.fillStyle = this.brush.color; q.fillRect(0, 0, 128, 128)
-      g.fillStyle = g.createPattern(t, 'repeat')!; g.globalAlpha = 0.85
+      if (!this.wax) { const t = (this.wax = sheet(tooth(), 128, 128)), q = t.getContext('2d')!; q.globalCompositeOperation = 'source-in'; q.fillStyle = this.brush.color; q.fillRect(0, 0, 128, 128) } // once a stroke, not once for every step of the pen
+      g.fillStyle = g.createPattern(this.wax, 'repeat')!; g.globalAlpha = 0.85
     } else g.fillStyle = this.brush.color
     for (const pts of this.mirror ? [this.samples, mirrored(this.samples, INK_W)] : [this.samples]) g.fill(path(strokeShape(pts, this.brush, this.stylus, done)))
   }
@@ -148,13 +151,13 @@ export interface Marks { ink?: CanvasImageSource; paint?: CanvasImageSource; /**
 export function look({ ink, paint, placed }: Marks, m: Made, as: 'drawing' | 'cloth' | 'glass', own?: readonly Print[]): HTMLCanvasElement {
   const c = sheet(), g = c.getContext('2d')!
   if (as !== 'glass') { g.fillStyle = '#fff'; g.fillRect(0, 0, INK_W, INK_H) }
-  if (as === 'drawing') { if (ink) g.drawImage(ink, 0, 0); return c }
+  if (as === 'drawing') { if (ink) g.drawImage(inks.whole(ink), 0, 0); return c }
   if (as === 'cloth') {
     if (ink && m.colour === 'drawing') g.drawImage(smoothed(ink), 0, 0, INK_W, INK_H)
     const p = g.createPattern(tile(m, own), 'repeat')!, k = ((REPEAT / PAGE.w) * INK_W) / TILE; p.setTransform(new DOMMatrix([k, 0, 0, k, INK_W / 2, 0])); g.fillStyle = p; g.fillRect(0, 0, INK_W, INK_H)
   }
-  if (ink && m.sketch) { g.globalAlpha = m.sketch; g.drawImage(ink, 0, 0); g.globalAlpha = 1 }
-  if (placed) placedOn(g, placed.list, placed.side, own); if (paint) g.drawImage(paint, 0, 0)
+  if (ink && m.sketch) { g.globalAlpha = m.sketch; g.drawImage(inks.whole(ink), 0, 0); g.globalAlpha = 1 }
+  if (placed) placedOn(g, placed.list, placed.side, own); if (paint) g.drawImage(inks.whole(paint), 0, 0)
   return c
 }
 function smoothed(ink: CanvasImageSource) {
@@ -162,12 +165,13 @@ function smoothed(ink: CanvasImageSource) {
   c.getContext('2d')!.putImageData(new ImageData(s.data as Uint8ClampedArray<ArrayBuffer>, s.width, s.height), 0, 0); return c
 }
 /** Closed shapes on a layer, traced at half size, in page metres. */
-export const halfSize = (from: CanvasImageSource) => sheet(from, INK_W / 2, INK_H / 2).getContext('2d')!.getImageData(0, 0, INK_W / 2, INK_H / 2)
+export const halfSize = (from: CanvasImageSource) => { const c = sheet(from, INK_W / 2, INK_H / 2), d = c.getContext('2d')!.getImageData(0, 0, INK_W / 2, INK_H / 2); c.width = c.height = 0 /* its room is free at once, and not when somebody comes to clear up */; return d }
 export const fromHalf = ([x, y]: Pt): Pt => fromInk([x * 2, y * 2])
 
 /** A sheet's pixels as a file to keep, and back. */
 /** A drawing as a file. `toBlob` waits until the page has nothing to do, a second for each drawing while a figure moves; a canvas off the screen does not wait. */
 export async function inkBlob(c: HTMLCanvasElement): Promise<Blob> {
+  inks.whole(c); inks.mend(c) // never keep a page the tablet has wiped
   if (typeof OffscreenCanvas === 'function' && 'convertToBlob' in OffscreenCanvas.prototype) try { const o = new OffscreenCanvas(c.width, c.height); o.getContext('2d')!.drawImage(c, 0, 0); return await o.convertToBlob({ type: 'image/png' }) } catch { /* the way below always works */ }
   return new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The drawing could not be kept.'))), 'image/png'))
 }
