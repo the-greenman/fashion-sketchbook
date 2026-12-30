@@ -30,7 +30,7 @@ A notebook holds outfits. Open one and there are four places, on two tables, and
 
 | Place | Table | What you do |
 |---|---|---|
-| **Sketch** | Wood | A whole outfit on paper, with the pen, the crayon and the eraser. **Paper** gives a new sheet. |
+| **Sketch** | Wood | A page of the sketchbook, with the pen, the crayon and the eraser. The corners at its foot turn to the page before and the next, and after the last there is always a new one. On an empty page, tap how the figure stands. **Paper** gives the outfit one more page. Once something is cut, an outfit opens on the figure instead. |
 | **Tracing** | Wood | Press **Trace a garment** and tap one. Tap another to change, or scribble over just the part you mean. **Trace this …** puts it on a sheet of its own, where its edge is a blue thread held by pins. Two tools change it, and the pen never does: **Pins** moves a pin, **Edge** draws a stretch of it again. Turn the sheet over by its corner for the back. **Try again on a new sheet** as often as you like. |
 | **Pattern** | Cutting mat | **Cut the pattern** from any try. The same two tools, **Pins** and **Edge**, refine it, and the figure beside it wears the change at once. Choose **Dye**, **Cloth** and **Print**. Cut again from another try and these come along. |
 | **Pieces** | Cutting mat | The sheet after the pattern, to skip or not: what it is cut into, laid flat by name. Tap a piece to give it a dye, cloth or print of its own. **Print the pattern** gives a PDF of the pieces at life size, with how to sew them. |

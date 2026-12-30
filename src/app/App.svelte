@@ -3,7 +3,6 @@
   import DoorOpen from '@lucide/svelte/icons/door-open'
   import Eraser from '@lucide/svelte/icons/eraser'
   import Pen from '@lucide/svelte/icons/pen-line'
-  import Standing from '@lucide/svelte/icons/person-standing'
   import Shapes from '@lucide/svelte/icons/shapes'
   import Basket from '@lucide/svelte/icons/trash-2'
   import Maximize from '@lucide/svelte/icons/maximize'
@@ -13,12 +12,12 @@
   import Unlink from '@lucide/svelte/icons/unlink-2'
   import Before from '@lucide/svelte/icons/undo-dot'
   import Upright from '@lucide/svelte/icons/align-vertical-justify-center'
-  import Corner from '@lucide/svelte/icons/chevron-up'
+  import Sharp from '@lucide/svelte/icons/chevron-up'
   import Scissors from '@lucide/svelte/icons/scissors'
   import Spline from '@lucide/svelte/icons/spline'
   import Redo from '@lucide/svelte/icons/redo-2'
   import Undo from '@lucide/svelte/icons/undo-2'
-  import { onMount, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { CLOTHS, PRINTS, twins, type Made, type PieceMade } from '../core/cloth.ts'
   import { frontOf } from '../core/edge.ts'
   import { PAGE } from '../core/figure.ts'
@@ -63,12 +62,13 @@
   import PhotoFit from './PhotoFit.svelte'
   import { PAINT, Table, TURN_PIN, type Tool as ToolId } from './table.svelte.ts'
   import Thread from './Thread.svelte'
+  import Corner from '../ui/Corner.svelte'
   import { tagged, toTag } from '../core/match.ts'
   /** The one screen: a sheet in the middle, tools on one side, slips on the other, piles and pads at the near edge. Which sheet it is decides the rest. */
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
-  let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), toolRolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), line = $state<Line | ''>(''), draft = $state(''), noteOn = $state<string>(), photo = $state.raw<PhotoImport>()
+  let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), toolRolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), line = $state<Line | ''>(''), draft = $state(''), noteOn = $state<string>(), photo = $state.raw<PhotoImport>()
   /** The closed lines of a slip (I77). One is open at a time, and it is still open on the next thing you go to. */
-  type Line = 'two' | 'over' | 'made' | 'making' | 'once' | 'sewn' | 'sizes' | 'paper' | 'colours' | 'shelf' | 'notes' | 'more'
+  type Line = 'two' | 'over' | 'made' | 'making' | 'once' | 'sewn' | 'sizes' | 'paper' | 'colours' | 'shelf' | 'poses' | 'notes' | 'more'
   /** the tape that is being pulled, and what it says */
   let pull = $state<{ id: string; cm: number }>()
   const opened = (x: Line) => (t?.noting ? 'notes' : line) === x
@@ -100,6 +100,17 @@
   const SIZES = Array.from({ length: 16 }, (_, i) => ({ id: `${i + 1}`, name: `${Math.round((ACROSS * 1000) / (i + 1)) / 10} cm`, big: [1, 2, 4, 8, 16].includes(i + 1) }))
   /** Turn the sheet over, as you would to look through it from behind. */
   function turnOver() { const to = t!.side === 'front' ? 'back' : 'front', still = matchMedia('(prefers-reduced-motion: reduce)').matches; if (still) return t!.look(to); void leaf.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 130).finished.then(() => { t!.look(to); leaf.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], 160) }) }
+  let turning = false
+  /** Turn a page of the notebook (I81). The page that goes is a likeness of it, so the new one can be drawn on at once. A page that has the whole table keeps it. */
+  async function turnPage(way: 1 | -1) {
+    if (turning) return; const wide = only, still = wide || matchMedia('(prefers-reduced-motion: reduce)').matches, was = t!.sheet, old = still ? undefined : (leaf.cloneNode(true) as HTMLElement)
+    if (old) { const to = old.querySelectorAll('canvas'); leaf.querySelectorAll('canvas').forEach((c, i) => to[i].getContext('2d')!.drawImage(c, 0, 0)); old.inert = true; old.setAttribute('aria-hidden', 'true'); old.style.pointerEvents = 'none'; for (const x of old.querySelectorAll('.on, .tag')) x.remove() }
+    t!.leafOn(way); await tick(); if (wide) laid.lay(); if (!old || t!.sheet === was) return
+    turning = true; const flat = { transform: 'perspective(3200px) rotateY(0)' }, over = { transform: 'perspective(3200px) rotateY(-92deg)' }, el = way > 0 ? old : leaf; if (way > 0) leaf.after(old); else leaf.before(old)
+    el.style.transformOrigin = '0 50%'; if (way < 0) leaf.style.pointerEvents = 'none'
+    try { await el.animate(way > 0 ? [flat, over] : [over, flat], { duration: 300, easing: way > 0 ? 'ease-in' : 'ease-out' }).finished } finally { old.remove(); leaf.style.transformOrigin = leaf.style.pointerEvents = ''; turning = false }
+  }
+  $effect(() => { if (t) { void [t.place, t.sheet, t.garment, t.attempt, t.onTable]; untrack(() => t!.leaveOff()) } })
   /** Everything has its spot (I37): what is left in the middle goes to the sheet, and on the mat to the sheet and the figure. */
   function layout() {
     const W = host.clientWidth, H = host.clientHeight, p = t?.place; narrow = W < 760; tall = !narrow && W < 1000; const x0 = narrow ? 12 : tall ? 84 : 290, x1 = W - (narrow ? 12 : tall ? 296 : 290), y0 = narrow ? 124 : 66, y1 = H - (narrow ? 296 : t?.mat ? 74 : 26) - (tall ? (t?.place === 'figure' ? 206 : 140) : 0) - (!narrow && (p === 'trace' || p === 'pattern') ? 26 : 0) // a sheet that turns over has its corner free: its foot lies below it
@@ -127,21 +138,22 @@
   const showCloth = (q: Pt) => laid.show(onScreen(q))
   /** pixels to one dot of the size of a mark */
   const marking = $derived(t?.pieces ? 1 / PAINT / cloth.dot : rect.w / INK_W)
-  const CAN = { smooth: Spline, corner: Corner, alone: Unlink, out: PinOff, pin: Pin, straight: Upright, drafted: Before }
+  const CAN = { smooth: Spline, corner: Sharp, alone: Unlink, out: PinOff, pin: Pin, straight: Upright, drafted: Before }
   /** where a place on the sheet in front of you lies on the table */
   const onScreen = (q: Pt): Pt => { if (t!.pieces) { const v = cloth.seen; return [rect.x + SIDES / 2 + (q[0] - v.x) / cloth.dot, rect.y + HEAD + (q[1] - v.y) / cloth.dot] } const v = t!.view; return [rect.x + ((q[0] - v.x) / v.w) * rect.w, rect.y + ((q[1] - v.y) / v.h) * rect.h] }
   function keys(e: KeyboardEvent) { if (e.key === 'Escape' && t?.offer) return t.putAway(); if (!t || photo || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return; if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'z' || e.key === 'y')) { e.preventDefault(); return e.shiftKey || e.key === 'y' ? t.redo() : t.undo() } if (e.ctrlKey || e.metaKey || e.altKey) return; const k = ({ p: 'pen', c: 'crayon', e: 'eraser', m: 'pin', r: 'edge', s: 'scissors' } as Record<string, ToolId>)[e.key]; if (k && t.tools.includes(k)) t.tool = k; if (sheet) { if (e.key === '+' || e.key === '=') laid.by(1.4); if (e.key === '-') laid.by(1 / 1.4); if (e.key === '0') laid.whole() } if (e.key === 't' && !t.mat) t.go(t.place === 'pick' ? 'sketch' : 'pick') }
   /** units of the page in one pixel of the screen */
   const units = $derived((t?.view.w ?? INK_W) / rect.w)
   const piles = $derived.by(() => { if (!t) return []; const s = t // not `drawn`: that changes at every step of the pen, and each picture is a canvas
-    const o = s.onTable, own = s.outfit, lent = s.wearing.filter((g) => !own.includes(g)) // garments this outfit wears that were drawn for another
+    // while you draw and nothing is traced, only pages lie there; the figure too once this notebook has a garment it could wear
+    const o = s.onTable, own = s.outfit, drawing = !own.length && (s.place === 'sketch' || s.place === 'pick'), lent = s.wearing.filter((g) => !own.includes(g)) // garments this outfit wears that were drawn for another
     const paper = (id: string, i: number) => { const p = s.sheets.find((x) => x.id === id)!; return [{ id: 'p' + id, name: i ? `Sketch ${i + 1}` : 'Sketch', image: s.thumb({ ink: p.ink, pose: p.pose }), kind: 'paper' as const }] }
     const made = (g: (typeof own)[number]) => (g.cut ? [{ id: 'c' + g.id, name: 'Pattern', image: s.thumb({ edge: frontOf(g.cut.edge), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }, { id: 'q' + g.id, name: 'Pieces', image: s.thumb({ edge: frontOf(g.cut.edge), laid: s.cutUp(g), dye: g.made.colour, paper: '#f4f3ee' }), kind: 'pattern' as const }] : [{ id: 'gc' + g.id, name: 'Pattern', kind: 'pattern' as const, ghost: true }])
     const garment = (g: (typeof own)[number]) => [...g.tries.map((x) => ({ id: 't' + x.id, name: x.n > 1 ? `try ${x.n}` : g.name, image: s.thumb({ ink: x.ink.front, edge: frontOf(x.edge), dye: g.made.colour }), kind: 'tracing' as const })), ...made(g)]
     // the notebook first, shut. Then only the open outfit: its sketches, a pile for each garment, and the figure that wears them. What could come next lies in its place as an empty outline.
-    return [[{ id: 'b', name: 'Notebook', kind: 'book' as const }], ...(s.place === 'book' ? [] : [...o.sheets.map(paper), ...(own.length || !o.sheets.length ? [] : [[{ id: 'gt', name: 'A tracing', kind: 'tracing' as const, ghost: true }]]), ...own.map(garment), ...lent.map((g) => made(g).map((x, i) => (i ? x : { ...x, name: g.name }))), [{ id: 'f' + o.id, name: o.name, image: s.thumb({ worn: s.wearing }), kind: 'figure' as const }]])] })
+    return [[{ id: 'b', name: 'Notebook', kind: 'book' as const }], ...(s.place === 'book' ? [] : [...o.sheets.map(paper), ...(own.length || !o.sheets.length || drawing ? [] : [[{ id: 'gt', name: 'A tracing', kind: 'tracing' as const, ghost: true }]]), ...own.map(garment), ...lent.map((g) => made(g).map((x, i) => (i ? x : { ...x, name: g.name }))), ...(drawing && !s.garments.some((g) => g.cut) ? [] : [[{ id: 'f' + o.id, name: o.name, image: s.thumb({ worn: s.wearing }), kind: 'figure' as const }]])])] })
   /** the outfits of the notebook and the garments of the wardrobe, each with its picture */
-  const outfits = $derived.by(() => { if (!t || t.place !== 'book') return []; const s = t; return s.outfits.map((o) => ({ id: o.id, name: o.name, image: s.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) })) })
+  const outfits = $derived.by(() => { if (!t || t.place !== 'book') return []; const s = t; return s.outfits.map((o) => ({ id: o.id, name: o.pages > 1 ? `${o.name}, ${o.pages} pages` : o.name, image: s.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) })) })
   const wardrobe = $derived.by(() => { if (!t || t.place !== 'figure') return []; void t.drawn; const s = t; return s.wardrobe.map((w) => ({ ...w, image: s.thumb({ edge: frontOf(w.garment.cut!.edge), dye: w.garment.made.colour }) })) })
   const seenCut = new Map<string, string>(), swatch = (m: Made, x: Partial<Made>) => { const y = { ...m, ...x }, own = t?.book.prints, p = own?.find((q) => q.id === y.print), k = [y.cloth, y.colour, y.print, p ? JSON.stringify([p.times, p.marks]) : ''].join(); if (!seenCut.has(k)) seenCut.set(k, cutting(y, own).toDataURL()); return seenCut.get(k)! }
   async function usePhoto(file?: Blob) { if (!file || !t) return; try { photo = new PhotoImport(await createImageBitmap(file), t.still.joints) } catch { t.say('That picture could not be read. A JPEG or PNG works best.') } }
@@ -156,6 +168,8 @@
   <!-- throwing away the sheet in front of you: on its slip, never among the tools -->
   <!-- any file may be picked: an iPad does not know what .srs is, and would grey it out -->
   {#snippet openBook()}<label class="file"><input type="file" onchange={(e) => { void t!.bring(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /><span>Open a notebook file</span></label>{/snippet}
+  <!-- how the figure of a page can stand: in sight on an empty page, where it is chosen, and one line down after that -->
+  {#snippet poses()}<Shelf label="Poses" across={4}>{#each t!.poses as p (p.id)}<Tile tall name={p.name} image={p.image} on={t!.blank && p.on} onclick={() => t!.setPose(p.id)} />{/each}</Shelf>{/snippet}
   {#snippet toss()}{#each t?.hands ?? [] as h (h)}<p>{h}</p>{/each}{#if t?.throwable}<Button onclick={() => t!.throwAway()}>{t.throwable.says}</Button>{/if}{/snippet}
   <!-- the notes on what is in front of you: the same fold on every slip that is about a thing -->
   {#snippet notes()}{#if t}{const l = $derived(t.notes)}<Fold name="Notes" holds={l.items.length ? `${l.items.length}` : 'None'} bind:open={() => opened('notes'), (o) => unfold('notes', o)}><Notes items={l.items} abouts={l.abouts} kinds={NOTES} bind:about={noteOn} bind:draft bind:open={() => t!.noted, (id) => (id ? t!.toNote(id) : (t!.noted = ''))} onwrite={(x, on) => t!.writeNote(x, on)} onanswer={(id, x) => t!.answerNote(id, x)} onagain={(id, x) => t!.changeNote(id, x)} onkind={(id, k) => t!.callNote(id, k)} ontake={(id) => t!.takeNote(id)} /></Fold>{/if}{/snippet}
@@ -188,7 +202,7 @@
   {#if t}{const s = $derived(t)}{const g = $derived(t.now)}{const tr = $derived(t.tr)}{const v = $derived(t.view)}{const box = $derived(`left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`)}{const thin = $derived(s.place === 'pick' || s.place === 'trace')}{const back = $derived(s.place !== 'sketch' && s.place !== 'pick' && s.side === 'back')}{const cutting = $derived(s.place === 'pattern' || s.place === 'pieces')}
     <div class="leaf page under" hidden={!thin} style={box}></div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div bind:this={leaf} class={{ leaf: !cutting, page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure' || s.place === 'book'} style={box} onpointerdown={down} onpointermove={(e) => laid.move(e)} onpointerup={(e) => { laid.up(e); if (s.placedNow) rolled = false }} onpointercancel={(e) => laid.up(e, !!s.pieces)} onwheel={(e) => laid.wheel(e)} oncontextmenu={other}>
+    <div bind:this={leaf} class={{ leaf: !cutting, bound: s.place === 'sketch', page: true, tracing: thin, pattern: cutting, grabs: s.tool === 'pin' && s.tools.length > 0 }} hidden={s.place === 'figure' || s.place === 'book'} style={box} onpointerdown={down} onpointermove={(e) => laid.move(e)} onpointerup={(e) => { laid.up(e); if (s.placedNow) rolled = false }} onpointercancel={(e) => laid.up(e, !!s.pieces)} onwheel={(e) => laid.wheel(e)} oncontextmenu={other}>
       {#if s.pieces}{const l = $derived(s.pieces)}{const x = $derived(s.cutEdges)}{const v = $derived(cloth.seen)}{const dot = $derived(cloth.dot)}<svg class="pieces" viewBox="{v.x} {v.y} {v.w} {v.h}" role="img" aria-label="The cut pieces of {g?.name}: {l.pieces.map((p) => p.name).join(', ')}">{#each l.pieces as p, i (i)}{const picked = $derived(twins(p.key) === s.piece)}<g role="button" tabindex="0" aria-pressed={picked} aria-label={p.name} class={{ picked }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.choose(p.key); showCloth([p.x + p.w / 2, p.y + p.h / 2]) } }}>{#each p.lines as line, j (j)}<path d={d(line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={p.made.colour} />{/each}{#if p.placed}<image href={p.placed} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" />{/if}{#if p.paint}<image href={p.paint} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none" />{/if}{#each p.was ?? [] as line, j (j)}<path class="was" d={d(line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" />{/each}<text x={p.x + p.w / 2} y={Math.max(p.y + p.h, ...(p.was ?? []).flat().map((q) => q[1])) + l.w * 0.04} font-size={l.w * 0.03}>{#each p.says as t, k (k)}<tspan x={p.x + p.w / 2} dy={k ? l.w * LINE : 0}>{t}</tspan>{/each}</text>{#if s.piecesNoted.has(twins(p.key))}<circle class="halo" cx={p.x + p.w / 2} cy={p.y + p.h / 2} r={l.w * 0.022} /><circle class="noted" cx={p.x + p.w / 2} cy={p.y + p.h / 2} r={l.w * 0.022} />{/if}</g>{/each}{#if s.daub}<path class={{ daub: true, rub: !s.daub.colour }} d={d(s.daub.line.map(([x, y]) => [x * 1000, y * 1000]))} transform="scale(.001)" style:fill={s.daub.colour} />{/if}
         {#if s.tool === 'pin'}<g class="edges" transform="scale(.001)">{#each x.quiet as q (`${q.e.piece}/${q.e.edge}`)}{@render cutEdge(q.name, q.e, q.lines, false)}{/each}{#if x.mate}{@render cutEdge(`${x.mate.name}, sewn to the chosen edge`, x.mate.e, x.mate.lines, false, true)}{/if}{#if x.chosen}{@render cutEdge(x.chosen.name, x.chosen.e, x.chosen.lines, true)}{/if}
           {const says = $derived(x.labels(dot, only ? inRoom(v, { x: rect.x + SIDES / 2, y: rect.y + HEAD, w: rect.w - SIDES, h: rect.h - ENDS }, dot, room) : v))}{#each [x.mate, x.chosen] as q, i (i)}{#if q}{const say = $derived(says.find((n) => n.of === q))}<Thread open={q.lines.map((r) => r.map(mm))} sewn={!i} u={dot * 1000} hand={i ? 'pin' : 'rest'} pins={i ? x.chosen!.heads.map((p) => ({ free: true, picked: p.picked, at: mm(p.at) })) : []} says={say && { at: mm(say.at), text: say.text }} />{/if}{/each}</g>{/if}{#if s.joins.length}{const tags = $derived(tagged(s.joins.flatMap((m) => toTag(m.edges.map((e) => ({ e: e.e, lines: e.lines, out: e.label.out }))).map((x) => ({ n: m.n, ...x }))), 8 * dot))}<g class="joins" transform="scale(.001)" aria-hidden="true"><Thread open={s.joins.flatMap((m) => m.edges.flatMap((e) => e.lines.map((r) => r.map(mm))))} sewn u={dot * 1000} tags={tags.map((x) => ({ n: x.n, at: mm(x.at) }))} /></g>{/if}</svg>{/if}
@@ -200,8 +214,9 @@
         {#if s.place === 'pick' && s.found}<path class="glow" d={d(s.found.outline.map(toInk))} />{#if s.found.two && s.found.as === 'two'}<path class="found beyond" d={d(s.found.two.other.map(toInk))} />{/if}<path class="found" d={d(s.found.outline.map(toInk))} />{#if s.parting}{const [a, b] = $derived(s.parting)}<path class="parting" d="M{a} {b}H{s.found.two!.to}" />{/if}{/if}
         {#if s.live.length > 2}<path class={s.place === 'pick' ? 'wide' : 'redrawn'} d={d(s.live, false)} />{/if}
       </svg>
-      <div class="tag" hidden={only}><Tag>{s.place === 'sketch' ? s.title : s.place === 'pick' ? (s.found ? `${kindSaid(s.found.kind).a}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces${s.tool === 'pin' ? ' · moving an edge' : ''}` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : s.tool === 'scissors' ? ' · cutting a seam' : ''}`}</Tag></div>
-      {#if s.place === 'trace' || s.place === 'pattern'}<button class="corner" aria-label="Turn over to the {s.side === 'front' ? 'back' : 'front'}" onpointerdown={(e) => e.stopPropagation()} onclick={turnOver}><span>{s.side === 'front' ? 'Back' : 'Front'}</span></button>{/if}
+      <div class="tag" hidden={only}><Tag>{s.place === 'sketch' ? `${s.title} · page ${s.leaf.n} of ${s.leaf.of}` : s.place === 'pick' ? (s.found ? `${kindSaid(s.found.kind).a}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces${s.tool === 'pin' ? ' · moving an edge' : ''}` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : s.tool === 'scissors' ? ' · cutting a seam' : ''}`}</Tag></div>
+      {#if s.place === 'trace' || s.place === 'pattern'}<Corner label="Turn over to the {s.side === 'front' ? 'back' : 'front'}" word={s.side === 'front' ? 'Back' : 'Front'} onclick={turnOver} />{/if}
+      {#if s.place === 'sketch'}{const l = $derived(s.leaf)}{#if l.from}<Corner left word="Before" label="The page before: {l.from}" onclick={() => void turnPage(-1)} />{/if}{#if l.to || l.fresh}<Corner word={l.to ? 'Next' : 'New'} label={l.to ? `The next page: ${l.to}` : 'A new page, for a new outfit'} onclick={() => void turnPage(1)} />{/if}{/if}
       {#if s.next?.at}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on there" style="left:{((n.at![0] - v.x) / v.w) * 100}%;top:{((n.at![1] - v.y) / v.h) * 100}%" onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
       <!-- the foot of the sheet: the way back on the left, pointing left, and the way on beside it, pointing right -->
       {#if s.place !== 'figure' && s.place !== 'book' && !only}<!-- svelte-ignore a11y_no_static_element_interactions --><div class={['on', { lane: s.place === 'trace' || s.place === 'pattern' }]} onpointerdown={(e) => e.stopPropagation()}>{@render wayBack(narrow || tall || cutting)}{#if s.next && !s.next.at}{const n = $derived(s.next)}<Next disabled={!!n.no} onclick={n.go}>{n.says}</Next>{/if}</div>{/if}
@@ -213,7 +228,7 @@
       <div class="book" style="left:{rect.x + rect.w / 2}px;top:{rect.y}px">
         <div class="head"><Tag>Notebook</Tag></div>
         <Shelf label="Outfits" across={narrow ? 2 : 3}>{#each outfits as o (o.id)}<Tile tall name={o.name} image={o.image} onclick={() => s.toOutfit(o.id)} />{/each}<Tile tall name="A new outfit" onclick={() => s.newOutfit()} /></Shelf>
-        <p>Every outfit in this notebook. Tap one to open it: its figure, and the wardrobe to dress it from.</p>
+        <p>Every outfit in this notebook. Tap one to open it: at its pages while you draw, and on the figure once something is cut.</p>
       </div>
     {/if}
     {#if !narrow}<div class="trail"><Trail label="Where you are" steps={s.whereabouts} show={tall ? 4 : 6} onpick={(n) => s.climb(n)} /></div>{/if}
@@ -228,7 +243,7 @@
 
     <div class="near" inert={only}>
       <div class="piles"><Sheets label="Your sheets" {piles} here={s.here} row={narrow || tall} onpick={(id) => s.goto(id)} /></div>
-      {#if !s.mat && s.place !== 'book'}<div class="pads"><Pad name="Paper" onclick={() => s.add()} /><Pad name="Tracing paper" tracing on={s.place === 'pick'} onclick={() => s.go(s.place === 'pick' ? 'sketch' : 'pick')} /></div>{/if}
+      {#if !s.mat && s.place !== 'book'}<div class="pads"><Pad name="Paper" onclick={() => s.add()} />{#if !s.blank}<Pad name="Tracing paper" tracing on={s.place === 'pick'} onclick={() => s.go(s.place === 'pick' ? 'sketch' : 'pick')} />{/if}</div>{/if}
     </div>
 
     <!-- the slips share what the drawers leave, and each rolls up by itself; the drawers stay at the foot, whole -->
@@ -318,16 +333,15 @@
         </Card>
       {:else if s.place === 'sketch'}
         <Card yours title={s.title} bind:rolled>
-          <p class="does">A sketch of the whole outfit. Lay tracing paper over it to work on one garment.</p>
-          {@render notes()}<Fold name="More" holds="Throw away" bind:open={() => opened('more'), (o) => unfold('more', o)}>{@render toss()}</Fold>
+          {#if s.blank}<p>How does the figure stand?</p>{@render poses()}{:else}<Fold name="One more page" holds="In any pose" bind:open={() => opened('poses'), (o) => unfold('poses', o)}>{@render poses()}<p class="does">One more page for {s.onTable.name}, with the figure standing so. This one stays as it is.</p></Fold>{/if}
+          {@render notes()}<Fold name="More" holds="Its name" bind:open={() => opened('more'), (o) => unfold('more', o)}><Field label="The outfit’s name" value={s.onTable.name} onset={(v) => s.name('outfit', v)} />{@render toss()}</Fold>
         </Card>
       {/if}</div>
-      <div class="chest"><Drawers label="The notebook" drawers={[...(s.place === 'sketch' ? [{ id: 'poses' as const, name: 'Poses', icon: Standing, holds: s.poses.find((p) => p.on)?.name ?? 'From a photo' }] : []), ...(s.shapes.length ? [{ id: 'shapes' as const, name: 'Cut line', icon: Shapes, holds: s.shapes.map((l) => l.name).join(', ') }] : []), { id: 'files' as const, name: 'In and out', icon: Camera, holds: 'Notebook, photo' }, { id: 'door' as const, name: 'Assistant', icon: DoorOpen, holds: s.door.front }, { id: 'basket' as const, name: 'Basket', icon: Basket, holds: s.basket.length ? `${s.basket.length} thrown away` : 'Empty' }, ...(s.kept ? [{ id: 'records' as const, name: 'Records', icon: Library, holds: 'Kept in SRS' }] : [])]} bind:open={drawer}>{#snippet children(id)}
+      <div class="chest"><Drawers label="The notebook" drawers={[...(s.shapes.length ? [{ id: 'shapes' as const, name: 'Cut line', icon: Shapes, holds: s.shapes.map((l) => l.name).join(', ') }] : []), { id: 'files' as const, name: 'In and out', icon: Camera, holds: 'Notebook, photo' }, { id: 'door' as const, name: 'Assistant', icon: DoorOpen, holds: s.door.front }, { id: 'basket' as const, name: 'Basket', icon: Basket, holds: s.basket.length ? `${s.basket.length} thrown away` : 'Empty' }, ...(s.kept ? [{ id: 'records' as const, name: 'Records', icon: Library, holds: 'Kept in SRS' }] : [])]} bind:open={drawer}>{#snippet children(id)}
         {#if id === 'shapes'}{const lib = $derived(s.shapes.find((l) => l.id === shelf) ?? s.shapes[0])}{#if s.shapes.length > 1}<Rail flat label="Which shapes" options={s.shapes} value={lib.id} onpick={(x) => (shelf = x)} />{/if}{#if lib?.shapes.length}<Shelf label={lib.name} across={4}>{#each lib.shapes as x (x.id)}<Tile name={x.name} image={x.image} on={x.on} onclick={() => s.putShape(lib.id, x.id)} />{/each}</Shelf><p>{lib.id === 'sleeve' ? 'Tap one and both sleeves are cut to it, whatever was drawn down the arm. As drawn goes back to the drawing, and None leaves the arms bare.' : 'Tap one and the line you cut along takes this shape, on both sides. Its pins can then be moved like any others, and Undo takes it back.'}</p>{/if}
           {#if lib?.id === 'sleeve' && !lib.shapes.length}<p>Sleeves are cut with the pattern, and chosen there: short, long, bell, puff and more.</p>{#if s.next}<Button disabled={!!s.next.no} onclick={s.next.go}>{s.next.says}</Button>{/if}{/if}
           {#if s.hems && (lib?.id === 'hem' || lib?.id === 'edge')}<Shelf label="How the hem is cut" across={3}>{#each s.hems.list as x (x.id)}<Tile name={x.name} image={x.image} on={x.on} onclick={() => s.cutHem(x.id)} />{/each}</Shelf>
             {#if s.hems.wide}<Segments flat label="One repeat is" options={[3, 5, 8, 12].map((n) => ({ id: String(n), name: `${n} cm` }))} value={s.hems.wide} onpick={(x) => s.widen(x)} />{/if}<p>One repeat goes all the way round, front and back. Its tips reach the hem as it was drawn. Plain takes it off.</p>{/if}
-        {:else if id === 'poses'}<Shelf label="Poses" across={4}>{#each s.poses as p (p.id)}<Tile tall name={p.name} image={p.image} on={p.on} onclick={() => s.setPose(p.id)} />{/each}</Shelf><p>How the figure stands on this sheet. Choose it before you draw: a drawing belongs to the pose it was drawn in. A garment you trace is laid on the straight figure.</p>
         {:else if id === 'basket'}{#if s.basket.length}<Shelf label="Thrown away" across={3}>{#each s.basket as x (x.id)}<Tile tall name={x.name} image={x.image} onclick={() => s.takeOut(x.id)} />{/each}</Shelf><p>Tap one and it is back where it was, worn where it was worn.</p>{:else}<p>Nothing is thrown away. What you throw away lies here until you take it out again.</p>{/if}
         {:else if id === 'records'}{const r = $derived(s.records)}{const c = $derived(r.card)}{const go = $derived(c && s.sheetOf(c.type, c.key))}
           <p role="status">{r.wrong || (!c ? 'Fetching the records.' : `This notebook is ${r.tally.records} records. ${r.tally.faults ? `SRS finds ${r.tally.faults === 1 ? 'one thing' : `${r.tally.faults} things`} wrong with them.` : 'SRS finds nothing wrong with them.'} Tap a name to go on to its record.`)}</p>
@@ -358,13 +372,13 @@
   .wayback { position: absolute; translate: 0 -50%; z-index: 1 }
   .tag { position: absolute; top: 0; left: 50%; transform: translate(-50%, -55%); width: max-content; max-width: 100%; pointer-events: none }
   .on { position: absolute; left: 50%; top: 100%; translate: -50% -50%; z-index: 1; display: flex; align-items: center; gap: 10px; width: max-content } .on.there { translate: -50% 10px } .narrow .on:not(.there), .on.lane { translate: -50% 2px } /* on a phone, and under every sheet that turns over, the foot has a lane of its own, clear of the corner */ .on :global(.back), .wayback :global(.back) { min-height: 40px; font-size: .95rem }
+  .bound::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 26px; background: linear-gradient(90deg, var(--edge), transparent); opacity: .55; pointer-events: none } /* a page of the notebook goes down into its binding */
   .tracing { background: var(--tracing); box-shadow: 0 0 0 .5px var(--edge), var(--lift); translate: 7px -7px } .tracing::before { content: ''; position: absolute; inset: 0; background: var(--grain); opacity: .6; pointer-events: none }
   .pattern { background: var(--leaf); box-shadow: 0 0 0 .5px var(--edge), var(--lift) } .pattern .body { opacity: .45 } .pattern .form { opacity: .36 }
   .pieces circle { fill: none; vector-effect: non-scaling-stroke; stroke: var(--paper); stroke-width: 5; pointer-events: none } .pieces .noted { stroke: var(--mark); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: .1 5 }
   .pieces { padding: 34px 8px 52px; box-sizing: border-box; touch-action: none } .page > .pieces { pointer-events: auto; overflow: visible; clip-path: inset(0) } .pieces image { pointer-events: none } .pieces path.daub { stroke: none } .pieces path.rub { fill: var(--mark); opacity: 0.25 } .pieces g { pointer-events: auto; cursor: pointer; outline: none } .pieces path { stroke: var(--mark); stroke-width: 1.5 } .pieces .picked path { stroke: var(--seam); stroke-width: 3 } .pieces g:focus-visible path { stroke: var(--seam); stroke-width: 3 } .pieces g path.was { fill: none; stroke: var(--soft); opacity: 0.55; stroke-width: 1.5; stroke-dasharray: none; pointer-events: none } .pieces text { fill: var(--mark); font-family: var(--hand); text-anchor: middle }
   .pieces .joins { pointer-events: none } .seams { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--text-small) } .seams li { display: flex; gap: 8px; align-items: center } .seams b { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--seam); color: var(--paper); font-weight: 600 }
   .pieces .edges path.hold { stroke: transparent; stroke-width: 12 }
-  .corner { position: absolute; right: 0; bottom: 0; width: 80px; height: 80px; border: 0; padding: 0; background: linear-gradient(135deg, transparent 49%, var(--edge) 49% 50.5%, var(--card) 50.5% 74%, var(--tab)); clip-path: polygon(100% 0, 100% 100%, 0 100%); cursor: pointer; color: var(--ink) } .corner span { position: absolute; right: 9px; bottom: 16px; font-weight: 500 } .corner:hover { filter: brightness(1.04) }
   .tools hr { width: 60%; margin: 4px auto; border: 0; border-top: 1px solid var(--thread) } .narrow .tools hr { width: 0; height: 26px; margin: auto 4px; border-top: 0; border-left: 1px solid var(--thread) } .grabs { cursor: grab }
   .tools { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px }
   main:not(.narrow, .tall) .tools { align-items: start } .pair { display: flex; gap: 8px } .tall .pair { flex-direction: column; align-items: center }
@@ -380,7 +394,7 @@
   .colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--touch), 1fr)) } .cloths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px } p { margin: 0; color: var(--soft) }
   .room { height: 38vh } /* the card is on its way, and the drawer opens as deep as it will be */
   .foot { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%) } .says { position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(400px, calc(100% - 24px)); pointer-events: none; z-index: 2 } .says :global(button) { pointer-events: auto }
-  .tall .near { width: auto; right: 300px; grid-template-columns: minmax(0, 1fr) auto; align-items: end } .tall .tag { max-width: none } .narrow .tag { max-width: none; left: 0; transform: translate(0, -55%) } .narrow .corner { width: 68px; height: 68px } .narrow .corner span { right: 6px; bottom: 8px } .near:not(:has(.pads)) .piles { max-height: calc(100dvh - 275px) } .tall .near .piles { max-height: 162px } .tall .foot { bottom: 150px } .tall .says { bottom: 250px } .tall .pads { flex-direction: column; gap: 6px }
+  .tall .near { width: auto; right: 300px; grid-template-columns: minmax(0, 1fr) auto; align-items: end } .tall .tag { max-width: none } .narrow .tag { max-width: none; left: 0; transform: translate(0, -55%) } .narrow { --turn: 68px; --turn-foot: 6px; --turn-side: 5px; --turn-size: .82rem } .near:not(:has(.pads)) .piles { max-height: calc(100dvh - 275px) } .tall .near .piles { max-height: 162px } .tall .foot { bottom: 150px } .tall .says { bottom: 250px } .tall .pads { flex-direction: column; gap: 6px }
   .narrow .says { bottom: auto; top: 74px } .narrow .tools { top: auto; bottom: 10px; left: 0; right: 0; flex-direction: row; justify-content: center } .narrow .slip { left: 10px; right: 10px; width: auto; top: auto; bottom: 74px; max-height: 172px; overflow: auto; pointer-events: auto } .narrow .slips { flex: none; overflow: visible } .narrow .foot { bottom: 254px; left: auto; right: 10px; transform: none } .narrow .slip p:not(.does) { display: none } .narrow .chest { max-height: none; overflow: visible }
   .narrow .trace > :global(:nth-child(2)) { order: -1 }
   .narrow .near { bottom: auto; top: 4px; left: 8px; right: 8px; width: auto; display: flex; gap: 10px; align-items: start; --sheet: 52px } .narrow .near .piles { flex: 1; min-width: 0; max-height: none } .narrow .pads { gap: 8px; padding-top: 6px; font-size: var(--text-small) } .narrow .pads :global(button) { flex-direction: column; gap: 8px; text-align: center }

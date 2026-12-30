@@ -113,6 +113,7 @@ export class Table {
       book = await B.opened(json, (id) => { const c = turn.then(() => one(id)); turn = c.catch(() => {}); return c }); if (lost) told = 'A drawing of this notebook could not be found, and its sheet is empty.' } }
     catch (e) { told = `${e instanceof Error ? e.message : 'The notebook could not be read.'} It is left as it is, and nothing is saved this time.`; store = undefined } // never write over what could not be read
     const t = new Table(canvas, body, book, store, ids, books); if (told) t.say(told)
+    if (book?.sheets.length) t.resume()
     if (new URLSearchParams(location.search).has('desk')) (globalThis as { desk?: unknown }).desk = t.assistant // a door for trying the assistant's side by hand, until a relay is joined to it
     return t
   }
@@ -241,6 +242,11 @@ export class Table {
     const t = backTo(this.book, this.trail); if (t) { this.trail = t.trail; return this.restore(t.to) }
     const to = up(this.book, this.at); if (to) this.restore(to)
   }
+  /** A notebook opens where it was left, on this device. A tablet that put the page away comes back to the same page. */
+  private get left() { return `sketchbook-left${this.books?.here ?? ''}` }
+  private resume() { try { const s = JSON.parse(localStorage.getItem(this.left) ?? 'null') as Stop | null; if (s && there(this.book, s)) this.restore(s.place === 'pick' ? { ...s, place: 'sketch' } : s) } catch { /* nothing kept, or nothing that can be read: it opens at its outfits */ } }
+  /** called by the screen whenever another sheet is in front of you */
+  leaveOff() { try { localStorage.setItem(this.left, JSON.stringify(this.at)) } catch { /* a page that may keep nothing */ } }
   private restore(s: Stop) {
     this.depth++
     try { if (s.sheet) this.sheet = s.sheet; const o = s.outfit ?? B.outfitOf(this.book, this.sheet)?.id; if (o) this.suit = o; this.garment = s.garment ?? ''; this.attempt = s.attempt ?? ''; this.arrive(s.place); this.side = s.side ?? 'front'; if (s.tool && HAS[s.place].includes(s.tool as Tool)) this.tool = s.tool as Tool }
@@ -301,7 +307,7 @@ export class Table {
   /** What throwing away the sheet in front of you throws: the sketch, the try if the garment has another, else the garment, and at the figure the outfit. Nothing at the notebook, on tracing paper only laid down, or for the notebook's only outfit. */
   get throwable(): { what: 'sketch' | 'try' | 'garment' | 'outfit'; id: string; says: string } | undefined {
     const p = this.place, g = this.now
-    if (p === 'sketch') return { what: 'sketch', id: this.sheet, says: 'Throw this sketch away' }
+    if (p === 'sketch') return !B.begun(this.book, this.onTable.id) && this.onTable.sheets.length === 1 && this.book.outfits.length > 1 ? { what: 'outfit', id: this.onTable.id, says: 'Throw this page away' } /* all there is of it */ : { what: 'sketch', id: this.sheet, says: 'Throw this sketch away' }
     if (p === 'figure') return this.book.outfits.length > 1 ? { what: 'outfit', id: this.onTable.id, says: 'Throw this outfit away' } : undefined
     if (!g || p === 'pick' || p === 'book') return undefined
     return p === 'trace' && g.tries.length > 1 ? { what: 'try', id: this.attempt, says: 'Throw this try away' } : { what: 'garment', id: g.id, says: `Throw ${g.name} away` }
@@ -339,17 +345,25 @@ export class Table {
   }
 
   // --- sheets
-  /** A new sheet. Its figure stands as the one in front of you does, unless it is told to stand straight. */
-  /** One more sketch for the outfit on the table. */
-  add() { const pose = POSES.find((p) => p.pose && samePose(p.pose, this.page?.pose))?.id; if (this.ask({ do: 'new_sketch', outfit: this.suit, ...(pose && { pose }) }, '')) this.turn(this.sheets.at(-1)!.id) }
+  private get posed() { return POSES.find((p) => p.pose && samePose(p.pose, this.page?.pose))?.id }
+  /** One more page for the outfit on the table. Its figure stands as the one in front of you does, unless it is told how. */
+  add(pose = this.posed) { if (this.ask({ do: 'new_sketch', outfit: this.suit, ...(pose && { pose }) }, '')) this.turn(this.sheets.at(-1)!.id) }
   /** A sheet that comes with its pixels: a photo of a notebook page, laid on the straight figure. */
   private addInk(ink: C, lines: C) { const { book, id } = B.addSheet(this.book, ink, lines, undefined, this.suit); this.put(book); this.turn(id) }
   /** A new outfit, begun with a blank sketch. */
-  newOutfit() { if (this.ask({ do: 'new_sketch' }, '')) this.turn(this.sheets.at(-1)!.id) }
-  /** Open an outfit: its figure, wearing it. */
-  toOutfit(id: string) { this.moved(() => { const o = this.book.outfits.find((o) => o.id === id); if (!o) return; this.suit = id; this.sheet = o.sheets[0] ?? this.sheet; this.garment = ''; this.arrive('figure') }) }
+  newOutfit() { const o = this.book.outfits.at(-1), p = o?.sheets.length === 1 && !B.begun(this.book, o.id) ? this.sheets.find((s) => s.id === o.sheets[0]) : undefined; if (p && !this.inked(p.ink)) return this.turn(p.id) /* the last page is still empty: that is the one */; this.begin() }
+  private begin(pose?: string) { if (this.ask({ do: 'new_sketch', ...(pose && { pose }) }, '')) this.turn(this.sheets.at(-1)!.id) }
+
+  // --- the pages of the notebook, while you draw
+  /** this page among them all. There is always an empty one to go on with, and never two: `fresh` says that the next one is still to come. */
+  get leaf() { const l = B.leaves(this.book, this.sheet), called = (id?: string) => id && nameOf(this.book, { place: 'sketch', sheet: id }); return { ...l, fresh: !l.after && !this.blank, from: called(l.before), to: called(l.after) } }
+  /** nothing is drawn on the page in front of you */
+  get blank() { return this.place === 'sketch' && !this.inked(this.page.ink) }
+  leafOn(way: 1 | -1) { const l = this.leaf, to = way > 0 ? l.after : l.before; if (to) this.turn(to); else if (way > 0 && l.fresh) this.begin(this.posed) }
+  /** Open an outfit: its figure, wearing it. While nothing is cut for it there is nothing to see there, and it opens at its first page. */
+  toOutfit(id: string) { this.moved(() => { const o = this.book.outfits.find((o) => o.id === id); if (!o) return; this.suit = id; this.sheet = o.sheets[0] ?? this.sheet; this.garment = ''; this.arrive(o.sheets.length && !B.begun(this.book, id) ? 'sketch' : 'figure') }) }
   /** every outfit of the notebook, with the sketch that stands for it */
-  get outfits() { return this.book.outfits.map((o) => ({ id: o.id, name: o.name, sketch: this.sheets.find((s) => s.id === o.sheets[0]), worn: B.worn(this.book, o.id) })) }
+  get outfits() { return this.book.outfits.map((o) => ({ id: o.id, name: o.name, pages: o.sheets.length, sketch: this.sheets.find((s) => s.id === o.sheets[0]), worn: B.worn(this.book, o.id) })) }
 
   // --- poses: a sheet of paper has one, and everything after it is on the straight figure
   /** The figure as it stands in a pose: its outline and its joints. No pose is the straight figure patterns are cut on. */
@@ -362,10 +376,10 @@ export class Table {
   get forms() { return this.lines(this.stood, this.side === 'back' && this.place !== 'sketch' && this.place !== 'pick') }
   private lines(pose?: Pose, back = false) { const k = `${poseKey(pose)}|${back}`; let l = this.inner.get(k); if (!l) this.inner.set(k, (l = formLines(this.stance(pose).fig, back))); return l }
   /** the poses a sheet can have, each with a small figure standing in it */
-  get poses() { return POSES.map((p) => { const k = poseKey(p.pose); if (!this.faces.has(k)) this.faces.set(k, this.thumb({ pose: p.pose })); return { id: p.id, name: p.name, image: this.faces.get(k)!, on: samePose(p.pose, this.page.pose) } }) }
-  /** Stand the figure of this sheet another way. Only while nothing is drawn on it: a drawing belongs to the pose it was drawn in. */
+  get poses() { return POSES.map((p) => { const k = poseKey(p.pose); if (!this.faces.has(k)) this.faces.set(k, this.thumb({ pose: p.pose, bold: true })); return { id: p.id, name: p.name, image: this.faces.get(k)!, on: samePose(p.pose, this.page.pose) } }) }
+  /** Stand the figure of this page another way. A drawing belongs to the pose it was drawn in, so once something is drawn it is one more page of the outfit that stands so. */
   setPose(id: string) {
-    const p = POSES.find((x) => x.id === id); if (!p || samePose(p.pose, this.page.pose)) return
+    if (!this.blank) return this.add(id); const p = POSES.find((x) => x.id === id); if (!p || samePose(p.pose, this.page.pose)) return
     this.ask({ do: 'pose_sheet', sheet: this.sheet, pose: id })
   }
   /** A drawing off this sheet, laid on the straight figure. Nothing if the sheet stands straight already. */
@@ -522,7 +536,7 @@ export class Table {
     if ((this.place === 'pattern' || this.place === 'pieces') && g) return { says: 'See it worn', go: () => { this.ask({ do: 'wear', garment: g.id, on: true, outfit: this.onTable.id }, ''); this.go('figure') } } // a garment that was taken off is put back on: the step says worn
   }
   private marked = new WeakMap<C, boolean>()
-  private inked(c: C) { let m = this.marked.get(c); if (m === undefined) { const s = sheet(c, 24, 36); m = s.getContext('2d')!.getImageData(0, 0, 24, 36).data.some((v, i) => i % 4 === 3 && v > 8); this.marked.set(c, m) } return m }
+  private inked(c: C) { let m = this.marked.get(c); if (m === undefined) { /* at full size: a single thin line is lost in a small picture. What a rubber leaves behind is fainter, and does not count */ const o = inks.whole(c), d = o.getContext('2d')!.getImageData(0, 0, o.width, o.height).data; let n = 0; for (let i = 3; i < d.length && n < 12; i += 4) if (d[i] > 48) n++; m = n >= 12; this.marked.set(c, m) } return m }
   /** What the highlighter found goes onto a tracing sheet of its own, with its edge pinned. */
   pick() {
     const f = this.found; if (!f) return; const c = sheet(), g = c.getContext('2d')!; g.save(); g.clip(path(f.outline.map(toInk))); g.drawImage(inks.whole(this.page.ink), 0, 0); g.restore()
@@ -818,13 +832,13 @@ export class Table {
   private little(c: C) { let s = this.littles.get(c); if (!s) this.littles.set(c, (s = sheet(c, 200, 300))); return s }
   private littles = new WeakMap<C, C>()
   /** A small picture of a sheet for the piles: paper with its ink, a try with its edge, a pattern piece, or the figure as it is dressed. */
-  thumb(of: { ink?: C; edge?: Pt[]; dye?: string; paper?: string; worn?: Garment[]; pose?: Pose; laid?: Layout & { pieces: { made?: Made }[] } }) {
+  thumb(of: { /** the figure is what it is about */ bold?: boolean; ink?: C; edge?: Pt[]; dye?: string; paper?: string; worn?: Garment[]; pose?: Pose; laid?: Layout & { pieces: { made?: Made }[] } }) {
     const c = sheet(undefined, 200, 300), g = c.getContext('2d')!; g.fillStyle = of.paper ?? '#fff'; g.fillRect(0, 0, 200, 300)
     if (of.laid?.w) { const l = of.laid, k = Math.min(184 / l.w, 284 / l.h); g.translate(100 - (l.w * k) / 2, 150 - (l.h * k) / 2); g.scale(k, k); g.strokeStyle = '#1c2547'; g.lineWidth = 3 / k; for (const p of l.pieces) for (const line of p.lines) { g.fillStyle = p.made?.colour ?? of.dye!; g.fill(path(line)); g.stroke(path(line)) } return c.toDataURL() }
     g.save(); g.save(); g.scale(200 / INK_W, 300 / INK_H)
     for (const w of of.worn ?? []) { g.fillStyle = w.made.colour; g.fill(path(frontOf(w.cut!.edge).map(toInk))) }
     if (of.edge && of.dye) { g.fillStyle = of.dye; g.fill(path(of.edge.map(toInk))) } g.restore(); if (of.ink) g.drawImage(this.little(of.ink), 0, 0); g.scale(200 / INK_W, 300 / INK_H)
-    if (!of.paper) { g.strokeStyle = '#8ba2e2'; g.lineWidth = 5; g.stroke(path(this.stance(of.pose).outline.map(toInk))); g.lineWidth = 3; for (const l of this.lines(of.pose)) g.stroke(path(l.map(toInk), false)) } if (of.edge) { g.strokeStyle = '#1c2547'; g.lineWidth = 9; g.stroke(path(of.edge.map(toInk))) } return c.toDataURL()
+    if (!of.paper) { g.strokeStyle = of.bold ? '#3f5cc0' : '#8ba2e2'; g.lineWidth = of.bold ? 11 : 5; g.stroke(path(this.stance(of.pose).outline.map(toInk))); g.lineWidth = 3; for (const l of this.lines(of.pose)) g.stroke(path(l.map(toInk), false)) } if (of.edge) { g.strokeStyle = '#1c2547'; g.lineWidth = 9; g.stroke(path(of.edge.map(toInk))) } return c.toDataURL()
   }
 
   // --- out

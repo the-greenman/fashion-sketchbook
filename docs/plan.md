@@ -6,7 +6,7 @@ Three kinds of thing, kept apart:
 - **Tests**: built apart from the sketchbook (under `lab/`) to answer one question, then thrown away. Nothing moves from a test into the sketchbook until it has been tried and agreed.
 - **Notes**: worth remembering. Nobody is working on them.
 
-What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted again on 2026-12-30, of the guide's 92 rules (its parts are not counted here) 41 are as the guide says, 44 partly, 3 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
+What the sketchbook does today is in the [README](../README.md), and how it is made in [architecture](architecture.md). How it should look and behave is the guide (`styleguide.html`, rules in `src/app/guide.ts`): each rule says where it stands and what differs today, so the guide is also the list of what is left. Counted again on 2026-12-30, of the guide's 93 rules (its parts are not counted here) 41 are as the guide says, 45 partly, 3 are not built, 4 wait for a test. Not built: tools on your other side (I7), offers in chalk (I60), hair and shoes (I63). Waiting for a test: the holding finger (I5), the mark before the pen lands (I8), the board (I55), drawings under the tracing (I56).
 
 ## Who it is for
 
@@ -73,19 +73,20 @@ Each stage leaves an app that works. Standing rule: the guide first (B10), then 
 
 ### What comes first now
 
-Reviewed 2026-12-30, after the way from a drawing to a printed pattern was built from end to end. What is worth most now is no longer another part of a garment. It is that the beginning feels right, that what is there holds up in somebody's hands, and that the demonstration of SRS can be shown. In this order, unless the owner says otherwise:
+Reviewed 2026-12-30, after the way from a drawing to a printed pattern was built from end to end. What is worth most now is no longer another part of a garment. It is that the beginning feels right, and that what is there holds up in somebody's hands. In this order, unless the owner says otherwise:
 
 | | What | Why it is worth it | Waits for |
 |---|---|---|---|
-| 1 | **A sketchbook while you sketch** (below) | Everybody begins here, and today it begins at a table full of making | nothing for step 1; the owner's word on two questions for the rest |
+| 1 | **A sketchbook while you sketch** (below) | Everybody begins here. **Built** 2026-12-30 | the iPad |
 | 2 | **What is there, tried by people** (below) | Three of the four steps of *Who it is for* have never been tried by the person they are for | a person |
-| 3 | **The team's notebook**: house style, cloths, a theme and some decisions, linked to an outfit; an assistant asked whether the outfit follows them, answering from the records alone | It is what the app is a demonstration of, and the only part of it not made. The file, its pieces and its readers are there (*For others to read*) | nothing |
-| 4 | **A photo of a paper notebook becomes pages** (stage 5, items 1 to 3): the page found and laid flat, each figure a drawing | It is how the owner draws, and pages from paper belong in the same book as pages drawn here | nothing: nine photos to try on |
-| 5 | **Trousers that fit on paper**, and the finer cloth's neck: a round one is pulled towards a V, and a collar's edge comes through (stage 6, item 8, and *Cut to other measurements*, item 8) | The first is the last thing known to be wrong with a printed pattern. The second is what somebody sees each time she walks | nothing |
-| 6 | **Hair and shoes** (*Later: hair and shoes*) | The figure looks like somebody, and shoes are in nearly every drawing on paper. Fun, and teaches little | nothing, but each model's licence |
-| 7 | **The board** (stage 4), and chalk (stage 3) | Many drawings to one outfit | tests H, I, L and N, and what the book turns out to be |
+| 3 | **A photo of a paper notebook becomes pages** (stage 5, items 1 to 3): the page found and laid flat, each figure a drawing | It is how the owner draws, and pages from paper belong in the same book as pages drawn here | nothing: nine photos to try on |
+| 4 | **Trousers that fit on paper**, and the finer cloth's neck: a round one is pulled towards a V, and a collar's edge comes through (stage 6, item 8, and *Cut to other measurements*, item 8) | The first is the last thing known to be wrong with a printed pattern. The second is what somebody sees each time she walks | nothing |
+| 5 | **Hair and shoes** (*Later: hair and shoes*) | The figure looks like somebody, and shoes are in nearly every drawing on paper. Fun, and teaches little | nothing, but each model's licence |
+| 6 | **The board** (stage 4), and chalk (stage 3) | A perhaps: pages pulled out of the book and laid side by side on the table | the book being used, then tests H, I, L and N |
 
 Small, and done when somebody is near them: the three issues on GitHub (a sewn seam reported as not sewn; lines that do not start; a flat-coloured garment on a photo that cannot be tapped after a cut); a way to throw a notebook away and to empty the basket; saying in the app that it can be put on the Home Screen.
+
+**Left out for now** (owner, 2026-12-30: "lets leave the team version out for now. That's handy but abstract. We can actually build that outside of srs. It's agent work"): the team's notebook, with a house style and an assistant asked whether an outfit follows it.
 
 **Not now**, because each makes a pattern richer and nobody has missed it: a shirt collar, a hood, pockets moved by hand, versions of a pattern side by side, panel lines and darts that are truly cut, shelves for cuffs and collars, paint on the figure itself, garments that push each other, sync between devices.
 
@@ -93,24 +94,31 @@ Small, and done when somebody is near them: the three issues on GitHub (a sewn s
 
 The owner, 2026-12-30: "When we have a blank sketch, we should probably not start on the empty 3d model. We just want to be able to sketch. We probably want the sketchbook to feel like a sketchbook, while we are sketching. We would want to move through the pages of the book, but once we are working on an actual outfit, then the 3d model is a good centre".
 
-So there are two centres: **the page** while drawing, **the figure** once there is something to wear. What separates them is the first garment that is cut. Where it stands today: a new outfit does open at its blank sketch, but tapped on the notebook's page, an outfit always opens at its figure (`toOutfit`), which with nothing cut is a bare figure and an empty wardrobe. Beside a sketch lie the tracing, the figure and the outfit's piles, though none of them is there yet. And there is no way from one sketch to the next but through the notebook's page or the outfit's pile.
+And after the plan for it: "yes, we want to keep the figure. They are essential. We may also want to start with different versions of the poses. The current pose switch is a bit hidden. A book is handy... if we can have multiple pages for a single outfit. The endless board is a perhaps version where we pull pages out and lay them on the table. But the book is just feedback on the current iteration."
 
-1. **An outfit that wears nothing opens at its sketch**, and one that wears something at its figure. The figure stays one tap away. Small, and needs nothing decided. It changes I44 and I45.
-2. **The pages of the book.** Every sketch of the notebook is a page, in the order they were made, and the next and the last page are one step away without leaving the paper. After the last one comes an empty page, so there is always somewhere to draw. A page is turned with a button at the foot of the sheet (I6), and perhaps with a finger once a pen has been used, since a finger does not draw then (I2). An empty page nobody drew on is not kept.
-3. **The table is quiet while you draw.** On a page: the pen and its colours, undo, the page before and after. *Trace a garment* stays the one way on (I38), and comes up when something is drawn. The empty outlines, the figure's pile and the outfit's name wait until a garment is traced. This narrows I42 to an outfit that has been begun.
-4. **A page becomes an outfit** when a garment is traced from it. Until then it is a page, called by its place in the book. Underneath nothing changes: each sheet belongs to an outfit already, so saved work and SRS keep their shape.
-5. **The book opens where you left it**, and all its pages can be seen at once, as the outfits are now.
+So there are two centres: **the page** while drawing, **the figure** once there is something to wear. What separates them is the first garment that is cut (`begun` in `core/book.ts`).
 
-Each starts in the guide (B10). Open, for the owner, with what is built unless told otherwise:
+**Built** 2026-12-30 (I81, I28, I44; P35), and tried only in a desktop browser at three sizes:
 
-- **Is the blue figure on an empty page?** Yes, as now: it is what lets a drawing be traced without being measured first. *Without a figure* could be one more choice among the poses, for a page of cuffs or notes, and such a page is not traced until there are drawings under the tracing (stage 4).
-- **Book or board?** Stage 4 has an outfit's drawings on a board without an edge, and this has them on pages. The book comes first, for sketching. Whether an outfit being worked out also wants a board is asked again once the book has been used.
+1. An outfit with nothing cut opens at its first page, and any other at its figure.
+2. Every sketch is a page, outfit after outfit, each with all its pages. The corners of the sheet turn to the page before and the next. After the last one there is always a new page, for a new outfit, and never two empty ones.
+3. While nothing is traced, no outlines and no figure lie beside the page. *Trace a garment* comes when something is drawn.
+4. The poses lie open beside an empty page. Beside a drawn one they are one line down, *One more page*, and each gives the same outfit a page that stands so. Three poses are new: a leg out, the arms out, one arm up.
+5. The notebook opens where it was left, on this device. Its own page says how many pages an outfit has.
+
+Left, once it has been used on the iPad:
+
+- **Whether the book feels like one**: the corners under a drawing hand, the turning, and whether a finger should turn a page once a pen has been used.
+- **Which other poses**: walking, half turned, from behind. The last two need a figure seen from another side (I62), and a garment traced from them is only part of one.
+- **Moving a page**: to another place, or to another outfit. Today a page belongs to the outfit it was begun for.
+- **Pages pulled out and laid on the table**: a perhaps, and what is now left of the board (stage 4).
 
 #### What only a person can find out
 
 - **A child of about ten**, from an empty page to the figure walking, with nobody helping. Drawings by a real child are also what picking a garment out has never been tried on. Known to be hard: a coat over a dress, and a figure drawn with hair and shoes in one colour.
 - **A skirt, printed and sewn** (stage 6, item 8.1).
 - **On the iPad**, with pen and finger: whether drawings stay; whether every pen line starts (if not, turn Scribble off once under Apple Pencil, to know whether it is that); undo and redo with two and three fingers; the finer cloth, with `?cloth` in the address; opening a notebook file; the Home Screen (above); pins on cut edges, seams and prints (I72); the tool's small slip (I73); the pattern and the pieces with the table to themselves; shapes, sleeves, makings, waistband, cuff and collars; closer trousers, and trousers drawn with one line; measurements.
+- **The book**, on the iPad: turning pages by the corner, starting in another pose, more pages for one outfit.
 - **On the trials page**: the board, drawings under the tracing, the chalk (tests H, I, L, N).
 
 #### Done since the review of 2026-12-29
@@ -165,7 +173,7 @@ Every later stage adds what can be pointed at: a drawing on the board, a piece's
 
 ### Stage 4. The board, and drawings under the tracing
 
-After the book (*A sketchbook while you sketch*), which may change what a board is for. Tests H and I first, then the guide's I55 and I56 as far as they hold up.
+A perhaps since 2026-12-30: pages of the book pulled out and laid on the table (*A sketchbook while you sketch*). Tests H and I first, then the guide's I55 and I56 as far as they hold up.
 
 1. Drawings under a tracing that can be moved, turned and enlarged. This is the smaller half, works with the sketches there are, and is useful alone.
 2. An outfit's board in place of its row of sketches: many drawings, any size, with or without the figure.
@@ -237,7 +245,7 @@ What stays true when it is an exchange format: work comes back as well as going 
 
 **Decided** (owner, 2026-12-28): "We can use SRS as a storage format as needed. We can use it at rest. We just don't have to think in SRS." So the store and the `.srs` file stay, and nothing above `src/adapters/srs` takes its shape from SRS: a garment, a pattern and a command are what the work needs, and the adapter says them as records. If something is awkward as a record, the adapter carries the awkwardness.
 
-**The demonstration**: a small repository of a team (house style, cloths, a theme, some decisions with their reasons); an outfit exported with its pieces and linked to that theme; a script that shares no code with the app and turns a pattern into SVG at full size, then DXF (**built**: `examples/`, with a notebook, a guide to it, and a PDF for A4 as well); and an assistant asked "does this outfit follow our house style?", answering from the records alone.
+**The demonstration** (its team part left out for now, see *What comes first now*): a small repository of a team (house style, cloths, a theme, some decisions with their reasons); an outfit exported with its pieces and linked to that theme; a script that shares no code with the app and turns a pattern into SVG at full size, then DXF (**built**: `examples/`, with a notebook, a guide to it, and a PDF for A4 as well); and an assistant asked "does this outfit follow our house style?", answering from the records alone.
 
 ### Stage 7. The library is yours to add to
 
@@ -358,7 +366,7 @@ Done, and their answers:
 
 Work does not wait on these: each has the choice that will be built unless told otherwise.
 
-1. A brand-new notebook opens at a blank sketch; one with outfits opens at the notebook page. To be replaced by *A sketchbook while you sketch*, step 5.
+1. A brand-new notebook opens at a first sketch; one that was used opens where it was left.
 2. A sheet keeps its own pose and photo when sketches belong to outfits.
 3. A relay key for each person, until the sketchbook has an address of its own that the relay can know.
 4. The nose line on the blue figure stays out.
@@ -536,11 +544,11 @@ Garments do not push each other in the solver, which is the hard part: cloth aga
 
 ### Poses
 
-In the sketchbook (I28): a blank sheet of paper takes a pose from the poses drawer, and a new sheet stands as the last one did. Everything after the sketch is on the straight figure: a garment traced off a posed sheet is laid straight, and so is the sketch seen through its tracing paper. The sketch itself is never changed. Still open:
+In the sketchbook (I28): an empty page takes a pose from the figures beside it, and a new page stands as the last one did. Everything after the sketch is on the straight figure: a garment traced off a posed sheet is laid straight, and so is the sketch seen through its tracing paper. The sketch itself is never changed. Still open:
 
 - A sheet that is drawn on keeps its pose. Changing it would mean bending the drawing.
 - A photo is stood on the straight figure with dots. It could bring its own pose instead (`poseOf` reads one off the dots).
-- Only four poses, all seen from the front.
+- Seven poses, all seen from the front.
 - The blue figure on the page has its inner lines (`core/relief.ts`), as pen lines like the printed figures of the notebook: where one part lies in front of another, along a fold (under the bust, between the legs, the fingers), and round any gap between an arm and the trunk. No shading and no face. From behind there is little to draw: the seat is one line down the middle.
 
 - Figures drawn half turned (pose and angle together), and legs crossed or one behind the other.

@@ -134,6 +134,10 @@ export const outfitOf = <I>(b: Book<I>, sheet: string) => b.outfits.find((o) => 
 export const own = <I>(b: Book<I>, outfit: string) => { const o = b.outfits.find((x) => x.id === outfit); return o ? b.garments.filter((g) => o.sheets.includes(g.sheet)) : [] }
 /** what an outfit's figure has on, from the skin out. Only what has a pattern can be worn. */
 export const worn = <I>(b: Book<I>, outfit: string) => (b.outfits.find((o) => o.id === outfit)?.wears ?? []).flatMap((id) => b.garments.filter((g) => g.id === id && g.cut))
+/** Whether there is something to see on an outfit's figure: it wears something, or a garment of its own is cut. Before that an outfit is only drawn, and its pages are the place to be. */
+export const begun = <I>(b: Book<I>, outfit: string) => worn(b, outfit).length > 0 || own(b, outfit).some((g) => !!g.cut)
+/** The pages of the notebook in order: each outfit after the one before it, with all its sketches. `n` is the place of this one, from 1. */
+export function leaves<I>(b: Book<I>, sheet: string): { n: number; of: number; before?: string; after?: string } { const l = b.outfits.flatMap((o) => o.sheets), i = l.indexOf(sheet); return { n: i + 1, of: l.length, ...(i > 0 && { before: l[i - 1] }), ...(i >= 0 && i + 1 < l.length && { after: l[i + 1] }) } }
 /** every outfit that wears a garment */
 export const wornIn = <I>(b: Book<I>, garment: string) => b.outfits.filter((o) => o.wears.includes(garment))
 const inOutfit = <I>(b: Book<I>, id: string, more: (o: Outfit) => Partial<Outfit>): Book<I> => ({ ...b, outfits: b.outfits.map((o) => (o.id === id ? { ...o, ...more(o) } : o)) })

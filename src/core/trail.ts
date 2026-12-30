@@ -25,12 +25,12 @@ export function there(b: Book, s: Stop): boolean {
 export function backTo(b: Book, trail: readonly Stop[], n = trail.length - 1): { to: Stop; trail: Stop[] } | undefined {
   for (let i = Math.min(n, trail.length - 1); i >= 0; i--) if (there(b, trail[i])) return { to: trail[i], trail: trail.slice(0, i) }
 }
-/** One step up the line, for a notebook only just opened: from pieces to their pattern, a pattern to its tracing, a tracing to its sketch, a sketch to its outfit, an outfit to the notebook. */
+/** One step up the line, for a notebook only just opened: from pieces to their pattern, a pattern to its tracing, a tracing to its sketch, a sketch to its outfit, an outfit to the notebook. While nothing is cut an outfit is its pages, and they lead to the notebook themselves. */
 export function up(b: Book, s: Stop): Stop | undefined {
   const g = b.garments.find((x) => x.id === s.garment)
   if (s.place === 'book') return undefined
   if (s.place === 'figure') return { place: 'book' }
-  if (s.place === 'sketch' || s.place === 'pick') { const o = B.outfitOf(b, s.sheet ?? ''); return o ? { place: 'figure', outfit: o.id } : { place: 'book' } }
+  if (s.place === 'sketch' || s.place === 'pick') { const o = B.outfitOf(b, s.sheet ?? ''); return o && B.begun(b, o.id) ? { place: 'figure', outfit: o.id } : { place: 'book' } }
   if (!g) return { place: 'book' }
   if (s.place === 'pieces') return { ...s, place: 'pattern' }
   if (s.place === 'pattern') return { place: 'trace', outfit: s.outfit, garment: g.id, attempt: (g.tries.find((t) => t.id === g.cut?.from) ?? g.tries.at(-1)!).id, sheet: g.sheet }
@@ -39,7 +39,7 @@ export function up(b: Book, s: Stop): Stop | undefined {
 /** Where a stop is, from the notebook in to the stop itself: what holds what, and not how you came. */
 export function line(b: Book, s: Stop): Stop[] { const out = [s]; for (let u = up(b, s); u && out.length < 9; u = up(b, u)) out.unshift(u); return out }
 /** What a stop is called on that line, where the tags before it have said the rest. */
-export function short(b: Book, s: Stop): string { return s.place === 'sketch' || s.place === 'pick' ? name(b, s).replace(/^.*, s(?=ketch)/, 'S') : s.place === 'pattern' ? 'Pattern' : s.place === 'pieces' ? 'Pieces' : name(b, s) }
+export function short(b: Book, s: Stop): string { return s.place === 'sketch' || s.place === 'pick' ? (B.begun(b, B.outfitOf(b, s.sheet ?? '')?.id ?? '') ? name(b, s).replace(/^.*, s(?=ketch)/, 'S') : name(b, s)) : s.place === 'pattern' ? 'Pattern' : s.place === 'pieces' ? 'Pieces' : name(b, s) }
 /** What a stop is called, on its tag and on the way back. */
 export function name(b: Book, s: Stop): string {
   const g = b.garments.find((x) => x.id === s.garment), t = g?.tries.find((x) => x.id === s.attempt)

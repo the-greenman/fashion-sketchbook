@@ -39,3 +39,14 @@ test('where you are is one line from the notebook in, the same however you came,
   expect(says({ ...n.sketch, place: 'pick' })).toEqual(says(n.sketch)); for (const s of [n.pieces, n.trace, n.figure]) { const l = line(n.book, s); expect(l.at(-1)).toBe(s); expect(new Set(l.map(key)).size).toBe(l.length); expect(l.every((x) => there(n.book, x))).toBe(true) }
   const two = B.addSheet(n.book, 'i', 'l', undefined, n.figure.outfit); expect(short(two.book, { place: 'sketch', sheet: two.id })).toBe('Sketch 2')
 })
+test('while nothing is cut an outfit is its pages: they lead to the notebook, and after that to its figure', () => {
+  const n = notebook(), says = (b: B.Book<string>, s: Stop) => line(b, s).map((x) => short(b, x))
+  expect(B.begun(n.bare, n.figure.outfit!)).toBe(false); expect(up(n.bare, n.sketch)).toEqual({ place: 'book' }); expect(says(n.bare, n.sketch)).toEqual(['Notebook', 'Outfit 1, sketch'])
+  expect(B.begun(n.book, n.figure.outfit!)).toBe(true); expect(up(n.book, n.sketch)).toEqual(n.figure)
+  const other = B.addSheet(n.book, 'i', 'l'), lent = B.wear(other.book, other.outfit, n.garment, true); expect(B.begun(other.book, other.outfit)).toBe(false); expect(B.begun(lent, other.outfit)).toBe(true) // it may wear what was drawn for another
+})
+test('the pages lie in the order of the outfits, each with all its own', () => {
+  const a = B.addSheet(B.emptyBook<string>(), 'i', 'l'), b = B.addSheet(a.book, 'i', 'l'), c = B.addSheet(b.book, 'i', 'l', undefined, a.outfit) // made last, and still a page of the first outfit
+  expect(B.leaves(c.book, a.id)).toEqual({ n: 1, of: 3, after: c.id }); expect(B.leaves(c.book, c.id)).toEqual({ n: 2, of: 3, before: a.id, after: b.id }); expect(B.leaves(c.book, b.id)).toEqual({ n: 3, of: 3, before: c.id })
+  const gone = B.throwAway(c.book, 'sketch', c.id); expect(B.leaves(gone, a.id)).toEqual({ n: 1, of: 2, after: b.id })
+})
