@@ -73,10 +73,22 @@ export function sew(panels: Panel[], h: number, cuts: FlatCut[] = [], { ON_RIM =
       for (let i = 0; i + 1 < v.length; i++) held.push([v[i], v[i + 1]]); walks.push({ seam: c.seam, hand: c.hand, v }) }
     const fixed = pts.slice()
     for (let y = Math.min(...ys), row = 0; y < Math.max(...ys); y += h * 0.866, row++) for (let x = Math.floor(Math.min(...xs) / h) * h + (row % 2) * h * 0.5; x < Math.max(...xs); x += h) if (inside(rim, x, y) && fixed.every((p) => dist(p, [x, y]) > h * 0.6) && nearestOn(rim, [x, y]).d > 1e-3 /* a point on the outline itself, between two of its own, cannot be filled round */) pts.push([x, y])
-    for (let i = 0; i < nb; i++) for (let j = i + 2; j < nb; j++) { if (!i && j === nb - 1) continue; const [a, b, c, d] = [rim[i], rim[i + 1], rim[j], rim[(j + 1) % nb]]; if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) throw new Error(`${pc.name} crosses itself at ${a} (${tags[i]}) and ${c} (${tags[j]})`) }
-    const del = Delaunator.from(pts); try { new Constrainautor(del, held) } catch (e) { throw new CannotCut(`the line cannot be laid on ${pc.key}: ${(e as Error).message}`) }
-    const T: [number, number, number][] = []
-    for (let t = 0; t < del.triangles.length; t += 3) { const [a, b, c] = del.triangles.slice(t, t + 3); if (!inside(rim, (pts[a][0] + pts[b][0] + pts[c][0]) / 3, (pts[a][1] + pts[b][1] + pts[c][1]) / 3)) continue; if (Math.abs(area([pts[a], pts[b], pts[c]])) < 1e-9) continue; T.push([a, b, c]) }
+    // c and d lie on either side of the line through a and b, by more than the last decimals of a straight edge
+    const astride = (a: Pt, b: Pt, c: Pt, d: Pt) => { const p = cross(a, b, c), q = cross(a, b, d); return p * q < 0 && Math.min(Math.abs(p), Math.abs(q)) > 1e-12 }
+    for (let i = 0; i < nb; i++) for (let j = i + 2; j < nb; j++) { if (!i && j === nb - 1) continue; const [a, b, c, d] = [rim[i], rim[i + 1], rim[j], rim[(j + 1) % nb]]; if (astride(a, b, c, d) && astride(c, d, a, b)) throw new Error(`${pc.name} crosses itself at ${a} (${tags[i]}) and ${c} (${tags[j]})`) }
+    // Many points on one straight edge can be too much for the last decimals of what fills the piece in. Then the points are taken a thousandth of a millimetre aside, only to find out which of them are neighbours
+    const filled = (aside: number) => { const d = Delaunator.from(aside ? pts.map(([x, y], i): Pt => [x + aside * Math.sin(i * 7.3), y + aside * Math.cos(i * 4.1)]) : pts); new Constrainautor(d, held); return d }
+    let del: ReturnType<typeof filled>; try { del = filled(0) } catch { try { del = filled(1e-6) } catch (e) { throw new CannotCut(`the line cannot be laid on ${pc.key}: ${(e as Error).message}`) } }
+    const T: [number, number, number][] = [], thin: [number, number, number][] = []
+    // which triangles are cloth is told by walking inwards from the outline and never across it. Measured by where its middle lies, a sliver along a straight edge would be in or out by the last decimal
+    const V = del.triangles, next = (e: number) => (e % 3 === 2 ? e - 2 : e + 1), size = (t: number) => area([pts[V[t]], pts[V[t + 1]], pts[V[t + 2]]]), cloth = new Uint8Array(V.length / 3), todo: number[] = []; let big = 0; for (let t = 3; t < V.length; t += 3) if (Math.abs(size(t)) > Math.abs(size(big))) big = t
+    const ccw = size(big) > 0, edge = (a: number, b: number) => a < nb && b < nb && (a + 1) % nb === b, enter = (e: number) => { const t = Math.floor(e / 3); if (!cloth[t]) { cloth[t] = 1; todo.push(t) } }
+    for (let e = 0; e < V.length; e++) { const a = V[e], b = V[next(e)]; if (ccw ? edge(a, b) : edge(b, a)) enter(e) }
+    while (todo.length) { const t = todo.pop()! * 3; for (let e = t; e < t + 3; e++) { const a = V[e], b = V[next(e)]; if (!edge(a, b) && !edge(b, a) && del.halfedges[e] >= 0) enter(del.halfedges[e]) } }
+    for (let t = 0; t < V.length; t += 3) if (cloth[t / 3]) (Math.abs(size(t)) < 1e-9 ? thin : T).push([V[t], V[t + 1], V[t + 2]])
+    // three points on one straight edge make a triangle of nothing. Left out, it would leave a slit: the one it leaned on is parted at the point in the middle instead. They can lean on each other, so the ones that found nothing are tried again after the others
+    for (let left = thin, before = -1; left.length && left.length !== before; ) { before = left.length; left = left.filter((v) => { const k = [0, 1, 2].reduce((m, i) => (dist(pts[v[(i + 1) % 3]], pts[v[(i + 2) % 3]]) > dist(pts[v[(m + 1) % 3]], pts[v[(m + 2) % 3]]) ? i : m)), mid = v[k], [a, c] = [v[(k + 1) % 3], v[(k + 2) % 3]], n = T.findIndex((q) => q.includes(a) && q.includes(c)); if (n < 0) return true
+      const q = T[n]; T.splice(n, 1, q.map((x) => (x === a ? mid : x)) as typeof q, q.map((x) => (x === c ? mid : x)) as typeof q); return false }) }
     // --- which side of each line every triangle is on: flood from the line, never across it
     const ek = (a: number, b: number) => (a < b ? a * pts.length + b : b * pts.length + a), across = new Map<number, number[]>(); T.forEach((t, k) => { for (let i = 0; i < 3; i++) { const e = ek(t[i], t[(i + 1) % 3]); across.set(e, [...(across.get(e) ?? []), k]) } })
     const suffix = T.map(() => ''), seamsHere = [...new Set(walks.map((w) => w.seam))].sort()

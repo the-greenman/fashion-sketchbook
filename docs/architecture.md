@@ -190,7 +190,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 
 | Need | Uses | Instead of |
 |---|---|---|
-| Cloth | Jolt Physics (WebAssembly), one kinematic hull per bone | writing a solver |
+| Cloth | Jolt Physics (WebAssembly), one kinematic hull per bone, three for a thigh | writing a solver |
 | Seams from a drawing | body distance and bone direction, after Turquin and others, 2007 | server-side pattern models |
 | Patterns | FreeSewing's Bella bodice, drafted once for our figure by `scripts/build-block.ts` into `src/library/blocks/bodice.json`, and six gores of our own | drafting a bodice ourselves, or shipping the library |
 | Volume where there is no pattern | one Poisson solve: its square root turns any strip into a tube | templates per garment type |
@@ -359,7 +359,7 @@ photo ─> the page, flat ─> its figures ─> each known by its printed lines 
 
 - Notebooks are kept in the browser they were drawn in, and in files saved from it. Two copies of one notebook cannot be joined, and a notebook cannot be thrown away.
 - One figure, standing straight. Dresses, tops, skirts and trousers have a pattern, and only what has a pattern can be cut and worn. No coats, and no gathers, pleats or thickness anywhere.
-- Trousers need a gap drawn between the legs. They fit loosely, because the cloth has to clear legs the solver pads by 30%; wide legs in limp cloth bunch at the hem; hems are level and the hips are cut from the block (FreeSewing's Titan, `src/library/blocks/trousers.json`, drafted by `scripts/build-trouser-block.ts`), whatever was drawn. Nothing drawn for the back is read.
+- Trousers need a gap drawn between the legs. They fit a little loosely, because the cloth has to clear legs the solver pads, from nothing at the hip to 30% from the middle of the thigh down; wide legs in limp cloth bunch at the hem; hems are level and the hips are cut from the block (FreeSewing's Titan, `src/library/blocks/trousers.json`, drafted by `scripts/build-trouser-block.ts`), whatever was drawn. Nothing drawn for the back is read.
 - Sleeves are read only round an arm that hangs with a gap to the body. They cannot be puffed, cuffed or off the shoulder, a loose cuff can sit astride the wrist while walking, and a long-sleeved dress takes about twice the time of a sleeveless one to work out.
 - Garments do not push each other. The outer one is drawn in front where the two are within five centimetres, so a wide skirt can still show through a top that hangs over it. Only cloth whose outside is seen is drawn nearer (`wear` in `stage/stage.ts`): the inside of the far half lies where it is, or the back of a collar would come out in front of the throat.
 - A pin can be pulled past its neighbour, which tangles the thread. Undo puts it back.

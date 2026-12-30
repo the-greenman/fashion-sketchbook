@@ -40,10 +40,11 @@ export function bodiceTape(m: Mould, k?: Ratios, waistAt?: number): Tape & { hps
 /** For trousers, round the seat and between the legs. */
 export function trouserTape(m: Mould, legs: Legs, solid: Legs, waistY: number): Tape & { seatY: number; crotchY: number } {
   const { fig } = m, crotch = legs.crotch, knee = fig.bones.find((b) => b.name === 'calf_l')!.a[1]
-  let seatY = crotch; for (let y = crotch; y < waistY; y += 0.01) if (m.ring(y).girth > m.ring(seatY).girth) seatY = y
+  // the seat is the widest place low on the trunk: higher up, on somebody with a large waist, it would be the belly
+  const low = crotch + (waistY - crotch) * 0.55; let seatY = crotch; for (let y = crotch; y < low; y += 0.01) if (m.ring(y).girth > m.ring(seatY).girth) seatY = y
   const waist = m.ring(waistY)
-  // the seat is measured on the body the solver has: its legs are thicker than the figure's, hips included, and cloth cut for the figure would be stretched over them
-  const EASE = 0.008; for (let y = crotch + 0.01; y < waistY; y += 0.01) { const a = solid.ring(y, () => EASE), b = solid.ring(seatY, () => EASE); if (a.cf + a.cb > b.cf + b.cb) seatY = y }
+  // the seat is measured on the body the solver has: its legs are thicker than the figure's and its shapes bridge every hollow, and cloth cut for the figure would be stretched over them
+  const EASE = 0.008; for (let y = crotch + 0.01; y < low; y += 0.01) { const a = solid.ring(y, () => EASE), b = solid.ring(seatY, () => EASE); if (a.cf + a.cb > b.cf + b.cb) seatY = y }
   const hips = solid.ring(seatY, () => EASE)
   // the cross seam: down the middle of the front, between the legs, up the middle of the back, where the cloth will lie on that body, and a little under it
   const UNDER = 0.012, corner = (y: number, back: boolean) => { const r = solid.ring(y, () => EASE); return r.cf > 0 ? along(r, r.side + (back ? r.cb : -r.cf))[1] : NaN }

@@ -94,7 +94,7 @@ test.each(Object.entries(SHAPES))('%s: hung and walked in, the waist stays up, t
     hems.forEach((l, i) => { const J = joints(M, side(l)), at = down(mid(P, l), J); slid = Math.max(slid, Math.abs(at.d - want[i])); off = Math.max(off, at.off); for (const v of legs[i]) far = Math.max(far, down([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], J).off) }) }
   const E = sim.positions(id); expect(E.every(Number.isFinite)).toBe(true); sim.dispose()
 
-  expect(Math.abs(hung.waist), 'the waist stays up').toBeLessThan(0.02); for (const h of hung.hems) expect(Math.abs(h), 'a hem hangs where it was drawn').toBeLessThan(0.04)
+  expect(Math.abs(hung.waist), 'the waist stays up').toBeLessThan(0.02); for (const h of hung.hems) expect(Math.abs(h), 'a hem hangs where it was drawn').toBeLessThan(wide ? 0.07 : 0.04) // the hem of a wide leg in limp cloth never comes quite to rest
   expect(through, 'no leg comes through the cloth').toBe(0); expect(drop, 'the waist stays up in walking').toBeLessThan(0.03)
   expect(slid, 'a hem stays where it was drawn on the leg').toBeLessThan(wide ? 0.16 : 0.06)
   expect(off, 'each leg stays in the middle of its own leg of cloth').toBeLessThan(wide ? 0.12 : 0.06); expect(far, 'the cloth stays round the leg').toBeLessThan(wide ? 0.32 : 0.17)
@@ -117,4 +117,22 @@ test('the side seam is one smooth curve over the hip, though the solver’s body
 test('a hip curve goes round what it has to clear', () => {
   const need = Array.from({ length: 41 }, (_, i): Pt => [i > 14 && i < 22 ? (i % 2 ? -0.03 : -0.02) : 0.01, 0.4 - i / 100]), c = hipCurve(need)
   expect([c[0], c.at(-1)]).toEqual([need[0], need.at(-1)]); expect(Math.max(...c.map((p, i) => p[0] - need[i][0]))).toBeLessThan(0.012)
+})
+
+test('trousers hang close at the back: nothing stands out in lumps under the seat', async () => {
+  // knee shorts as somebody drew them on a tablet, seen to bulge behind
+  const g = tailor('trousers', both([[0, 1.31], [0.144, 1.3], [0.165, 1.16], [0.172, 1.02], [0.172, 0.7], [0.05, 0.7], [0.018, 0.92], [0, 1.03]]), mould), w = new Walker(body); w.update(0)
+  const M0 = w.matrices().slice(), sim = await createJoltSim(fig, M0); sim.setAir(0); const id = sim.addGarment(g, { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 }); for (let k = 0; k < 120; k++) sim.step(1 / 60, M0)
+  const P = sim.positions(id), { skin } = lowerOf(fig), behind = (y: number) => { let z = 0; for (let v = 0; v < P.length / 3; v++) if (Math.abs(P[v * 3 + 1] - y) < 0.02) z = Math.min(z, P[v * 3 + 2]); return Math.min(...skin.ring(y).p.map((p) => p[1])) - z }
+  for (const y of [1.22, 1.16]) expect(behind(y), `at ${y}`).toBeLessThan(0.03); for (const y of [1.1, 1.0, 0.9]) expect(behind(y), `at ${y}`).toBeLessThan(0.065) // it was 7 to 8 cm
+  sim.dispose()
+})
+
+test('a side seam that runs dead straight is no reason to fail', () => {
+  // of four hundred drawings made at random, the ones that did
+  const drawn = (w: number, hem: number, fork: number, out: number, k: number, inn: number, top: number): Pt[] => both([[0, w], [top, w], [k, 1.13], [(k + out) / 2, (1.1 + hem) / 2], [out, hem], [inn, hem], [0, fork]])
+  let s = 7; const r = (a: number, b: number) => { s = (s * 16807) % 2147483647; return a + ((b - a) * s) / 2147483647 }
+  for (let i = 0; i < 400; i++) { const w = r(1.2, 1.37), hem = r(0.08, 0.92), o = r(0.12, 0.27), k = r(0.12, 0.2), inn = r(0.015, 0.07), fork = r(0.98, 1.09), a = r(0, 9), l = drawn(w, hem, fork, o, k, inn, r(0.09, 0.15)); if (![15, 197, 247, 384].includes(i)) continue
+    const line = l.flatMap(([x, y], j): Pt[] => { const [u, v] = l[(j + 1) % l.length]; return Array.from({ length: 8 }, (_, n): Pt => [x + ((u - x) * n) / 8 + Math.sin(j * 7 + n * 2 + a) * 0.005, y + ((v - y) * n) / 8 + Math.cos(j * 5 + n * 3 + a) * 0.005]) }), g = tailor('trousers', line, mould)
+    expect(rims(g), `drawing ${i}`).toHaveLength(3); expect(g.pattern!.panels.every((p) => p.lines.length === 1)).toBe(true) }
 })

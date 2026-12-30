@@ -9,7 +9,6 @@ import { edgesLeft, sewnWith } from './alter.ts'
 import type { Move } from './moved.ts'
 import type { Edging, SewnOn } from './library.ts'
 import { along } from './mould.ts'
-import { LEG_PADDING } from './sim.ts'
 import { evenCut, lerp, outlinesOf, sew, threads, trim, type Panel, type Run, type Sewn } from './sew.ts'
 import { blocksOf, type Blocks } from './blocks.ts'
 
@@ -29,7 +28,7 @@ const HIP = 0.25
 /** The dummy from the waist down, as it is and as the solver has it: its legs are thicker there, and cloth cut closer than that would be stretched over them. */
 export interface Lower { skin: Legs; solid: Legs }
 const dummies = new WeakMap<Figure, Lower>()
-export const lowerOf = (fig: Figure) => { let l = dummies.get(fig); if (!l) dummies.set(fig, (l = { skin: new Legs(fig), solid: new Legs(fig, LEG_PADDING) })); return l }
+export const lowerOf = (fig: Figure) => { let l = dummies.get(fig); if (!l) dummies.set(fig, (l = { skin: new Legs(fig), solid: new Legs(fig, true) })); return l }
 
 type Piece = { side: Pt[]; centre: Pt[]; start: Pt; max: Pt }
 /** x of an open line at a height; the line runs downwards */
@@ -40,7 +39,9 @@ const xAt = (l: Pt[], y: number) => { if (y >= l[0][1]) return l[0][0]; for (let
  * The solver's body is made of blocks, so what it measures jumps from one centimetre to the next. A seam that followed it would be cut in steps, and hang in crinkles.
  */
 export function hipCurve(need: Pt[]): Pt[] {
-  const ends = [need[0], need.at(-1)!], calm = (l: Pt[], n: number) => l.map(([, y], i): Pt => { if (!i || i === l.length - 1) return ends[i ? 1 : 0]; const k = Math.min(n, i, l.length - 1 - i), near = l.slice(i - k, i + k + 1); return [near.reduce((t, p) => t + p[0], 0) / near.length, y] })
+  const last = need.length - 1
+  // the mean of the points round it. Past an end the line goes on as its own mirror image, so the end stays where it is and the curve runs into it without a kink
+  const calm = (l: Pt[], n: number) => l.map(([, y], i): Pt => { if (!i || i === last) return need[i]; let t = 0; for (let k = i - n; k <= i + n; k++) t += k < 0 ? 2 * l[0][0] - l[Math.min(last, -k)][0] : k > last ? 2 * l[last][0] - l[Math.max(0, 2 * last - k)][0] : l[k][0]; return [t / (2 * n + 1), y] })
   const l = calm(need, 2), round: Pt[] = [] // outwards is x getting smaller
   for (const p of l) { while (round.length > 1) { const a = round.at(-2)!, b = round.at(-1)!; if ((b[0] - a[0]) * (a[1] - p[1]) >= (p[0] - a[0]) * (a[1] - b[1])) round.pop(); else break } round.push(p) }
   return calm(l.map(([, y]): Pt => [xAt(round, y), y]), 3)

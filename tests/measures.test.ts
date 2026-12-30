@@ -14,7 +14,6 @@ import { MEASURES, readMeasured, sizesOf, type Measure, type Measured } from '..
 import { house } from '../src/core/pattern.ts'
 import { Mould } from '../src/core/mould.ts'
 import { Legs } from '../src/core/leg.ts'
-import { LEG_PADDING } from '../src/core/sim.ts'
 import { bodiceTape, measured, trouserTape } from '../src/core/tape.ts'
 import { ORDERS } from './cutter-contract.ts'
 const file = readFileSync('public/body.glb'), body = await parseBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer); pagePose(body)
@@ -24,7 +23,7 @@ const { own } = measured(fig)
 
 test('the blocks in the library are what this drafts for the figure', () => {
   expect(draft.bodice(bodiceTape(new Mould(fig)))).toEqual(OWN.bodice)
-  expect(draft.trousers(trouserTape(new Mould(fig), new Legs(fig), new Legs(fig, LEG_PADDING), OWN.bodice.waistY))).toEqual(OWN.trousers)
+  expect(draft.trousers(trouserTape(new Mould(fig), new Legs(fig), new Legs(fig, true), OWN.bodice.waistY))).toEqual(OWN.trousers)
 })
 test('the figure is the fashion drawing it is, and what is offered reaches from her to a real body', () => {
   expect(own.bust).toBeCloseTo(0.735, 2); expect(own.waist).toBeCloseTo(0.533, 2); expect(own.hip).toBeCloseTo(0.78, 1); expect(own.floor).toBeCloseTo(1.37, 2)

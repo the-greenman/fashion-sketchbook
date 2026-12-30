@@ -1,7 +1,7 @@
 import type { Figure } from './figure.ts'
 import { resample, smooth, type Pt } from './geom.ts'
 import type { Ring } from './mould.ts'
-import { LEG_GAP } from './sim.ts'
+import { blocksOfBone, padded } from './sim.ts'
 
 /**
  * The dummy from the waist down, one side of it: half the trunk as far as the legs part, and one leg below that.
@@ -24,10 +24,10 @@ export class Legs {
   readonly ankle: number
   private slices: Pt[][]
   /**
-   * `pad` is how much thicker than the figure's the legs are to be. With it this is the body as the solver has it: one convex shape for each bone, the legs' padded (see LEG_PADDING).
+   * With `solver` this is the body as the solver has it: a convex shape for each bone and a few for a thigh, the legs thicker than the figure's (`padded` in sim.ts).
    * Such a shape bridges every hollow of the skin it was made from, up and down as well as round, and cloth has to start outside it.
    */
-  constructor(fig: Figure, pad = 1) {
+  constructor(fig: Figure, solver = false) {
     const part = (v: number) => { let k = 0; for (let j = 1; j < 4; j++) if (fig.skinWeight[v * 4 + j] > fig.skinWeight[v * 4 + k]) k = j; return fig.bones[fig.skinIndex[v * 4 + k]].part }
     const P = fig.positions, I = fig.index, all: Pt[][] = Array.from({ length: TOP }, () => []); let crotch = 9
     for (let t = 0; t < I.length; t += 3) {
@@ -35,25 +35,27 @@ export class Legs {
       for (let k = 0; k < 3; k++) {
         const a = v[k] * 3, b = v[(k + 1) % 3] * 3, y0 = Math.min(P[a + 1], P[b + 1]), y1 = Math.max(P[a + 1], P[b + 1])
         if (P[a] * P[b] < 0) crotch = Math.min(crotch, P[a + 1] + ((P[b + 1] - P[a + 1]) * P[a]) / (P[a] - P[b]))
-        if (pad === 1) for (let s = Math.max(0, Math.ceil(y0 / STEP)); s * STEP <= y1 && s < TOP; s++) { const w = (s * STEP - P[a + 1]) / (P[b + 1] - P[a + 1] || 1); all[s].push([Math.abs(P[a] + (P[b] - P[a]) * w), P[a + 2] + (P[b + 2] - P[a + 2]) * w]) }
+        if (!solver) for (let s = Math.max(0, Math.ceil(y0 / STEP)); s * STEP <= y1 && s < TOP; s++) { const w = (s * STEP - P[a + 1]) / (P[b + 1] - P[a + 1] || 1); all[s].push([Math.abs(P[a] + (P[b] - P[a]) * w), P[a + 2] + (P[b + 2] - P[a + 2]) * w]) }
       }
     }
     this.crotch = crotch; this.ankle = 2 * (fig.bones.find((b) => b.name.startsWith('foot'))?.a[1] ?? 0.07)
-    if (pad !== 1) fig.bones.forEach((bone, bi) => {
+    if (solver) fig.bones.forEach((bone, bi) => {
       if (!['torso', 'leg'].includes(bone.part) || /Root/.test(bone.name)) return
-      // the furthest point of this bone's skin in each direction, a centimetre of height at a time
-      const far = new Float64Array(TOP * DIRS).fill(-Infinity), at = new Float32Array(TOP * DIRS * 2), { a, b } = bone, e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l2 = e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1; let n = 0
-      for (let v = 0; v < P.length / 3; v++) for (let j = 0; j < 4; j++) if (fig.skinIndex[v * 4 + j] === bi && fig.skinWeight[v * 4 + j] > 0.35) {
-        const q = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]; if (bone.part === 'leg') { const t = ((q[0] - a[0]) * e[0] + (q[1] - a[1]) * e[1] + (q[2] - a[2]) * e[2]) / l2; for (let x = 0; x < 3; x++) { const c = a[x] + e[x] * t; q[x] = c + (q[x] - c) * pad }; const sd = Math.sign(a[0] + b[0]) || 1; q[0] = sd * Math.max(sd * q[0], Math.min(LEG_GAP, sd * P[v * 3])) }
+      for (const mine of blocksOfBone(bone)) {
+      // the furthest point of this block's skin in each direction, a centimetre of height at a time
+      const far = new Float64Array(TOP * DIRS).fill(-Infinity), at = new Float32Array(TOP * DIRS * 2); let n = 0
+      for (let v = 0; v < P.length / 3; v++) for (let j = 0; j < 4; j++) if (fig.skinIndex[v * 4 + j] === bi && fig.skinWeight[v * 4 + j] > 0.35 && mine(P[v * 3], P[v * 3 + 1], P[v * 3 + 2])) {
+        const p = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]] as const, q = bone.part === 'leg' ? padded(bone, ...p) : p
         const k = Math.round(q[1] / STEP), x = Math.abs(q[0]); n++; if (k < 0 || k >= TOP) break
         for (let d = 0; d < DIRS; d++) { const w = x * SIN[d] + q[2] * COS[d]; if (w > far[k * DIRS + d]) { far[k * DIRS + d] = w; at[(k * DIRS + d) * 2] = x; at[(k * DIRS + d) * 2 + 1] = q[2] } }
         break
       }
-      if (n < 8) return
+      if (n < 8) continue
       // between two heights a convex shape reaches at least as far as a straight line from one to the other
       for (let d = 0; d < DIRS; d++) { const top: number[] = []; for (let k = 0; k < TOP; k++) { const w = far[k * DIRS + d]; if (w === -Infinity) continue
           while (top.length > 1) { const i = top.at(-2)!, j = top.at(-1)!; if ((far[j * DIRS + d] - far[i * DIRS + d]) * (k - i) <= (w - far[i * DIRS + d]) * (j - i)) top.pop(); else break } top.push(k) }
         for (let i = 0; i + 1 < top.length; i++) for (let k = top[i]; k <= top[i + 1]; k++) { const f = (k - top[i]) / (top[i + 1] - top[i]), p = (top[i] * DIRS + d) * 2, q = (top[i + 1] * DIRS + d) * 2; all[k].push([at[p] + (at[q] - at[p]) * f, at[p + 1] + (at[q + 1] - at[p + 1]) * f]) } }
+      }
     })
     // above the fork the middle of the body closes the half
     for (let s = Math.ceil(crotch / STEP); s < TOP; s++) { if (all[s].length < 6) continue; const h = hull(all[s]), least = Math.min(...h.map((p) => p[0])), z = h.filter((p) => p[0] < least + 0.03).map((p) => p[1]); all[s].push([0, Math.min(...z)], [0, Math.max(...z)]) }

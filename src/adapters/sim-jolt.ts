@@ -2,7 +2,7 @@ import initJolt from 'jolt-physics/wasm-compat'
 import type JoltNS from 'jolt-physics/wasm-compat'
 import type { Figure } from '../core/figure.ts'
 import type { GarmentMesh } from '../core/garment.ts'
-import { blend, LEG_GAP, LEG_PADDING, type BoneMatrices, type ClothSim, type Fabric } from '../core/sim.ts'
+import { blend, blocksOfBone, padded, type BoneMatrices, type ClothSim, type Fabric } from '../core/sim.ts'
 
 type J = typeof JoltNS
 let loading: Promise<J> | undefined, here: J | undefined
@@ -10,7 +10,7 @@ let loading: Promise<J> | undefined, here: J | undefined
 /** Who meets whom: the trunk and legs stop all cloth; the arms stop only cloth that has sleeves. */
 const BODY = 0, CLOTH = 1, ARM = 2, SLEEVED = 3
 
-/** ClothSim on Jolt's XPBD soft bodies. The figure is one kinematic convex hull per bone. */
+/** ClothSim on Jolt's XPBD soft bodies. The figure is one kinematic convex hull per bone, and a few for a thigh. */
 export async function createJoltSim(fig: Figure, pageBones: BoneMatrices, substeps = 2): Promise<ClothSim> { here = await (loading ??= initJolt() as unknown as Promise<J>); return built(here, fig, pageBones, substeps) }
 /** One more of them, at once. Nothing while the solver is still being fetched, which the first `createJoltSim` sees to. */
 export const joltSimNow = (fig: Figure, pageBones: BoneMatrices, substeps = 2): ClothSim | undefined => here && built(here, fig, pageBones, substeps)
@@ -31,13 +31,14 @@ function built(Jolt: J, fig: Figure, pageBones: BoneMatrices, substeps: number):
     return m
   }
 
-  // --- colliders: each bone's hull is built from the skin it moves, in that bone's own frame
+  // --- colliders: each hull is built from the skin its bone moves, in that bone's own frame
   const inv = invertAll(pageBones), colliders: { bone: number; id: JoltNS.BodyID }[] = []
   for (let b = 0; b < nb; b++) {
     if (/index|middle|pinky|ring|thumb|Root/.test(fig.bones[b].name)) continue
+    for (const mine of blocksOfBone(fig.bones[b])) {
     const pts = new Jolt.ArrayVec3(); let n = 0
-    for (let v = 0; v < fig.positions.length / 3; v++) for (let k = 0; k < 4; k++) if (fig.skinIndex[v * 4 + k] === b && fig.skinWeight[v * 4 + k] > 0.35) {
-      const p = apply(inv, b * 16, fig.bones[b].part === 'leg' ? padded(fig, b, v) : fig.positions, fig.bones[b].part === 'leg' ? 0 : v * 3); vec.Set(p[0], p[1], p[2]); pts.push_back(vec); n++; break
+    for (let v = 0; v < fig.positions.length / 3; v++) for (let k = 0; k < 4; k++) if (fig.skinIndex[v * 4 + k] === b && fig.skinWeight[v * 4 + k] > 0.35 && mine(fig.positions[v * 3], fig.positions[v * 3 + 1], fig.positions[v * 3 + 2])) {
+      const P = fig.positions, p = fig.bones[b].part === 'leg' ? apply(inv, b * 16, padded(fig.bones[b], P[v * 3], P[v * 3 + 1], P[v * 3 + 2]), 0) : apply(inv, b * 16, P, v * 3); vec.Set(p[0], p[1], p[2]); pts.push_back(vec); n++; break
     }
     if (n < 8) { Jolt.destroy(pts); continue }
     const hs = new Jolt.ConvexHullShapeSettings(); hs.mPoints = pts; hs.mMaxConvexRadius = 0.002
@@ -47,6 +48,7 @@ function built(Jolt: J, fig: Figure, pageBones: BoneMatrices, substeps: number):
     const arm = fig.bones[b].part === 'arm' && !fig.bones[b].name.startsWith('clavicle'), cs = new Jolt.BodyCreationSettings(shape, rvec, quat, Jolt.EMotionType_Kinematic, arm ? ARM : BODY); cs.mFriction = 0.5
     const body = bodies.CreateBody(cs); bodies.AddBody(body.GetID(), Jolt.EActivation_Activate)
     colliders.push({ bone: b, id: body.GetID() }); Jolt.destroy(cs); Jolt.destroy(pts)
+    }
   }
 
   rvec.Set(0, -0.1, 0); quat.Set(0, 0, 0, 1); vec.Set(100, 0.1, 100)
@@ -143,16 +145,6 @@ function lumped(g: GarmentMesh, density: number) {
   return m
 }
 
-/** A point of the skin, moved straight out from the line of its bone: a thicker leg, but no longer and no further to one side. */
-const spot = new Float32Array(3)
-function padded(fig: Figure, bone: number, v: number) {
-  const { a, b } = fig.bones[bone], P = fig.positions, e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], q = [P[v * 3] - a[0], P[v * 3 + 1] - a[1], P[v * 3 + 2] - a[2]], t = (q[0] * e[0] + q[1] * e[1] + q[2] * e[2]) / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1)
-  for (let k = 0; k < 3; k++) { const c = a[k] + e[k] * t; spot[k] = c + (P[v * 3 + k] - c) * LEG_PADDING }
-  // not past the middle of the body, unless the skin itself is there
-  const x = P[v * 3], s = Math.sign(a[0] + b[0]) || 1; spot[0] = s * Math.max(s * spot[0], Math.min(LEG_GAP, s * x))
-  return spot
-}
-
 /** Inverses of rigid transforms. */
 function invertAll(m: Float32Array) {
   const r = new Float32Array(m.length)
@@ -165,7 +157,7 @@ function invertAll(m: Float32Array) {
 }
 /** out = a * b, for the one 4x4 at `o`. */
 function times(a: Float32Array, b: Float32Array, o: number, out: Float32Array) { for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) out[o + c * 4 + r] = a[o + r] * b[o + c * 4] + a[o + 4 + r] * b[o + c * 4 + 1] + a[o + 8 + r] * b[o + c * 4 + 2] + a[o + 12 + r] * b[o + c * 4 + 3] }
-const apply = (m: Float32Array, o: number, p: Float32Array, i: number) =>
+const apply = (m: Float32Array, o: number, p: ArrayLike<number>, i: number) =>
   [0, 1, 2].map((k) => m[o + k] * p[i] + m[o + 4 + k] * p[i + 1] + m[o + 8 + k] * p[i + 2] + m[o + 12 + k])
 
 function quatOf(m: Float32Array, o: number) {

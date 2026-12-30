@@ -16,6 +16,21 @@ export interface Fabric {
 export const LEG_PADDING = 1.3
 /** The padding stops this far short of the middle of the body. Thighs padded past it would overlap, and the cloth between two trouser legs would be inside both. */
 export const LEG_GAP = 0.01
+/** The thickening begins this far down the thigh, as a share of the bone, and is whole at the second. A leg swings from the hip, so its top hardly moves and needs none; thickened there, the seat of trousers would have to be cut far wider than the figure's and hang in lumps. */
+export const LEG_PADDED = [0.1, 0.6] as const
+type Line = { name: string; a: ArrayLike<number>; b: ArrayLike<number> }
+/** how far along a bone a point lies, as a share of its length */
+const alongBone = ({ a, b }: Line, x: number, y: number, z: number) => { const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; return ((x - a[0]) * e[0] + (y - a[1]) * e[1] + (z - a[2]) * e[2]) / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] || 1) }
+/** Every bone is one convex block, and a thigh is these, by shares of its length: a single one would reach straight from the seat to the knee, and cloth could not fall in under the seat. They overlap, so that nothing gets in between. */
+const THIGH = [[-9, 0.3], [0.2, 0.55], [0.45, 9]] as const, WHOLE = [[-9, 9]] as const
+export const blocksOfBone = (bone: Line) => (bone.name.startsWith('thigh') ? THIGH : WHOLE).map(([from, to]) => (x: number, y: number, z: number) => { const t = alongBone(bone, x, y, z); return t >= from && t <= to })
+/** A point of a leg's skin as the solver has it: moved straight out from the line of its bone, so the leg is thicker, but no longer and no further to one side. The solver's body and the one trousers are cut for both come from here. */
+export function padded(bone: Line, x: number, y: number, z: number): [number, number, number] {
+  const { name, a, b } = bone, p = [x, y, z], t = alongBone(bone, x, y, z)
+  const [from, whole] = LEG_PADDED, w = name.startsWith('thigh') ? Math.max(0, Math.min(1, (t - from) / (whole - from))) : 1, pad = 1 + (LEG_PADDING - 1) * w * w * (3 - 2 * w)
+  const q = [0, 1, 2].map((k) => { const c = a[k] + (b[k] - a[k]) * t; return c + (p[k] - c) * pad }) as [number, number, number], s = Math.sign(a[0] + b[0]) || 1
+  q[0] = s * Math.max(s * q[0], Math.min(LEG_GAP, s * x)); return q // not past the middle of the body, unless the skin itself is there
+}
 
 /** Column-major 4x4 world matrices, one per bone, in Figure bone order. */
 export type BoneMatrices = Float32Array

@@ -5,9 +5,8 @@ import { draft } from '../src/adapters/draft-freesewing.ts'
 import { pagePose, parseBody, snapshot } from '../src/adapters/figure-gltf.ts'
 import { Legs } from '../src/core/leg.ts'
 import { Mould } from '../src/core/mould.ts'
-import { LEG_PADDING } from '../src/core/sim.ts'
 import { trouserTape } from '../src/core/tape.ts'
 
 const file = readFileSync('public/body.glb'), body = await parseBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer); pagePose(body)
 const fig = snapshot(body)
-const block = draft.trousers(trouserTape(new Mould(fig), new Legs(fig), new Legs(fig, LEG_PADDING), JSON.parse(readFileSync('src/library/blocks/bodice.json', 'utf8')).waistY)); writeFileSync('src/library/blocks/trousers.json', JSON.stringify(block) + '\n'); console.log(block.measurements)
+const block = draft.trousers(trouserTape(new Mould(fig), new Legs(fig), new Legs(fig, true), JSON.parse(readFileSync('src/library/blocks/bodice.json', 'utf8')).waistY)); writeFileSync('src/library/blocks/trousers.json', JSON.stringify(block) + '\n'); console.log(block.measurements)

@@ -14,7 +14,7 @@ const STRAIGHT = both([[0, 1.36], [0.1, 1.36], [0.155, 1.14], [0.165, 0.6], [0.1
 const WIDE = both([[0, 1.36], [0.1, 1.36], [0.16, 1.14], [0.23, 0.6], [0.28, 0.1], [0.02, 0.1], [0.02, 0.6], [0.01, 1.0], [0, 1.06]])
 const SKIRT = both([[0, 1.32], [0.104, 1.32], [0.32, 0.62], [0, 0.55]]), DRESS = both([[0, 1.56], [0.128, 1.58], [0.136, 1.45], [0.104, 1.37], [0.144, 1.1], [0.16, 0.7], [0, 0.68]])
 let fig: Figure, skin: Legs, solid: Legs
-beforeAll(async () => { const b = readFileSync('public/body.glb'), body = await parseBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); pagePose(body); fig = snapshot(body); skin = new Legs(fig); solid = new Legs(fig, LEG_PADDING) })
+beforeAll(async () => { const b = readFileSync('public/body.glb'), body = await parseBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); pagePose(body); fig = snapshot(body); skin = new Legs(fig); solid = new Legs(fig, true) })
 
 test('the body from the waist down: one leg below where the legs part, half the trunk above', () => {
   const hip = fig.bones.find((b) => b.name === 'thigh_l')!.a[1]
@@ -29,8 +29,12 @@ test('the body from the waist down: one leg below where the legs part, half the 
 
 test('the body as the solver has it: thicker legs that stop short of the middle', () => {
   for (const y of [0.3, 0.6, 0.9, skin.crotch - 0.03]) { const a = skin.ring(y), b = solid.ring(y)
-    expect(b.girth / a.girth, `at ${y}`).toBeGreaterThan(1.12); expect(b.girth / a.girth, `at ${y}`).toBeLessThan(LEG_PADDING * 1.2) // more than the padding where the leg is hollow: the solver's shapes are convex
+    expect(b.girth / a.girth, `at ${y}`).toBeGreaterThan(y < 0.9 ? 1.2 : 1.05); expect(b.girth / a.girth, `at ${y}`).toBeLessThan(LEG_PADDING * 1.2) // more than the padding where the leg is hollow: the solver's shapes are convex
     expect(b.outer).toBeGreaterThan(a.outer); expect(b.inner).toBeGreaterThanOrEqual(y < 0.95 ? Math.min(LEG_GAP, a.inner) - 1e-6 : 0) } // right under the fork the skin itself comes to the middle
+  // the top of a leg hardly swings: it is not thickened, or trousers would have to be cut for a seat nobody has
+  for (const y of [1.12, 1.16, 1.2]) { const a = skin.ring(y), b = solid.ring(y); expect((b.cf + b.cb) / (a.cf + a.cb), `the seat at ${y}`).toBeLessThan(1.06) }
+  // and the cloth can fall in under the seat: no block reaches straight from there to the knee
+  const back = (l: Legs, y: number) => -Math.min(...l.ring(y).p.map((p) => p[1])); expect(back(solid, 0.98) - back(skin, 0.98)).toBeLessThan(0.015)
   // cloth is cut to go round this one: at no height is it thinner than the skin
   for (let y = 0.1; y < 1.36; y += 0.05) expect(solid.ring(y).girth, `at ${y.toFixed(2)}`).toBeGreaterThan(skin.ring(y).girth - 0.004)
 })
