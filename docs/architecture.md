@@ -353,13 +353,15 @@ A drawing says what a garment looks like, not what it is for. SRS keeps both, an
 ### From paper
 
 ```
-photo ─> the page, flat ─> its figures ─> each known by its printed lines ─> a drawing on the board, with its pose ─> under the tracing
+photo ─> the page, flat ─> its drawings ─> each stood on our figure, in a pose ─> a page of the notebook ─> tracing
 ```
 
-- **The page first.** `core/photo.ts` looks for areas of colour in the whole picture. On eight of nine real photos the table became one area as large as the picture, and what touched it was lost with it. So the page's four edges come first, then the slant is taken out, and only then is anything looked for.
-- **The printed figure is the key.** A notebook repeats its figures. Each is an entry in the library: its lines, where its joints are, and its pose. Finding which one lies under a drawing, and where, gives the joints that are set by hand with dots today. The lines are pale blue, so they can be told from pencil and crayon, but the drawing covers part of them.
+- **The page first** (`core/page.ts`). `findPage` parts paper from table by the dullest of the three colours, fits a line to each side, and looks for the fold: a line of shadow from top to bottom with paper on both sides. `layFlat` takes the slant out. `evened` takes the light out in two goes, since the shadow by the fold is told from crayon only once the drawings are known. `figuresOn` gathers the marks and parts them along the way down the page that crosses least. What only touches the edge is a finger or the table. All in Node, so it can be tried without a browser.
+- **A drawing is moved, never bent.** `stature` reads where head and feet are off the pale printed lines. The figure stands under the drawing in a pose, and the drawing is turned and sized as a whole to lie on ours (`app/photo-import.svelte.ts`). The page gets that pose, and tracing straightens what is traced, as for any posed page (`core/pose.ts`). The older way, one garment bent onto the straight figure by its dots, is still there for a garment taken by hand.
+- **Hair stays behind** (`core/apart.ts`): a tap below the neck does not take what lies on the head or beside the neck. This holds for every sketch.
+- **The printed figure is the key** (not built). A notebook repeats its figures. Each is an entry in the library: its lines, where its joints are, and its pose. Finding which one lies under a drawing, and where, gives the joints that are set by hand with dots today. The lines are pale blue, so they can be told from pencil and crayon, but the drawing covers part of them.
 - **What is lifted is the drawing, not the garment.** Which part is the dress is said by tracing (I56), so hair and shoes do no harm.
-- **Kept**: the photo as it was taken, and the drawing cut from it, each an attached file; `derived-from` joins them.
+- **To be kept** (not built): the photo as it was taken, and the drawing cut from it, each an attached file; `derived-from` joins them.
 - **In the browser only.** A photo of a notebook is not sent anywhere.
 
 ### Drawings leave the figure
@@ -384,7 +386,7 @@ photo ─> the page, flat ─> its figures ─> each known by its printed lines 
 - Where a loose sleeve bunches, an arm can still show through a fold: the solver stops points of cloth, not the cloth between them.
 - Steps shorten for narrow hems. `strideFor` was fitted to four drawings.
 - Sewing blocks the page for up to half a second a piece; move it to a worker when that hurts.
-- The figure must be lined up by hand on a photo, though the first guess is often close. A figure drawn half turned is taken as seen from the front.
+- How a figure on paper stands is said by hand, by a pose or by the dots. A figure drawn half turned is taken as seen from the front.
 - `core/separate.ts` and `line.ts` are tested but not joined to the screen: they wait for the scissors.
 
 ## Hosting

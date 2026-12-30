@@ -12,7 +12,7 @@ function paper() {
     pen: (...ps: Pt[]) => { for (let k = 1; k < ps.length; k++) for (let s = 0; s <= 300; s++) { const x = ps[k - 1][0] + ((ps[k][0] - ps[k - 1][0]) * s) / 300, y = ps[k - 1][1] + ((ps[k][1] - ps[k - 1][1]) * s) / 300; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) dot(x + a, y + b, [20, 20, 50], true) } return d },
     rub: (x0: number, y0: number, x1: number, y1: number) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * W + x; ink[i] = lines[i] = 0; data.fill(0, i * 4, i * 4 + 4) } return d },
     middle: (o: Pt[]) => middleLine({ lines, w: W, h: H }, o, BODY, CROTCH),
-    tap: (x: number, y: number, at?: number) => tapped({ ink, lines, data, w: W, h: H }, [x, y], BODY, at),
+    tap: (x: number, y: number, at?: number, neck?: Pt) => tapped({ ink, lines, data, w: W, h: H }, [x, y], { ...BODY, neck }, at),
   }
   return d
 }
@@ -50,4 +50,8 @@ test('one line between the legs says legs, one from the waist down may be a seam
   expect(paper().pen(...LOW).pen([129, 214], [126, 349]).middle(LOW)).toBe('legs'); expect(paper().pen(...LOW).pen([129, 146], [128, 349]).middle(LOW)).toBe('maybe')
   expect(paper().pen(...LOW).middle(LOW)).toBeUndefined(); expect(paper().pen(...LOW).pen([128, 146], [128, 280]).middle(LOW)).toBeUndefined() // it ends above the hem
   expect(paper().pen(...LOW).pen([128, 150], [128, 349]).pen([112, 150], [110, 349]).pen([144, 150], [146, 349]).middle(LOW)).toBeUndefined()
+})
+test('hair and a hat do not come along with the dress they hang down to, and can still be tapped', () => {
+  const d = paper().fill(GREEN, 30, 80, () => 30).fill(RED, 81, 300, half), with_ = d.tap(128, 200)!, without = d.tap(128, 200, undefined, [128, 78])!
+  expect(ys(with_.one)[0]).toBeLessThan(35); expect(ys(without.one)[0]).toBeGreaterThan(64); expect(ys(without.one)[1]).toBeGreaterThan(296); expect(ys(d.tap(128, 45, undefined, [128, 78])!.one)[0]).toBeLessThan(35)
 })

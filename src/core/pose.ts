@@ -16,6 +16,9 @@ export const POSES = LIBRARY.poses
 export const poseKey = (p?: Pose) => (p ? Object.values(p).join() : '')
 export const samePose = (a?: Pose, b?: Pose) => poseKey(a) === poseKey(b)
 
+/** The same pose the other way round, as in a mirror. */
+export const mirrored = (p: Pose): Pose => Object.fromEntries(Object.keys(p).map((k) => [k, -p[k.replace(/_[lr]$/, (s) => (s === '_l' ? '_r' : '_l')) as keyof Pose] || 0])) as unknown as Pose
+
 /** Read a pose off joints. `down` is 1 where y grows downwards, as in a photo, and -1 on our page. */
 export function poseOf(j: Joints, down: 1 | -1): Pose {
   const deg = (r: number) => Math.round((r * 180) / Math.PI), mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]

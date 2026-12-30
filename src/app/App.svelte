@@ -156,7 +156,7 @@
   const outfits = $derived.by(() => { if (!t || t.place !== 'book') return []; const s = t; return s.outfits.map((o) => ({ id: o.id, name: o.pages > 1 ? `${o.name}, ${o.pages} pages` : o.name, image: s.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) })) })
   const wardrobe = $derived.by(() => { if (!t || t.place !== 'figure') return []; void t.drawn; const s = t; return s.wardrobe.map((w) => ({ ...w, image: s.thumb({ edge: frontOf(w.garment.cut!.edge), dye: w.garment.made.colour }) })) })
   const seenCut = new Map<string, string>(), swatch = (m: Made, x: Partial<Made>) => { const y = { ...m, ...x }, own = t?.book.prints, p = own?.find((q) => q.id === y.print), k = [y.cloth, y.colour, y.print, p ? JSON.stringify([p.times, p.marks]) : ''].join(); if (!seenCut.has(k)) seenCut.set(k, cutting(y, own).toDataURL()); return seenCut.get(k)! }
-  async function usePhoto(file?: Blob) { if (!file || !t) return; try { photo = new PhotoImport(await createImageBitmap(file), t.still.joints) } catch { t.say('That picture could not be read. A JPEG or PNG works best.') } }
+  async function usePhoto(file?: Blob) { if (!file || !t) return; try { photo = new PhotoImport(await createImageBitmap(file), (p) => t!.figure(p)) } catch { t.say('That picture could not be read. A JPEG or PNG works best.') } }
 </script>
 
 <svelte:window onkeydown={keys} onpointerdown={(e) => { if (t?.offer && !(e.target as Element).closest?.('.page, [aria-label^="At this"]')) t.putAway() }} />
@@ -217,7 +217,7 @@
       <div class="tag" hidden={only}><Tag>{s.place === 'sketch' ? `${s.title} · page ${s.leaf.n} of ${s.leaf.of}` : s.place === 'pick' ? (s.found ? `${kindSaid(s.found.kind).a}. Tap another to change` : 'Tap the garment you want to work on') : s.place === 'pieces' ? `${g?.name}, pieces${s.tool === 'pin' ? ' · moving an edge' : ''}` : `${g?.name}${s.place === 'pattern' ? ', pattern' : tr && tr.n > 1 ? `, try ${tr.n}` : ''}, ${s.side}${s.tool === 'pin' ? ' · moving pins' : s.tool === 'edge' ? ' · drawing the edge again' : s.tool === 'scissors' ? ' · cutting a seam' : ''}`}</Tag></div>
       {#if s.place === 'trace' || s.place === 'pattern'}<Corner label="Turn over to the {s.side === 'front' ? 'back' : 'front'}" word={s.side === 'front' ? 'Back' : 'Front'} onclick={turnOver} />{/if}
       {#if s.place === 'sketch'}{const l = $derived(s.leaf)}{#if l.from}<Corner left word="Before" label="The page before: {l.from}" onclick={() => void turnPage(-1)} />{/if}{#if l.to || l.fresh}<Corner word={l.to ? 'Next' : 'New'} label={l.to ? `The next page: ${l.to}` : 'A new page, for a new outfit'} onclick={() => void turnPage(1)} />{/if}{/if}
-      {#if s.next?.at}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on there" style="left:{((n.at![0] - v.x) / v.w) * 100}%;top:{((n.at![1] - v.y) / v.h) * 100}%" onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
+      {#if s.next?.at}{const n = $derived(s.next)}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="on there" style="left:{((n.at![0] - v.x) / v.w) * 100}%;top:min({((n.at![1] - v.y) / v.h) * 100}%, calc(100% - 92px))" onpointerdown={(e) => e.stopPropagation()}><Next disabled={!!n.no} onclick={n.go}>{n.says}</Next></div>{/if}
       <!-- the foot of the sheet: the way back on the left, pointing left, and the way on beside it, pointing right -->
       {#if s.place !== 'figure' && s.place !== 'book' && !only}<!-- svelte-ignore a11y_no_static_element_interactions --><div class={['on', { lane: s.place === 'trace' || s.place === 'pattern' }]} onpointerdown={(e) => e.stopPropagation()}>{@render wayBack(narrow || tall || cutting)}{#if s.next && !s.next.at}{const n = $derived(s.next)}<Next disabled={!!n.no} onclick={n.go}>{n.says}</Next>{/if}</div>{/if}
     </div>
@@ -358,7 +358,7 @@
 
     {#if s.place === 'figure'}<div class="foot"><Segments big label="How the figure moves" options={[{ id: 'stand', name: 'Stand' }, { id: 'walk', name: 'Walk' }]} value={s.walking ? 'walk' : 'stand'} onpick={(x) => (s.walking = x === 'walk')} /></div>{/if}
     <div class="says" role="status">{#if s.ready && !s.busy}<Note>{s.ready.name} is ready.{#snippet action()}<Button onclick={() => s.ready?.save()}>Save it</Button>{/snippet}</Note>{:else if s.busy || s.says}{#if s.pointed && !s.busy}<Note>{s.says}{#snippet action()}<Button onclick={() => s.toNote(s.pointed)}>Show me</Button>{/snippet}</Note>{:else}<Note busy={!!s.busy}>{s.busy || s.says}</Note>{/if}{/if}</div>
-    {#if photo}<PhotoFit {photo} body={s.still} onclose={() => (photo = undefined)} ondone={() => { const parts = photo!.lift(s.still.joints); photo = undefined; s.addPhoto(parts) }} />{/if}
+    {#if photo}<PhotoFit {photo} body={s.still} poses={s.poses} onclose={() => (photo = undefined)} ondone={() => { drawer = ''; if (photo!.whole) { const pages = photo!.pages(); photo = undefined; return s.addPages(pages) } const parts = photo!.lift(s.still.joints); photo = undefined; s.addPhoto(parts) }} />{/if}
   {:else}<div class="says" role="status"><Note busy={!error}>{error || 'Laying out the paper'}</Note></div>{/if}
 </main>
 

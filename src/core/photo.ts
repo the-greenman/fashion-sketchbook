@@ -7,18 +7,19 @@ export interface Raster { width: number; height: number; data: Uint8ClampedArray
 /** One connected area of colour on a page. Outline in raster pixels, y down. */
 export interface Region { outline: Pt[]; area: number; box: [number, number, number, number] }
 
-/** Divide out paper colour and shadow. Paper is estimated as the large-scale upper envelope of each channel. */
-export function flatten(img: Raster): Raster {
+/** Divide out paper colour and shadow. Paper is estimated as the large-scale upper envelope of each channel: `reach` is how far, in widths, it looks past a drawing for it. Spots known to be `drawn` say nothing about the paper, which is then filled in under them from around. */
+export function flatten(img: Raster, reach = 0.15, drawn?: Float32Array): Raster {
   const { width: w, height: h, data } = img, f = 6, sw = Math.ceil(w / f), sh = Math.ceil(h / f)
   const out = new Uint8ClampedArray(data.length)
   for (let c = 0; c < 3; c++) {
     let s: Float32Array = new Float32Array(sw * sh)
     for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
       let t = 0, n = 0
-      for (let j = y * f; j < Math.min(h, y * f + f); j += 2) for (let i = x * f; i < Math.min(w, x * f + f); i += 2) { t += data[(j * w + i) * 4 + c]; n++ }
-      s[y * sw + x] = t / n
+      for (let j = y * f; j < Math.min(h, y * f + f); j += 2) for (let i = x * f; i < Math.min(w, x * f + f); i += 2) if (!drawn?.[j * w + i]) { t += data[(j * w + i) * 4 + c]; n++ }
+      s[y * sw + x] = n ? t / n : -1
     }
-    const r = Math.round(sw * 0.15)
+    if (drawn) under(s, sw, sh)
+    const r = Math.round(sw * reach)
     s = box(box(slide(slide(s, sw, sh, r, Math.max), sw, sh, r, Math.min), sw, sh, r >> 1), sw, sh, r >> 1)
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const fx = Math.min(sw - 1.001, Math.max(0, x / f - 0.5)), fy = Math.min(sh - 1.001, Math.max(0, y / f - 0.5)), i = Math.floor(fy) * sw + Math.floor(fx), u = fx % 1, v = fy % 1
@@ -28,6 +29,13 @@ export function flatten(img: Raster): Raster {
   }
   for (let i = 3; i < out.length; i += 4) out[i] = 255
   return { width: w, height: h, data: out }
+}
+
+/** Fill what is not known (-1) from what lies around it: each spot as the known ones nearest to it, on a coarser and coarser picture. */
+function under(s: Float32Array, w: number, h: number) {
+  if (w < 2 || h < 2 || !s.some((v) => v < 0)) return; const W = Math.ceil(w / 2), H = Math.ceil(h / 2), c = new Float32Array(W * H)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let t = 0, n = 0; for (const j of [y * 2, y * 2 + 1]) for (const i of [x * 2, x * 2 + 1]) if (i < w && j < h && s[j * w + i] >= 0) { t += s[j * w + i]; n++ } c[y * W + x] = n ? t / n : -1 }
+  under(c, W, H); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s[y * w + x] < 0) s[y * w + x] = c[(y >> 1) * W + (x >> 1)]
 }
 
 /** How far each pixel is from clean paper, 0..1: colour counts for more than grey, so pencil guides drop out. */

@@ -4,8 +4,8 @@ import { enclosed, findRegions, slide } from './photo.ts'
 
 /** A drawing as the picker sees it, w by h points: all marks, the pen lines, and the colours (four numbers a point). */
 export interface Drawing { ink: Float32Array; lines: Uint8Array; data: ArrayLike<number>; w: number; h: number }
-/** Where the body is behind the drawing, in the same points: the height of the waist, the middle, and how many points a metre is. */
-export interface Behind { waist: number; mid: number; metre: number }
+/** Where the body is behind the drawing, in the same points: the height of the waist, the middle, and how many points a metre is. With `neck`, where the neck sits on the shoulders. */
+export interface Behind { waist: number; mid: number; metre: number; neck?: Pt }
 /** What a tap could mean. `one`: all that is drawn there as one garment. `two`: only the part above or below the waist, with the other part beside it. */
 export interface Tapped { one: Pt[]; two?: { mine: Pt[]; other: Pt[]; below: boolean; /** the height it is parted at, and how far that goes across */ at: number; from: number; to: number }; /** the drawing itself says it is two: a line there, or another colour */ sure: boolean }
 
@@ -14,24 +14,31 @@ const GAPS = [0.003, 0.012, 0.025, 0.04]
 /** A closed part smaller than this share of its garment is something on it, as a pocket. */
 const PART = 0.12
 
+/** The marks without those on the head and beside the neck, unless it was tapped up there. */
+function bared({ ink, w, h }: Drawing, tap: Pt, [x, y]: Pt, m: number) {
+  const chin = Math.min(h, Math.round(y - 0.06 * m)), side = 0.1 * m, up = Math.round(y - 0.01 * m), off = (px: number, py: number) => py < chin || (py < up && Math.abs(px - x) > side)
+  return off(tap[0], tap[1]) ? ink : ink.map((v, i) => (off(i % w, (i / w) | 0) ? 0 : v))
+}
+
 /**
  * What somebody means who taps a drawing. It always comes to something if anything is drawn round the tap: a gap in the outline is closed,
  * and a drawing that goes on past the waist is given both ways, as one garment and as two, for a choice only a person can make.
+ * What is drawn on the head, or beside the neck, is hair or a hat, and does not come along with what is worn below it.
  * `at` moves where the two part.
  */
-export function tapped(d: Drawing, tap: Pt, body: Behind, at?: number): Tapped | undefined {
-  const { ink, lines, w, h } = d, n = w * h, m = body.metre, glow = new Uint8Array(n), tx = Math.round(tap[0]), ty = Math.round(tap[1])
+export function tapped(all: Drawing, tap: Pt, body: Behind, at?: number): Tapped | undefined {
+  const d = body.neck ? { ...all, ink: bared(all, tap, body.neck, body.metre) } : all, { ink, lines, w, h } = d, n = w * h, m = body.metre, glow = new Uint8Array(n), tx = Math.round(tap[0]), ty = Math.round(tap[1])
   for (let y = Math.max(0, ty - 2); y <= Math.min(h - 1, ty + 2); y++) for (let x = Math.max(0, tx - 2); x <= Math.min(w - 1, tx + 2); x++) glow[y * w + x] = 1
   const round = (mask: Float32Array) => findRegions(mask, w, h, { threshold: 0.5, close: 0.006, fill: true, blur: 0 })[0]?.outline
   const spread = (from: number, ok: (i: number) => boolean) => { const got = new Float32Array(n), todo = ok(from) ? [from] : []; if (todo.length) got[from] = 1; while (todo.length) { const i = todo.pop()!, x = i % w; for (const k of [x ? i - 1 : i, x < w - 1 ? i + 1 : i, i - w, i + w]) if (k >= 0 && k < n && !got[k] && ok(k)) { got[k] = 1; todo.push(k) } } return got }
-  const all = whole(), closed = highlighted(ink, lines, glow, w, h, true), one = all && round(all); if (!all || !one) return closed && { one: closed, sure: true }
+  const drawn = whole(), closed = highlighted(ink, lines, glow, w, h, true), one = drawn && round(drawn); if (!drawn || !one) return closed && { one: closed, sure: true }
   /** the closed part under the tap, if it is a garment and not something on one */
   const part = (of: Pt[]) => (closed && Math.abs(area(closed)) > PART * Math.abs(area(of)) ? closed : of)
-  const cut = waist(all); if (!cut) return { one: part(one), sure: true }
-  const y = Math.round(at ?? cut.y), run = across(all, y); if (!run) return { one: part(one), sure: true }
+  const cut = waist(drawn); if (!cut) return { one: part(one), sure: true }
+  const y = Math.round(at ?? cut.y), run = across(drawn, y); if (!run) return { one: part(one), sure: true }
   const wall = (i: number) => i >= y * w + run[0] && i <= y * w + run[1], mid = Math.round((run[0] + run[1]) / 2)
-  let low = spread((y + 1) * w + mid, (i) => !!all[i] && !wall(i)); if (low[(y - 1) * w + mid]) low = all.map((v, i) => (v && i > y * w ? 1 : 0)) // the two hang together round the side, as by a sleeve that touches the skirt: straight across, then
-  const top = all.map((v, i) => (v && !low[i] ? 1 : 0)), [a, b] = [round(top), round(low)]; if (!a || !b) return { one: part(one), sure: true }
+  let low = spread((y + 1) * w + mid, (i) => !!drawn[i] && !wall(i)); if (low[(y - 1) * w + mid]) low = drawn.map((v, i) => (v && i > y * w ? 1 : 0)) // the two hang together round the side, as by a sleeve that touches the skirt: straight across, then
+  const top = drawn.map((v, i) => (v && !low[i] ? 1 : 0)), [a, b] = [round(top), round(low)]; if (!a || !b) return { one: part(one), sure: true }
   const below = !!low[ty * w + tx], mine = below ? b : a, ys = closed?.map((p) => p[1]), own = !!ys && at === undefined && (below ? Math.min(...ys) > y - 0.05 * m : Math.max(...ys) < y + 0.05 * m)
   return { one, two: { mine: own ? part(mine) : mine, other: below ? a : b, below, at: y, from: run[0], to: run[1] }, sure: at === undefined ? cut.sure : true }
 

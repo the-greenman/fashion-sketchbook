@@ -348,8 +348,6 @@ export class Table {
   private get posed() { return POSES.find((p) => p.pose && samePose(p.pose, this.page?.pose))?.id }
   /** One more page for the outfit on the table. Its figure stands as the one in front of you does, unless it is told how. */
   add(pose = this.posed) { if (this.ask({ do: 'new_sketch', outfit: this.suit, ...(pose && { pose }) }, '')) this.turn(this.sheets.at(-1)!.id) }
-  /** A sheet that comes with its pixels: a photo of a notebook page, laid on the straight figure. */
-  private addInk(ink: C, lines: C) { const { book, id } = B.addSheet(this.book, ink, lines, undefined, this.suit); this.put(book); this.turn(id) }
   /** A new outfit, begun with a blank sketch. */
   newOutfit() { const o = this.book.outfits.at(-1), p = o?.sheets.length === 1 && !B.begun(this.book, o.id) ? this.sheets.find((s) => s.id === o.sheets[0]) : undefined; if (p && !this.inked(p.ink)) return this.turn(p.id) /* the last page is still empty: that is the one */; this.begin() }
   private begin(pose?: string) { if (this.ask({ do: 'new_sketch', ...(pose && { pose }) }, '')) this.turn(this.sheets.at(-1)!.id) }
@@ -391,11 +389,19 @@ export class Table {
   wipe() { this.found = undefined; this.glow = sheet(); this.picks = []; this.drawn++ }
   /** A garment comes to the table in the outfit that is open if that one wears it or drew it, and in its own outfit if not. */
   private seat(g: Garment) { const o = this.onTable; if (!o.wears.includes(g.id) && !o.sheets.includes(g.sheet)) this.suit = B.outfitOf(this.book, g.sheet)?.id ?? this.suit }
-  /** A photo of a notebook page, already stood on our figure, becomes a sheet of paper. Each drawing's outline parts it from the next. */
-  addPhoto(parts: { outline: Pt[]; ink: C }[]) {
-    const ink = sheet(), lines = sheet(), a = ink.getContext('2d')!, b = lines.getContext('2d')!; b.lineWidth = 6
-    for (const p of parts) { a.drawImage(p.ink, 0, 0); b.stroke(path(p.outline.map(toInk))) } this.addInk(ink, lines)
+  /** Garments lifted off a photo by hand, already stood on our figure, become one more page of the outfit. Each drawing's outline parts it from the next. */
+  addPhoto(parts: { outline: Pt[]; ink: C }[]) { const ink = sheet(), a = ink.getContext('2d')!; for (const p of parts) a.drawImage(p.ink, 0, 0); this.addPages([{ ink, lines: parts.map((p) => p.outline) }], this.suit) }
+  /** The drawings of a page of paper, each a page of its own that begins an outfit, or one more page of the outfit `to`. The empty page at the end is used first. You are left at the first of them. */
+  addPages(pages: { ink: C; lines: Pt[][]; pose?: Pose }[], to?: string) {
+    let book = this.book, first = ''; const o = book.outfits.at(-1), spare = !to && o?.sheets.length === 1 && !B.begun(book, o.id) ? book.sheets.find((s) => s.id === o.sheets[0]) : undefined
+    pages.forEach((p, i) => {
+      const lines = sheet(), g = lines.getContext('2d')!; g.lineWidth = 4; for (const l of p.lines) g.stroke(path(l.map(toInk)))
+      if (!i && spare && !this.inked(spare.ink)) { book = B.inkSheet(book, spare.id, p.ink, lines); book = B.poseSheet(book, spare.id, p.pose); first = spare.id } else { const r = B.addSheet(book, p.ink, lines, p.pose, to); book = r.book; first ||= r.id }
+    })
+    if (!first) return; this.put(book); this.turn(first); this.say(pages.length > 1 ? `${pages.length} pages from your photo. The next one is at the corner.` : 'A page from your photo.')
   }
+  /** our figure in any pose, to stand under a drawing */
+  figure(pose?: Pose) { const { outline, joints } = this.stance(pose); return { outline, joints } }
   /** what a photo is stood on */
   get still() { return { outline: this.body, joints: jointsOf({ bones: this.fig.bones }) } }
 
@@ -509,7 +515,7 @@ export class Table {
   private apart = new Map<string, { as: 'one' | 'two'; at?: number }>()
   /** What a tap on the sketch means. Where it could be one garment or two, both are there and the likelier one is chosen. */
   private meantBy(at: Pt, said = this.apart.get(this.sheet)): Found | undefined {
-    const p = this.page, all = halfSize(p.ink), lines = Uint8Array.from(touched(halfSize(p.lines)), (v) => (v > 0.2 ? 1 : 0)), half = ([x, y]: Pt): Pt => [x / 2, y / 2], [mid, waist] = half(toInk([0, this.room.cutter.waist])), body = { waist, mid, metre: INK_W / 2 / PAGE.w }, w = all.width, h = all.height
+    const p = this.page, all = halfSize(p.ink), lines = Uint8Array.from(touched(halfSize(p.lines)), (v) => (v > 0.2 ? 1 : 0)), half = ([x, y]: Pt): Pt => [x / 2, y / 2], [mid, waist] = half(toInk([0, this.room.cutter.waist])), body = { waist, mid, metre: INK_W / 2 / PAGE.w, neck: half(toInk(this.stance(p.pose).joints.neck)) }, w = all.width, h = all.height
     const f = tapped({ ink: touched(all), lines, data: all.data, w, h }, half(at), body, said?.at), between = (o: Pt[]) => middleLine({ lines, w, h }, o, body, half(toInk([0, this.room.cutter.crotch]))[1]); if (!f) return
     if (!f.two) { const g = this.guessed(f.one.map(fromHalf)), l = HUNG.includes(g.kind) && !cutFrom(g.kind, 'trousers') ? between(f.one) : undefined; return l ? { ...g, kind: 'trousers', asks: l === 'maybe' } : g }
     const { mine, other, below } = f.two, o = { mine: this.guessed(mine.map(fromHalf)), other: this.guessed(other.map(fromHalf)) }

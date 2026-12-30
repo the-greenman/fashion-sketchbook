@@ -8,7 +8,7 @@ import type { Figure } from '../src/core/figure.ts'
 import type { Pt } from '../src/core/geom.ts'
 import { Mould } from '../src/core/mould.ts'
 import { tailor } from '../src/core/pattern.ts'
-import { bend, POSES, poseOf, shift, straighten, type Pose } from '../src/core/pose.ts'
+import { bend, mirrored, POSES, poseOf, samePose, shift, straighten, type Pose } from '../src/core/pose.ts'
 import { drag, fitOf, footOf, gripAt, jointsOf } from '../src/core/register.ts'
 
 let body: Body, fig: Figure, mould: Mould
@@ -65,4 +65,8 @@ test.each(posed)('a dress drawn on the figure in "$name" is laid straight, and e
   const a = jointsOf({ bones: bonesIn(body, pose) }), b = jointsOf(fig), drawn = DRESS.map(shift(b, a, fitOf(DRESS, b)).go), s = straighten(drawn, a, b)
   expect(Math.max(...s.outline.map((p, i) => Math.hypot(p[0] - DRESS[i][0], p[1] - DRESS[i][1])))).toBeLessThan(0.03)
   expect(Math.max(...s.outline.map((p, i) => { const q = s.back(p); return Math.hypot(q[0] - drawn[i][0], q[1] - drawn[i][1]) }))).toBeLessThan(0.002)
+})
+test('a pose the other way round is a pose, and twice round is the pose it was', () => {
+  for (const { pose } of posed) { const m = mirrored(pose), j = jointsOf({ bones: bonesIn(body, m) }), k = jointsOf({ bones: bonesIn(body, pose) }); expect(samePose(mirrored(m), pose)).toBe(true); expect(j.wrist_l[0]).toBeCloseTo(-k.wrist_r[0], 1) }
+  expect(samePose(mirrored(POSES.find((p) => p.id === 'hands')!.pose!), POSES.find((p) => p.id === 'hands')!.pose)).toBe(true)
 })
