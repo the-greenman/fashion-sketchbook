@@ -19,6 +19,6 @@ test('a slit is on the same side of the wearer from the front and from behind', 
   const x = (side: 'front' | 'back') => marksOf('dress', { slit: 'right' }, side, DRESS).lines[0][0][0]; expect(x('front')).toBeGreaterThan(0); expect(x('back')).toBeLessThan(0)
 })
 test('what was said for another kind is not read, and the plain choice stands where nothing was said', () => {
-  expect(saidOf('skirt', { front: 'buttons', slit: 'both' })).toEqual({ waist: 'plain', fastening: 'none', pleats: 'plain', seat: 'plain', slit: 'both', vent: 'none' })
+  expect(saidOf('skirt', { front: 'buttons', slit: 'both' })).toEqual({ waist: 'plain', fastening: 'none', pockets: 'none', pleats: 'plain', seat: 'plain', slit: 'both', vent: 'none' })
   expect(makingsFor('top', 'back').map((m) => m.id)).toEqual(['back', 'backShaping', 'collar', 'cuffs']); expect(makingsFor('socks')).toEqual([])
 })

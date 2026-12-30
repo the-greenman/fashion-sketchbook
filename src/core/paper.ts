@@ -1,4 +1,5 @@
 import { twins } from './cloth.ts'
+import { FACING } from './facing.ts'
 import type { Finished, NamedEdge } from './finished.ts'
 import { area, dist, inside, length, type Pt } from './geom.ts'
 import { seamOf, tagged, toTag, type Seam } from './match.ts'
@@ -65,7 +66,7 @@ export function grown(l: Pt[], more: number[]): Pt[] {
 /** How much longer an edge is than all it is sewn to, where that is more than hardly shows: the length it is drawn in to. By `piece edge`. */
 export function drawnIn(pieces: readonly Finished[]): Map<string, { to: number; gather: boolean }> {
   const id = (piece: string, edge: string) => `${piece} ${edge}`, long = new Map<string, number>(), next = new Map<string, Set<string>>(), out = new Map<string, { to: number; gather: boolean }>(), sideOf = new Map<string, 0 | 1>()
-  for (const p of pieces) for (const e of p.edges) { if (!e.to.length || /-dart-|^cut\./.test(e.edge)) continue; const k = id(p.key, e.edge); long.set(k, (long.get(k) ?? 0) + e.long); const s = next.get(k) ?? new Set(); e.to.forEach((t) => s.add(id(t.piece, t.edge))); next.set(k, s) }
+  for (const p of pieces) for (const e of p.edges) { if (!e.to.length || /-dart-|^cut\./.test(e.edge) || p.key.startsWith(FACING)) continue; const k = id(p.key, e.edge); long.set(k, (long.get(k) ?? 0) + e.long); const s = next.get(k) ?? new Set(); e.to.forEach((t) => s.add(id(t.piece, t.edge))); next.set(k, s) }
   for (const k of long.keys()) {
     if (sideOf.has(k)) continue
     const all = [k]; sideOf.set(k, 0); for (const a of all) for (const b of next.get(a) ?? []) if (long.has(b) && !sideOf.has(b)) { sideOf.set(b, sideOf.get(a) ? 0 : 1); all.push(b) }
@@ -110,7 +111,7 @@ export function printed(pieces: readonly Finished[], seams: readonly Seam[], lay
   // a left piece that is its right one turned over is cut from the same paper
   for (const p of all) {
     const twin = out.find((q) => twins(q.key) === twins(p.key) && q.times === 1 && q.cut.length === p.cut.length && q.cut.every((l, i) => { const m = l.map(([x, y]): Pt => [q.box[0] + q.box[2] - x + p.box[0] - q.box[0], y + p.box[1] - q.box[1]]), o = shut(p.cut[i]); return m.every((v) => off(o, v) < 0.004) }))
-    if (twin) { twin.times = 2; twin.turned = true; twin.name = twin.name.replace(/, \d of \d$/, '') } else out.push(p)
+    if (twin) { if (!twin.marks.some((m) => 'text' in m && m.text === 'pocket')) twin.marks.push(...p.marks.flatMap((m, i): Mark[] => (pocketAt(p.marks, i) ? [over(m, p, twin)] : []))); twin.times = 2; twin.turned = true; twin.name = twin.name.replace(/, \d of \d$/, '') } else out.push(p)
   }
   for (const p of out) {
     const alike = out.filter((q) => q !== p && twins(q.key) === twins(p.key)); if (alike.length && /\.[lr](\/|$)/.test(p.key)) p.name += /\.r(\/|$)/.test(p.key) ? ', right in the drawing' : ', left in the drawing'
@@ -118,7 +119,7 @@ export function printed(pieces: readonly Finished[], seams: readonly Seam[], lay
   return out.map((p) => { const q = layers(p.key) ? { ...p, times: p.times * 2, turned: true } : p; return q })
 
   function one(p: Finished, rings: Pt[][], part: string, points = false): Printed & { sewn: Pt[][] } {
-    const here = p.edges.filter((e) => Math.min(...rings.map((r) => off(shut(r), middle(e.line).p))) < 0.004), joined = here.filter((e) => e.to.length), dart = (e: NamedEdge) => e.edge.includes('-dart-'), legs = joined.filter(dart).map((e) => e.line)
+    const patch = /^pocket(\.|$)/.test(p.key), lined = layers(p.key) || p.key.startsWith(FACING) || patch /* it is turned or folded in all round, and has no hem */, here = p.edges.filter((e) => Math.min(...rings.map((r) => off(shut(r), middle(e.line).p))) < 0.004), joined = here.filter((e) => e.to.length), dart = (e: NamedEdge) => e.edge.includes('-dart-'), legs = joined.filter(dart).map((e) => e.line)
     const marks: Mark[] = legs.map((line) => ({ line, as: 'sew' })), cut: Pt[][] = [], sewn: Pt[][] = []; let hem = false, raw = false, rim = false
     rings.forEach((r, n) => {
       if (area(r) < 0 !== n > 0) r = r.toReversed() // the first goes round counter-clockwise and a hole in it the other way: what is to spare is on the right of both
@@ -135,7 +136,7 @@ export function printed(pieces: readonly Finished[], seams: readonly Seam[], lay
         const at = (start + i) % m; if (!side[at].free) { i++; continue }
         const run: number[] = []; while (i < m && side[(start + i) % m].free) run.push((start + i++) % m)
         let turns = 0, net = 0; run.forEach((a, j) => { if (!j) return; const u = side[run[j - 1]].way, v = side[a].way, t = Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]); turns += Math.abs(t); net += t })
-        const toothed = points || turns - Math.abs(net) > 3; for (const a of run) { const down = side[a].way[0] > 0.5 * side[a].long; if (side[a].long < 1e-6) continue; if (toothed && (down || !points)) { room[a] = 0; raw = true } else if (down) { room[a] = HEM; hem = true } else rim = true }
+        const toothed = points || turns - Math.abs(net) > 3; for (const a of run) { const down = patch ? side[a].way[0] < -0.9 * side[a].long && r[a][1] > -0.001 /* the opening is folded twice */ : !lined && side[a].way[0] > 0.5 * side[a].long; if (side[a].long < 1e-6) continue; if (toothed && (down || !points)) { room[a] = 0; raw = true } else if (down) { room[a] = HEM; hem = true } else rim = true }
       }
       cut.push(grown(r, room)); sewn.push(r); marks.push({ line: shut(r), as: 'sew' })
     })
@@ -152,10 +153,15 @@ export function printed(pieces: readonly Finished[], seams: readonly Seam[], lay
     // the numbers, a little inside the edge they are of, and what is to be drawn in there
     const tag = joined.filter((e) => e.long > 0.04 || !joined.some((o) => o.edge === e.edge && o.long > e.long)).map((e) => { const out = dart(e) ? ([0, 0] as Pt) : outward(e.line), n = e.edge.startsWith('cut.') ? own.get(pairOf(p.key, e.edge.slice(4))) : seamOf(seams, { piece: p.key.split('/')[0], edge: e.edge })?.n, d = draws.get(`${p.key} ${e.edge}`), largest = !joined.some((o) => o.edge === e.edge && o.long > e.long); return { e: { piece: p.key, edge: e.edge }, out, lines: [e.line.map(([x, y]): Pt => [x - out[0] * 0.007, y - out[1] * 0.007])], says: `${n ?? ''}`, more: d && largest ? `${d.gather ? 'gather' : 'ease'} to ${cm(d.to)}` : '' } })
     for (const t of tagged(toTag(tag), 0.004)) { marks.push({ text: t.says, at: [t.at[0] - wordsWide(t.says, 0.005) / 2, t.at[1] - 0.0018], size: 0.005, bold: true }); if (t.more) marks.push({ text: t.more, at: [t.at[0] - wordsWide(t.more, 0.003) / 2, t.at[1] - 0.006], size: 0.003 }) }
+    for (const m of p.marked ?? []) { const l = m.line; if (!l.some((q) => inside(rings[0], ...q))) continue; marks.push({ line: l, as: 'thin' }); if (length(l) > 0.15) { const says = 'pocket', xs = l.map((q) => q[0]), ys = l.map((q) => q[1]); marks.push({ text: says, at: [(Math.min(...xs) + Math.max(...xs) - wordsWide(says, 0.0035)) / 2, Math.min(...ys) + 0.012], size: 0.0035 }) } }
     const pts = cut.flat(), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1])
     return { key: p.key, name: p.name + part, times: 1, turned: false, cut, marks: [...cut.map((l): Mark => ({ line: shut(l), as: 'cut' })), ...marks], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], hem, raw, rim, sewn }
   }
 }
+/** Whether a mark says where a pocket goes: its name, or the line before that. */
+const pocketAt = (l: readonly Mark[], i: number) => [l[i], l[i + 1]].some((m, k) => m && 'text' in m && m.text === 'pocket' && (!k || 'line' in l[i]))
+/** A mark of a piece as it lies on its twin, which is its picture turned over. That one has none, so it says which of the two it is for. */
+const over = (m: Mark, p: Printed, q: Printed): Mark => { const x = (v: number) => q.box[0] + p.box[2] - v, y = q.box[1] - p.box[1]; if ('line' in m) return { ...m, line: m.line.map(([u, v]): Pt => [x(u), v + y]) }; const text = 'pocket, on one of the two'; return { ...m, text, at: [x(m.at[0] + wordsWide(m.text, m.size) / 2) - wordsWide(text, m.size) / 2, m.at[1] + y] } }
 /** how many to cut, in words */
 export const howMany = (p: Pick<Printed, 'times' | 'turned'>) => `Cut ${p.times}${p.turned ? `, ${p.times === 2 ? 'one' : p.times / 2} turned over` : ''}`
 /** a line with fewer points, near enough to keep words clear of it */

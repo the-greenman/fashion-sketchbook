@@ -17,12 +17,14 @@ import poses from '../library/poses.json'
  */
 export type Side = 'front' | 'back'
 /** A standard element of a garment that is said and not drawn, such as how it opens. The plain choice comes first. It is offered, and marked, on its side. */
-export interface Making { id: string; name: string; side: Side | 'all'; choices: readonly { id: string; name: string; /** it is a piece of cloth of its own */ piece?: SewnOn; /** the garment opens there */ opens?: Opening }[] }
+export interface Making { id: string; name: string; side: Side | 'all'; choices: readonly { id: string; name: string; /** it is a piece of cloth of its own */ piece?: SewnOn; /** the garment opens there */ opens?: Opening; /** a piece that lies on the garment */ patch?: Patch }[] }
 /** Where a garment opens to be put on, and what closes it. `long` is how far down from its top edge, in metres: left out, as far as its kind says, or all the way. */
 export interface Opening { at: (typeof OPENS)[number]; with: (typeof CLOSES)[number]; long?: number }
 export const OPENS = ['front', 'back', 'side'] as const, CLOSES = ['zip', 'buttons'] as const
 /** A piece sewn to a free edge. `key` names it in saved work, `edge` says which edge it asks for, `deep` how far it reaches from there, in metres. */
-export interface SewnOn { key: string; name: string; edge: (typeof FREE)[number]; deep: number }
+export interface SewnOn { key: string; name: string; edge: (typeof FREE)[number]; deep: number; /** it does not stand up from that edge, and lies down on the garment */ lies?: true }
+/** A piece sewn on to the front of a garment, as a pocket is, in metres: how `wide` and `deep` it is cut, how far `down` from the waist its opening lies (less than nothing: above it), and how far `out` from the middle its own middle is. On `both` sides, or on the wearer's left. */
+export interface Patch { key: string; name: string; wide: number; deep: number; down: number; out: number; both?: true }
 /** the free edges a piece can be sewn to so far */
 export const FREE = ['waist', 'cuff', 'neck'] as const
 /** What a shelf of shapes can be put on: a stretch of the edge, the sleeves, or the cut edge of the hem. */
@@ -110,8 +112,9 @@ export function readLibrary(raw: { [K in keyof Library]: unknown }): Library {
   const makings = each('makings', ['side', 'choices'], (x, no) => {
     if (!['front', 'back', 'all'].includes(x.side as string)) no('its side is front, back or all.')
     const c = x.choices as Row[]; if (!all(c, (q) => text((q as Row)?.id) && text((q as Row)?.name)) || c.length < 2 || new Set(c.map((q) => q.id)).size < c.length) no('it needs two or more choices, each with an id of its own and a name.')
-    for (const { piece: p } of c as { piece?: Row }[]) if (p !== undefined && !(p && text(p.key) && /^[a-z-]+$/.test(p.key as string) && text(p.name) && FREE.includes(p.edge as (typeof FREE)[number]) && num(p.deep, 0.01, 0.2))) no(`a piece that is sewn on has a key in small letters, a name, an edge (${FREE.join(', ')}) and how deep it is, 0.01 to 0.2 metres.`)
+    for (const { piece: p } of c as { piece?: Row }[]) if (p !== undefined && !(p && text(p.key) && /^[a-z-]+$/.test(p.key as string) && text(p.name) && FREE.includes(p.edge as (typeof FREE)[number]) && num(p.deep, 0.01, 0.2) && (p.lies === undefined || (p.lies === true && p.edge === 'neck')))) no(`a piece that is sewn on has a key in small letters, a name, an edge (${FREE.join(', ')}) and how deep it is, 0.01 to 0.2 metres. Only one at the neck lies down.`)
     for (const { opens: o } of c as { opens?: Row }[]) if (o !== undefined && !(o && OPENS.includes(o.at as Opening['at']) && CLOSES.includes(o.with as Opening['with']) && (o.long === undefined || num(o.long, 0.05, 1)))) no(`where it opens is ${OPENS.join(', ')}, with ${CLOSES.join(' or ')}, and how far down, 0.05 to 1 metre.`)
+    for (const { patch: p } of c as { patch?: Row }[]) if (p !== undefined && !(p && text(p.key) && /^[a-z-]+$/.test(p.key as string) && text(p.name) && num(p.wide, 0.05, 0.3) && num(p.deep, 0.05, 0.3) && num(p.down, -0.4, 0.8) && num(p.out, (p.wide as number) / 2, 0.3) && (p.both === undefined || p.both === true))) no('a piece that lies on the garment has a key in small letters, a name, how wide and how deep it is, 0.05 to 0.3 metres, how far down from the waist, and how far out from the middle.')
     return x as unknown as Making
   })
   const kinds = each('kinds', ['many', 'a', 'this', 'offered', 'blocks', 'hung', 'backOpens', 'measures', 'makings', 'shapes'], (x, no): KindOf => {

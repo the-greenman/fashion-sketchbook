@@ -5,11 +5,13 @@ import { atNeck, atWaist, banded, withBand, type Where } from './band.ts'
 import { edged, raised } from './edging.ts'
 import type { Edging, SewnOn } from './library.ts'
 import { trimsOf } from './making.ts'
-import { CUT, cutFrom, KINDS, opensOf, parted, pieceOn, rank, saidOf, type Kind } from './kind.ts'
+import { CUT, cutFrom, KINDS, opensOf, parted, patchOn, pieceOn, rank, saidOf, type Kind } from './kind.ts'
 import { shaped, type Shaped } from './carry.ts'
 import { NotYet, type Cutter, type Order } from './cutter.ts'
 import type { Measured } from './measures.ts'
 import { bodiceTape, measured, trouserTape } from './tape.ts'
+import { pocketed } from './pocket.ts'
+import { overShoulders } from './turned.ts'
 import { along, type Mould, type Ring } from './mould.ts'
 import { slit, CannotCut, evenCut, lerp, outlinesOf, sew, threads, trim, type FlatCut, type Panel, type Run, type Sewn } from './sew.ts'
 import { CannotLay, layLine } from './lay.ts'
@@ -160,7 +162,7 @@ export function house(fig: Figure, /** who drafts for other measurements, once t
     s.fig.blocks = { get bodice() { return (bodice ??= d.bodice(bodiceTape(mould, ratios, at.waist))) }, get trousers() { const l = lowerOf(mould.fig); return (trousers ??= d.trousers(trouserTape(mould, l.skin, l.solid, at.waist))) } }
     if (bodies.size > 5) bodies.delete(bodies.keys().next().value!); bodies.set(k, s); return s
   }
-  const cut = (o: Order, m: Mould) => { const g = tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, sleeve: o.sleeve, made: o.made, seams: o.seams, edging: o.edging, moves: o.moves }), trims = trimsOf(g, o.kind, o.made, o.front, o.back?.map(([x, y]): Pt => [-x, y])); return trims ? { ...g, trims } : g }
+  const cut = (o: Order, m: Mould) => { const g = tailor(o.kind, o.front, m, { layer: o.layer, behind: o.back, sleeves: o.sleeves, sleeve: o.sleeve, made: o.made, seams: o.seams, edging: o.edging, moves: o.moves }), trims = trimsOf(g, o.kind, o.made, o.front, o.back?.map(([x, y]): Pt => [-x, y])); const patch = patchOn(o.kind, o.made), on = patch ? pocketed(g, patch, Math.min(blocksOf(m.fig).bodice.waistY, topOf(g))) : g; return trims ? { ...on, trims } : on }
   return { waist: at.waist, get crotch() { return lowerOf(fig).skin.crotch }, sizes: own, refuses: (o) => noPattern({ kind: o.kind, outlines: [o.front] }, fig), cut: ({ body, ...o }) => {
     if (!body) return cut(o, m)
     const s = bodyFor(body), legs = cutFrom(o.kind, 'trousers'), over = (l: Pt[]) => l.map((p) => s.carry(p, legs)), fine = (l: Pt[]) => over(l.flatMap((a, i) => { const b = l[(i + 1) % l.length], n = Math.ceil(dist(a, b) / 0.02); return Array.from({ length: n || 1 }, (_, j): Pt => [a[0] + ((b[0] - a[0]) * j) / (n || 1), a[1] + ((b[1] - a[1]) * j) / (n || 1)]) }))
@@ -207,8 +209,8 @@ export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, l
   const { made: plain, panels, unmoved } = sewnWith(drafted, moves, (p) => (seams.length ? finish(sew(p, spacing)) : sewnUp(p))), mesh = (s: Sewn) => { 
     const on = { sewn: hemmed(s), edges: [] as EdgeOf[] }, unsewn: Record<string, string> = whole ? { middle: whole } : {}, put = (piece: SewnOn, where: Where) => { const next = banded(on.sewn, piece, where); on.sewn = next.sewn; on.edges.push(...next.edges); if (next.why) unsewn[piece.edge] = next.why; return next.from }
     if (belt) put(belt, atWaist(belt, from - 0.05, whole ? [] : opens)); if (cuff) { for (const a of arms) put(cuff, atWrist(a, cuff, off)); if (!arms.length) unsewn.cuff = 'There are no sleeves here to put a cuff on.' }
-    const inks = collar && put(collar, atNeck(collar, m.shoulder, said.front, off)), g = toMesh(on.sewn, m.fig, from, d, !n, arms), left = g.pattern!; if (Object.keys(unsewn).length) left.unsewn = unsewn
-    for (const [v, u] of inks ?? []) g.uvs.copyWithin(v * 2, u * 2, u * 2 + 2) // nothing is drawn above the neck: the collar has the colour of the edge it is sewn to
+    const inks = collar && put(collar, collar.lies ? overShoulders(collar, m.fig, on.sewn, off) : atNeck(collar, m.shoulder, said.front, off)), g = toMesh(on.sewn, m.fig, from, d, !n, arms), left = g.pattern!; if (Object.keys(unsewn).length) left.unsewn = unsewn
+    for (const [v, u] of inks ?? []) { g.uvs.copyWithin(v * 2, u * 2, u * 2 + 2); if (collar?.lies) g.hold[v] = Math.min(g.hold[v], 0.006) } // nothing is drawn above the neck: the collar has the colour of the edge it is sewn to
      left.edges = (all) => { const l = edgesLeft(drafted, panels, left.panels, all); return withBand(all ? [...l, ...middleEdges(left.panels)] : l, on.edges, all) }; if (unmoved) left.unmoved = unmoved; return g }
   if (!seams.length) return mesh(plain)
   // seams of one's own: each line is laid on the garment as it stands, seen from the side it was drawn on, and the pieces are sewn again with the lines in them. A line that cannot be laid is left out, and why is kept.
@@ -219,6 +221,8 @@ export function tailor(kind: Kind, outline: Pt[], m: Mould, { fullness = FULL, l
   if (keys.length) s = sewnUp(panels, cuts)
   const g = mesh(s); if (Object.keys(unlaid).length) g.pattern!.unlaid = unlaid; return g
 }
+/** how high the highest cloth of a garment is */
+const topOf = (g: GarmentMesh) => { let y = -Infinity; for (let i = 1; i < g.positions.length; i += 3) y = Math.max(y, g.positions[i]); return y }
 /** The front parted down its middle, `gap` to either side: straight on the flat pieces, whose middle is their fold. */
 function opened(s: Sewn, gap: number, h: number): Sewn {
   const mid = (s: Sewn, t: number) => /^(bodice|skirt)\.front(\/|$)/.test(s.panels[s.panel[(t / 3) | 0]].key), X = new Map<number, number>(), F = new Map<number, number>(); s.tri.forEach((v, t) => { if (mid(s, t) && !X.has(v)) X.set(v, s.flat[t][0]) })

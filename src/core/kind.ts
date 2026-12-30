@@ -27,6 +27,8 @@ export const topOf = (k?: Kind) => (k && HUNG.includes(k) ? 'waist' : 'neck')
 export const makingsFor = (k: Kind, side?: Side) => kindSaid(k).makings.filter((m) => !side || m.side === 'all' || m.side === side)
 /** The piece that is sewn to an edge of a garment for what was said about it, if one is. */
 export const pieceOn = (k: Kind, edge: SewnOn['edge'], said?: Record<string, string>) => { const now = saidOf(k, said); for (const m of kindSaid(k).makings) { const p = m.choices.find((c) => c.id === now[m.id])?.piece; if (p?.edge === edge) return p } }
+/** The piece that lies on a garment for what was said about it, as a pocket does. */
+export const patchOn = (k: Kind, said?: Record<string, string>) => { const now = saidOf(k, said); for (const m of kindSaid(k).makings) { const p = m.choices.find((c) => c.id === now[m.id])?.patch; if (p) return p } }
 /** Where a garment opens for what was said about it. */
 export const opensOf = (k: Kind, said?: Record<string, string>): Opening[] => { const now = saidOf(k, said); return kindSaid(k).makings.flatMap((m) => { const o = m.choices.find((c) => c.id === now[m.id])?.opens; return o ? [{ ...o, ...(o.long === undefined && o.at === 'back' && kindSaid(k).backOpens && { long: kindSaid(k).backOpens }) }] : [] }) }
 /** What is said about a garment for each making that fits it: the plain choice where nothing was said. What was said for another kind is not read. */

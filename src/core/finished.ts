@@ -14,7 +14,7 @@ import { LIBRARY, type Cloth, type Print } from './library.ts'
 /** One stretch of the outline that has a name. `to` is what it is sewn to: nothing, for a cuff or the top of a skirt. What no stretch covers is a free edge too: a neck, a hem, an opening. */
 export interface NamedEdge { edge: string; line: Pt[]; long: number; /** a longer one is eased in. A dart is sewn to another edge of the same piece. */ to: { piece: string; edge: string }[] }
 /** `key` names it among the pieces of its pattern. Metres, x to the right and y up, seen from the right side of the cloth, with the grain running up. */
-export interface Finished { key: string; name: string; outlines: Pt[][]; edges: NamedEdge[] }
+export interface Finished { key: string; name: string; outlines: Pt[][]; edges: NamedEdge[]; /** where a pocket is sewn on to it. `only` says that its twin has none */ marked?: { line: Pt[]; only: boolean }[] }
 
 const NEAR = 0.003 // metres: an edge lies on the outline if it is no further from it than this
 
@@ -48,7 +48,7 @@ export function finished(p: Pattern): Finished[] {
     const own = parts(whole(c.key)).filter((d) => d !== c && (halfOf(d.key) ?? halfOf(c.key)) === (halfOf(c.key) ?? halfOf(d.key)) /* two halves meet at a seam that has its name */).flatMap((d) => c.lines.flatMap((o) => on([...o, o[0]], d.lines)).map((line): NamedEdge => ({ edge: `cut.${d.key}`, line, long: length(line), to: [{ piece: d.key, edge: `cut.${c.key}` }] })))
     // the cloth has straight threads from point to point; what is cut out is drawn smoothly through the points
     const drawn = c.lines.map((l, i) => curved(l, c.ends?.[i])), round = (e: NamedEdge): NamedEdge => { const q = e.line[e.line.length >> 1], ds = c.lines.map((o) => nearest([[...o, o[0]]], q).d), k = ds.indexOf(Math.min(...ds)), line = curvedPart(c.lines[k], drawn[k], e.line, c.ends?.[k]); return { ...e, line, long: length(line) } }
-    return { key: c.key, name: c.name, outlines: drawn.map((d) => d.line), edges: [...sewn, ...own].map(round) }
+    const marked = p.marked?.filter((m) => m.piece === c.key).map(({ line, only }) => ({ line, only })); return { key: c.key, name: c.name, outlines: drawn.map((d) => d.line), edges: [...sewn, ...own].map(round), ...(marked?.length && { marked }) }
   })
 }
 

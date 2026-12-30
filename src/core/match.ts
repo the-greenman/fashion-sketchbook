@@ -12,7 +12,7 @@ const sewnTo = (e: EdgeOf) => e.sewnToAll ?? (e.sewnTo ? [e.sewnTo] : [])
 
 /** The order things are sewn in, so that every part still lies flat when its turn comes: what a seam is told by, all its edges in a row, the first that fits. Its numbers follow it. An opening in the middle runs over the waist, and a band closes over it. */
 const FIRST: readonly [Turn, RegExp][] = [['dart', /-dart-/], ['shoulder', /\/shoulder/], ['armhole', /\/armhole/], ['side', /^bodice.*\/side|\/underarm/], ['seam', /\/seam/], ['outseam', /\/outseam/], ['inseam', /\/inseam/], ['middle', /leg\S*\/middle/], ['waist', /^(?!.*waistband).*\/waist/], ['opening', /\/middle/], ['ends', /\/(end|side)( |$)/], ['waist', /\/waist/], ['cuff', /\/cuff/], ['neck', /./]]
-export type Turn = 'dart' | 'shoulder' | 'armhole' | 'side' | 'seam' | 'outseam' | 'inseam' | 'middle' | 'opening' | 'ends' | 'waist' | 'cuff' | 'neck'
+export type Turn = 'dart' | 'shoulder' | 'armhole' | 'side' | 'seam' | 'outseam' | 'inseam' | 'middle' | 'opening' | 'ends' | 'waist' | 'cuff' | 'neck' | /** of a facing, which is on paper only: no seam of the sheet of pieces */ 'facing'
 /** One seam of a whole pattern. `nodes` are its edges, left and right by one name. */
 export interface Seam { n: number; turn: Turn; nodes: Set<string>; edges: EdgeOf[] }
 

@@ -1,6 +1,7 @@
 import Delaunator from 'delaunator'
 import Constrainautor from '@kninnug/constrainautor'
 import { area, dist, inside, normals, resample, smooth, untangle, type Pt } from './geom.ts'
+import type { Pocket } from './pocket.ts'
 import { bodyField, nearestBone, spin, toUV, turned, type Bone, type Figure, type Part, type V3 } from './figure.ts'
 
 export type Edge = 'seam' | 'open'
@@ -27,6 +28,8 @@ export interface GarmentMesh {
   pattern?: Pattern
   /** what is sewn on and not cut: buttons, and lines of stitching such as a zip. Each is a spot on the cloth, and moves with it. */
   trims?: Trims
+  /** small pieces that lie on it and go where it goes. The solver does not see them, and whoever draws it asks `withPockets` for both. */
+  pockets?: Pocket[]
 }
 /** A spot on the cloth: a triangle of its points, and how much of each. */
 export interface Spot { v: [number, number, number]; w: [number, number, number]; side: 'front' | 'back' }
@@ -50,7 +53,9 @@ export interface Pattern {
   edges?: (/** also those that cannot be moved, as a waist seam */ all?: boolean) => EdgeOf[]
   /** moved edges that were left out, by `piece/edge`, and why */
   unmoved?: Record<string, string>
-  /** pieces that were asked for and could not be sewn on, by the edge they go on, and why */
+  /** where a pocket goes on the pieces under it: the way round it. `only` says that the twin of this piece has none */
+  marked?: { piece: string; line: Pt[]; only: boolean }[]
+  /** pieces that were asked for and could not be sewn on, by the edge they go on, or `pocket`, and why */
   unsewn?: Record<string, string>
 }
 
