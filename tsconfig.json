@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "skipLibCheck": true, "verbatimModuleSyntax": true,
-    "types": ["vite/client", "node", "svelte"]
+    "types": ["vite/client", "node", "svelte", "@webgpu/types"]
   },
   "include": ["src", "tests", "scripts/*.ts"]
 }

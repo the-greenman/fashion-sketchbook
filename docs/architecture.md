@@ -186,6 +186,10 @@ The house engine is asked through `Cutter` (see *Three seams*). Inside it, `tail
 
 ## Wind
 
+**The walk** is one recorded take, down, round and back, closed so that it goes on for ever (`show/loop.py`, clip `runway`). The clip says itself how far she goes and how she turns; `Walker` keeps that apart from the bones and carries her by it, so a foot that is down stays where it is. With short steps, or on the way into and out of the walk, it is the foot going back beneath her that says how far. Asked to stand, she first comes round on her own steps.
+
+**Finer cloth, where the device can** (`app/finer.ts`). Jolt's cloth is solved all the while and is what everybody sees first. When she walks and there is WebGPU, the garments are cut again with thread half as long (`Order.thread`), every pose of the walk is worked out beforehand (`adapters/rehearsal.ts`), and one round is solved in the background by the method of the film (`adapters/cloth-webgpu.ts`, with what it needs prepared in `core/fine.ts`). The walk repeats, so one round does for all. The fine garment is first carried by the plain one, then goes over to its own round, and back again when she stands. It is given up, without a word, when there is no graphics card, when something not cut from a pattern is worn, when it would take over two minutes, or when threads end up over 1.6 times as long as they were cut. `data-cloth` on the stage's canvas says what became of it. WebGPU is only there on https or localhost.
+
 The solver works in a frame that makes only part of the figure's journey (`Walker.air`); the result is carried to where the figure is. So wind is a dial and not a force: at 0 the cloth never notices it is travelling, at 1 it feels all of it. It is off by default. On four drawn garments, legs start to come through skirts from about 0.2.
 
 ## Choices
@@ -193,6 +197,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 | Need | Uses | Instead of |
 |---|---|---|
 | Cloth | Jolt Physics (WebAssembly), one kinematic hull per bone, three for a thigh | writing a solver |
+| Finer cloth for the walk | our own solver from `show/simulate.py`, on WebGPU | a library: none of those looked at sews garments and keeps layers apart |
 | Seams from a drawing | body distance and bone direction, after Turquin and others, 2007 | server-side pattern models |
 | Patterns | FreeSewing's Bella bodice, drafted once for our figure by `scripts/build-block.ts` into `src/library/blocks/bodice.json`, and six gores of our own | drafting a bodice ourselves, or shipping the library |
 | Volume where there is no pattern | one Poisson solve: its square root turns any strip into a tube | templates per garment type |
