@@ -1,0 +1,16 @@
+<!-- The icon on a Home Screen: a sheet with a dress on the cutting mat, held by a red pin. It runs to every edge, since each system cuts its own corners, and what matters lies in the middle four fifths.
+     Made into pictures with: for s in 180 192 512; do rsvg-convert -w $s -h $s scripts/icon.svg -o public/icon/$s.png; done -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <pattern id="g" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M0 0H64M0 0V64" stroke="#46659f" stroke-width="4" fill="none"/></pattern>
+    <radialGradient id="p" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#ff9db6"/><stop offset=".35" stop-color="#d6335c"/><stop offset="1" stop-color="#96203d"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#2a4a86"/><rect width="512" height="512" fill="url(#g)"/>
+  <g transform="rotate(-5 256 256)">
+    <rect x="134" y="88" width="256" height="352" rx="5" fill="#0a143c" opacity=".28"/>
+    <rect x="126" y="76" width="256" height="352" rx="5" fill="#fff"/>
+    <path d="M211 134C217 168 291 168 297 134L320 142C314 176 312 206 296 232C318 278 336 326 346 376C288 398 220 398 162 376C172 326 190 278 212 232C196 206 194 176 188 142Z" fill="#8ba2e2" stroke="#1c2547" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M214 233C240 243 268 243 294 233" fill="none" stroke="#1c2547" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="254" cy="96" r="21" fill="url(#p)"/>
+  </g>
+</svg>

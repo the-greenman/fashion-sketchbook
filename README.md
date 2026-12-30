@@ -20,6 +20,10 @@ npm run check    # types
 npm run build    # static files in dist/, ready for any static host
 ```
 
+## On an iPad's Home Screen
+
+Open the sketchbook in Safari, press Share, then **Add to Home Screen**. It is then an app of its own that opens without the internet, once the drawer **In and out** says so. Its notebooks are not those of the browser: save a notebook there as a file, and open the file in the app.
+
 ## Use it
 
 A notebook holds outfits. Open one and there are four places, on two tables, and one extra sheet. The woven label on the sheet is the next step from where you are, and the paper label beside it goes back. The piles of sheets at the near edge take you anywhere in the open outfit: tap a sheet and you are there. The book at their start is the notebook, with every outfit. A sheet that could come next lies in the piles as an empty outline.

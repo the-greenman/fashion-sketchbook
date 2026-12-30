@@ -204,6 +204,7 @@ The solver works in a frame that makes only part of the figure's journey (`Walke
 | Volume where there is no pattern | one Poisson solve: its square root turns any strip into a tube | templates per garment type |
 | Meshing | Delaunator + Constrainautor | own triangulator |
 | Pen | perfect-freehand on a canvas | a whiteboard SDK |
+| Opening without the internet | Workbox (`workbox-build`), which writes `sw.js` after a build | a service worker of our own; `vite-plugin-pwa`, which does more than is needed |
 
 ## The notebook at rest: SRS
 
@@ -386,4 +387,6 @@ photo ─> the page, flat ─> its figures ─> each known by its printed lines 
 
 ## Hosting
 
-`npm run build` gives static files. `npm run deploy` puts them on Cloudflare Workers static assets at https://sketchbook.the-greenman.net (`wrangler.jsonc`, headers in `public/_headers`). Notebooks stay on the device. With `?cloth` in the address a line says what became of the finer cloth. Shared or synced sketchbooks would add one Worker that implements `BookStore` over R2.
+`npm run build` gives static files. `npm run deploy` puts them on Cloudflare Workers static assets at https://sketchbook.the-greenman.net (`wrangler.jsonc`, headers in `public/_headers`). Notebooks stay on the device. `npx vite build` alone leaves out `sw.js`, which `npm run build` writes after it (`scripts/offline.mjs`). With `?cloth` in the address a line says what became of the finer cloth. Shared or synced sketchbooks would add one Worker that implements `BookStore` over R2.
+
+**On a Home Screen** (I80, `adapters/installed.ts`, `public/manifest.webmanifest`). Only the installed app starts the service worker, so a tab still has the newest version after a reload. The app takes a new version when it is opened, before a notebook is: it is fetched while one is working, and waits for the next time. Everything but the guide and the trials is kept on the device, about 17 MB. An iPad gives the app a storage of its own, apart from Safari's. Files go out through the share sheet there (`save-file.ts`); it needs a fresh tap, so a file that took long to make waits as `Table.ready`. After the first save the browser is asked not to clear the notebooks away.

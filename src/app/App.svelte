@@ -339,11 +339,11 @@
           {:else}<Field label="Relay key, if this page needs one" bind:value={d.key} secret /><Button onclick={() => void d.open()}>Open the door</Button><p>A relay passes the assistant’s messages to this page and keeps none of them. The key stays in this browser.</p>{/if}
         {:else}
         <label class="file"><input type="file" accept="image/*" onchange={(e) => { void usePhoto(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /><span>Add a photo of your notebook</span></label>
-        <Button onclick={() => s.out('png')}>Save a picture</Button><Button onclick={() => s.out('glb')}>Save a 3D model</Button>{#if s.kept}<Button onclick={() => s.takeAlong()}>Save the whole notebook</Button>{/if}{#if s.books}{@render openBook()}{/if}<p>{s.kept ? 'Your sheets are kept in this browser.' : 'Your sheets cannot be kept here. They last until you close the page.'}</p>{/if}{/snippet}</Drawers></div>
+        <Button onclick={() => s.out('png')}>Save a picture</Button><Button onclick={() => s.out('glb')}>Save a 3D model</Button>{#if s.kept}<Button onclick={() => s.takeAlong()}>Save the whole notebook</Button>{/if}{#if s.books}{@render openBook()}{/if}<p>{s.kept ? (s.app ? `Your sheets are kept in this app.${s.offline ? ' It opens without the internet too.' : ''}` : 'Your sheets are kept in this browser.') : 'Your sheets cannot be kept here. They last until you close the page.'}</p>{/if}{/snippet}</Drawers></div>
     </div>
 
     {#if s.place === 'figure'}<div class="foot"><Segments big label="How the figure moves" options={[{ id: 'stand', name: 'Stand' }, { id: 'walk', name: 'Walk' }]} value={s.walking ? 'walk' : 'stand'} onpick={(x) => (s.walking = x === 'walk')} /></div>{/if}
-    <div class="says" role="status">{#if s.busy || s.says}{#if s.pointed && !s.busy}<Note>{s.says}{#snippet action()}<Button onclick={() => s.toNote(s.pointed)}>Show me</Button>{/snippet}</Note>{:else}<Note busy={!!s.busy}>{s.busy || s.says}</Note>{/if}{/if}</div>
+    <div class="says" role="status">{#if s.ready && !s.busy}<Note>{s.ready.name} is ready.{#snippet action()}<Button onclick={() => s.ready?.save()}>Save it</Button>{/snippet}</Note>{:else if s.busy || s.says}{#if s.pointed && !s.busy}<Note>{s.says}{#snippet action()}<Button onclick={() => s.toNote(s.pointed)}>Show me</Button>{/snippet}</Note>{:else}<Note busy={!!s.busy}>{s.busy || s.says}</Note>{/if}{/if}</div>
     {#if photo}<PhotoFit {photo} body={s.still} onclose={() => (photo = undefined)} ondone={() => { const parts = photo!.lift(s.still.joints); photo = undefined; s.addPhoto(parts) }} />{/if}
   {:else}<div class="says" role="status"><Note busy={!error}>{error || 'Laying out the paper'}</Note></div>{/if}
 </main>

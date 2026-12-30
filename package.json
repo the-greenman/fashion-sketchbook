@@ -8,6 +8,7 @@
     "dev": "vite",
     "prebuild": "node scripts/fetch-srs.mjs",
     "build": "vite build",
+    "postbuild": "node scripts/offline.mjs",
     "pretest": "node scripts/fetch-srs.mjs",
     "test": "vitest run",
     "precheck": "node scripts/fetch-srs.mjs",
@@ -46,6 +47,7 @@
     "typescript": "^5.9.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
+    "workbox-build": "^7.4.1",
     "wrangler": "^4.177.0"
   }
 }
