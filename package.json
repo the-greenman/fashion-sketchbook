@@ -13,7 +13,8 @@
     "precheck": "node scripts/fetch-srs.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "body": "node scripts/build-body.ts",
-    "look": "node scripts/walk.mjs out"
+    "look": "node scripts/walk.mjs out",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^6.0.0",
@@ -39,10 +40,12 @@
     "@types/delaunator": "^5.0.3",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "@webgpu/types": "^0.1.74",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "typescript": "^5.9.3",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

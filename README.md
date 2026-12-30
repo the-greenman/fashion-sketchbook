@@ -50,7 +50,7 @@ Keys: P pen, C crayon, E eraser, M pins, R edge, T tracing paper, Ctrl/Cmd+Z und
 
 ## Credits
 
-Body from MakeHuman (CC0), as packaged in MPFB. Movement from Quaternius' Universal Animation Library (CC0). `npm run body` rebuilds `public/body.glb` from both. The bodice and sleeve pattern is FreeSewing's Bella (MIT). Physics: Jolt. 3D: three.js. Icons: Lucide. Type: Outfit and Shantell Sans (OFL).
+Body from MakeHuman (CC0), as packaged in MPFB. Movement from Quaternius' Universal Animation Library (CC0). The walk is a recording from the [Open Motion Project](https://accad.osu.edu/research/motion-lab/mocap-system-and-data) by ACCAD, The Ohio State University (CC BY 3.0), fitted to the figure. `npm run body` rebuilds `public/body.glb` from the first two; `scripts/add-walk.ts` then puts the walk in. The bodice and sleeve pattern is FreeSewing's Bella (MIT). Physics: Jolt. 3D: three.js. Icons: Lucide. Type: Outfit and Shantell Sans (OFL).
 
 What garments, shapes, cloths and poses there are is data, in [src/library](src/library). Every picture, texture and typeface is listed with its source in the style guide, under Assets.
 

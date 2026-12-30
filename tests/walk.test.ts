@@ -33,7 +33,7 @@ test('drawn from the side, the arm comes out through a hole and the cloth still 
   const back = turned(turned(fig, A), -A).positions; expect(Math.max(...back.map((v, i) => Math.abs(v - fig.positions[i])))).toBeLessThan(1e-5)
 })
 test('wrists stay straight and fingers relaxed on the walk', () => {
-  fresh(); walker.play('stroll'); walker.blend = 1
+  fresh(); walker.play('runway'); walker.blend = 1
   for (let f = 0; f < 60; f++) { walker.update(1 / 60); if (f % 10) continue; const s = snapshot(body)
     for (const k of ['l', 'r']) { const dir = (a: string, b: string) => { const [p, q] = [a, b].map((n) => s.bones.find((x) => x.name === `${n}_${k}`)!.a), d = q.map((v, i) => v - p[i]), l = Math.hypot(...d); return d.map((v) => v / l) }, bend = (a: number[], b: number[]) => (Math.acos(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) * 180) / Math.PI
       expect(bend(dir('lowerarm', 'hand'), dir('hand', 'middle_01'))).toBeLessThan(35); const curl = bend(dir('hand', 'middle_01'), dir('middle_02', 'middle_03')); expect(curl).toBeGreaterThan(15); expect(curl).toBeLessThan(110) } }
@@ -55,8 +55,24 @@ test('boots go exactly where the foot goes', async () => {
   const before = near(); walker.play('walk'); walker.speed = 1.2; for (let f = 0; f < 120; f++) { walker.blend = Math.min(1, walker.blend + 1 / 30); walker.update(1 / 60); sim.step(1 / 60, walker.matrices()) }
   expect(Math.abs(near() - before)).toBeLessThan(0.03); sim.dispose()
 })
+/** One step of the walk after another, and where the ankles are: across from her own middle, and on the floor. */
+const paces = (frames: number, each: (at: (n: string) => number[], across: (n: string) => number) => void) => { for (let f = 0; f < frames; f++) { walker.update(1 / 60); const at = (n: string) => [...body.bones.find((x) => x.name === n)!.matrixWorld.elements.slice(12, 15)], o = body.bones[0].position; each(at, (n) => { const p = at(n); return Math.cos(walker.heading) * (p[0] - o.x) - Math.sin(walker.heading) * (p[2] - o.z) }) } }
+test('a foot that is down stays where it is, and she walks for ever', () => {
+  fresh(); walker.reset(); walker.play('runway'); walker.blend = 1; walker.update(1 / 60); const from = body.bones[0].position.clone(), slid: number[] = []; let was: number[][] | undefined
+  const long = 2 * body.clips.runway.duration; paces(Math.round(long * 60), (at) => { const now = ['foot_l', 'foot_r'].map(at); if (was) now.forEach((p, i) => { if (p[1] < 0.076 && was![i][1] < 0.076) slid.push(Math.hypot(p[0] - was![i][0], p[2] - was![i][2]) * 60) }); was = now })
+  expect(slid.sort((a, b) => a - b)[slid.length >> 1]).toBeLessThan(0.04); expect(body.bones[0].position.distanceTo(from)).toBeLessThan(0.05) // down and back, twice round: where she was
+})
+test('her feet pass clear of each other, except where she turns', () => {
+  fresh(); walker.reset(); walker.play('runway'); walker.blend = 1; let crossed = 0, straight = 0, was = 0
+  paces(400, (_, across) => { const turning = Math.abs(walker.heading - was) > 0.006; was = walker.heading; if (turning) return; straight++; if (across('foot_l') < across('foot_r')) crossed++ })
+  expect(straight).toBeGreaterThan(200); expect(crossed / straight).toBeLessThan(0.06)
+})
+test('asked to stand, she comes round to face as she stood', () => {
+  fresh(); walker.reset(); walker.play('runway'); walker.blend = 1; paces(330, () => {}); expect(Math.abs(walker.astray)).toBeGreaterThan(2) // on her way back
+  walker.home = true; paces(150, () => { walker.blend = Math.max(0, Math.min(1, walker.blend + (Math.abs(walker.astray) > 0.2 ? 1 : -1) / 60)) }); expect(walker.blend).toBe(0); expect(Math.abs(walker.astray)).toBeLessThan(0.02); walker.home = false
+})
 test('still air carries the cloth along; wind makes it lag', () => {
-  const lag = (air: number) => { fresh(); walker.air = air; walker.play('stroll'); walker.blend = 1; walker.speed = 1; for (let f = 0; f < 120; f++) { walker.heading = f / 100; walker.update(1 / 60) }
+  const lag = (air: number) => { fresh(); walker.air = air; walker.play('runway'); walker.blend = 1; for (let f = 0; f < 120; f++) { walker.heading = f / 100; walker.update(1 / 60) }
     const m = walker.matrices(), at = body.bones[0].matrixWorld.elements.slice(12, 15), back = walker.carry.elements; return [Math.hypot(m[12], m[14]), Math.hypot(back[0] * m[12] + back[8] * m[14] + back[12] - at[0], back[2] * m[12] + back[10] * m[14] + back[14] - at[2])] }
   const [still, a] = lag(0), [some, b] = lag(0.5), [full, c] = lag(1)
   expect(still).toBeCloseTo(0); expect(some).toBeGreaterThan(0.5); expect(full).toBeGreaterThan(some); expect(Math.max(a, b, c)).toBeLessThan(1e-4) // and carried back, it is always on the figure
@@ -64,8 +80,8 @@ test('still air carries the cloth along; wind makes it lag', () => {
 describe('five seconds of walking', () => {
   test.each([['dress', DRESS], ['pencil skirt', PENCIL], ['top with sleeves', TOP]])('%s stays whole and on', async (_, outline) => {
     fresh(); const g = buildGarment(outline, fig), sim = await createJoltSim(fig, walker.matrices()), id = sim.addGarment(g, { weight: 0.15, stretch: 0.15, stiffness: 0.2, life: 0.6 })
-    walker.play('stroll'); walker.stride = g.stride; let bad = 0, seen = 0
-    for (let f = 0; f < 300; f++) { if (f > 30) { walker.blend = Math.min(1, walker.blend + 1 / 60); walker.speed = 1.1 * g.stride }
+    walker.play('runway'); walker.stride = g.stride; let bad = 0, seen = 0
+    for (let f = 0; f < 300; f++) { if (f > 30) { walker.blend = Math.min(1, walker.blend + 1 / 60); }
       walker.update(1 / 60); const m = walker.matrices(); sim.step(1 / 60, m); if (f % 10 === 9) { seen++; if (pierced(g, sim.positions(id), fig, m)) bad++ } }
     const p = sim.positions(id), hips = body.bones.find((b) => b.name === 'pelvis')!.matrixWorld.elements
     for (let i = 0; i < p.length; i += 3) expect(Math.hypot(p[i] - hips[12], p[i + 1] - hips[13], p[i + 2] - hips[14])).toBeLessThan(1.3)

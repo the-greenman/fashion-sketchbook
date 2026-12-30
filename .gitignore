@@ -9,3 +9,6 @@ out
 
 # the SRS engine, fetched by scripts/fetch-srs.mjs
 /vendor/
+
+# what wrangler keeps for itself
+.wrangler

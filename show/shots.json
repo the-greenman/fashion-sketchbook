@@ -1,0 +1,7 @@
+[
+  {"camera": "front", "frames": "pose-95 pose-66", "quality": "film", "samples": 32, "blur": true},
+  {"camera": "face", "frames": "pose-65 pose-36", "quality": "film", "samples": 40, "blur": false},
+  {"camera": "side", "frames": "pose-35 pose-14", "quality": "film", "samples": 32, "blur": true},
+  {"camera": "pose", "frames": "pose-13 turn+34", "quality": "film", "samples": 32, "blur": true},
+  {"camera": "back", "frames": "turn+35 turn+86", "quality": "film", "samples": 32, "blur": true}
+]
