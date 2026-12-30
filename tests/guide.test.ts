@@ -17,7 +17,7 @@ test('every component is a part in the guide, and says truly whether the sketchb
   for (const p of PARTS) { expect(!!p.today, p.id).toBe(p.state !== 'now'); expect(p.rules.filter((r) => !rules.includes(r)), p.id).toEqual([]); for (const f of p.files) expect(used.includes(`/ui/${f}.svelte'`), `${p.id} ${f}`).toBe(p.state !== 'new') }
 })
 test('S12: every picture, texture and typeface is listed under Assets, and nothing is listed that is not there', () => {
-  const files = readdirSync('public', { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`.replace(/^public\//, '')), css = readFileSync('src/ui/tokens.css', 'utf8'), pkg = JSON.parse(readFileSync('package.json', 'utf8')).dependencies
+  const files = readdirSync('public', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== '_headers' /* said to the host, and nobody sees it */).map((f) => `${f.parentPath}/${f.name}`.replace(/^public\//, '')), css = readFileSync('src/ui/tokens.css', 'utf8'), pkg = JSON.parse(readFileSync('package.json', 'utf8')).dependencies
   expect(ASSETS.map((a) => a.id)).toEqual(ASSETS.map((_, i) => `A${i + 1}`)); expect(ASSETS.flatMap((a) => a.file ?? []).sort()).toEqual(files.sort())
   const tokens = ASSETS.flatMap((a) => a.token ?? []); for (const t of tokens) expect(css, t).toContain(`${t}: `); for (const [, t] of css.matchAll(/(--[\w-]+): (?:url|repeating-|conic-|radial-)/g)) expect(tokens, t).toContain(t)
   const packages = ASSETS.flatMap((a) => a.pkg ?? []); for (const p of packages) expect(pkg, p).toHaveProperty([p]); for (const p of Object.keys(pkg).filter((p) => /font|lucide/.test(p))) expect(packages, p).toContain(p)

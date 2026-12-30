@@ -385,4 +385,4 @@ photo ─> the page, flat ─> its figures ─> each known by its printed lines 
 
 ## Hosting
 
-`npm run build` gives static files, which Cloudflare Workers static assets can serve as they are. Shared or synced sketchbooks would add one Worker that implements `BookStore` over R2.
+`npm run build` gives static files. `npm run deploy` puts them on Cloudflare Workers static assets at https://sketchbook.the-greenman.net (`wrangler.jsonc`, headers in `public/_headers`). Notebooks stay on the device. With `?cloth` in the address a line says what became of the finer cloth. Shared or synced sketchbooks would add one Worker that implements `BookStore` over R2.
