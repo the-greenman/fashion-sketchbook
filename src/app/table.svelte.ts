@@ -2,6 +2,7 @@ import { besidePage, coloursOn } from '../core/palette.ts'
 import { CRAYONS } from './crayons.ts'
 import { fetchBody, figureIn, pagePose, snapshot, type Body } from '../adapters/figure-gltf.ts'
 import { pdf } from '../adapters/pdf.ts'
+import { installed, keepSafe, offline } from '../adapters/installed.ts'
 import { saveFile } from '../adapters/save-file.ts'
 import { booklet } from '../core/making-up.ts'
 import { PAPERS } from '../core/paper.ts'
@@ -122,7 +123,7 @@ export class Table {
     if (book?.sheets.length) this.book = book; else { const s = (books?.list.length ?? 0) > 1 ? { ink: sheet(), lines: sheet() } : sampleSheet(); /* only the very first notebook shows how it is done */ this.book = B.addSheet(B.emptyBook<C>(), s.ink, s.lines).book }
     this.session = new Session<C>(this.book, this.room.world, (b, was) => this.shown(b, was), 24 /* a pen stroke keeps a whole page of pixels: more steps than this runs a tablet out of room for drawings, and then nothing can be saved */); for (const c of B.inksOf(this.book)) inks.add(c); this.sheet = this.book.sheets.at(-1)!.id; this.suit = B.outfitOf(this.book, this.sheet)!.id; if (book?.sheets.length) this.place = 'book' // a notebook you come back to opens at its outfits
     if (this.garments.some((g) => g.cut?.measures)) void this.draftsman()
-    requestAnimationFrame(this.frame)
+    requestAnimationFrame(this.frame); void offline().then(() => (this.offline = true))
     for (const e of ['visibilitychange', 'pagehide']) addEventListener(e, () => { if (!document.hidden && inks.mendAll()) this.drawn++; if (this.unsaved && (e === 'pagehide' || document.hidden)) void this.saveNow() }, true) // a tablet puts a page away without closing it, and may never come back to it
   }
   /** Who drafts for other measurements than the figure's: fetched when somebody first asks for some, or when a notebook has them. */
@@ -331,9 +332,10 @@ export class Table {
   byTap(way: 'undo' | 'redo') { if (way === 'undo' ? !this.undoable : !this.redoable) return this.say(way === 'undo' ? 'There is nothing to take back on this sheet.' : 'There is nothing to do again on this sheet.'); this[way](); this.say(way === 'undo' ? 'Taken back. Three fingers do it again.' : 'Done again.') }
   /** keep the whole pattern in sight */
   private fit() { const e = this.now?.cut?.edge; if (e && !inside(this.around(e, 0), this.view)) this.view = this.around(e) }
+  /** the browser was asked not to clear this away: once there is something to lose */ private guarded = false
   private async write() {
     const store = this.store!, there = new Set(await store.kept()), going = new Map<C, Promise<string>>(), keep = async (c: C) => { const id = B.newId(); await store.putInk(id, await inkBlob(c)); this.ids.set(c, id); return id }, inkId = async (c: C) => { const id = this.ids.get(c); if (id && there.has(id)) return id /* a drawing that Undo brought back was cleared away when it was gone, and is kept again */; let p = going.get(c); if (!p) going.set(c, (p = keep(c))); return p } /* named only once it is kept: a drawing that could not be kept is tried again at the next save */
-    try { await store.save(await B.saved(this.book, inkId)) } catch (e) { this.say(`This could not be saved. It is here until you close the page. (${e instanceof Error ? e.message : e})`) }
+    try { await store.save(await B.saved(this.book, inkId)); if (!this.guarded) { this.guarded = true; void keepSafe() } } catch (e) { this.say(`This could not be saved. It is here until you close the page. (${e instanceof Error ? e.message : e})`) }
   }
 
   // --- sheets
@@ -765,7 +767,7 @@ export class Table {
     try {
       if (g.cut.measures) await this.draftsman(); const pattern = this.room.sized(g.cut).pattern; if (!pattern?.edges) return this.say('There are no pieces to print.')
       const own = this.room.cutter.sizes, paper = PAPERS.find((p) => p.id === this.paper)!, pages = booklet(finished(pattern), seams(pattern.edges(true)), { name: g.name, kind: g.kind, made: g.makings, sizes: this.room.unsized(g.cut) ? own : sizesOf(g.cut.measures, own) }, paper)
-      await saveFile(`${g.name}.pdf`, new Blob([pdf(pages, paper, g.name)], { type: 'application/pdf' })); this.say(`Saved: ${pages.length} pages. Begin with the first, it says how.`)
+      await this.give(`${g.name}.pdf`, new Blob([pdf(pages, paper, g.name)], { type: 'application/pdf' }), `Saved: ${pages.length} pages. Begin with the first, it says how.`)
     } catch (e) { this.say(e instanceof Error ? e.message : 'The pattern was not saved.') }
   }
   watch(still: boolean) { this.piece = ''; this.cutEdges.letGo(); this.stage.gather(this.garment, still) }
@@ -826,6 +828,14 @@ export class Table {
   }
 
   // --- out
+  /** an app on a Home Screen, and not a page in a browser */ readonly app = installed(); /** every part of it is on this device: it opens without the internet */ offline = $state(false)
+  /** A file that is made and waits for one more tap, because the device lets go of the first one while a large file is being made. */
+  ready = $state.raw<{ name: string; save: () => void }>()
+  private async give(name: string, data: Blob, said = 'Saved.') {
+    this.ready = undefined; const r = await saveFile(name, data)
+    if (r === 'ask') this.ready = { name, save: () => void this.give(name, data, said).catch((e) => this.say(e instanceof Error ? e.message : 'The file was not saved.')) }
+    else this.say(r === 'left' ? 'The file was not saved.' : said)
+  }
   /** What is in front of you, as a picture. */
   async picture(): Promise<Blob> {
     let c = this.canvas; if (this.mat) this.stage.render(); else { c = sheet(); const g = c.getContext('2d')!, t = this.tr; g.fillStyle = '#fff'; g.fillRect(0, 0, INK_W, INK_H); g.drawImage(inks.whole(t ? t.ink[this.side] : this.page.ink), 0, 0); if (t) { g.strokeStyle = '#1c2547'; g.lineWidth = 4; g.stroke(path(this.edge!.map(toInk))) } }
@@ -836,7 +846,7 @@ export class Table {
   /** Save what is in front of you as a file: a picture, or the figure and what it wears in 3D. */
   async out(kind: 'png' | 'glb') {
     this.busy = kind === 'png' ? 'Making the picture' : 'Making the 3D model'
-    try { await saveFile(`${this.onTable.name}.${kind}`, await (kind === 'png' ? this.picture() : this.model())); this.say('Saved.') } catch (e) { this.say(e instanceof Error ? e.message : 'The file was not saved.') }
+    try { await this.give(`${this.onTable.name}.${kind}`, await (kind === 'png' ? this.picture() : this.model())) } catch (e) { this.say(e instanceof Error ? e.message : 'The file was not saved.') }
     this.busy = ''
   }
   /** Everything is on the disk when this is done, and not only soon. */
@@ -857,7 +867,7 @@ export class Table {
   async takeAlong() {
     if (!this.store) return; this.busy = 'Packing the notebook'
     try { if (this.garments.some((g) => g.cut?.measures)) await this.draftsman(); await this.saveNow(); const s = await this.store.level(); const { list, png } = await this.drawnOn(), along = handed(this.book, (id) => { const c = this.garments.find((g) => g.id === id)?.cut; try { return c && this.room.sized(c).pattern } catch { return undefined /* no pattern fits: it goes along without pieces */ } })
-      await saveFile(`${s.title}.srs`, new Blob([(await s.archive({ ...along, pictures: list }, png)) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })); this.say('Saved.') } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
+      await this.give(`${s.title}.srs`, new Blob([(await s.archive({ ...along, pictures: list }, png)) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })) } catch (e) { this.say(`The notebook was not saved as a file. It is still here. (${e instanceof Error ? e.message : e})`) }
     this.busy = ''
   }
   /** the records the notebook is written down as. None where nothing can be kept. */

@@ -63,6 +63,8 @@ Built underneath: the three seams of [architecture](architecture.md#three-seams)
 
 **Not yet tried on the iPad**: the slip at the hand on cut edges, seams and prints; the small slip of the tool with its size and colours (I73); the pattern and the pieces with the table to themselves; the shapes drawer, sleeves, makings, slits, buttons and zips. The fix for "This could not be saved" on the iPad is not confirmed there.
 
+**On the Home Screen (I80)**: built 2026-12-30 on the branch `home-screen`, and tried only in Chromium made to look like an iPad. To try on the iPad: Share, then Add to Home Screen; open it with the internet and wait until *In and out* says it opens without; airplane mode; then open it again, draw, cut, walk, save the notebook to Files, and open that file. Look also at whether anything lies under the clock or the bar at the foot. What fails there is what an App Store version would have to solve; that one is not decided.
+
 ## Next, in order
 
 Each stage leaves an app that works. Standing rule: the guide first (B10), then the style guide's part, then the screen; interactions alike on every sheet and device (I53). A stage is finished when it has been tried on the iPad with pen and finger (B19); until the owner has done so, it is written here as built and not tried.
