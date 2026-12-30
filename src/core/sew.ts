@@ -140,15 +140,16 @@ export function trim(s: Sewn, f: (v: number, panel: number) => number, h: number
 }
 
 /** Draw the scissors' path even: each cut point that is on no seam goes towards the two beside it. A sleeve is not cut, and its cuff meets itself at a seam, so it is left alone. */
-export function evenCut(s: Sewn, above: number) {
+export function evenCut(s: Sewn, above: number, /** pieces that are the two halves of one, by the name they share: the point where their seam ends is evened with those beside it, up and down the seam. Held still, it would make a neck pointed */ one: (key: string) => string | undefined = () => undefined) {
   const beside = new Map<number, number[]>(), once = new Map<string, [number, number]>(), sewn = new Set(s.seams.flat()), corners = new Map<number, number[]>()
   for (let t = 0; t < s.tri.length; t++) { const a = s.tri[t], b = s.tri[t % 3 === 2 ? t - 2 : t + 1], k = `${Math.min(a, b)},${Math.max(a, b)}`; if (!once.delete(k)) once.set(k, [a, b]); corners.set(a, [...(corners.get(a) ?? []), t]) }
   for (const [a, b] of once.values()) for (const [i, j] of [[a, b], [b, a]]) beside.set(i, [...(beside.get(i) ?? []), j])
-  const spot = (v: number, p: number) => { const c = corners.get(v)!.find((t) => s.panel[(t / 3) | 0] === p); return c === undefined ? undefined : s.flat[c] }
-  for (let k = 0; k < 8; k++) for (const [v, near] of beside) if (near.length === 2 && !sewn.has(v) && s.pos[v * 3 + 1] > above) {
+  const whole = s.panels.map((p) => one(p.key)), kin = (a: number, b: number) => a === b || (!!whole[a] && whole[a] === whole[b]), joint = (v: number) => { const its = [...new Set(corners.get(v)!.map((t) => s.panel[(t / 3) | 0]))]; return its.length === 2 && kin(its[0], its[1]) }
+  const spot = (v: number, p: number) => { const c = corners.get(v)!.find((t) => kin(s.panel[(t / 3) | 0], p)); return c === undefined ? undefined : s.flat[c] }
+  for (let k = 0; k < 8; k++) for (const [v, near] of beside) if (near.length === 2 && (!sewn.has(v) || joint(v)) && s.pos[v * 3 + 1] > above) {
     const p = s.panel[(corners.get(v)![0] / 3) | 0]; if (s.panels[p].arm) continue; const [a, b, me] = [spot(near[0], p), spot(near[1], p), spot(v, p)!]; if (!a || !b) continue
-    const dx = (a[0] + b[0]) / 4 - me[0] / 2, dy = (a[1] + b[1]) / 4 - me[1] / 2; for (const c of corners.get(v)!) s.flat[c] = [s.flat[c][0] + dx, s.flat[c][1] + dy]
-    for (let x = 0; x < 3; x++) s.pos[v * 3 + x] += (s.pos[near[0] * 3 + x] + s.pos[near[1] * 3 + x]) / 4 - s.pos[v * 3 + x] / 2
+    const dx = sewn.has(v) ? 0 : (a[0] + b[0]) / 4 - me[0] / 2, dy = (a[1] + b[1]) / 4 - me[1] / 2; for (const c of corners.get(v)!) s.flat[c] = [s.flat[c][0] + dx, s.flat[c][1] + dy]
+    for (let x = sewn.has(v) ? 1 : 0; x < 3; x++) s.pos[v * 3 + x] += (s.pos[near[0] * 3 + x] + s.pos[near[1] * 3 + x]) / 4 - s.pos[v * 3 + x] / 2
   }
 }
 

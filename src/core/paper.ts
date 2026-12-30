@@ -3,6 +3,7 @@ import type { Finished, NamedEdge } from './finished.ts'
 import { area, dist, inside, length, type Pt } from './geom.ts'
 import { seamOf, tagged, toTag, type Seam } from './match.ts'
 import { cm, nearest } from './moved.ts'
+import type { Gap } from './openings.ts'
 
 /**
  * The pieces of a pattern as they are printed at life size, to be cut out of cloth: with cloth to spare, where to sew, which edge meets which, and how many to cut;
@@ -10,6 +11,11 @@ import { cm, nearest } from './moved.ts'
  */
 /** cloth to spare, in metres: at a seam and at a neck, and at a hem, which is folded twice */
 export const SPARE = 0.01, HEM = 0.02
+/** The same where a garment opens: beside a zip, on the flap of a fly, at the end of a band. */
+const ROOM = { zip: 0.02, fly: 0.04, end: 0.03 }
+/** Where buttons go, the one side lies over the other by this much, and then as much again as `FACE` is folded back behind it. */
+export const OVER = 0.015, FACE = 0.035
+const BUTTONS = 0.09 // metres from one to the next, or a little less
 export type Stroke = 'cut' | 'sew' | 'thin' | 'pale'
 export type Mark = { line: Pt[]; as: Stroke } | { text: string; at: Pt; size: number; bold?: boolean; grey?: boolean }
 export interface Paper { id: string; name: string; wide: number; tall: number }
@@ -76,8 +82,27 @@ const pairOf = (a: string, b: string) => [twins(a), twins(b)].sort().join(' + ')
 /** The parts of a piece that lie apart, each with the holes in it. */
 const apart = (rings: Pt[][]) => { const own = rings.filter((r) => !rings.some((o) => o !== r && inside(o, r[0][0], r[0][1]))); return own.map((w) => [w, ...rings.filter((r) => !own.includes(r) && inside(w, r[0][0], r[0][1]))]) }
 
-/** `layers` says which pieces are cut twice, one for the inside: a band, a collar. */
-export function printed(pieces: readonly Finished[], seams: readonly Seam[], layers: (key: string) => boolean = () => false): Printed[] {
+/** A ring with a point where each of these lies on it. */
+const pointed = (r: Pt[], at: Pt[]): Pt[] => at.reduce((l, q) => { if (l.some((p) => dist(p, q) < 1e-3)) return l; const i = l.findIndex((p, i) => { const n = l[(i + 1) % l.length]; return Math.abs(dist(p, q) + dist(q, n) - dist(p, n)) < 1e-4 }); return i < 0 ? l : l.toSpliced(i + 1, 0, q) }, r)
+/** Whether a side of a ring lies on a stretch that stays open. */
+const isOn = (line: Pt[], a: Pt, b: Pt) => [a, b, mid(a, b)].every((q) => off(line, q) < 6e-4)
+/**
+ * A piece that buttons, whose edge lies at 0, with the strip that goes on past it. Folded back, the strip has to lie on the piece under it, so its upper and lower edge are those of the piece turned over:
+ * once at the middle, for the side it lies on, and once more at the fold. `room` is what is to spare there; undefined where that is as beside any other edge.
+ */
+function stripped(r: Pt[], line: Pt[], stop: Pt | undefined, free: (a: Pt, b: Pt) => boolean): { ring: Pt[]; room: (number | 'hem' | undefined)[]; out: 1 | -1 } | undefined {
+  const n = r.length, on = r.map((p, i) => isOn(line, p, r[(i + 1) % n])), a = on.findIndex((v, i) => v && !on[(i + n - 1) % n]); if (a < 0) return
+  let k = 1; while (k < n && on[(a + k) % n]) k++; const l = Array.from({ length: n }, (_, i) => r[(a + i) % n]), out = l.reduce((s, p) => s + p[0], 0) > 0 ? -1 : 1, down = l[0][1] > l[k][1]
+  const end = (i: number, way: 1 | -1) => { const p = l[i], shut = !!stop && dist(p, stop) < 2e-3, on = (j: number) => l[(((i + way * j) % n) + n) % n]
+    const high = (d: number) => { if (shut) return p[1]; for (let j = 1; j < n - k; j++) { const u = on(j - 1), v = on(j), x = Math.abs(u[0]), y = Math.abs(v[0]); if (y >= d) return u[1] + ((v[1] - u[1]) * (d - x)) / (y - x || 1) } return p[1] }
+    const steps = [...new Set([...Array.from({ length: 10 }, (_, j) => ((j + 1) * (OVER + FACE)) / 10), OVER, 2 * OVER])].sort((x, y) => x - y), low = way < 0 ? !down : down, is = !shut && low && free(p, on(1))
+    return { pts: steps.map((o): Pt => [out * o, high(o <= OVER ? o : Math.abs(2 * OVER - o))]), room: is ? ('hem' as const) : SPARE } }
+  const p = end(0, -1), q = end(k, 1), ring = [l[0], ...p.pts, ...q.pts.toReversed(), ...l.slice(k)]
+  return { ring, out, room: ring.map((_, i) => (i < p.pts.length ? p.room : i === p.pts.length ? SPARE : i <= p.pts.length + q.pts.length ? q.room : undefined)) }
+}
+
+/** `open` is where the garment opens. `layers` says which pieces are cut twice, one for the inside: a band, a collar. */
+export function printed(pieces: readonly Finished[], seams: readonly Seam[], layers: (key: string) => boolean = () => false, open: readonly Gap[] = []): Printed[] {
   const draws = drawnIn(pieces), own = letters(pieces)
   const every = (points: boolean) => pieces.flatMap((p) => { const l = apart(p.outlines); return l.map((rings, i) => one(p, rings, l.length > 1 ? `, ${i + 1} of ${l.length}` : '', points)) })
   let all = every(false); if (all.some((p) => p.raw)) all = every(true) // where one piece has a hem of points, so has the whole garment
@@ -98,9 +123,14 @@ export function printed(pieces: readonly Finished[], seams: readonly Seam[], lay
     rings.forEach((r, n) => {
       if (area(r) < 0 !== n > 0) r = r.toReversed() // the first goes round counter-clockwise and a hole in it the other way: what is to spare is on the right of both
       const on = r.map((q) => legs.some((l) => off(l, q) < 0.001)), k = r.length; r = r.filter((_, i) => !(on[i] && on[(i + k - 1) % k] && on[(i + 1) % k])) // the cloth of a dart is folded away and not cut out
+      const its = open.filter((g) => g.piece === p.key), strips = new Map<Pt, number | 'hem' | undefined>(); r = pointed(r, its.flatMap((g) => (g.stop ? [g.stop] : [])))
+      for (const g of its) if (g.as === 'strip') { const s = stripped(r, g.line, g.stop, (a, b) => !joined.some((e) => along(e.line, a, b))); if (!s) continue; r = s.ring; s.room.forEach((v, i) => v !== undefined && strips.set(r[i], v)); const [u, v] = [g.line[0], g.line.at(-1)!].sort((a, b) => b[1] - a[1]), tall = u[1] - v[1] - 0.03 - (g.stop ? 0 : 0.02), many = Math.max(1, Math.ceil(tall / BUTTONS)), fold = s.out * OVER
+        marks.push({ line: g.line, as: 'thin' }, { line: [[fold, u[1]], [fold, v[1]]], as: 'thin' }, { text: 'fold', at: [fold + (s.out > 0 ? 0.002 : -0.002 - wordsWide('fold', 0.0035)), u[1] - (u[1] - v[1]) * 0.55], size: 0.0035 })
+        for (let i = 0; i <= many; i++) { const y = u[1] - 0.015 - (tall * i) / many; marks.push({ line: [[-0.004, y], [0.004, y]], as: 'sew' }, { line: [[0, y - 0.004], [0, y + 0.004]], as: 'sew' }) } }
       const m = r.length, side = r.map((q, i) => ({ way: [r[(i + 1) % m][0] - q[0], r[(i + 1) % m][1] - q[1]] as Pt, long: dist(q, r[(i + 1) % m]), mouth: [q, r[(i + 1) % m]].every((v) => legs.some((l) => off(l, v) < 0.003)) || legs.some((l) => along(l, q, r[(i + 1) % m])), free: !joined.some((e) => along(e.line, q, r[(i + 1) % m])) }))
       side.forEach((s, i) => { if (s.mouth) s.free = [1, m - 1].every((way) => { for (let k = 1; k < m; k++) { const b = side[(i + way * k) % m]; if (!b.mouth) return b.free } return true }) }) // over the opening of a dart it goes on as beside it
-      const room = side.map(() => SPARE), from = side.findIndex((s, i) => s.free && !side[(i + m - 1) % m].free), start = Math.max(0, from)
+      side.forEach((s, i) => { if (strips.has(r[i])) s.free = false })
+      const room = side.map((_, i) => { const own = strips.get(r[i]), g = its.find((g) => { const a = r[i], b = r[(i + 1) % m]; return g.as !== 'strip' && along(g.line, a, b) && !(g.stop && dist(nearest([g.line], mid(a, b)).p, g.stop) < 1e-4) }); if (own === 'hem') { if (points) raw = true; else hem = true; return points ? 0 : HEM } return own ?? (g && g.as !== 'strip' ? ROOM[g.as] : SPARE) }), from = side.findIndex((s, i) => s.free && !side[(i + m - 1) % m].free), start = Math.max(0, from)
       for (let i = 0; i < m; ) { // each stretch of free edge by itself
         const at = (start + i) % m; if (!side[at].free) { i++; continue }
         const run: number[] = []; while (i < m && side[(start + i) % m].free) run.push((start + i++) % m)
@@ -110,10 +140,11 @@ export function printed(pieces: readonly Finished[], seams: readonly Seam[], lay
       cut.push(grown(r, room)); sewn.push(r); marks.push({ line: shut(r), as: 'sew' })
     })
     const cloth = ([x, y]: Pt) => inside(rings[0], x, y) && !rings.slice(1).some((r) => inside(r, x, y)), outward = (l: Pt[]): Pt => { const { p: q, way } = middle(l), a: Pt = [way[1], -way[0]]; return cloth([q[0] + a[0] * 0.002, q[1] + a[1] * 0.002]) ? [-a[0], -a[1]] : a }
+    for (const g of open) if (g.piece === p.key && g.stop && g.says) { const [x, y] = g.stop, [ox, oy] = outward(g.line), w = wordsWide(g.says, 0.0035); marks.push({ line: [[x - ox * 0.008, y - oy * 0.008], [x + ox * 0.008, y + oy * 0.008]], as: 'cut' }, { text: g.says, at: [x - ox * 0.01 - (ox > 0 ? w : 0), y - 0.0055], size: 0.0035, bold: true }) }
     // notches: in the middle of an edge that is sewn to one other edge as a whole. Two at the back of an armhole, so that a sleeve is not put in the wrong way round
     const names = [...new Set(joined.filter((e) => !dart(e) && !e.edge.startsWith('cut.')).map((e) => e.edge))]
     for (const name of names) {
-      const l = joined.filter((e) => e.edge === name), t = l[0].to[0], other = pieces.find((x) => x.key === t.piece)?.edges.filter((e) => e.edge === t.edge) ?? []; if (l.some((e) => e.to.length !== 1) || other.some((e) => e.to.length !== 1)) continue
+      const l = joined.filter((e) => e.edge === name), t = l[0].to[0], other = pieces.find((x) => x.key === t.piece)?.edges.filter((e) => e.edge === t.edge) ?? []; if (open.some((g) => g.piece === p.key && l.some((e) => off(e.line, middle(g.line).p) < 1e-3)) || l.some((e) => e.to.length !== 1) || other.some((e) => e.to.length !== 1)) continue
       let left = l.reduce((s, e) => s + e.long, 0) / 2; const e = l.find((x) => left <= x.long || ((left -= x.long), false)); if (!e || left < 0.01 || e.long - left < 0.01) continue
       const twice = /armhole/.test(name) && /back/.test(`${p.key} ${name} ${t.piece}`) ? [-0.003, 0.003] : [0], out = outward(e.line)
       for (const d of twice) { let far = left + d, i = 1; while (i < e.line.length - 1 && far > dist(e.line[i - 1], e.line[i])) far -= dist(e.line[i - 1], e.line[i++]); const a = e.line[i - 1], b = e.line[i], u = dist(a, b) || 1, q: Pt = [a[0] + ((b[0] - a[0]) * far) / u, a[1] + ((b[1] - a[1]) * far) / u], w: Pt = [(b[1] - a[1]) / u, (a[0] - b[0]) / u], s = w[0] * out[0] + w[1] * out[1] < 0 ? -1 : 1; marks.push({ line: [q, [q[0] + w[0] * s * SPARE, q[1] + w[1] * s * SPARE]], as: 'cut' }) }
@@ -131,7 +162,7 @@ export const howMany = (p: Pick<Printed, 'times' | 'turned'>) => `Cut ${p.times}
 const coarse = (l: Pt[]) => { let last = l[0]; return l.filter((q, i) => { if (i && i < l.length - 1 && dist(last, q) < 0.006) return false; last = q; return true }) }
 /** What is written on a piece, and an arrow that lies along the threads of the cloth. It stands where there is room: inside the piece, on one page, clear of the numbers. `at` is where the piece lies on its sheet. */
 function words(p: Printed, garment: string, at: Pt, W: number, H: number): Mark[] {
-  const [x0, y0, x1, y1] = p.box, says = [p.name, howMany(p), garment], rough = p.cut.map((l) => coarse(l)), tags = p.marks.flatMap((m) => ('text' in m ? [m.at] : [])), sews = p.marks.flatMap((m) => ('line' in m && m.as === 'sew' ? [coarse(m.line)] : [])), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2
+  const [x0, y0, x1, y1] = p.box, says = [p.name, howMany(p), garment], rough = p.cut.map((l) => coarse(l)), tags = p.marks.flatMap((m) => ('text' in m ? [0, 0.5, 1].map((t): Pt => [m.at[0] + wordsWide(m.text, m.size) * t, m.at[1]]) : [])), sews = p.marks.flatMap((m) => ('line' in m && m.as === 'sew' ? [coarse(m.line)] : [])), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2
   let best: { x: number; y: number; size: number; least: number } | undefined
   for (const size of [0.0045, 0.0036, 0.0028]) {
     const w = Math.max(...says.map((t, i) => wordsWide(t, size) * (i ? 1 : 1.06))) + 0.012, h = size * 4.4, step = Math.max(0.005, Math.min(x1 - x0, y1 - y0) / 40)

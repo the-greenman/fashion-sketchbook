@@ -17,7 +17,8 @@ import { idbStore } from '../adapters/store-idb.ts'
 import { Walker } from '../adapters/walker.ts'
 import * as B from '../core/book.ts'
 import { strokeShape, type Brush, type Sample } from '../core/brush.ts'
-import { clothOf, madeOf, PLAIN, PRINTS, twins, type Made, type PieceMade, type Print } from '../core/cloth.ts'
+import { liesRight, MIDDLE, wholeOf } from '../core/half.ts'
+import { clothOf, madeOf, namesOfPiece, PLAIN, PRINTS, twins, type Made, type PieceMade, type Print } from '../core/cloth.ts'
 import { moves, Refused, type Command, type Who } from '../core/command.ts'
 import { Workroom } from '../core/cutter.ts'
 import { deskOf } from '../core/desk.ts'
@@ -545,7 +546,7 @@ export class Table {
   /** The pieces a garment's pattern is cut into, laid flat, each with its key and what it is made of. Nothing if no pattern fits it. */
   cutUp(g: Garment, /** as the figure wears it, whatever it is cut for */ own = false) { const l = g.cut && this.room.laid(g.cut, own); return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, made: madeOf(g.made, g.pieces, p.key) })) } }
   /** the cut pieces of the garment in front of you, on their own sheet */
-  get pieces() { const g = this.trying, on = g?.placed && this.place === 'pieces' ? this.onPieces(g) : undefined, l = this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined; return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, paint: this.painted(g!.paint?.[p.key]), placed: this.painted(on?.get(p.key)) })) } }
+  get pieces() { const g = this.trying, on = g?.placed && this.place === 'pieces' ? this.onPieces(g) : undefined, l = this.place === 'pieces' && g?.cut ? this.cutUp(g) : undefined; return l && { ...l, pieces: l.pieces.map((p) => ({ ...p, paint: this.painted(this.paintOn(g!, p)), placed: this.painted(on?.get(p.key)) })) } }
 
   /** the measurements while a tape is being pulled: seen on the sheet, and kept when it is let go */
   private pulled = $state.raw<{ of: string; measures: Measured }>(); private rest = 0
@@ -608,6 +609,16 @@ export class Table {
   /** a piece's paint as a picture the sheet can show */
   private painted(c?: C) { if (!c) return; let u = this.pictures.get(c); if (!u) this.pictures.set(c, (u = inks.whole(c).toDataURL())); return u }
   private pictures = new WeakMap<C, string>()
+  /** What is painted on a piece. One that is parted down its middle, because a zip was chosen, has its half of what was painted on the whole; and whole again, it has both halves. */
+  private paintOn(g: Garment, p: { key: string; w: number; h: number }): C | undefined {
+    const all = g.paint; if (!all) return; const whole = wholeOf(p.key), own = all[p.key], W = Math.max(1, Math.round(p.w * PAINT)), H = Math.max(1, Math.round(p.h * PAINT))
+    const made = (from: C, name: string, make: () => C) => { let l = this.halved.get(from); if (!l) this.halved.set(from, (l = new Map())); let c = l.get(name); if (!c) l.set(name, (c = make())); return c }
+    if (whole) { const c = own ? undefined : all[whole]; return c ? made(c, `${p.key} ${W} ${H}`, () => { const s = sheet(undefined, W, H), from = inks.whole(c), w = Math.min(W, from.width); s.getContext('2d')!.drawImage(from, liesRight(p.key) ? from.width - w : 0, 0, w, from.height, 0, 0, W, H); return s }) : own }
+    const two = (['r', 'l'] as const).map((s) => `${p.key}/${MIDDLE}.${s}`); if (!two.some((k) => all[k])) return own
+    const half = two.filter((x) => all[x]); return made(all[half[0]], `${W} ${H} ${half.length > 1 ? this.numbered(all[half[1]]) : ''} ${own ? this.numbered(own) : ''}`, () => { const s = sheet(own, W, H), k = s.getContext('2d')!; for (const x of half) { const c = inks.whole(all[x]), right = liesRight(x), w = Math.min(W, c.width); k.clearRect(right ? W - w : 0, 0, w, H); k.drawImage(c, right ? W - w : 0, 0, w, H) } return s })
+  }
+  private halved = new WeakMap<C, Map<string, C>>(); private numbers = new WeakMap<C, number>(); private count = 0
+  private numbered(c: C) { let n = this.numbers.get(c); if (n === undefined) this.numbers.set(c, (n = ++this.count)); return n }
   /** the stroke being painted on the sheet of pieces: its samples in dots of paint, and whether a pen with pressure draws it */
   private daubing = $state<Sample[]>([]); private nib = false; private steady = 6
   /** that stroke as a shape on the sheet, in metres. An eraser's has no colour. */
@@ -623,7 +634,7 @@ export class Table {
     const b = this.brush(), rub = b.kind === 'eraser', st = new Stroke(sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), rub ? { ...b, kind: 'pen', color: '#000' } : b, this.nib, false).run(s)
     const xs = s.map((p) => p[0]), ys = s.map((p) => p[1]), box = [Math.min(...xs) - b.size, Math.min(...ys) - b.size, Math.max(...xs) + b.size, Math.max(...ys) + b.size], paint: Record<string, C> = {}
     for (const p of l.pieces) {
-      const X = p.x * PAINT, Y = p.y * PAINT, W = Math.max(1, Math.round(p.w * PAINT)), H = Math.max(1, Math.round(p.h * PAINT)), had = g.paint?.[p.key]; if (X > box[2] || Y > box[3] || X + W < box[0] || Y + H < box[1] || (rub && !had)) continue
+      const X = p.x * PAINT, Y = p.y * PAINT, W = Math.max(1, Math.round(p.w * PAINT)), H = Math.max(1, Math.round(p.h * PAINT)), had = this.paintOn(g, p); if (X > box[2] || Y > box[3] || X + W < box[0] || Y + H < box[1] || (rub && !had)) continue
       const c = sheet(had, W, H), k = c.getContext('2d')!, edge = new Path2D(); for (const o of p.lines) edge.addPath(path(o.map(([x, y]): Pt => [((x - p.x) * W) / p.w, ((y - p.y) * H) / p.h])))
       k.clip(edge); k.globalCompositeOperation = rub ? 'destination-out' : 'source-over'; k.drawImage(st.result, X, Y, p.w * PAINT, p.h * PAINT, 0, 0, W, H); paint[p.key] = c
     }
@@ -651,7 +662,7 @@ export class Table {
   /** A garment's paint as the figure's cloth takes it: one picture of the flat pieces, and where each panel of the sewn pattern lies in it. */
   private paintFor(g: Garment, mesh: GarmentMesh) {
     const rings = g.placed?.filter((p) => p.side === 'round') ?? [], on = rings.length ? this.onPieces({ ...g, placed: this.ringsOf(g.placed!, rings) }, true) : undefined, l = g.cut && mesh.pattern && (on || (g.paint && Object.keys(g.paint).length)) ? this.room.laid(g.cut, true) : undefined; if (!l) return
-    const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!; for (const p of l.pieces) for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(inks.whole(c), p.x * PAINT, p.y * PAINT, p.w * PAINT, p.h * PAINT)
+    const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!; for (const p of l.pieces) for (const c of [on?.get(p.key), this.paintOn(g, p)]) if (c) k.drawImage(inks.whole(c), p.x * PAINT, p.y * PAINT, p.w * PAINT, p.h * PAINT)
     return { picture, boxes: this.boxesIn(l, mesh, picture) }
   }
   private boxesIn(l: { pieces: { key: string; x: number; y: number; w: number; h: number }[] }, mesh: GarmentMesh, c: C) { return mesh.pattern!.panels.map((q) => { const p = l.pieces.find((x) => x.key === q.key); return p && { x: (p.x * PAINT) / c.width, y: (p.y * PAINT) / c.height, w: (p.w * PAINT) / c.width, h: (p.h * PAINT) / c.height } }) }
@@ -660,7 +671,7 @@ export class Table {
     const g = this.garments.find((x) => x.id === id), l = g && this.cutUp(g, true), mesh = g?.cut && this.mesh(g, 0); if (!g || !l || !mesh || !mesh.pattern) return
     const picture = sheet(undefined, Math.ceil(l.w * PAINT), Math.ceil(l.h * PAINT)), k = picture.getContext('2d')!, on = this.onPieces(g, true), u = (REPEAT * PAINT) / TILE, over = 3 // a little more cloth than the piece, so that no gap shows at a seam
     for (const p of l.pieces) { const x = p.x * PAINT, y = p.y * PAINT, w = p.w * PAINT, h = p.h * PAINT, cloth = k.createPattern(tile(p.made, this.book.prints), 'repeat')!; cloth.setTransform(new DOMMatrix([u, 0, 0, u, p.off[0] * PAINT, p.off[1] * PAINT])); k.fillStyle = '#fff'; k.fillRect(x - over, y - over, w + 2 * over, h + 2 * over); k.fillStyle = cloth; k.fillRect(x - over, y - over, w + 2 * over, h + 2 * over)
-      for (const c of [on?.get(p.key), g.paint?.[p.key]]) if (c) k.drawImage(inks.whole(c), x, y, w, h) }
+      for (const c of [on?.get(p.key), this.paintOn(g, p)]) if (c) k.drawImage(inks.whole(c), x, y, w, h) }
     return { picture, boxes: this.boxesIn(l, mesh, picture) }
   }
   /** Back to the pattern before this one. The sheets stay as they are. */
@@ -729,7 +740,7 @@ export class Table {
   /** the piece chosen on the pieces sheet, by the name it shares with its twin */
   piece = $state('')
   /** what the chosen piece is made of, and whether any of that is its own */
-  get chosen() { const g = this.now; return this.piece && g ? { made: madeOf(g.made, g.pieces, this.piece), own: !!g.pieces?.[this.piece] } : undefined }
+  get chosen() { const g = this.now; return this.piece && g ? { made: madeOf(g.made, g.pieces, this.piece), own: namesOfPiece(this.piece).some((k) => g.pieces?.[k]) } : undefined }
   /** Tap a piece to choose it and its twin; tap it again to let go. */
   choose(key: string) { this.cutEdges.letGo(); const k = twins(key); this.piece = this.piece === k ? '' : k }
   /** Give the chosen piece something of its own, or with nothing given make it as its garment again. */
@@ -832,7 +843,7 @@ export class Table {
   private async drawnOn() {
     const list: NonNullable<Handed['pictures']> = [], png = new Map<string, Blob>()
     for (const g of this.garments) { if (!g.cut || !(g.placed?.length || g.paint)) continue; const l = this.room.laid(g.cut), on = this.onPieces(g)
-      for (const p of l?.pieces ?? []) { const a = on?.get(p.key), b = g.paint?.[p.key]; if (!a && !b) continue; const c = sheet(undefined, Math.max(1, Math.round(p.w * PAINT)), Math.max(1, Math.round(p.h * PAINT))), k = c.getContext('2d')!; for (const x of [a, b]) if (x) k.drawImage(inks.whole(x), 0, 0, c.width, c.height)
+      for (const p of l?.pieces ?? []) { const a = on?.get(p.key), b = this.paintOn(g, p); if (!a && !b) continue; const c = sheet(undefined, Math.max(1, Math.round(p.w * PAINT)), Math.max(1, Math.round(p.h * PAINT))), k = c.getContext('2d')!; for (const x of [a, b]) if (x) k.drawImage(inks.whole(x), 0, 0, c.width, c.height)
         if (!k.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v)) continue
         const blob = await inkBlob(c), ink = `piece-${calledBy(new Uint8Array(await blob.arrayBuffer()))}`
         png.set(ink, blob); list.push({ garment: g.id, piece: p.key, name: p.name, ink, at: [p.x - p.off[0], p.off[1] - p.y], wide: p.w, tall: p.h }) } }

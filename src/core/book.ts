@@ -1,7 +1,8 @@
 import { readMeasured, type Measured } from './measures.ts'
 import { readHands, untold, type Hand } from './hands.ts'
 import { FURTHEST, MOST_PINS, type Move } from './moved.ts'
-import { CLOTHS, PLAIN, PRINTS, type Made, type PieceMade, type Print } from './cloth.ts'
+import { wholeOf } from './half.ts'
+import { CLOTHS, namesOfPiece, PLAIN, PRINTS, type Made, type PieceMade, type Print } from './cloth.ts'
 import { readEdging, readPrint, type Edging } from './library.ts'
 import { tautEdge, type Edge, type Half } from './edge.ts'
 import type { Pt } from './geom.ts'
@@ -155,9 +156,9 @@ export function wear<I>(b: Book<I>, outfit: string, garment: string, on: boolean
 export const poseSheet = <I>(b: Book<I>, id: string, pose?: Pose): Book<I> => ({ ...b, sheets: b.sheets.map((s) => (s.id === id ? { ...s, pose } : s)) })
 export const inkSheet = <I>(b: Book<I>, id: string, ink: I, lines?: I): Book<I> => ({ ...b, sheets: b.sheets.map((s) => (s.id === id ? { ...s, ink, lines: lines ?? s.lines } : s)) })
 export const edit = <I>(b: Book<I>, id: string, more: Partial<Garment<I>>): Book<I> => ({ ...b, garments: b.garments.map((g) => (g.id === id ? { ...g, ...more } : g)) })
-/** Give a piece something of its own, or with nothing given make it as its garment again. */
+/** Give a piece something of its own, or with nothing given make it as its garment again. A part of a piece has something also from what was given to the whole, so that goes too. */
 export function dressPiece<I>(b: Book<I>, garment: string, key: string, more?: PieceMade): Book<I> {
-  const { [key]: had, ...rest } = b.garments.find((g) => g.id === garment)!.pieces ?? {}, pieces = more ? { ...rest, [key]: { ...had, ...more } } : rest
+  const all = b.garments.find((g) => g.id === garment)!.pieces ?? {}, from = key.includes('/') ? [...namesOfPiece(key).filter((k) => !k.includes('/')), key] : [key], pieces = more ? { ...all, [key]: { ...all[key], ...more } } : Object.fromEntries(Object.entries(all).filter(([k]) => !from.includes(k)))
   return edit(b, garment, { pieces: Object.keys(pieces).length ? pieces : undefined })
 }
 export const editTry = <I>(b: Book<I>, garment: string, id: string, more: Partial<Try<I>>): Book<I> => edit(b, garment, { tries: b.garments.find((g) => g.id === garment)!.tries.map((t) => (t.id === id ? { ...t, ...more } : t)) })
@@ -211,7 +212,7 @@ export function setKind<I>(b: Book<I>, garment: string, kind: Kind): Book<I> {
 }
 
 /** Paint for some pieces of a garment: each key's pixels are put in place of what that piece had. */
-export const paintPieces = <I>(b: Book<I>, garment: string, paint: Record<string, I>): Book<I> => { const g = b.garments.find((x) => x.id === garment); return g ? edit(b, garment, { paint: { ...g.paint, ...paint } }) : b }
+export const paintPieces = <I>(b: Book<I>, garment: string, paint: Record<string, I>): Book<I> => { const g = b.garments.find((x) => x.id === garment); return g ? edit(b, garment, { paint: { ...Object.fromEntries(Object.entries(g.paint ?? {}).filter(([k]) => !((wholeOf(k) ?? '') in paint))), ...paint } }) : b }
 
 // --- seams of one's own
 /** only the seams that can be read */

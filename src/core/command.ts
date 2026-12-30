@@ -1,6 +1,6 @@
 import * as B from './book.ts'
 import { frameOf, LONGEST_ROW, MOST_PLACED, NARROWEST, SIDES, WIDEST, type Placed } from './placed.ts'
-import { CLOTHS, PRINTS, twins, type PieceMade } from './cloth.ts'
+import { CLOTHS, namesOfPiece, PRINTS, twins, type PieceMade } from './cloth.ts'
 import { readEdging, readPrint, type Edging } from './library.ts'
 import { EDGES, putShape, SHAPES, shelf } from './detail.ts'
 import { apart, backOf, bringBack, frontOf, addPin, lay, letGo, movePin, pinCorner, pinsOf, takePin, type Edge } from './edge.ts'
@@ -56,7 +56,7 @@ const made = (b: Book, x: PieceMade): PieceMade => {
   if (!Object.keys(m).length) no('Say at least one of cloth, colour and print.'); if (m.colour && !/^#[0-9a-f]{6}$/.test(m.colour)) no('A colour is written #rrggbb.'); return m
 }
 /** the name a piece and its twin share, if the pattern has such a piece */
-const piece = (g: Garment, key: string, w: World) => { cutOf(g); const all = w.pieces(g).map((p) => p.key); return all.includes(key) || all.some((k) => twins(k) === key) ? key : no(`${g.name} has no piece ${key}. It has ${[...new Set(all.map(twins))].join(', ')}.`) }
+const piece = (g: Garment, key: string, w: World) => { cutOf(g); const all = w.pieces(g).map((p) => p.key); return all.some((k) => namesOfPiece(k).includes(key)) ? key : no(`${g.name} has no piece ${key}. It has ${[...new Set(all.map(twins))].join(', ')}.`) }
 
 const NOTE: Need = { is: 'text', says: 'the id of the note' }, WORDS: Need = { is: 'text', says: 'what it says, in plain words' }
 const words = (v: unknown) => { const t = String(v).trim(); return !t ? no('A note has at least one word.') : t.length > 4000 ? no('A note has at most 4000 letters. Write a second one.') : t }

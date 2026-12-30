@@ -6,6 +6,9 @@ import { dist, type Pt } from './geom.ts'
  */
 const STEP = 0.004, REACH = 0.07, turnAt = (a: Pt, b: Pt, c: Pt) => { const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]]; return Math.abs((Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]) * 180) / Math.PI) }
 
+/** Where a line comes to the middle of a garment and turns to run along it, as at the neck of a front that opens there: the point before it. The other half goes on from there, so the line crosses the middle level, unless the neck has a point. */
+function level(l: Pt[], i: number): Pt | undefined { const n = l.length, p = l[i], [a, b] = [l[(i + n - 1) % n], l[(i + 1) % n]], on = (q: Pt) => Math.abs(q[0]) < 1e-6; if (!on(p) || on(a) === on(b)) return; const q = on(a) ? b : a; return turnAt([-q[0], q[1]], p, q) < 60 ? q : undefined }
+
 /** The corners of a closed line: a sharp turn is one, and so is a middling one that stands by itself. In a tight curve each point turns about as much as the next. Where a seam ends a small turn is enough. */
 export function cornersOf(l: Pt[], ends?: boolean[]): boolean[] { const n = l.length, t = l.map((p, i) => turnAt(l[(i + n - 1) % n], p, l[(i + 1) % n])); return t.map((v, i) => v > 60 || (v > 12 && !!ends?.[i]) || (v > 25 && v > 1.8 * Math.max(t[(i + n - 1) % n], t[(i + 1) % n]))) }
 
@@ -17,7 +20,8 @@ export function curved(l: Pt[], ends?: boolean[]): { line: Pt[]; at: number[] } 
     // which way the line runs at each end: along the circle through the point and the two beside it. From a corner it leaves as a simple bend does.
     const way = (a: Pt, b: Pt, c: Pt): Pt => { const e = dist(a, b) || 1, f = dist(b, c) || 1, v: Pt = [((b[0] - a[0]) / e) * f + ((c[0] - b[0]) / f) * e, ((b[1] - a[1]) / e) * f + ((c[1] - b[1]) / f) * e], k = Math.hypot(...v) || 1; return [v[0] / k, v[1] / k] }
     const u: Pt = [(q[0] - p[0]) / d, (q[1] - p[1]) / d], over = (v: Pt): Pt => { const k = 2 * (v[0] * u[0] + v[1] * u[1]); return [k * u[0] - v[0], k * u[1] - v[1]] }
-    const b = corner[j] ? undefined : way(p, q, l[(j + 1) % n]), a = corner[i] ? (b ? over(b) : u) : way(l[(i + n - 1) % n], p, q), z = b ?? over(a)
+    const lj = level(l, j), li = level(l, i), flat = (): Pt => [Math.sign(u[0]) || 1, 0]
+    const b = lj && lj === p ? flat() : corner[j] ? undefined : way(p, q, l[(j + 1) % n]), a = li && li === q ? flat() : corner[i] ? (b ? over(b) : u) : way(l[(i + n - 1) % n], p, q), z = b ?? over(a)
     for (let k = 1, m = Math.ceil(d / STEP); k < m; k++) { const t = k / m, t2 = t * t, t3 = t2 * t, h = [2 * t3 - 3 * t2 + 1, (t3 - 2 * t2 + t) * d, 3 * t2 - 2 * t3, (t3 - t2) * d]; line.push([h[0] * p[0] + h[1] * a[0] + h[2] * q[0] + h[3] * z[0], h[0] * p[1] + h[1] * a[1] + h[2] * q[1] + h[3] * z[1]]) }
   }
   return { line, at }

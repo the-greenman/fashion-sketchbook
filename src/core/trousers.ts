@@ -7,7 +7,7 @@ import { atWaist, banded, withBand } from './band.ts'
 import { edged, raised } from './edging.ts'
 import { edgesLeft, sewnWith } from './alter.ts'
 import type { Move } from './moved.ts'
-import type { Edging, SewnOn } from './library.ts'
+import type { Edging, Opening, SewnOn } from './library.ts'
 import { along } from './mould.ts'
 import { evenCut, lerp, outlinesOf, sew, threads, trim, type Panel, type Run, type Sewn } from './sew.ts'
 import { blocksOf, type Blocks } from './blocks.ts'
@@ -104,7 +104,7 @@ export function trouserPanels(d: Forked, { skin, solid }: Lower, h: number, ease
 }
 
 /** Cut and sewn, standing round the body and ready to hang. Legs that touch are parted; nothing if the drawing is too short for any. */
-export function trousers(outline: Pt[], fig: Figure, { layer = 0, spacing = 0.028, edging = undefined as Edging | undefined, moves = [] as Move[], /** its waistband */ belt = undefined as SewnOn | undefined } = {}): GarmentMesh | undefined {
+export function trousers(outline: Pt[], fig: Figure, { layer = 0, spacing = 0.028, edging = undefined as Edging | undefined, moves = [] as Move[], /** its waistband */ belt = undefined as SewnOn | undefined, /** where they open: the band is parted there */ opens = [] as Opening['at'][] } = {}): GarmentMesh | undefined {
   const lower = lowerOf(fig), read = forked(parted(outline, lower.skin.crotch), lower.skin); if (!read) return
   const d = { ...read, legs: read.legs.map((l) => ({ ...l, end: l.end + raised(edging) })) }
   const block = blocksOf(fig).trousers, { waistY } = block, ease = 0.008 + layer * 0.007, band = clamp(d.waist, d.fork + 0.06, waistY) - (belt?.deep ?? 0)
@@ -113,7 +113,7 @@ export function trousers(outline: Pt[], fig: Figure, { layer = 0, spacing = 0.02
   if (band < waistY - 0.02) { const P = s.pos; s = trim(s, (v) => band - P[v * 3 + 1], spacing); evenCut(s, d.fork) }
   if (!s.tri.length || s.pos.some((v) => !Number.isFinite(v))) return
   if (edging) s = edged(s, edging, d.fork)
-  const on = belt ? banded(s, belt, atWaist(belt, band - 0.05)) : { sewn: s, edges: [] }, g = toMesh(on.sewn, fig, d, band), left = g.pattern!; left.edges = (all) => { const l = edgesLeft(drafted, panels, left.panels, all); return withBand(l, on.edges, all) }; if (unmoved) left.unmoved = unmoved; return g
+  const on = belt ? banded(s, belt, atWaist(belt, band - 0.05, opens)) : { sewn: s, edges: [] }, g = toMesh(on.sewn, fig, d, band), left = g.pattern!; left.edges = (all) => { const l = edgesLeft(drafted, panels, left.panels, all); return withBand(l, on.edges, all) }; if (unmoved) left.unmoved = unmoved; return g
 }
 
 /** Ready for the solver and the stage. The waistband rests on the hips; each leg of cloth stays near its own leg, as a sleeve stays near its arm. */

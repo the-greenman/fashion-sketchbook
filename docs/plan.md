@@ -23,7 +23,7 @@ So there are steps, and each is worth having if somebody goes no further. What i
 | 1 | **See it worn** | My drawing can be a garment | Built: five taps from the example's sketch, and what can be changed lies one closed line down (I75, I77). To be tried by a child |
 | 2 | **See what it is made of** | Which piece is which part, and what is sewn to what | Well begun. After cutting, the pieces lie flat with their names, and each can have a cloth, dye or print of its own, which the figure then wears. Tapped, a piece lights up on the figure, and the other way round. An edge shows what it is sewn to with Pins in hand. *Watch it being sewn* shows the pieces go to the body and become the garment (I76). Tapped, a piece also has a number at each seam, and the edge it meets has the same (I78) |
 | 3 | **Change it and see** | Why a piece has its shape | Edges, seams, sleeves, collars, cuffs, bands, measurements (I74): built. To be tried on the iPad, and by a child |
-| 4 | **Print it and sew it** | It becomes real | Begun 2026-12-30: *Print the pattern* on the sheet of pieces gives a PDF at life size, with cloth to spare, notches, the numbers of the screen, and how it is sewn step by step (I79). Nobody has printed or sewn one. Left before one can be relied on: trousers that are less loose, openings and facings as pieces |
+| 4 | **Print it and sew it** | It becomes real | Begun 2026-12-30: *Print the pattern* on the sheet of pieces gives a PDF at life size, with cloth to spare, notches, the numbers of the screen, and how it is sewn step by step (I79). Nobody has printed or sewn one. Openings are part of the pattern. Left before one can be relied on: trousers that are less loose, facings as pieces |
 
 This comes before everything below. A thing that makes a pattern better and the way harder is not built, or is put where only those who look for it find it. The guide has it as I75.
 
@@ -181,8 +181,9 @@ The nine photos are private. They stay in `input/`, which git ignores, and a tes
 8. **A pattern someone can sew from** (owner, 2026-12-28: "We should eventually be getting a usable pattern out of this"). **Begun** 2026-12-30 (I79; `core/paper.ts`, `core/making-up.ts`, `adapters/pdf.ts`): the pieces at life size over A4 or Letter, each with its name, how many to cut, the grain, the numbers of its seams, notches, 1 cm to spare at seams and 2 cm at hems, and how it is sewn. Pieces are printed whole and not on a fold, which is easier to understand and takes more paper: a dress is about 40 pages. A band, a cuff and a collar are cut twice, one for the inside. Looked at on the screen page by page for a dress, a top with and without sleeves, skirts and trousers. Left, in this order:
    1. **Print one and sew it**, a skirt first: whether the square is 5 cm, whether the pages meet, whether the words are understood. This needs a person.
    2. **The waist of a dress.** **Done** 2026-12-30: each piece of a skirt starts as wide as what it is sewn to and runs out to its drawn width over a hip curve, on every body; a skirt by itself goes round the waist with about 5 cm of ease (it had 10). Edges sewn together down a skirt are equally long (`tests/waist.test.ts`). Left: a narrow skirt is pulled about 13 % across, in a small place just under the waist in front, and its hem hangs nearly 2 cm higher in front than behind; for a skirt without a band 5 cm of ease is still loose on paper.
-   3. **Openings as pieces.** A zip or buttons drawn at the front or back have no seam there. The paper says so, and has a side seam left open where the waist is too narrow to get through. A facing, a fly, pockets and a turned collar are not pieces either.
-   4. What a dart folds away at the edge is cut straight across, so its fold is a little short within the seam's 1 cm.
+   3. ~~**Openings as pieces.**~~ **Built 2026-12-30.** What opens a garment is data in the library (`opens` in `makings.json`). A front or back that opens is two halves with a seam between them, closed on the figure; a waistband is parted with it; the paper marks where a zip ends, gives a strip for buttons or a flap for a fly, and tells how each is sewn, in its turn. Left: nobody has sewn one; the figure cannot wear it undone; a seam of one's own across the middle keeps the piece whole.
+   4. **Facings, pockets and a turned collar** are not pieces.
+   5. What a dart folds away at the edge is cut straight across, so its fold is a little short within the seam's 1 cm.
 
 ### Cut to other measurements
 
@@ -462,13 +463,13 @@ Three steps for each element: **said** (kept on the garment, offered on the slip
 
 | Element | Kinds | Side | Choices | Said | Marked | Cut |
 |---|---|---|---|---|---|---|
-| The front | top, dress, coat | front | closed, buttons, zip, open | yes | yes | open only |
+| The front | top, dress, coat | front | closed, buttons, zip, open | yes | yes | yes, parted in the middle |
 | Shaping | top, dress, coat | front, back | plain, darts, panel lines | yes | yes | no |
-| The back | top, dress | back | closed, zip, buttons | yes | yes | no |
+| The back | top, dress | back | closed, zip, buttons | yes | yes | yes, parted in the middle |
 | Sewn at the neck | top, dress, coat | both | plain, stand, collar, hood | yes | no | stand only |
-| At the waist | skirt, trousers | both | plain, band, elastic, tie | yes | yes | no |
-| It fastens | skirt | both | pulls on, at the side, at the back | yes | yes | no |
-| The fly | trousers | front | none, zip, buttons | yes | yes | no |
+| At the waist | skirt, trousers | both | plain, band, elastic, tie | yes | yes | band only |
+| It fastens | skirt | both | pulls on, at the side, at the back | yes | yes | yes: the back is parted, a side has its seam |
+| The fly | trousers | front | none, zip, buttons | yes | yes | on paper: a flap on each leg |
 | Below the waist | skirt, trousers | front, back | plain, pleats, darts | yes | yes | no |
 | A slit | skirt, dress | both | none, one side, the other, both | yes | yes | yes |
 | A vent | skirt, dress, coat | back | plain, vent | yes | yes | yes |

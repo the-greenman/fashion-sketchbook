@@ -5,7 +5,8 @@ import { pdf } from '../src/adapters/pdf.ts'
 import type { Order } from '../src/core/cutter.ts'
 import { finished, type Finished } from '../src/core/finished.ts'
 import { area, dist, inside, type Pt } from '../src/core/geom.ts'
-import { booklet, opening, steps } from '../src/core/making-up.ts'
+import { booklet, steps } from '../src/core/making-up.ts'
+import { narrow } from '../src/core/openings.ts'
 import { seams } from '../src/core/match.ts'
 import { nearest } from '../src/core/moved.ts'
 import { drawnIn, grown, HEM, MARGIN, pagesOf, PAPERS, printed, SPARE, spread, wordsWide, wrapped, type Mark } from '../src/core/paper.ts'
@@ -62,8 +63,8 @@ test('it is sewn in the order of the numbers, every seam is spoken of, and what 
     const list = steps(l, s, p, ask(o)), sew = list.filter((x) => !/^(Before|When|What is only|Join the pieces)/.test(x.head)).flatMap((x) => x.seams).map(Number); expect(new Set(sew), k).toEqual(new Set(s.map((x) => x.n))); expect(sew.filter((n) => s[n - 1].turn !== 'ends'), k).toEqual(s.filter((x) => x.turn !== 'ends').map((x) => x.n))
     for (const x of list) expect(x.text).not.toMatch(/undefined|NaN|right side/)
   }
-  expect(opening(made.dress.l, ask(ORDERS.dress))!.waist).toBeLessThan(0.65); expect(opening(made.open.l, ask(all.open))).toBeUndefined(); expect(steps(made.trousers.l, made.trousers.s, made.trousers.p, ask(ORDERS.trousers)).map((x) => x.head)).toEqual(expect.arrayContaining(['Join the legs', 'Finish the edges']))
-  const zip = { ...ask(ORDERS.dress), made: { back: 'zip' } }; expect(steps(made.dress.l, made.dress.s, made.dress.p, zip)[1].text).toContain('there is the zip at the back')
+  expect(narrow(made.dress.l, ask(ORDERS.dress))!.waist).toBeLessThan(0.65); expect(narrow(made.open.l, ask(all.open))).toBeUndefined(); expect(steps(made.trousers.l, made.trousers.s, made.trousers.p, ask(ORDERS.trousers)).map((x) => x.head)).toEqual(expect.arrayContaining(['Join the legs', 'Finish the edges']))
+  const zip = { ...ask(ORDERS.dress), made: { back: 'zip' } }; expect(steps(made.dress.l, made.dress.s, made.dress.p, zip)[1].text).toContain('You chose a zip at the back. This pattern has no seam there') // a pattern that could not be parted
 })
 test('words are broken between words and fit', () => { const l = wrapped('one two three four five six seven', 4, 20); expect(l.join(' ')).toBe('one two three four five six seven'); for (const t of l) expect(wordsWide(t, 4)).toBeLessThanOrEqual(20) })
 test('the file is a PDF of the size of the paper, its places are where it says, and odd letters do no harm', () => {

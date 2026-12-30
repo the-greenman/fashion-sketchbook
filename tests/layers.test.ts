@@ -47,7 +47,7 @@ test('B11: every core module is used by a test of its own, unless it only descri
 })
 
 /** The pattern engine: the files that know blocks, gores, sleeves and seams. */
-const ENGINE = ['pattern', 'sew', 'lay', 'sleeve', 'trousers', 'leg', 'mould', 'garment', 'edging', 'alter', 'tape', 'carry', 'blocks']
+const ENGINE = ['pattern', 'sew', 'lay', 'sleeve', 'trousers', 'leg', 'mould', 'garment', 'edging', 'alter', 'tape', 'carry', 'blocks', 'middle']
 test('B15: the pattern engine is reached only through a Cutter', () => {
   const wrong: string[] = []
   for (const layer of Object.keys(MAY)) for (const { f, s } of read(layer)) {

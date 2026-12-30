@@ -96,7 +96,7 @@ test('a gathered sleeve is cut wider than a plain one', () => {
 test('an open front, a slit and a vent are cut into the cloth', () => {
   const [kind, line] = SHAPES['dress'] ?? Object.values(SHAPES).find(([k]) => k === 'dress')!, rim = (g: GarmentMesh) => { const once = new Map<string, number>(); for (const l of [g.front, g.back]) for (let t = 0; t < l.length; t++) { const a = l[t], b = l[t % 3 === 2 ? t - 2 : t + 1], k = `${Math.min(a, b)},${Math.max(a, b)}`; once.set(k, (once.get(k) ?? 0) + 1) } return [...once.values()].filter((n) => n === 1).length }
   const plain = tailor(kind, line, mould), open = tailor(kind, line, mould, { made: { front: 'open' } }), slit = tailor(kind, line, mould, { made: { slit: 'right' } }), both = tailor(kind, line, mould, { made: { slit: 'both' } }), vent = tailor(kind, line, mould, { made: { vent: 'vent' } })
-  expect(tailor(kind, line, mould, { made: { front: 'buttons', collar: 'hood' } }).positions).toEqual(plain.positions) // said and marked, but not cut
+  expect(tailor(kind, line, mould, { made: { shaping: 'darts', collar: 'hood' } }).positions).toEqual(plain.positions) // said and marked, but not cut
   expect(edges(open)).toBe(edges(plain) - 1) // neck and hem are one edge now
   for (const g of [slit, both, vent]) { expect(edges(g)).toBe(edges(plain)); expect(rim(g)).toBeGreaterThan(rim(plain) + 6); expect(g.positions.every(Number.isFinite)).toBe(true) }
   expect(rim(both)).toBeGreaterThan(rim(slit) + 6)

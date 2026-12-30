@@ -1,6 +1,6 @@
 import type { Figure } from './figure.ts'
 import { inside, resample, type Pt } from './geom.ts'
-import { LIBRARY, type Block, type SewnOn } from './library.ts'
+import { LIBRARY, type Block, type Opening, type SewnOn } from './library.ts'
 
 export type { Side, Where } from './library.ts'
 import type { Side } from './library.ts'
@@ -27,6 +27,8 @@ export const topOf = (k?: Kind) => (k && HUNG.includes(k) ? 'waist' : 'neck')
 export const makingsFor = (k: Kind, side?: Side) => kindSaid(k).makings.filter((m) => !side || m.side === 'all' || m.side === side)
 /** The piece that is sewn to an edge of a garment for what was said about it, if one is. */
 export const pieceOn = (k: Kind, edge: SewnOn['edge'], said?: Record<string, string>) => { const now = saidOf(k, said); for (const m of kindSaid(k).makings) { const p = m.choices.find((c) => c.id === now[m.id])?.piece; if (p?.edge === edge) return p } }
+/** Where a garment opens for what was said about it. */
+export const opensOf = (k: Kind, said?: Record<string, string>): Opening[] => { const now = saidOf(k, said); return kindSaid(k).makings.flatMap((m) => { const o = m.choices.find((c) => c.id === now[m.id])?.opens; return o ? [{ ...o, ...(o.long === undefined && o.at === 'back' && kindSaid(k).backOpens && { long: kindSaid(k).backOpens }) }] : [] }) }
 /** What is said about a garment for each making that fits it: the plain choice where nothing was said. What was said for another kind is not read. */
 export const saidOf = (k: Kind, said: Record<string, string> = {}): Record<string, string> => Object.fromEntries(kindSaid(k).makings.map((m) => [m.id, m.choices.some((c) => c.id === said[m.id]) ? said[m.id] : m.choices[0].id]))
 
@@ -64,3 +66,5 @@ export function guessTwo(low: Pt[], fig: Figure, two = false): { one: Kind; top:
 }
 /** A top and what is worn below it, as one is asked about them. */
 export const namesOf = (low: Kind) => `${kindName('top')} and ${kindName(low).toLowerCase()}`
+/** The pieces that are sewn on for what was said about a garment: a band, a cuff, a collar. They are cut twice, one for the inside. */
+export const isBand = (k: Kind) => { const keys = makingsFor(k).flatMap((m) => m.choices.flatMap((c) => c.piece?.key ?? [])); return (key: string) => keys.some((b) => key === b || key.startsWith(`${b}.`)) }

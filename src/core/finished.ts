@@ -2,6 +2,7 @@ import { curved, curvedPart } from './curve.ts'
 import type { Pattern } from './garment.ts'
 import { dense, dist, length, type Pt } from './geom.ts'
 import { nearest } from './moved.ts'
+import { halfOf, MIDDLE } from './half.ts'
 import type { Book } from './book.ts'
 import { madeOf, type Made } from './cloth.ts'
 import { LIBRARY, type Cloth, type Print } from './library.ts'
@@ -36,7 +37,7 @@ export function finished(p: Pattern): Finished[] {
   const cut = p.panels.filter((c) => c.lines.length), edges = p.edges?.(true) ?? [], whole = (key: string) => key.split('/')[0]
   /** the parts of a piece that a seam of one's own has parted */
   const parts = (piece: string) => cut.filter((c) => whole(c.key) === piece)
-  const lies = cut.map((c) => edges.filter((e) => e.piece === whole(c.key)).flatMap((e) => {
+  const lies = cut.map((c) => edges.filter((e) => e.piece === whole(c.key) && !(halfOf(c.key) && e.edge.startsWith(`${MIDDLE}.`) && e.edge !== `${MIDDLE}.${halfOf(c.key)}`)).flatMap((e) => {
     // an edge a dart parts is two lines, and `kept` counts along both
     const all = e.line.reduce((s, l) => s + length(l), 0); let far = 0
     return e.line.flatMap((l) => { const n = length(l), a = Math.max(0, (e.kept[0] * all - far) / n), b = Math.min(1, (e.kept[1] * all - far) / n); const before = far; far += n; if (b <= a) return []; const s = stretch(l, a, b); return on(s, c.lines).map((line) => { const at = (before + a * n + upTo(s, line[0])) / all; return { e, line, at: [at, at + length(line) / all] as const } }) })
@@ -44,7 +45,7 @@ export function finished(p: Pattern): Finished[] {
   return cut.map((c, i) => {
     const sewn = lies[i].map(({ e, line, at }): NamedEdge => ({ edge: e.edge, line, long: length(line), to: (e.sewnToAll ?? (e.sewnTo ? [e.sewnTo] : [])).flatMap((t) => { const all = cut.filter((_, j) => lies[j].some((x) => x.e.piece === t.piece && x.e.edge === t.edge)), beside = cut.filter((_, j) => lies[j].some((x) => x.e.piece === t.piece && x.e.edge === t.edge && Math.min(x.at[1], at[1]) - Math.max(x.at[0], at[0]) > 0.03)), has = all.length > 1 && beside.length ? beside : all /* the same share of the way along is the same place on both */; return has.map((h) => ({ piece: h.key, edge: t.edge })) }) }))
     // two parts of one piece lie on the same flat place: where their outlines meet is the seam of one's own between them
-    const own = parts(whole(c.key)).filter((d) => d !== c).flatMap((d) => c.lines.flatMap((o) => on([...o, o[0]], d.lines)).map((line): NamedEdge => ({ edge: `cut.${d.key}`, line, long: length(line), to: [{ piece: d.key, edge: `cut.${c.key}` }] })))
+    const own = parts(whole(c.key)).filter((d) => d !== c && (halfOf(d.key) ?? halfOf(c.key)) === (halfOf(c.key) ?? halfOf(d.key)) /* two halves meet at a seam that has its name */).flatMap((d) => c.lines.flatMap((o) => on([...o, o[0]], d.lines)).map((line): NamedEdge => ({ edge: `cut.${d.key}`, line, long: length(line), to: [{ piece: d.key, edge: `cut.${c.key}` }] })))
     // the cloth has straight threads from point to point; what is cut out is drawn smoothly through the points
     const drawn = c.lines.map((l, i) => curved(l, c.ends?.[i])), round = (e: NamedEdge): NamedEdge => { const q = e.line[e.line.length >> 1], ds = c.lines.map((o) => nearest([[...o, o[0]]], q).d), k = ds.indexOf(Math.min(...ds)), line = curvedPart(c.lines[k], drawn[k], e.line, c.ends?.[k]); return { ...e, line, long: length(line) } }
     return { key: c.key, name: c.name, outlines: drawn.map((d) => d.line), edges: [...sewn, ...own].map(round) }
@@ -56,7 +57,7 @@ export interface Handed { /** what is drawn on a piece and does not repeat. `ink
 /** `cut` gives the pattern of a garment, or nothing where none fits. */
 export function handed(b: Pick<Book<unknown>, 'garments' | 'basket'>, cut: (garment: string) => Pattern | undefined): Handed {
   const all = [...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))], pieces: Handed['pieces'] = {}
-  for (const g of b.garments) { const p = g.cut && cut(g.id); if (p) pieces[g.id] = finished(p).map((f) => { const { cloth, colour, print } = madeOf(g.made, g.pieces, f.key.split('/')[0]); return { ...f, made: { cloth, colour, print } } }) }
+  for (const g of b.garments) { const p = g.cut && cut(g.id); if (p) pieces[g.id] = finished(p).map((f) => { const { cloth, colour, print } = madeOf(g.made, g.pieces, f.key); return { ...f, made: { cloth, colour, print } } }) }
   const made = all.flatMap((g) => [g.made, ...Object.values(g.pieces ?? {})]), named = <T extends { id: string }>(l: readonly T[], ids: (string | undefined)[]) => l.filter((x) => ids.includes(x.id)), name = ({ id, name }: { id: string; name: string }) => ({ id, name })
   return { pieces, parts: { cloths: named(LIBRARY.cloths, made.map((m) => m.cloth)), prints: named(LIBRARY.prints, [...made.map((m) => m.print), ...all.flatMap((g) => (g.placed ?? []).map((p) => p.print))]).filter((p) => p.marks.length), sleeves: named(LIBRARY.sleeves, all.flatMap((g) => [g.cut?.sleeve, g.was?.sleeve])).map(name), kinds: named(LIBRARY.kinds, all.map((g) => g.kind)).map(name) } }
 }

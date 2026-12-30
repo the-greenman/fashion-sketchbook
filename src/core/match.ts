@@ -10,9 +10,9 @@ export interface Match { n: number; /** what kind of edge it is, in words */ nam
 const node = (e: { piece: string; edge: string }) => `${twins(e.piece)}/${e.edge.replace(/#\d+$/, '').replace(/\.[lr]$/, '')}`
 const sewnTo = (e: EdgeOf) => e.sewnToAll ?? (e.sewnTo ? [e.sewnTo] : [])
 
-/** The order things are sewn in, so that every part still lies flat when its turn comes: what a seam is told by, the first that fits. Its numbers follow it. */
-const FIRST: readonly [Turn, RegExp][] = [['dart', /-dart-/], ['shoulder', /\/shoulder/], ['armhole', /\/armhole/], ['side', /^bodice.*\/side|\/underarm/], ['seam', /\/seam/], ['outseam', /\/outseam/], ['inseam', /\/inseam/], ['middle', /\/middle/], ['ends', /\/(end|side)$/], ['waist', /\/waist/], ['cuff', /\/cuff/], ['neck', /./]]
-export type Turn = 'dart' | 'shoulder' | 'armhole' | 'side' | 'seam' | 'outseam' | 'inseam' | 'middle' | 'ends' | 'waist' | 'cuff' | 'neck'
+/** The order things are sewn in, so that every part still lies flat when its turn comes: what a seam is told by, all its edges in a row, the first that fits. Its numbers follow it. An opening in the middle runs over the waist, and a band closes over it. */
+const FIRST: readonly [Turn, RegExp][] = [['dart', /-dart-/], ['shoulder', /\/shoulder/], ['armhole', /\/armhole/], ['side', /^bodice.*\/side|\/underarm/], ['seam', /\/seam/], ['outseam', /\/outseam/], ['inseam', /\/inseam/], ['middle', /leg\S*\/middle/], ['waist', /^(?!.*waistband).*\/waist/], ['opening', /\/middle/], ['ends', /\/(end|side)( |$)/], ['waist', /\/waist/], ['cuff', /\/cuff/], ['neck', /./]]
+export type Turn = 'dart' | 'shoulder' | 'armhole' | 'side' | 'seam' | 'outseam' | 'inseam' | 'middle' | 'opening' | 'ends' | 'waist' | 'cuff' | 'neck'
 /** One seam of a whole pattern. `nodes` are its edges, left and right by one name. */
 export interface Seam { n: number; turn: Turn; nodes: Set<string>; edges: EdgeOf[] }
 
@@ -25,7 +25,7 @@ export function seams(edges: readonly EdgeOf[]): Seam[] {
     for (const s of same.slice(1)) { s.nodes.forEach((k) => m.nodes.add(k)); m.edges.push(...s.edges); out.splice(out.indexOf(s), 1) }
     nodes.forEach((k) => m.nodes.add(k)); m.edges.push(e)
   }
-  const turn = (m: { nodes: Set<string> }) => FIRST.findIndex(([, is]) => [...m.nodes].some((k) => is.test(k)))
+  const turn = (m: { nodes: Set<string> }) => { const all = [...m.nodes].sort().join(' '); return FIRST.findIndex(([, is]) => is.test(all)) }
   return out.map((m) => ({ ...m, at: turn(m) })).sort((a, b) => a.at - b.at).map(({ at, ...m }, i) => ({ ...m, n: i + 1, turn: FIRST[at][0] }))
 }
 /** The seam an edge is of. */
