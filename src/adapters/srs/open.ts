@@ -22,8 +22,10 @@ const engine = async () => { const m = await import('../../../vendor/srs-binding
 /** Start the SRS engine and open a notebook it keeps in this browser. The engine is large (about 2.4 MB sent), so this is asked for once the sketchbook is on the screen, never before. */
 export const openSrs = async (name: string, called?: () => string): Promise<SrsStore> => srsStore(await engine(), types, await idbFiles(name), called)
 
+const NOT_ONE = 'This file is not a notebook. A notebook’s file ends in .srs, and is made with Save the whole notebook.'
 /** Put a notebook from a `.srs` file into this browser, at places nothing lies in yet, and say what it is called. What other SRS tools left in it comes along. If it cannot be read, the places are empty again. */
 export async function bringSrs(bytes: Uint8Array, at: { main: string; srs: string }): Promise<string> {
+  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error(NOT_ONE) // every .srs file is a zip
   const e = await engine(), tree = unpack(e, bytes), files = await idbFiles(at.srs), main = await idbStore(at.main)
   try {
     await files.write(tree, []); const s = await srsStore(e, types, files), saved = (await s.load()) as SavedBook; await opened(saved, async (id) => id) // refuses what this sketchbook cannot open, before anything is made of it

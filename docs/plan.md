@@ -101,7 +101,7 @@ First, because every later stage adds something to keep, and it should be a type
 3. **Drawings as attached files.** **Built.** The engine does not hold them in memory.
 4. **In the browser.** **Built, beside the store there is**: the engine is fetched the first time it is asked for, and follows every save from then on. Whether a notebook is also opened from SRS is a question of speed and safety (Test J), not of design: the app sees a `BookStore` either way.
 5. **Out.** **Built**: *Save the whole notebook*, in the drawer In and out, gives one `.srs` file. Checked with SRS's own command line: no errors.
-6. **In.** **Built**: *Open a notebook file* on the notebook's own page, where a shelf holds every notebook in this browser (I65). A file is always a new notebook. SRS can also join two copies of one (`merge_preview`, `merge_apply`), which is what working on two iPads needs: a later step.
+6. **In.** **Built**: *Open a notebook file* in the drawer In and out, beside *Save the whole notebook*, and on the notebook's own page, where a shelf holds every notebook in this browser (I65). A file is always a new notebook. SRS can also join two copies of one (`merge_preview`, `merge_apply`), which is what working on two iPads needs: a later step.
 7. **Who made it.** **Built**: what an assistant makes is signed as it is made.
 8. **Where it came from.** **Built**: `derived-from`, from tracing to sketch and from pattern to tracing.
 9. **Old notebooks** need nothing: they are opened as before and written across.
