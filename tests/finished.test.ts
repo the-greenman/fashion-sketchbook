@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { pagePose, parseBody, snapshot } from '../src/adapters/figure-gltf.ts'
 import { calledBy, finished, stretch } from '../src/core/finished.ts'
+import { length } from '../src/core/geom.ts'
 import { nearest } from '../src/core/moved.ts'
 import { house } from '../src/core/pattern.ts'
 import type { Order } from '../src/core/cutter.ts'
@@ -30,4 +31,8 @@ test('a sleeve is sewn into its armhole and has a free cuff', () => {
 test('a seam of your own parts a piece in two that are sewn to each other, and each half of a side seam to the half beside it', () => {
   const l = pieces({ ...ORDERS.dress, seams: [{ id: 'q', side: 'front', line: [[-0.3, 1], [0.3, 1]] }] }), [a, b] = ['skirt.front/q.a', 'skirt.front/q.b']
   expect(edge(l, a, `cut.${b}`)[0].to).toEqual([{ piece: b, edge: `cut.${a}` }]); expect(edge(l, a, 'seam.side-front.r')[0].to).toEqual([{ piece: 'skirt.side-front.r/q.a', edge: 'seam.front' }])
+})
+test('no edge of a piece runs the long way round it', () => {
+  const orders: Order[] = [...Object.values(ORDERS), { ...ORDERS.skirt, made: { waist: 'band' } }, { ...ORDERS.top, sleeve: { length: 0.8, width: [[0, 1.1], [1, 1.5]] }, made: { cuffs: 'cuff', collar: 'stand' } }]
+  for (const o of orders) for (const p of pieces(o)) { const round = p.outlines.reduce((n, l) => n + length([...l, l[0]]), 0); expect(p.edges.reduce((n, e) => n + e.long, 0), `${o.kind} ${p.key}`).toBeLessThan(round * 1.02) }
 })

@@ -1,5 +1,5 @@
 import type { V3 } from './figure.ts'
-import { dist, even, length, type Pt } from './geom.ts'
+import { dense, dist, even, length, type Pt } from './geom.ts'
 import type { EdgeOf } from './garment.ts'
 import { nearest, shift, type Move } from './moved.ts'
 import type { Panel, Run } from './sew.ts'
@@ -95,7 +95,7 @@ export function edgesLeft(drafted: Panel[], panels: Panel[], cut: { key: string;
     const lines = cut.filter((c) => c.key === p.key || c.key.startsWith(p.key + '/')).flatMap((c) => c.lines.map((o) => [...o, o[0]])), before = drafted.find((q) => q.key === p.key)!
     const walk = (of: Panel, e: PieceEdge) => { const r = e.runs.map((i) => of.runs[i].pts); return e.turned ? r.toReversed().map((x) => x.toReversed()) : r }
     for (const e of l) { if (e.fixed && !(whole && /^waist(#|$)/.test(e.name))) continue; const line = walk(p, e), all = line.reduce((s, r) => s + length(r), 0), ids = new Set(e.runs.flatMap((i) => p.runs[i].ids ?? [])); let long = 0, far = 0, kept: [number, number] | undefined
-      for (const r of line) r.forEach((q, k) => { if (!k) return; const d = dist(q, r[k - 1]), a = far / all; far += d; if (lines.length && nearest(lines, [(q[0] + r[k - 1][0]) / 2, (q[1] + r[k - 1][1]) / 2]).d < 0.003) { long += d; kept = [kept?.[0] ?? a, Math.min(1, far / all)] } })
+      for (const r of line.map((r) => dense(r))) r.forEach((q, k) => { if (!k) return; const d = dist(q, r[k - 1]), a = far / all; far += d; if (lines.length && nearest(lines, [(q[0] + r[k - 1][0]) / 2, (q[1] + r[k - 1][1]) / 2]).d < 0.003) { long += d; kept = [kept?.[0] ?? a, Math.min(1, far / all)] } })
       if (long < 0.02 || !kept) continue; const from = line[0][0], to = line.at(-1)!.at(-1)!, d = dist(from, to) || 1, s = (e.turned ? -1 : 1) / d /* a piece is walked with its cloth on the left */
       out.push({ piece: p.key, edge: e.name, long, from, to, line, drafted: walk(before, first.get(before)!.find((x) => x.name === e.name)!), kept, out: [(to[1] - from[1]) * s, (from[0] - to[0]) * s], ids }) }
   }

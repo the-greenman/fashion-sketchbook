@@ -25,6 +25,7 @@
   import type { Pt } from '../core/geom.ts'
   import { ACROSS } from '../core/library.ts'
   import { CUT, HUNG, kindName, kindSaid, topOf, type Kind } from '../core/kind.ts'
+  import { PAPERS } from '../core/paper.ts'
   import { frameOf, holdsOf } from '../core/placed.ts'
   import { inRoom, whole } from '../core/window.ts'
   import { alone, cutting, INK_H, INK_W, stamp, toInk } from '../stage/ink.ts'
@@ -66,7 +67,7 @@
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
   let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), toolRolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'poses' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), line = $state<Line | ''>(''), draft = $state(''), noteOn = $state<string>(), photo = $state.raw<PhotoImport>()
   /** The closed lines of a slip (I77). One is open at a time, and it is still open on the next thing you go to. */
-  type Line = 'two' | 'over' | 'made' | 'making' | 'once' | 'sewn' | 'sizes' | 'colours' | 'shelf' | 'notes' | 'more'
+  type Line = 'two' | 'over' | 'made' | 'making' | 'once' | 'sewn' | 'sizes' | 'paper' | 'colours' | 'shelf' | 'notes' | 'more'
   /** the tape that is being pulled, and what it says */
   let pull = $state<{ id: string; cm: number }>()
   const opened = (x: Line) => (t?.noting ? 'notes' : line) === x
@@ -268,7 +269,7 @@
         {:else}
           <Card yours title="{g.name}, pieces" bind:rolled>
             <p>The {s.pieces.pieces.length} pieces it is sewn from, lying flat.</p>
-            <Button onclick={() => s.watch(matchMedia('(prefers-reduced-motion: reduce)').matches)}>Watch it being sewn</Button>
+            <Button onclick={() => s.watch(matchMedia('(prefers-reduced-motion: reduce)').matches)}>Watch it being sewn</Button><Button onclick={() => s.printOut()}>Print the pattern</Button>
             {#if s.tool === 'pin'}<p class="does">Tap a blue edge to change it. Tap the cloth to choose the whole piece. The {topOf(g.kind)} and the hem are changed on the pattern.</p>{:else}<p class="does">Tap a piece to see where it is on the figure, and to give it a cloth of its own. Draw on it, and the figure wears the paint.</p>{/if}
             {#if s.tool !== 'pin'}{@render nib(false)}{/if}
             {#if s.sizes}{const z = $derived(s.sizes)}<Fold name="Measurements" holds={z.changed.length > 1 ? `${z.changed.length} are changed` : z.changed.length ? `${z.changed[0].name} ${z.changed[0].cm} cm` : 'The figure’s'} bind:open={() => opened('sizes'), (o) => unfold('sizes', o)}>
@@ -276,6 +277,7 @@
               {#each z.list as x (x.id)}<Slider label={x.name} says="{pull?.id === x.id ? pull.cm : x.cm} cm" min={x.least} max={x.most} step={0.5} value={pull?.id === x.id ? pull.cm : x.cm} onchange={(cm) => { pull = { id: x.id, cm }; s.pull(x.id, cm) }} onlet={(cm) => { pull = undefined; s.measure(x.id, cm) }} />{/each}
               {#if z.why}<p>{z.why}</p>{:else if z.waiting}<p>Fetching what is needed to cut for them.</p>{/if}
               <Button disabled={!z.changed.length} onclick={() => s.measure()}>As the figure</Button></Fold>{/if}
+            <Fold name="Paper" holds={PAPERS.find((p) => p.id === s.paper)!.name} bind:open={() => opened('paper'), (o) => unfold('paper', o)}><p>The pattern is printed at life size, over as many pages as it takes. This is the paper in your printer.</p><Segments flat label="Paper" options={[...PAPERS]} value={s.paper} onpick={(k) => (s.paper = k)} /></Fold>
             {@render notes()}
             <Fold name="More" holds="Throw away" bind:open={() => opened('more'), (o) => unfold('more', o)}>{@render toss()}</Fold>
           </Card>

@@ -10,18 +10,36 @@ export interface Match { n: number; /** what kind of edge it is, in words */ nam
 const node = (e: { piece: string; edge: string }) => `${twins(e.piece)}/${e.edge.replace(/#\d+$/, '').replace(/\.[lr]$/, '')}`
 const sewnTo = (e: EdgeOf) => e.sewnToAll ?? (e.sewnTo ? [e.sewnTo] : [])
 
+/** The order things are sewn in, so that every part still lies flat when its turn comes: what a seam is told by, the first that fits. Its numbers follow it. */
+const FIRST: readonly [Turn, RegExp][] = [['dart', /-dart-/], ['shoulder', /\/shoulder/], ['armhole', /\/armhole/], ['side', /^bodice.*\/side|\/underarm/], ['seam', /\/seam/], ['outseam', /\/outseam/], ['inseam', /\/inseam/], ['middle', /\/middle/], ['ends', /\/(end|side)$/], ['waist', /\/waist/], ['cuff', /\/cuff/], ['neck', /./]]
+export type Turn = 'dart' | 'shoulder' | 'armhole' | 'side' | 'seam' | 'outseam' | 'inseam' | 'middle' | 'ends' | 'waist' | 'cuff' | 'neck'
+/** One seam of a whole pattern. `nodes` are its edges, left and right by one name. */
+export interface Seam { n: number; turn: Turn; nodes: Set<string>; edges: EdgeOf[] }
+
+/** Every seam of a pattern, numbered in the order they are sewn. The sheet of pieces and the printed pattern both have their numbers from here, so 3 on the one is 3 on the other. */
+export function seams(edges: readonly EdgeOf[]): Seam[] {
+  const out: Omit<Seam, 'n' | 'turn'>[] = []
+  for (const e of edges) {
+    if (!sewnTo(e).length) continue
+    const nodes = [e, ...sewnTo(e)].map(node), same = out.filter((m) => nodes.some((k) => m.nodes.has(k))), m = same[0] ?? { nodes: new Set<string>(), edges: [] }; if (!same.length) out.push(m)
+    for (const s of same.slice(1)) { s.nodes.forEach((k) => m.nodes.add(k)); m.edges.push(...s.edges); out.splice(out.indexOf(s), 1) }
+    nodes.forEach((k) => m.nodes.add(k)); m.edges.push(e)
+  }
+  const turn = (m: { nodes: Set<string> }) => FIRST.findIndex(([, is]) => [...m.nodes].some((k) => is.test(k)))
+  return out.map((m) => ({ ...m, at: turn(m) })).sort((a, b) => a.at - b.at).map(({ at, ...m }, i) => ({ ...m, n: i + 1, turn: FIRST[at][0] }))
+}
+/** The seam an edge is of. */
+export const seamOf = (all: readonly Seam[], e: { piece: string; edge: string }) => { const k = node(e); return all.find((s) => s.nodes.has(k)) }
+
 /** What a piece is sewn to, numbered: the same number on two edges says that they meet. `piece` is the name it shares with its twin. An edge that is sewn to nothing has no number. */
 export function matches(edges: readonly EdgeOf[], piece: string): Match[] {
-  const own = edges.filter((e) => twins(e.piece) === piece && sewnTo(e).length), out: { nodes: Set<string>; own: EdgeOf[]; to: EdgeOf[] }[] = []
-  for (const e of own) {
-    const to = edges.filter((x) => sewnTo(e).some((s) => s.piece === x.piece && s.edge === x.edge)), nodes = [e, ...to].map(node)
-    // the two sides of a dart, and the two halves of a waist, are found one after the other and are one seam
-    const same = out.filter((m) => nodes.some((k) => m.nodes.has(k))), m = same[0] ?? { nodes: new Set<string>(), own: [], to: [] }; if (!same.length) out.push(m)
-    for (const s of same.slice(1)) { s.nodes.forEach((k) => m.nodes.add(k)); m.own.push(...s.own); m.to.push(...s.to); out.splice(out.indexOf(s), 1) }
-    nodes.forEach((k) => m.nodes.add(k)); m.own.push(e); m.to.push(...to)
-  }
-  return out.map((m, i) => ({ n: i + 1, name: edgeName(m.own[0].edge.replace(/#\d+$/, '')).replace(/, .*/, ''), own: m.own, to: [...new Set(m.to)].filter((e) => !m.own.includes(e)) }))
+  return seams(edges).flatMap(({ n, edges: all }) => {
+    const own = all.filter((e) => twins(e.piece) === piece); if (!own.length) return []
+    const to = all.filter((x) => !own.includes(x) && own.some((e) => sewnTo(e).some((s) => s.piece === x.piece && s.edge === x.edge)))
+    return [{ n, name: seamName(own[0].edge), own, to }]
+  })
 }
+export const seamName = (edge: string) => edgeName(edge.replace(/#\d+$/, '')).replace(/, .*/, '')
 
 /** What a seam is sewn to, in words that follow "to". `called` gives the name of a piece. */
 export function meetsWhat(m: Match, called: (piece: string) => string): string {
@@ -30,10 +48,10 @@ export function meetsWhat(m: Match, called: (piece: string) => string): string {
 }
 
 /** The lines the numbers of a seam are put on: each edge its own, and a dart the middle of its opening, since it is one thing. */
-export function toTag<T extends { e: { piece: string; edge: string }; lines: Pt[][]; out: Pt }>(edges: readonly T[]): { lines: Pt[][]; out: Pt }[] {
+export function toTag<T extends { e: { piece: string; edge: string }; lines: Pt[][]; out: Pt }>(edges: readonly T[]): T[] {
   const dart = (x: T) => /-dart-/.test(x.e.edge) && `${x.e.piece} ${x.e.edge.replace(/-(in|out|upper|lower)(?=\.|$)/, '')}`, used = new Set<T>()
   return edges.flatMap((x) => { if (used.has(x)) return []; const k = dart(x), y = k ? edges.find((o) => o !== x && dart(o) === k) : undefined, a = x.lines[0], b = y?.lines[0]; if (!y || !a?.length || !b?.length) return [x]
-    used.add(y); return [{ out: [0, 0] as Pt, lines: [Array.from({ length: 11 }, (_, i): Pt => { const p = at(a, i / 10), q = at(b, i / 10); return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] })] }] })
+    used.add(y); return [{ ...x, out: [0, 0] as Pt, lines: [Array.from({ length: 11 }, (_, i): Pt => { const p = at(a, i / 10), q = at(b, i / 10); return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] })] }] })
 }
 
 /** Where the numbers go: on or just inside their edge, near its middle, and clear of each other as far as there is room. `r` is how large one is. */

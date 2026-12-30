@@ -66,3 +66,5 @@ export function untangle(p: Pt[]): Pt[] {
   }
   return p
 }
+/** The same line with a point every centimetre at least: a straight edge is two points, and what was cut out of its middle lies between them. */
+export const dense = (l: Pt[], step = 0.01): Pt[] => l.flatMap((q, i): Pt[] => { if (!i) return [q]; const p = l[i - 1], n = Math.ceil(dist(p, q) / step); return Array.from({ length: Math.max(1, n) }, (_, k): Pt => { const t = (k + 1) / Math.max(1, n); return t === 1 ? q : [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t] }) })

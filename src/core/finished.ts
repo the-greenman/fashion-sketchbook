@@ -1,6 +1,6 @@
 import { curved, curvedPart } from './curve.ts'
 import type { Pattern } from './garment.ts'
-import { dist, length, type Pt } from './geom.ts'
+import { dense, dist, length, type Pt } from './geom.ts'
 import { nearest } from './moved.ts'
 import type { Book } from './book.ts'
 import { madeOf, type Made } from './cloth.ts'
@@ -24,9 +24,13 @@ export function stretch(l: Pt[], a: number, b: number): Pt[] {
     if (far + d >= from && far <= to) { if (!out.length) out.push(at(Math.max(from, far))); out.push(at(Math.min(to, far + d))) } far += d }
   return out.filter((p, k) => !k || dist(p, out[k - 1]) > 1e-9)
 }
+/** how far along a line a point on it lies */
+const upTo = (l: Pt[], q: Pt) => { let far = 0, best = 0, least = Infinity; for (let i = 1; i < l.length; i++) { const n = nearest([[l[i - 1], l[i]]], q); if (n.d < least) { least = n.d; best = far + dist(l[i - 1], n.p) } far += dist(l[i - 1], l[i]) } return best }
 /** The runs of a line that lie on an outline, each at least a stitch long. */
-const on = (l: Pt[], outlines: Pt[][]) => { const shut = outlines.map((o) => [...o, o[0]]), out: Pt[][] = []; let run: Pt[] = []
-  const end = () => { if (run.length > 1 && length(run) > 0.01) out.push(run); run = [] }; for (const p of l) if (nearest(shut, p).d < NEAR) run.push(p); else end(); end(); return out }
+const on = (l: Pt[], outlines: Pt[][]) => { const shut = outlines.map((o) => [...o, o[0]]), out: Pt[][] = []; let run: { p: Pt; d: number }[] = []
+  // past a corner it is still near for a few steps, and no longer on it
+  const end = () => { const k = run.map((q) => q.d < NEAR / 6), a = k.indexOf(true), l = (a < 0 ? run : run.slice(a, k.lastIndexOf(true) + 1)).map((q) => q.p); if (l.length > 1 && length(l) > 0.01) out.push(l); run = [] }
+  for (const p of dense(l, 0.005)) { const { d } = nearest(shut, p); if (d < NEAR) run.push({ p, d }); else end() } end(); return out }
 
 export function finished(p: Pattern): Finished[] {
   const cut = p.panels.filter((c) => c.lines.length), edges = p.edges?.(true) ?? [], whole = (key: string) => key.split('/')[0]
@@ -35,7 +39,7 @@ export function finished(p: Pattern): Finished[] {
   const lies = cut.map((c) => edges.filter((e) => e.piece === whole(c.key)).flatMap((e) => {
     // an edge a dart parts is two lines, and `kept` counts along both
     const all = e.line.reduce((s, l) => s + length(l), 0); let far = 0
-    return e.line.flatMap((l) => { const n = length(l), a = Math.max(0, (e.kept[0] * all - far) / n), b = Math.min(1, (e.kept[1] * all - far) / n); const before = far; far += n; if (b <= a) return []; const s = stretch(l, a, b); return on(s, c.lines).map((line) => { const at = (before + a * n + length(s.slice(0, s.indexOf(line[0]) + 1))) / all; return { e, line, at: [at, at + length(line) / all] as const } }) })
+    return e.line.flatMap((l) => { const n = length(l), a = Math.max(0, (e.kept[0] * all - far) / n), b = Math.min(1, (e.kept[1] * all - far) / n); const before = far; far += n; if (b <= a) return []; const s = stretch(l, a, b); return on(s, c.lines).map((line) => { const at = (before + a * n + upTo(s, line[0])) / all; return { e, line, at: [at, at + length(line) / all] as const } }) })
   }))
   return cut.map((c, i) => {
     const sewn = lies[i].map(({ e, line, at }): NamedEdge => ({ edge: e.edge, line, long: length(line), to: (e.sewnToAll ?? (e.sewnTo ? [e.sewnTo] : [])).flatMap((t) => { const all = cut.filter((_, j) => lies[j].some((x) => x.e.piece === t.piece && x.e.edge === t.edge)), beside = cut.filter((_, j) => lies[j].some((x) => x.e.piece === t.piece && x.e.edge === t.edge && Math.min(x.at[1], at[1]) - Math.max(x.at[0], at[0]) > 0.03)), has = all.length > 1 && beside.length ? beside : all /* the same share of the way along is the same place on both */; return has.map((h) => ({ piece: h.key, edge: t.edge })) }) }))

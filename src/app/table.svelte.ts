@@ -1,14 +1,17 @@
 import { besidePage, coloursOn } from '../core/palette.ts'
 import { CRAYONS } from './crayons.ts'
 import { fetchBody, figureIn, pagePose, snapshot, type Body } from '../adapters/figure-gltf.ts'
+import { pdf } from '../adapters/pdf.ts'
 import { saveFile } from '../adapters/save-file.ts'
+import { booklet } from '../core/making-up.ts'
+import { PAPERS } from '../core/paper.ts'
 import { createJoltSim, joltSimNow } from '../adapters/sim-jolt.ts'
 import { Books } from './books.svelte.ts'
 import { Records } from './records.svelte.ts'
 import { beside } from '../adapters/beside.ts'
 import { manyRound, roundOf } from '../core/round.ts'
 import { handsOn, TOPICS } from '../core/hands.ts'
-import { calledBy, handed, type Handed } from '../core/finished.ts'
+import { calledBy, finished, handed, type Handed } from '../core/finished.ts'
 import { openSrs } from '../adapters/srs/open.ts'
 import { idbStore } from '../adapters/store-idb.ts'
 import { Walker } from '../adapters/walker.ts'
@@ -33,7 +36,7 @@ import type { Edging } from '../core/library.ts'
 import { saidOf, makingsFor, CUT, cutFrom, HUNG, guessKind, guessTwo, kindSaid, namesOf, parted, topOf, type Kind, type Where } from '../core/kind.ts'
 import { marksOf } from '../core/making.ts'
 import { house } from '../core/pattern.ts'
-import { matches, meetsWhat } from '../core/match.ts'
+import { matches, meetsWhat, seams } from '../core/match.ts'
 import type { Drafter } from '../core/blocks.ts'
 import { MEASURES, sizesOf, type Measure, type Measured } from '../core/measures.ts'
 import { silhouette, touched } from '../core/photo.ts'
@@ -742,6 +745,17 @@ export class Table {
   /** The order of what is worn, counted from the outermost. */
   relayer(from: number, to: number) { const g = this.worn.toReversed()[from]; if (g) this.ask({ do: 'layer', garment: g.id, to, outfit: this.onTable.id }) }
   /** Watch the pieces go onto the figure and be sewn. */
+  /** What the pattern is printed on: Letter where that is what printers hold, and A4 everywhere else. */
+  paper = $state(/-(US|CA|MX|PH|CO|CL|VE)$/i.test(navigator.language) ? 'letter' : 'a4')
+  /** The pattern as a file to print: its pieces at life size over pages, and how it is sewn. */
+  async printOut() {
+    const g = this.now; if (!g?.cut) return
+    try {
+      if (g.cut.measures) await this.draftsman(); const pattern = this.room.sized(g.cut).pattern; if (!pattern?.edges) return this.say('There are no pieces to print.')
+      const own = this.room.cutter.sizes, paper = PAPERS.find((p) => p.id === this.paper)!, pages = booklet(finished(pattern), seams(pattern.edges(true)), { name: g.name, kind: g.kind, made: g.makings, sizes: this.room.unsized(g.cut) ? own : sizesOf(g.cut.measures, own) }, paper)
+      await saveFile(`${g.name}.pdf`, new Blob([pdf(pages, paper, g.name)], { type: 'application/pdf' })); this.say(`Saved: ${pages.length} pages. Begin with the first, it says how.`)
+    } catch (e) { this.say(e instanceof Error ? e.message : 'The pattern was not saved.') }
+  }
   watch(still: boolean) { this.piece = ''; this.cutEdges.letGo(); this.stage.gather(this.garment, still) }
   /** A tap on the figure: the garment under it. Beside its pieces, the piece under it. */
   tap(x: number, y: number) { const hit = this.stage.pick(x, y); if (this.place === 'pieces' && (!hit || (hit.piece === this.garment && hit.panel))) { if (hit) this.choose(hit.panel!); else this.piece = ''; return } if (hit) this.toPattern(hit.piece) }
