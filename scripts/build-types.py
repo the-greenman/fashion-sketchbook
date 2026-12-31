@@ -3,7 +3,7 @@ Use the build of srs that `fetch-srs.mjs` names (its release has one for each sy
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.12.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.13.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -131,6 +131,9 @@ field('joint',en('neck','shoulder_l','shoulder_r','elbow_l','elbow_r','wrist_l',
 typ('joint-place','Where a joint of a printed figure is in the picture of its lines.','joint dots_right dots_down')
 field('figure_lines',S,'The document id of the attached picture: PNG, 104 by 280 dots, as high as the page. Black where a printed line shows, grey where a drawing or the edge hid it, see-through where there is none.'); field('joint_places',many('joint-place'),'Where its joints are.')
 typ('paper-figure','A figure that is printed in a paper notebook, as a photo of a page showed it, and how somebody said it stands. A notebook repeats its figures: with this one kept, the next photo that shows it needs nobody to say so again. pose is left out for a figure that stands straight.','name key place figure_lines pose? joint_places')
+T='2026-12-31T19:00:00Z' # since 1.13.0
+field('photo',S,'The document id of the attached picture: JPEG, the page laid flat and in even light.'); field('became',refs('sketch'),'The sketches that were lifted from it, from left to right.')
+typ('paper-page','A page of a paper notebook as it was photographed, kept beside the sketches that came from it. Each drawing on it became a sketch of its own, so this is where to see them as they lay on paper.','name key place photo became')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))

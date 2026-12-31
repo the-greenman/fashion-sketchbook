@@ -15,7 +15,7 @@ export interface Files {
   write(put: Record<string, Uint8Array>, drop: string[]): Promise<void>
 }
 /** A picture's file: the engine is not given these when a notebook is opened, or it would hold every drawing in memory. */
-export const isPicture = (path: string) => /^source-documents\/.*\.png$/.test(path)
+export const isPicture = (path: string) => /^source-documents\/.*\.(png|jpg)$/.test(path)
 /** What the engine makes again by itself. */
 const passing = (path: string) => path.startsWith('.srs/cache/')
 
@@ -30,7 +30,7 @@ const textOf = (v: unknown) => J(v, (_, x) => (x && typeof x === 'object' && !Ar
 /** told to any assistant that opens the repository, whatever tool it comes with */
 const GUIDE = 'A fashion sketchbook. The notebook record lists what there is, in order. Each outfit is a container: its sketches, the garments traced from them with their tracings and patterns, and what else its figure wears. A garment is one record, however many outfits wear it. Notes lie under what they are about: read those of the kind aim before saying anything about the work. Lengths are metres on the body. Drawings are attached pictures. Cloths, prints, kinds and sleeves are named by their id in the sketchbook’s own library, and a print may also be a print record here, by its key. Those a notebook uses are also here as library-part records. A piece-picture is what is drawn on one of them. A cut-piece is a finished piece of a pattern, with its outline, its edges and what each is sewn to: with those a pattern can be drawn at full size and sewn without the sketchbook.'
 /** the fields that name a picture’s file */
-const PICTURES = ['ink', 'lines', 'front', 'back', 'piece_picture', 'figure_lines']
+const PICTURES = ['ink', 'lines', 'front', 'back', 'piece_picture', 'figure_lines', 'photo']
 const filesOf = (v: Values) => [...PICTURES.flatMap((k) => (typeof v[k] === 'string' ? [v[k] as string] : [])), ...((v.paint as { ink: string }[] | undefined) ?? []).map((p) => p.ink)]
 
 /** A notebook kept as an SRS repository: one record for each sketch, tracing, pattern, garment and outfit, and a container for each outfit. Only what changed is written. */
@@ -56,7 +56,7 @@ export async function srsStore(engine: Engine, types: string, files: Files, /** 
   const boxes = new Map<string, { id: string; title: string; lies: string }>()
 
   // read from the notes beside the pictures: the engine lists only the pictures it holds
-  for (const [p, bytes] of Object.entries(kept.files)) if (/^source-documents\/.*\.png\.meta\.json$/.test(p)) { const e = JSON.parse(new TextDecoder().decode(bytes)); ink(e.title, { id: e.documentId, path: p.replace('.meta.json', '') }) }
+  for (const [p, bytes] of Object.entries(kept.files)) if (/^source-documents\/.*\.(png|jpg)\.meta\.json$/.test(p)) { const e = JSON.parse(new TextDecoder().decode(bytes)); ink(e.title, { id: e.documentId, path: p.replace('.meta.json', '') }) }
   // only records of our own types are ours to change or delete: whatever another SRS tool has put here stays as it is
   const found = new Map<string, { type: Type; values: Values; ai: boolean }>(plain(repo.list_records('{}')).filter((r: any) => r.record.typeNamespace === OURS).map(({ instanceId, record }: any) => [instanceId, { type: record.typeName, values: record.fieldValues, ai: record.createdBy?.kind === 'ai' }]))
 
@@ -116,10 +116,10 @@ export async function srsStore(engine: Engine, types: string, files: Files, /** 
       for (const [i, f] of inks) if (!used.has(f.id)) { repo.remove_attachment(J({ documentId: f.id })); inks.delete(i); inkOf.delete(f.id) }
       await write()
     },
-    async getInk(i) { const f = inks.get(i), b = f && (await files.read(f.path)); return b && new Blob([b as Uint8Array<ArrayBuffer>], { type: 'image/png' }) },
+    async getInk(i) { const f = inks.get(i), b = f && (await files.read(f.path)); return b && new Blob([b as Uint8Array<ArrayBuffer>], { type: f.path.endsWith('.jpg') ? 'image/jpeg' : 'image/png' }) },
     async putInk(i, png) {
       if (inks.has(i)) return
-      const a = plain(repo.add_attachment(J({ fileName: `${i}.png`, title: i, contentType: 'image/png' }), new Uint8Array(await png.arrayBuffer())))
+      const a = plain(repo.add_attachment(J(png.type === 'image/jpeg' ? { fileName: `${i}.jpg`, title: i, contentType: 'image/jpeg' } : { fileName: `${i}.png`, title: i, contentType: 'image/png' }), new Uint8Array(await png.arrayBuffer())))
       ink(i, { id: a.documentId, path: `source-documents/${a.contentPath}` }); await write()
     },
     async archive(h, drawn) {

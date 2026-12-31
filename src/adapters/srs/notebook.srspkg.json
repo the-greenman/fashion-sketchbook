@@ -522,6 +522,13 @@
     },
     {
       "definitionType": "field",
+      "id": "74413bab-a4d2-56db-830b-c3b95c8bf2ca",
+      "name": "photo",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "74bb32b7-7e61-5a0c-945a-dd6ec427d672",
       "name": "garments",
       "namespace": "org.greenman.sketchbook",
@@ -1049,6 +1056,13 @@
       "definitionType": "field",
       "id": "dc0166ad-6453-5086-b04b-9d7a9a72e601",
       "name": "dots_down",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "dd752197-b5ad-577d-bb2a-61f5a5eeefaf",
+      "name": "became",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2269,6 +2283,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The document id of the attached picture: JPEG, the page laid flat and in even light."
+      },
+      "createdAt": "2026-12-31T19:00:00Z",
+      "description": "The document id of the attached picture: JPEG, the page laid flat and in even light.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "74413bab-a4d2-56db-830b-c3b95c8bf2ca",
+      "name": "photo",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The garments that are not in the basket, in order."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -3347,6 +3375,26 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The sketches that were lifted from it, from left to right."
+      },
+      "createdAt": "2026-12-31T19:00:00Z",
+      "description": "The sketches that were lifted from it, from left to right.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "reference",
+        "rangeType": {
+          "typeId": "801092ea-4fab-5b0e-90f4-04975be9e10c",
+          "typeVersion": 1
+        }
+      },
+      "id": "dd752197-b5ad-577d-bb2a-61f5a5eeefaf",
+      "name": "became",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The edge, on the outline of the piece."
       },
       "createdAt": "2026-12-29T00:00:00Z",
@@ -3693,8 +3741,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.12.0",
-  "publishedAt": "2026-12-31T18:00:00Z",
+  "packageVersion": "1.13.0",
+  "publishedAt": "2026-12-31T19:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -4921,6 +4969,46 @@
       "id": "bf2403ec-12a8-5664-a4db-d7cdca9d1bf5",
       "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
       "name": "note",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A page of a paper notebook as it was photographed, kept beside the sketches that came from it. Each drawing on it became a sketch of its own, so this is where to see them as they lay on paper."
+      },
+      "createdAt": "2026-12-31T19:00:00Z",
+      "description": "A page of a paper notebook as it was photographed, kept beside the sketches that came from it. Each drawing on it became a sketch of its own, so this is where to see them as they lay on paper.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "0318e0ee-9451-5ded-a692-5755cfac3ba4",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "74413bab-a4d2-56db-830b-c3b95c8bf2ca",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "dd752197-b5ad-577d-bb2a-61f5a5eeefaf",
+          "order": 4,
+          "required": true
+        }
+      ],
+      "id": "cacc299f-7156-5972-b871-35da8c18656f",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "paper-page",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

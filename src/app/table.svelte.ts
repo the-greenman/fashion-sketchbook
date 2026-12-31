@@ -57,7 +57,7 @@ import { mainColour } from '../core/smooth.ts'
 import { backTo, key, line, name as nameOf, short, step, there, up, type Place, type Stop } from '../core/trail.ts'
 import { covers, holdsOf, moved as shifted, seenFrom, sized, turned, type Placed } from '../core/placed.ts'
 import { nearest } from '../core/moved.ts'
-import { carried, fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, inks, look, path, ringed, REPEAT, TILE, sheet, Stroke, tile, toInk } from '../stage/ink.ts'
+import { carried, fromHalf, fromInk, halfSize, INK_H, INK_W, inkBlob, inkFrom, inks, look, path, ringed, photoLink, REPEAT, TILE, sheet, shutPhoto, Stroke, tile, toInk } from '../stage/ink.ts'
 import { Stage } from '../stage/stage.ts'
 
 /** Where you are (`core/trail.ts`). The notebook, sketch and tracing are on the wooden table; pattern, pieces and the outfit's figure on the cutting mat. */
@@ -111,7 +111,7 @@ export class Table {
       book: Book | undefined, told = ''
     try { const json = store && (await store.load()); if (json) { let turn: Promise<unknown> = Promise.resolve(), lost = 0 // one drawing after the other, each folded up before the next: all at once they would not fit a tablet
       const one = async (id: string) => { const b = await store!.getInk(id), c = b ? await inkFrom(b) : sheet(); if (b) ids.set(c, id); else lost++; inks.add(c); if (inks.opened > 8) inks.tidy(); return c }
-      book = await B.opened(json, (id) => { const c = turn.then(() => one(id)); turn = c.catch(() => {}); return c }); if (lost) told = 'A drawing of this notebook could not be found, and its sheet is empty.' } }
+      book = await B.opened(json, (id) => { const c = turn.then(() => one(id)); turn = c.catch(() => {}); return c }, async (id) => { const b = await store!.getInk(id); if (!b) { lost++; return sheet(undefined, 0, 0) } const c = shutPhoto(b); ids.set(c, id); return c }); if (lost) told = 'A drawing of this notebook could not be found, and its sheet is empty.' } }
     catch (e) { told = `${e instanceof Error ? e.message : 'The notebook could not be read.'} It is left as it is, and nothing is saved this time.`; store = undefined } // never write over what could not be read
     const t = new Table(canvas, body, book, store, ids, books); if (told) t.say(told)
     if (book?.sheets.length) t.resume()
@@ -357,6 +357,8 @@ export class Table {
   /** this page among them all. There is always an empty one to go on with, and never two: `fresh` says that the next one is still to come. */
   get leaf() { const l = B.leaves(this.book, this.sheet), called = (id?: string) => id && nameOf(this.book, { place: 'sketch', sheet: id }); return { ...l, fresh: !l.after && !this.blank, from: called(l.before), to: called(l.after) } }
   /** nothing is drawn on the page in front of you */
+  /** where the photo of the paper page this one came from can be looked at */
+  get paperPage() { const p = B.paperOf(this.book, this.sheet); return p && photoLink(p.photo) }
   get blank() { return this.place === 'sketch' && !this.inked(this.page.ink) }
   leafOn(way: 1 | -1) { const l = this.leaf, to = way > 0 ? l.after : l.before; if (to) this.turn(to); else if (way > 0 && l.fresh) this.begin(this.posed) }
   /** Open an outfit: its figure, wearing it. While nothing is cut for it there is nothing to see there, and it opens at its first page. */
@@ -391,16 +393,16 @@ export class Table {
   /** A garment comes to the table in the outfit that is open if that one wears it or drew it, and in its own outfit if not. */
   private seat(g: Garment) { const o = this.onTable; if (!o.wears.includes(g.id) && !o.sheets.includes(g.sheet)) this.suit = B.outfitOf(this.book, g.sheet)?.id ?? this.suit }
   /** Garments lifted off a photo by hand, already stood on our figure, become one more page of the outfit. Each drawing's outline parts it from the next. */
-  addPhoto(parts: { outline: Pt[]; ink: C }[]) { const ink = sheet(), a = ink.getContext('2d')!; for (const p of parts) a.drawImage(p.ink, 0, 0); this.addPages([{ ink, lines: parts.map((p) => p.outline) }], this.suit) }
+  addPhoto(parts: { outline: Pt[]; ink: C }[], photo?: C) { const ink = sheet(), a = ink.getContext('2d')!; for (const p of parts) a.drawImage(p.ink, 0, 0); this.addPages([{ ink, lines: parts.map((p) => p.outline) }], photo, this.suit) }
   /** The drawings of a page of paper, each a page of its own that begins an outfit, or one more page of the outfit `to`. The empty page at the end is used first. You are left at the first of them. */
-  addPages(pages: PaperPage[], to?: string) {
-    let book = this.book, first = ''; const o = book.outfits.at(-1), spare = !to && o?.sheets.length === 1 && !B.begun(book, o.id) ? book.sheets.find((s) => s.id === o.sheets[0]) : undefined
+  addPages(pages: PaperPage[], /** the page of paper they are from */ photo?: C, to?: string) {
+    let book = this.book, first = ''; const came: string[] = []; const o = book.outfits.at(-1), spare = !to && o?.sheets.length === 1 && !B.begun(book, o.id) ? book.sheets.find((s) => s.id === o.sheets[0]) : undefined
     pages.forEach((p, i) => {
       const lines = sheet(), g = lines.getContext('2d')!; g.lineWidth = 4; for (const l of p.lines) g.stroke(path(l.map(toInk)))
-      if (!i && spare && !this.inked(spare.ink)) { book = B.inkSheet(book, spare.id, p.ink, lines); book = B.poseSheet(book, spare.id, p.pose); first = spare.id } else { const r = B.addSheet(book, p.ink, lines, p.pose, to); book = r.book; first ||= r.id }
+      if (!i && spare && !this.inked(spare.ink)) { book = B.inkSheet(book, spare.id, p.ink, lines); book = B.poseSheet(book, spare.id, p.pose); first = spare.id; came.push(first) } else { const r = B.addSheet(book, p.ink, lines, p.pose, to); book = r.book; first ||= r.id; came.push(r.id) }
       if (p.figure) book = B.knowFigure(book, p.figure.is, p.figure.was)
     })
-    if (!first) return; this.put(book); this.turn(first); this.say(pages.length > 1 ? `${pages.length} pages from your photo. The next one is at the corner.` : 'A page from your photo.')
+    if (!first) return; if (photo) book = B.addPaper(book, photo, came); this.put(book); this.turn(first); this.say(pages.length > 1 ? `${pages.length} pages from your photo. The next one is at the corner.` : 'A page from your photo.')
   }
   /** our figure in any pose, to stand under a drawing */
   figure(pose?: Pose) { const { outline, joints } = this.stance(pose); return { outline, joints } }

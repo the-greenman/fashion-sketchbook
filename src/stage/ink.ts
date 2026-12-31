@@ -171,8 +171,18 @@ export const fromHalf = ([x, y]: Pt): Pt => fromInk([x * 2, y * 2])
 /** A sheet's pixels as a file to keep, and back. */
 /** A drawing as a file. `toBlob` waits until the page has nothing to do, a second for each drawing while a figure moves; a canvas off the screen does not wait. */
 export async function inkBlob(c: HTMLCanvasElement): Promise<Blob> {
+  const shut = photos.get(c); if (shut) return shut
   inks.whole(c); inks.mend(c) // never keep a page the tablet has wiped
-  if (typeof OffscreenCanvas === 'function' && 'convertToBlob' in OffscreenCanvas.prototype) try { const o = new OffscreenCanvas(c.width, c.height); o.getContext('2d')!.drawImage(c, 0, 0); return await o.convertToBlob({ type: 'image/png' }) } catch { /* the way below always works */ }
-  return new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The drawing could not be kept.'))), 'image/png'))
+  return blobOf(c, 'image/png')
 }
+async function blobOf(c: HTMLCanvasElement, type: 'image/png' | 'image/jpeg'): Promise<Blob> {
+  if (typeof OffscreenCanvas === 'function' && 'convertToBlob' in OffscreenCanvas.prototype) try { const o = new OffscreenCanvas(c.width, c.height); o.getContext('2d')!.drawImage(c, 0, 0); return await o.convertToBlob({ type, quality: 0.88 }) } catch { /* the way below always works */ }
+  return new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The drawing could not be kept.'))), type, 0.88))
+}
+/** Photos, each a file behind a canvas without a size. A photo does not fold up small as a drawing does, so it is opened only to be looked at. */
+const photos = new WeakMap<HTMLCanvasElement, Blob>(), links = new WeakMap<Blob, string>()
+export function shutPhoto(b: Blob): HTMLCanvasElement { const c = sheet(undefined, 0, 0); photos.set(c, b); return c }
+export const takePhoto = async (c: HTMLCanvasElement) => shutPhoto(await blobOf(c, 'image/jpeg'))
+/** where a page can fetch it from */
+export function photoLink(c: HTMLCanvasElement): string { const b = photos.get(c); if (!b) return ''; let l = links.get(b); if (!l) links.set(b, (l = URL.createObjectURL(b))); return l }
 export async function inkFrom(b: Blob): Promise<HTMLCanvasElement> { const i = await createImageBitmap(b), c = sheet(i, i.width, i.height); i.close(); return c }

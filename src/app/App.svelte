@@ -68,7 +68,7 @@
   let host: HTMLElement, stageEl: HTMLCanvasElement, under = $state<HTMLCanvasElement>()!, over = $state<HTMLCanvasElement>()!, leaf = $state<HTMLElement>()!
   let t = $state.raw<Table>(), error = $state(''), rest = $state({ x: 0, y: 0, w: 1, h: 1 }), room = $state({ x: 0, y: 0, w: 1, h: 1 }), foot = $state({ x: 0, y: 0 }), narrow = $state(false), tall = $state(false), rolled = $state(false), toolRolled = $state(false), part = $state<'colour' | 'cloth' | 'print'>('colour'), drawer = $state<'files' | 'shapes' | 'door' | 'basket' | 'records' | ''>(''), shelf = $state(''), line = $state<Line | ''>(''), draft = $state(''), noteOn = $state<string>(), photo = $state.raw<PhotoImport>()
   /** The closed lines of a slip (I77). One is open at a time, and it is still open on the next thing you go to. */
-  type Line = 'two' | 'over' | 'made' | 'making' | 'once' | 'sewn' | 'sizes' | 'paper' | 'colours' | 'shelf' | 'poses' | 'notes' | 'more'
+  type Line = 'two' | 'over' | 'made' | 'making' | 'once' | 'sewn' | 'sizes' | 'paper' | 'on paper' | 'colours' | 'shelf' | 'poses' | 'notes' | 'more'
   /** the tape that is being pulled, and what it says */
   let pull = $state<{ id: string; cm: number }>()
   const opened = (x: Line) => (t?.noting ? 'notes' : line) === x
@@ -334,6 +334,7 @@
       {:else if s.place === 'sketch'}
         <Card yours title={s.title} bind:rolled>
           {#if s.blank}<p>How does the figure stand?</p>{@render poses()}{:else}<Fold name="One more page" holds="In any pose" bind:open={() => opened('poses'), (o) => unfold('poses', o)}>{@render poses()}<p class="does">One more page for {s.onTable.name}, with the figure standing so. This one stays as it is.</p></Fold>{/if}
+          {#if s.paperPage}<Fold name="On paper" holds="The photo" bind:open={() => opened('on paper'), (o) => unfold('on paper', o)}>{#if opened('on paper')}<img class="photo" src={s.paperPage} alt="The page of paper this was drawn on" />{/if}</Fold>{/if}
           {@render notes()}<Fold name="More" holds="Its name" bind:open={() => opened('more'), (o) => unfold('more', o)}><Field label="The outfit’s name" value={s.onTable.name} onset={(v) => s.name('outfit', v)} />{@render toss()}</Fold>
         </Card>
       {/if}</div>
@@ -358,7 +359,7 @@
 
     {#if s.place === 'figure'}<div class="foot"><Segments big label="How the figure moves" options={[{ id: 'stand', name: 'Stand' }, { id: 'walk', name: 'Walk' }]} value={s.walking ? 'walk' : 'stand'} onpick={(x) => (s.walking = x === 'walk')} /></div>{/if}
     <div class="says" role="status">{#if s.ready && !s.busy}<Note>{s.ready.name} is ready.{#snippet action()}<Button onclick={() => s.ready?.save()}>Save it</Button>{/snippet}</Note>{:else if s.busy || s.says}{#if s.pointed && !s.busy}<Note>{s.says}{#snippet action()}<Button onclick={() => s.toNote(s.pointed)}>Show me</Button>{/snippet}</Note>{:else}<Note busy={!!s.busy}>{s.busy || s.says}</Note>{/if}{/if}</div>
-    {#if photo}<PhotoFit {photo} body={s.still} poses={s.poses} onclose={() => (photo = undefined)} ondone={() => { drawer = ''; if (photo!.whole) { const pages = photo!.pages(); photo = undefined; return s.addPages(pages) } const parts = photo!.lift(s.still.joints); photo = undefined; s.addPhoto(parts) }} />{/if}
+    {#if photo}<PhotoFit {photo} body={s.still} poses={s.poses} onclose={() => (photo = undefined)} ondone={async () => { const f = photo!, kept = await f.photo().catch(() => undefined); if (photo !== f) return; drawer = ''; photo = undefined; if (f.whole) s.addPages(f.pages(), kept); else s.addPhoto(f.lift(s.still.joints), kept) }} />{/if}
   {:else}<div class="says" role="status"><Note busy={!error}>{error || 'Laying out the paper'}</Note></div>{/if}
 </main>
 
@@ -395,6 +396,7 @@
   .room { height: 38vh } /* the card is on its way, and the drawer opens as deep as it will be */
   .foot { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%) } .says { position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(400px, calc(100% - 24px)); pointer-events: none; z-index: 2 } .says :global(button) { pointer-events: auto }
   .tall .near { width: auto; right: 300px; grid-template-columns: minmax(0, 1fr) auto; align-items: end } .tall .tag { max-width: none } .narrow .tag { max-width: none; left: 0; transform: translate(0, -55%) } .narrow { --turn: 68px; --turn-foot: 6px; --turn-side: 5px; --turn-size: .82rem } .near:not(:has(.pads)) .piles { max-height: calc(100dvh - 275px) } .tall .near .piles { max-height: 162px } .tall .foot { bottom: 150px } .tall .says { bottom: 250px } .tall .pads { flex-direction: column; gap: 6px }
+  .photo { width: 100%; border-radius: 3px }
   .narrow .says { bottom: auto; top: 74px } .narrow .tools { top: auto; bottom: 10px; left: 0; right: 0; flex-direction: row; justify-content: center } .narrow .slip { left: 10px; right: 10px; width: auto; top: auto; bottom: 74px; max-height: 172px; overflow: auto; pointer-events: auto } .narrow .slips { flex: none; overflow: visible } .narrow .foot { bottom: 254px; left: auto; right: 10px; transform: none } .narrow .slip p:not(.does) { display: none } .narrow .chest { max-height: none; overflow: visible }
   .narrow .trace > :global(:nth-child(2)) { order: -1 }
   .narrow .near { bottom: auto; top: 4px; left: 8px; right: 8px; width: auto; display: flex; gap: 10px; align-items: start; --sheet: 52px } .narrow .near .piles { flex: 1; min-width: 0; max-height: none } .narrow .pads { gap: 8px; padding-top: 6px; font-size: var(--text-small) } .narrow .pads :global(button) { flex-direction: column; gap: 8px; text-align: center }

@@ -5,7 +5,7 @@ import { evened, figuresOn, findPage, layFlat, liftDrawing, paleLines, stature, 
 import { findRegions, liftInk, type Raster, type Region } from '../core/photo.ts'
 import { mirrored, poseOf, POSES, samePose, type Pose } from '../core/pose.ts'
 import { drag, fitOf, footOf, warper, type Grip, type Joints } from '../core/register.ts'
-import { INK_H, INK_W, inks, sheet } from '../stage/ink.ts'
+import { INK_H, INK_W, inks, sheet, takePhoto } from '../stage/ink.ts'
 
 /** how high a photo is read, and the page in it once it lies flat */
 const TALL = 2000, FLAT = 1400
@@ -48,6 +48,8 @@ export class PhotoImport {
     if (!this.found.length) this.byHand(true)
   }
 
+  /** the page of paper itself, laid flat, to be kept beside what came from it */
+  photo() { return takePhoto(this.flat) }
   // --- every drawing a page
   get one() { return this.found[this.now] }
   get taken() { return this.found.filter((f) => f.take).length }
