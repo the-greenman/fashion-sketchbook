@@ -145,21 +145,36 @@ function seam(keep: Float32Array, faint: Float32Array, p: Uint8Array, w: number,
   if (x < 0) return; const way = new Int32Array(h); let through = 0; for (let y = h - 1; y >= 0; y--) { way[y] = x; if (keep[y * w + x]) through++; x += from[y * w + x] } return through > h * 0.015 ? undefined : way
 }
 
-/** Where a drawn figure stands on the page: the top of its head, the floor under its feet, and its middle. Read off the pale printed lines it was drawn on; without any, off the drawing itself. In the page's pixels. */
-export function stature(ink: Float32Array, w: number, h: number, all: Drawn[], one: Drawn): { top: number; foot: number; x: number } {
+/** How much darker each spot is than the paper beside it, along the short stroke through it that shows most. The grain of paper goes every way, and a line goes on. */
+function strokes(ink: Float32Array, w: number, W: number, H: number, bold: Float32Array) {
+  const m = new Float32Array(W * H), out = new Float32Array(W * H), REACH = 7, SIDE = 3, ways = Array.from({ length: 12 }, (_, k) => { const a = (k * Math.PI) / 12, c = Math.cos(a), s = Math.sin(a), at = (off: number) => Array.from({ length: REACH * 2 + 1 }, (_, i) => Math.round((i - REACH) * s + off * c) * W + Math.round((i - REACH) * c - off * s)); return [at(0), at(SIDE), at(-SIDE)] })
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * 2 * w + x * 2; m[y * W + x] = Math.min(0.3, (ink[i] + ink[i + 1] + ink[i + w] + ink[i + w + 1]) / 4) }
+  const e = REACH + SIDE + 1; for (let y = e; y < H - e; y++) for (let x = e; x < W - e; x++) { const i = y * W + x; if (bold[i]) continue; let top = 0; for (const [on, l, r] of ways) { let a = 0, b = 0, c = 0; for (let k = 0; k < on.length; k++) { a += m[i + on[k]]; b += m[i + l[k]]; c += m[i + r[k]] } const v = (a - Math.max(b, c)) / on.length; if (v > top) top = v } out[i] = top }
+  return out
+}
+/** The pale thin lines of a page at half its size, in pieces that hang together, and where something is drawn boldly over them. */
+export interface Pale { w: number; h: number; bold: Float32Array; parts: { /** left, top, right, bottom */ box: [number, number, number, number]; at: number[] }[] }
+export function paleLines(ink: Float32Array, w: number, h: number): Pale {
   const W = w >> 1, H = h >> 1, m = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * 2 * w + x * 2; m[y * W + x] = Math.max(ink[i], ink[i + 1], ink[i + w], ink[i + w + 1]) }
-  const bold = slide(m.map((v) => (v > 0.25 ? 1 : 0)), W, H, 2, Math.max), low = slide(slide(m, W, H, 3, Math.min), W, H, 3, Math.max), thin = (i: number) => m[i] - low[i] > 0.05 && !bold[i]
-  const [x0, y0, x1, y1] = one.box, c = (x0 + x1) / 2, mids = all.filter((d) => d !== one).map((d) => { const o = (d.box[0] + d.box[2]) / 2; return o < c ? { from: (d.box[2] + x0) / 2 } : { to: (d.box[0] + x1) / 2 } })
-  const from = Math.max(w * 0.02, c - h * 0.2, ...mids.map((q) => q.from ?? 0)) / 2, to = Math.min(w * 0.98, c + h * 0.2, ...mids.map((q) => q.to ?? w)) / 2, seen = new Uint8Array(W * H); let top = H, foot = 0, long = 0; const dots: Pt[] = []
+  const bold = slide(m.map((v) => (v > 0.33 ? 1 : 0)), W, H, 2, Math.max), run = strokes(ink, w, W, H, bold), thin = (i: number) => run[i] > 0.03, seen = new Uint8Array(W * H), parts: Pale['parts'] = []
   for (let s = 0; s < seen.length; s++) if (!seen[s] && thin(s)) {
-    const part = [s]; seen[s] = 1; let a = H, b = 0, l = W, r = 0
-    for (let q = 0; q < part.length; q++) { const i = part[q], x = i % W, y = (i / W) | 0; a = Math.min(a, y); b = Math.max(b, y); l = Math.min(l, x); r = Math.max(r, x); for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const j = i + v * W + u; if (x + u >= 0 && x + u < W && j >= 0 && j < seen.length && !seen[j] && thin(j)) { seen[j] = 1; part.push(j) } } }
+    const at = [s]; seen[s] = 1; let a = H, b = 0, l = W, r = 0
+    for (let q = 0; q < at.length; q++) { const i = at[q], x = i % W, y = (i / W) | 0; a = Math.min(a, y); b = Math.max(b, y); l = Math.min(l, x); r = Math.max(r, x); for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const j = i + v * W + u; if (x + u >= 0 && x + u < W && j >= 0 && j < seen.length && !seen[j] && thin(j)) { seen[j] = 1; at.push(j) } } }
+    parts.push({ box: [l, a, r, b], at })
+  }
+  return { w: W, h: H, bold, parts }
+}
+/** Where a drawn figure stands on the page: the top of its head, the floor under its feet, and its middle. Read off the pale printed lines it was drawn on; without any, off the drawing itself. In the page's pixels. */
+export function stature({ w: W, h: H, parts }: Pale, w: number, h: number, all: Drawn[], one: Drawn): { top: number; foot: number; x: number } {
+  const [x0, y0, x1, y1] = one.box, c = (x0 + x1) / 2, mids = all.filter((d) => d !== one).map((d) => { const o = (d.box[0] + d.box[2]) / 2; return o < c ? { from: (d.box[2] + x0) / 2 } : { to: (d.box[0] + x1) / 2 } })
+  const from = Math.max(w * 0.02, c - h * 0.2, ...mids.map((q) => q.from ?? 0)) / 2, to = Math.min(w * 0.98, c + h * 0.2, ...mids.map((q) => q.to ?? w)) / 2; let top = H, foot = 0, long = 0; const dots: Pt[] = []
+  for (const { box: [l, a, r, b], at } of parts) {
     if (b - a < H * 0.022 || l < from || r > to || a < H * 0.015 || b > H * 0.97) continue /* a speck, a ruled line, the page's own edge, or the neighbour's */
-    top = Math.min(top, a); foot = Math.max(foot, b); long += b - a; for (const i of part) dots.push([i % W, (i / W) | 0])
+    top = Math.min(top, a); foot = Math.max(foot, b); long += b - a; for (const i of at) dots.push([i % W, (i / W) | 0])
   }
   const own = { top: y0, foot: y1 }, tall = (y1 - y0) / h
   if (long < H * 0.12 || (Math.max(foot * 2, y1) - Math.min(top * 2, y0)) / h < 0.55) { /* on plain paper: a whole figure is as tall as it is drawn, and a garment alone hangs where it would on a figure of a usual size */ return tall > 0.6 ? { ...own, x: c } : { top: y0 - h * 0.12, foot: y0 - h * 0.12 + h * 0.8, x: c } }
-  const t = Math.min(top * 2, y0 + h * 0.03), f = Math.max(foot * 2, Math.min(y1, h * 0.93)), head = dots.filter((p) => p[1] * 2 < t + (f - t) * 0.12), xs = head.map((p) => p[0]); return { top: t, foot: f, x: head.length > 12 ? Math.min(...xs) + Math.max(...xs) : c }
+  const t = Math.min(top * 2, y0 + h * 0.03), f = Math.max(foot * 2, Math.min(y1, h * 0.93)), head = dots.filter((p) => p[1] * 2 < t + (f - t) * 0.12), xs = head.map((p) => p[0]); return { top: t, foot: f, x: head.length && Math.max(...xs) - Math.min(...xs) > H * 0.035 /* the whole face, and not one cheek beside the hair */ ? Math.min(...xs) + Math.max(...xs) : c }
 }
 
 /** One drawing lifted off its page just as it is drawn: `at` says where on the page each new pixel was. Paper is clear, and so are the pale lines it was drawn on. */

@@ -30,7 +30,7 @@ const textOf = (v: unknown) => J(v, (_, x) => (x && typeof x === 'object' && !Ar
 /** told to any assistant that opens the repository, whatever tool it comes with */
 const GUIDE = 'A fashion sketchbook. The notebook record lists what there is, in order. Each outfit is a container: its sketches, the garments traced from them with their tracings and patterns, and what else its figure wears. A garment is one record, however many outfits wear it. Notes lie under what they are about: read those of the kind aim before saying anything about the work. Lengths are metres on the body. Drawings are attached pictures. Cloths, prints, kinds and sleeves are named by their id in the sketchbook’s own library, and a print may also be a print record here, by its key. Those a notebook uses are also here as library-part records. A piece-picture is what is drawn on one of them. A cut-piece is a finished piece of a pattern, with its outline, its edges and what each is sewn to: with those a pattern can be drawn at full size and sewn without the sketchbook.'
 /** the fields that name a picture’s file */
-const PICTURES = ['ink', 'lines', 'front', 'back', 'piece_picture']
+const PICTURES = ['ink', 'lines', 'front', 'back', 'piece_picture', 'figure_lines']
 const filesOf = (v: Values) => [...PICTURES.flatMap((k) => (typeof v[k] === 'string' ? [v[k] as string] : [])), ...((v.paint as { ink: string }[] | undefined) ?? []).map((p) => p.ink)]
 
 /** A notebook kept as an SRS repository: one record for each sketch, tracing, pattern, garment and outfit, and a container for each outfit. Only what changed is written. */

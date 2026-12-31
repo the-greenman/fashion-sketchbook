@@ -48,6 +48,7 @@ import type { Layout } from '../core/pieces.ts'
 import { formLines } from '../core/relief.ts'
 import { highlighted } from '../core/pick.ts'
 import { middleLine, tapped } from '../core/apart.ts'
+import type { PaperPage } from './photo-import.svelte.ts'
 import { bend, poseKey, POSES, samePose, shift, straighten, type Pose } from '../core/pose.ts'
 import { jointsOf, type Joints } from '../core/register.ts'
 import { hang } from '../core/hang.ts'
@@ -392,11 +393,12 @@ export class Table {
   /** Garments lifted off a photo by hand, already stood on our figure, become one more page of the outfit. Each drawing's outline parts it from the next. */
   addPhoto(parts: { outline: Pt[]; ink: C }[]) { const ink = sheet(), a = ink.getContext('2d')!; for (const p of parts) a.drawImage(p.ink, 0, 0); this.addPages([{ ink, lines: parts.map((p) => p.outline) }], this.suit) }
   /** The drawings of a page of paper, each a page of its own that begins an outfit, or one more page of the outfit `to`. The empty page at the end is used first. You are left at the first of them. */
-  addPages(pages: { ink: C; lines: Pt[][]; pose?: Pose }[], to?: string) {
+  addPages(pages: PaperPage[], to?: string) {
     let book = this.book, first = ''; const o = book.outfits.at(-1), spare = !to && o?.sheets.length === 1 && !B.begun(book, o.id) ? book.sheets.find((s) => s.id === o.sheets[0]) : undefined
     pages.forEach((p, i) => {
       const lines = sheet(), g = lines.getContext('2d')!; g.lineWidth = 4; for (const l of p.lines) g.stroke(path(l.map(toInk)))
       if (!i && spare && !this.inked(spare.ink)) { book = B.inkSheet(book, spare.id, p.ink, lines); book = B.poseSheet(book, spare.id, p.pose); first = spare.id } else { const r = B.addSheet(book, p.ink, lines, p.pose, to); book = r.book; first ||= r.id }
+      if (p.figure) book = B.knowFigure(book, p.figure.is, p.figure.was)
     })
     if (!first) return; this.put(book); this.turn(first); this.say(pages.length > 1 ? `${pages.length} pages from your photo. The next one is at the corner.` : 'A page from your photo.')
   }

@@ -4,6 +4,7 @@ import { taut, type Half } from '../../core/edge.ts'
 import type { Pt } from '../../core/geom.ts'
 import type { Note } from '../../core/note.ts'
 import type { Pose } from '../../core/pose.ts'
+import { JOINTS, type Joints } from '../../core/register.ts'
 import { TOPICS, type Hand } from '../../core/hands.ts'
 import type { Handed } from '../../core/finished.ts'
 import type { Print } from '../../core/library.ts'
@@ -12,13 +13,14 @@ import type { Print } from '../../core/library.ts'
  * A notebook as records, and records as a notebook. Plain data on both sides: no engine and no files.
  * The types are in `notebook.srspkg.json`. A record points at another by the id SRS gave it, and at a picture by the id of its attached file; both are asked for, so this need not know them.
  */
-export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'pattern-makings' | 'pattern-measures' | 'moved-edge' | 'placed-print' | 'cut-piece' | 'library-part' | 'piece-picture' | 'change' | 'pin-pairs' | 'notebook'
+export type Type = 'sketch' | 'tracing' | 'pattern' | 'garment' | 'outfit' | 'thrown' | 'note' | 'print' | 'edging' | 'pattern-makings' | 'pattern-measures' | 'moved-edge' | 'placed-print' | 'cut-piece' | 'library-part' | 'piece-picture' | 'change' | 'pin-pairs' | 'paper-figure' | 'notebook'
 export type Values = Record<string, unknown>
 export interface Links { /** the id of a record that comes earlier in the list */ to(type: Type, key: string): string; /** the id of a picture's file */ file(ink: string): string }
 /** `key` names it among its type. `values` is asked for once everything it points at has an id. */
 export interface Rec { type: Type; key: string; /** made by an assistant, and not by you */ ai: boolean; /** what it came from */ from?: { type: Type; key: string }; values(l: Links): Values }
 
 const LIMBS = ['hips', 'back', 'shoulders', 'arm_l', 'fore_l', 'arm_r', 'fore_r', 'thigh_l', 'calf_l', 'thigh_r', 'calf_r'] as const
+const posed = (p: Pose) => Object.fromEntries(LIMBS.map((k) => [`turn_${k}`, p[k]])), stands = (v: Values) => Object.fromEntries(LIMBS.map((k) => [k, v[`turn_${k}`]])) as unknown as Pose
 const points = (l: Pt[]) => l.map(([x, y]) => ({ x, y })), pins = (h: Half) => h.pins.map(({ id, p: [x, y], corner }) => ({ pin_id: id, x, y, ...(corner !== undefined && { corner }) }))
 const edge = (e: SavedEdge) => ({ right: pins(e.right), ...(e.left && { left: pins(e.left) }), ...(e.back.mid && { back_top: points(e.back.mid) }), ...(e.back.low && { back_hem: points(e.back.low) }) })
 const some = (name: string, l: unknown[] | undefined) => (l?.length ? { [name]: l } : {})
@@ -60,7 +62,7 @@ export function records(b: SavedBook, title = 'Notebook'): Rec[] {
   }
   const outfit = (o: SavedBook['outfits'][number]) => add('outfit', o.id, (l) => ({ name: o.name, key: o.id, ...some('sketches', o.sheets.map((s) => l.to('sketch', s))), ...some('wears', o.wears.map((g) => l.to('garment', g))) }), o)
   const called = new Map<string, string>([...b.outfits, ...(b.basket ?? []).flatMap((t) => (t.what === 'outfit' ? [t.outfit] : []))].flatMap((o) => o.sheets.map((s, i) => [s, `${o.name}, sketch${i ? ` ${i + 1}` : ''}`] as const))); for (const t of b.basket ?? []) if (t.what === 'sketch') called.set(t.id, t.name)
-  for (const s of b.sheets) add('sketch', s.id, (l) => ({ name: called.get(s.id) ?? 'Sketch', key: s.id, ink: l.file(s.ink), lines: l.file(s.lines), ...(s.pose && { pose: Object.fromEntries(LIMBS.map((k) => [`turn_${k}`, s.pose![k]])) }) }), s)
+  for (const s of b.sheets) add('sketch', s.id, (l) => ({ name: called.get(s.id) ?? 'Sketch', key: s.id, ink: l.file(s.ink), lines: l.file(s.lines), ...(s.pose && { pose: posed(s.pose) }) }), s)
   for (const g of b.garments) garment(g)
   for (const t of b.basket ?? []) if (t.what === 'garment') garment(t.garment); else if (t.what === 'try') tracing(t.name, t.try)
   for (const o of b.outfits) outfit(o)
@@ -76,6 +78,7 @@ export function records(b: SavedBook, title = 'Notebook'): Rec[] {
   for (const n of b.notes ?? []) { const { what, id, piece, pin } = n.about, first = n.text.split('\n')[0]
     add('note', n.id, (l) => ({ name: first.length > 60 ? first.slice(0, 59) + '…' : first, key: n.id, text: n.text, written: new Date(n.when).toISOString(), ...(n.kind && { note_kind: n.kind }), [`about_${what}`]: l.to(what, id), ...(piece && { piece }), ...(pin && { pin_id: pin.id, half: pin.half, side: pin.side }), ...(n.to && { answer_to: n.to }) }), n) }
   for (const h of b.hands ?? []) { const key = `${h.on}/${h.topic}/${h.by ?? 'you'}`; if (out.some((r) => r.type === h.what && r.key === h.on)) add('change', key, (l) => ({ name: `${h.by ? 'The assistant' : 'The person'} changed ${TOPICS[h.topic]}`, key, [`changed_${h.what}`]: l.to(h.what, h.on), topic: h.topic, last_changed: new Date(h.when).toISOString(), times_changed: h.times }), h) }
+  for (const [place, f] of (b.figures ?? []).entries()) add('paper-figure', f.id, (l) => ({ name: 'Figure of a paper notebook', key: f.id, place, figure_lines: l.file(f.lines), ...(f.pose && { pose: posed(f.pose) }), joint_places: JOINTS.map((joint) => ({ joint, dots_right: f.joints[joint][0], dots_down: f.joints[joint][1] })) }))
   add('notebook', 'notebook', (l) => ({ name: title, saved_version: b.version, ...some('outfits', b.outfits.map((o) => l.to('outfit', o.id))), ...some('sketches', b.sheets.map((s) => l.to('sketch', s.id))), ...some('garments', b.garments.map((g) => l.to('garment', g.id))), ...some('basket', b.basket?.map((t) => l.to('thrown', t.id))) }))
   return out
 }
@@ -110,8 +113,9 @@ export function book(notebook: Values, at: (id: string) => Any, ink: (file: stri
     return { id: n.key, about: { what, id: on ? at(on).key : '', ...(n.piece && { piece: n.piece }), ...(n.pin_id && { pin: { half: n.half, id: n.pin_id, side: n.side } }) }, text: n.text, when: Date.parse(n.written), ...(n.note_kind && { kind: n.note_kind }), ...(n.answer_to && { to: n.answer_to }), ...by(n) } }).sort((x, y) => x.when - y.when)
   const prints = every('print').sort((x, y) => x.place - y.place).map((p): OwnPrint => ({ id: p.key, name: p.name, times: p.times, marks: p.marks.map((m: Any) => ({ shape: m.shape, ...(m.at && { at: m.at.map((q: Any) => [q.across, q.down]) }), ...(m.shape === 'dot' ? { r: m.radius } : m.shape === 'box' ? { w: m.wide, h: m.high } : { d: m.path }), ...(m.fill && { fill: m.fill }), ...(m.stroke && { line: m.stroke, width: m.stroke_width }) })), ...by(p) }))
   const hands = every('change').map((c): Hand => { const what = c.changed_garment ? 'garment' : c.changed_sketch ? 'sketch' : 'outfit'; return { on: at(c[`changed_${what}`]).key, what, topic: c.topic, ...by(c), when: Date.parse(c.last_changed), times: c.times_changed } }).sort((x, y) => x.when - y.when)
+  const figures = every('paper-figure').sort((x, y) => x.place - y.place).map((f) => ({ id: f.key, lines: ink(f.figure_lines), ...(f.pose && { pose: stands(f.pose) }), joints: Object.fromEntries(f.joint_places.map((j: Any) => [j.joint, [j.dots_right, j.dots_down]])) as Joints }))
   return {
-    version: notebook.saved_version as SavedBook['version'], outfits: all(notebook.outfits).map(outfit), garments: ((notebook.garments as string[]) ?? []).map(garment), ...(basket.length && { basket }), ...(notes.length && { notes }), ...(prints.length && { prints }), ...(hands.length && { hands }),
-    sheets: all(notebook.sketches).map((s) => ({ id: s.key, ink: ink(s.ink), lines: ink(s.lines), ...(s.pose && { pose: Object.fromEntries(LIMBS.map((k) => [k, s.pose[`turn_${k}`]])) as unknown as Pose }), ...by(s) })),
+    version: notebook.saved_version as SavedBook['version'], outfits: all(notebook.outfits).map(outfit), garments: ((notebook.garments as string[]) ?? []).map(garment), ...(basket.length && { basket }), ...(notes.length && { notes }), ...(prints.length && { prints }), ...(hands.length && { hands }), ...(figures.length && { figures }),
+    sheets: all(notebook.sketches).map((s) => ({ id: s.key, ink: ink(s.ink), lines: ink(s.lines), ...(s.pose && { pose: stands(s.pose) }), ...by(s) })),
   }
 }

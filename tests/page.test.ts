@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Pt } from '../src/core/geom.ts'
-import { evened, figuresOn, findPage, layFlat, liftDrawing, onto, stature, type Corners } from '../src/core/page.ts'
+import { evened, figuresOn, findPage, layFlat, liftDrawing, onto, paleLines, stature, type Corners } from '../src/core/page.ts'
 import type { Raster } from '../src/core/photo.ts'
 
 type C = [number, number, number]
@@ -49,7 +49,7 @@ test('drawings that lie close are parted between them, however crooked the way',
   const mine = (i: number, u: number, v: number) => found[i].part[Math.round(v * p.height) * p.width + Math.round(u * p.width)]; expect([mine(0, 0.43, 0.68), mine(1, 0.43, 0.68), mine(0, 0.55, 0.23), mine(1, 0.55, 0.23)]).toEqual([1, 0, 0, 1])
 })
 test('how the figure stands is read off its pale lines, whatever is drawn on it', () => {
-  const { found, ink, page: p } = read(photo(page(dress(190, BLUE), dress(500, RED, 230, 480)))); for (const [i, cx] of [190, 500].entries()) { const s = stature(ink, p.width, p.height, found, found[i]); expect(Math.abs(s.top - 80)).toBeLessThan(15); expect(Math.abs(s.foot - 860)).toBeLessThan(15); expect(Math.abs(s.x / p.width - cx / 700)).toBeLessThan(0.02) }
+  const { found, ink, page: p } = read(photo(page(dress(190, BLUE), dress(500, RED, 230, 480)))); for (const [i, cx] of [190, 500].entries()) { const s = stature(paleLines(ink, p.width, p.height), p.width, p.height, found, found[i]); expect(Math.abs(s.top - 80)).toBeLessThan(15); expect(Math.abs(s.foot - 860)).toBeLessThan(15); expect(Math.abs(s.x / p.width - cx / 700)).toBeLessThan(0.02) }
 })
 test('a drawing is lifted as it was drawn: its colour, clear paper round it, and no printed lines', () => {
   const { found, ink, page: p } = read(photo(page(dress(190, BLUE), dress(500, RED)))), out = liftDrawing(p, ink, found[0], (q) => q, p.width, p.height), dot = (u: number, v: number) => { const n = [0, 0, 0, 0]; for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const i = ((Math.round(v * p.height) + y) * p.width + Math.round(u * p.width) + x) * 4; for (let k = 0; k < 4; k++) n[k] += out.data[i + k] / 169 } return n }

@@ -156,7 +156,7 @@
   const outfits = $derived.by(() => { if (!t || t.place !== 'book') return []; const s = t; return s.outfits.map((o) => ({ id: o.id, name: o.pages > 1 ? `${o.name}, ${o.pages} pages` : o.name, image: s.thumb(o.sketch ? { ink: o.sketch.ink, pose: o.sketch.pose, worn: o.worn } : { worn: o.worn }) })) })
   const wardrobe = $derived.by(() => { if (!t || t.place !== 'figure') return []; void t.drawn; const s = t; return s.wardrobe.map((w) => ({ ...w, image: s.thumb({ edge: frontOf(w.garment.cut!.edge), dye: w.garment.made.colour }) })) })
   const seenCut = new Map<string, string>(), swatch = (m: Made, x: Partial<Made>) => { const y = { ...m, ...x }, own = t?.book.prints, p = own?.find((q) => q.id === y.print), k = [y.cloth, y.colour, y.print, p ? JSON.stringify([p.times, p.marks]) : ''].join(); if (!seenCut.has(k)) seenCut.set(k, cutting(y, own).toDataURL()); return seenCut.get(k)! }
-  async function usePhoto(file?: Blob) { if (!file || !t) return; try { photo = new PhotoImport(await createImageBitmap(file), (p) => t!.figure(p)) } catch { t.say('That picture could not be read. A JPEG or PNG works best.') } }
+  async function usePhoto(file?: Blob) { if (!file || !t) return; try { photo = new PhotoImport(await createImageBitmap(file), (p) => t!.figure(p), t.book.figures) } catch { t.say('That picture could not be read. A JPEG or PNG works best.') } }
 </script>
 
 <svelte:window onkeydown={keys} onpointerdown={(e) => { if (t?.offer && !(e.target as Element).closest?.('.page, [aria-label^="At this"]')) t.putAway() }} />

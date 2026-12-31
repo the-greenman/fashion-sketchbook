@@ -199,6 +199,13 @@
       "version": 1
     },
     {
+      "definitionType": "field",
+      "id": "2f1ff260-799a-570d-b761-5d4bed9b400a",
+      "name": "joint_places",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "type",
       "id": "2f46043e-ecd6-5848-9734-e77f29a5a0da",
       "name": "making-said",
@@ -564,6 +571,13 @@
     },
     {
       "definitionType": "field",
+      "id": "7c263c64-09b5-52e5-8bc3-d01b2c3589e4",
+      "name": "figure_lines",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
       "id": "7c6c4282-8314-5387-bf5f-16a2695360f8",
       "name": "about_outfit",
       "namespace": "org.greenman.sketchbook",
@@ -594,6 +608,13 @@
       "definitionType": "type",
       "id": "801092ea-4fab-5b0e-90f4-04975be9e10c",
       "name": "sketch",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "80ca02af-bfa1-5aa6-92fc-4040f0db1f1f",
+      "name": "joint",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -675,6 +696,13 @@
       "version": 1
     },
     {
+      "definitionType": "type",
+      "id": "9052ca3c-1d70-5c6a-b5ad-7aa556f43972",
+      "name": "joint-place",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
       "definitionType": "field",
       "id": "908db8a8-c5eb-5065-b289-4fc0c80c772a",
       "name": "follows_arm_r",
@@ -685,6 +713,13 @@
       "definitionType": "field",
       "id": "9243848a-e590-5643-82fe-20b4b5a07a68",
       "name": "turn_hips",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "924a3f99-6278-5fd8-a2fd-2345acee6b9f",
+      "name": "dots_right",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1007,6 +1042,13 @@
       "definitionType": "field",
       "id": "dbaa2e25-e0c2-5c92-8874-eab3efaa2acd",
       "name": "edge_of",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "definitionType": "field",
+      "id": "dc0166ad-6453-5086-b04b-9d7a9a72e601",
+      "name": "dots_down",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -1600,6 +1642,26 @@
       },
       "id": "2cf1ea39-502d-523f-b3df-11cd4a610faf",
       "name": "garment_key",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Where its joints are."
+      },
+      "createdAt": "2026-12-31T18:00:00Z",
+      "description": "Where its joints are.",
+      "fieldType": {
+        "cardinality": "list",
+        "datatype": "ref",
+        "mode": "inline",
+        "rangeType": {
+          "typeId": "9052ca3c-1d70-5c6a-b5ad-7aa556f43972",
+          "typeVersion": 1
+        }
+      },
+      "id": "2f1ff260-799a-570d-b761-5d4bed9b400a",
+      "name": "joint_places",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2316,6 +2378,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "The document id of the attached picture: PNG, 104 by 280 dots, as high as the page. Black where a printed line shows, grey where a drawing or the edge hid it, see-through where there is none."
+      },
+      "createdAt": "2026-12-31T18:00:00Z",
+      "description": "The document id of the attached picture: PNG, 104 by 280 dots, as high as the page. Black where a printed line shows, grey where a drawing or the edge hid it, see-through where there is none.",
+      "fieldType": {
+        "datatype": "string"
+      },
+      "id": "7c263c64-09b5-52e5-8bc3-d01b2c3589e4",
+      "name": "figure_lines",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The outfit it is laid on."
       },
       "createdAt": "2026-12-28T12:00:00Z",
@@ -2365,6 +2441,36 @@
       },
       "id": "7ce04d5e-7011-524d-aa6c-6e2489509698",
       "name": "paired_pins",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Which joint of the body. l and r are the figure’s own left and right."
+      },
+      "createdAt": "2026-12-31T18:00:00Z",
+      "description": "Which joint of the body. l and r are the figure’s own left and right.",
+      "fieldType": {
+        "allowedValues": [
+          "neck",
+          "shoulder_l",
+          "shoulder_r",
+          "elbow_l",
+          "elbow_r",
+          "wrist_l",
+          "wrist_r",
+          "hip_l",
+          "hip_r",
+          "knee_l",
+          "knee_r",
+          "ankle_l",
+          "ankle_r"
+        ],
+        "datatype": "string",
+        "valueDomain": "closed"
+      },
+      "id": "80ca02af-bfa1-5aa6-92fc-4040f0db1f1f",
+      "name": "joint",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -2565,6 +2671,20 @@
       },
       "id": "9243848a-e590-5643-82fe-20b4b5a07a68",
       "name": "turn_hips",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
+        "purpose": "Dots of the picture from its left edge."
+      },
+      "createdAt": "2026-12-31T18:00:00Z",
+      "description": "Dots of the picture from its left edge.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "924a3f99-6278-5fd8-a2fd-2345acee6b9f",
+      "name": "dots_right",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },
@@ -3213,6 +3333,20 @@
     },
     {
       "aiGuidance": {
+        "purpose": "Dots of the picture from its top edge."
+      },
+      "createdAt": "2026-12-31T18:00:00Z",
+      "description": "Dots of the picture from its top edge.",
+      "fieldType": {
+        "datatype": "number"
+      },
+      "id": "dc0166ad-6453-5086-b04b-9d7a9a72e601",
+      "name": "dots_down",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "aiGuidance": {
         "purpose": "The edge, on the outline of the piece."
       },
       "createdAt": "2026-12-29T00:00:00Z",
@@ -3559,8 +3693,8 @@
   "packageId": "7dcd1e22-6476-5057-abb7-5195c859a6af",
   "packageName": "notebook",
   "packageNamespace": "org.greenman.sketchbook",
-  "packageVersion": "1.11.0",
-  "publishedAt": "2026-12-29T21:00:00Z",
+  "packageVersion": "1.12.0",
+  "publishedAt": "2026-12-31T18:00:00Z",
   "schemaVersion": "2.0",
   "types": [
     {
@@ -4385,6 +4519,35 @@
     {
       "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
       "aiGuidance": {
+        "purpose": "Where a joint of a printed figure is in the picture of its lines."
+      },
+      "createdAt": "2026-12-31T18:00:00Z",
+      "description": "Where a joint of a printed figure is in the picture of its lines.",
+      "fields": [
+        {
+          "fieldId": "80ca02af-bfa1-5aa6-92fc-4040f0db1f1f",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "924a3f99-6278-5fd8-a2fd-2345acee6b9f",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "dc0166ad-6453-5086-b04b-9d7a9a72e601",
+          "order": 2,
+          "required": true
+        }
+      ],
+      "id": "9052ca3c-1d70-5c6a-b5ad-7aa556f43972",
+      "name": "joint-place",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
         "purpose": "The notebook: what is in it, in order. There is one in a repository."
       },
       "createdAt": "2026-12-28T00:00:00Z",
@@ -4482,6 +4645,51 @@
       ],
       "id": "94615d8c-b5e9-5af9-9106-3c0fc89ea0e8",
       "name": "piece-made",
+      "namespace": "org.greenman.sketchbook",
+      "version": 1
+    },
+    {
+      "$schema": "https://srs.semanticops.com/schema/2.0/type.json",
+      "aiGuidance": {
+        "purpose": "A figure that is printed in a paper notebook, as a photo of a page showed it, and how somebody said it stands. A notebook repeats its figures: with this one kept, the next photo that shows it needs nobody to say so again. pose is left out for a figure that stands straight."
+      },
+      "createdAt": "2026-12-31T18:00:00Z",
+      "description": "A figure that is printed in a paper notebook, as a photo of a page showed it, and how somebody said it stands. A notebook repeats its figures: with this one kept, the next photo that shows it needs nobody to say so again. pose is left out for a figure that stands straight.",
+      "fields": [
+        {
+          "fieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+          "order": 0,
+          "required": true
+        },
+        {
+          "fieldId": "83ee3ee6-0083-550f-b99c-4df19f07d255",
+          "order": 1,
+          "required": true
+        },
+        {
+          "fieldId": "0318e0ee-9451-5ded-a692-5755cfac3ba4",
+          "order": 2,
+          "required": true
+        },
+        {
+          "fieldId": "7c263c64-09b5-52e5-8bc3-d01b2c3589e4",
+          "order": 3,
+          "required": true
+        },
+        {
+          "fieldId": "63dcfe65-586f-5702-afa5-b07ca94226bc",
+          "order": 4,
+          "required": false
+        },
+        {
+          "fieldId": "2f1ff260-799a-570d-b761-5d4bed9b400a",
+          "order": 5,
+          "required": true
+        }
+      ],
+      "id": "9566f647-a73e-5afe-8052-e8caa66d8cab",
+      "identityFieldId": "0dbb13f0-67ac-585c-9de6-5bf6c9dc5ab8",
+      "name": "paper-figure",
       "namespace": "org.greenman.sketchbook",
       "version": 1
     },

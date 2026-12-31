@@ -8,8 +8,9 @@ import { tautEdge, type Edge, type Half } from './edge.ts'
 import type { Pt } from './geom.ts'
 import { KINDS, kindName, rank, type Kind } from './kind.ts'
 import { kept, readNotes, type Note } from './note.ts'
+import { MOST, type Known } from './known.ts'
 import type { Pose } from './pose.ts'
-import type { Fit } from './register.ts'
+import { JOINTS, type Fit } from './register.ts'
 import { readPlaced, type Placed } from './placed.ts'
 
 /**
@@ -17,8 +18,8 @@ import { readPlaced, type Placed } from './placed.ts'
  * `I` is whatever holds a sheet's pixels: a canvas while the notebook is open, an id once it is written down.
  * A book is never changed, only replaced, so an earlier book is an undo step and two books can share what did not change.
  */
-/** Version 25 added the measurements a pattern's pieces are cut for. Version 22 added prints put on a garment once, at a place. Version 21 added the edges of a pattern's pieces that were moved by hand. Version 20 writes down the makings each pattern was cut for, which were lost before: an open front came back sewn shut. Older patterns take them from their garment. Version 19 added how a pattern's hem is cut. Version 18 added prints of a notebook's own. Version 17 added notes. Version 16 says what an assistant made. Version 11 added seams of one's own to a pattern. Version 10 added the basket: what was thrown away, kept so that it can be taken out again. Version 9 made an outfit a thing of its own: a name, its sketches, and what it wears from the skin out. A garment no longer says whether it is worn: any outfit may wear it. Older notebooks open as one outfit a sketch, wearing what was worn. Version 6 added what was said about sleeves, version 7 a sheet's pose and the limbs a garment's drawing followed on it. Version 8 added what single pieces of a pattern are made of. Notebooks from 5 to 8 open: a sheet without a pose stands straight, and every piece is made as its garment. */
-export const VERSION = 25, OLDEST = 5
+/** Version 26 added the printed figures of a paper notebook. Version 25 added the measurements a pattern's pieces are cut for. Version 22 added prints put on a garment once, at a place. Version 21 added the edges of a pattern's pieces that were moved by hand. Version 20 writes down the makings each pattern was cut for, which were lost before: an open front came back sewn shut. Older patterns take them from their garment. Version 19 added how a pattern's hem is cut. Version 18 added prints of a notebook's own. Version 17 added notes. Version 16 says what an assistant made. Version 11 added seams of one's own to a pattern. Version 10 added the basket: what was thrown away, kept so that it can be taken out again. Version 9 made an outfit a thing of its own: a name, its sketches, and what it wears from the skin out. A garment no longer says whether it is worn: any outfit may wear it. Older notebooks open as one outfit a sketch, wearing what was worn. Version 6 added what was said about sleeves, version 7 a sheet's pose and the limbs a garment's drawing followed on it. Version 8 added what single pieces of a pattern are made of. Notebooks from 5 to 8 open: a sheet without a pose stands straight, and every piece is made as its garment. */
+export const VERSION = 26, OLDEST = 5
 export type Side = 'front' | 'back'
 /** Who made a thing, where that was not you. Said once, when it is made: a change by someone else does not alter it. */
 export interface Signed { by?: 'assistant' }
@@ -40,7 +41,7 @@ export interface Outfit extends Signed { id: string; name: string; sheets: strin
  */
 export const THROWN = ['sketch', 'try', 'garment', 'outfit'] as const
 export type Thrown<I, G = Garment<I>, T = Try<I>> = { id: string; name: string; at: number } & ({ what: 'sketch'; outfit: string } | { what: 'outfit'; outfit: Outfit } | { what: 'garment'; garment: G; /** the outfits that wore it, and where among what each wore */ worn: [string, number][] } | { what: 'try'; garment: string; try: T })
-export interface Book<I> { sheets: Sheet<I>[]; garments: Garment<I>[]; outfits: Outfit[]; /** what was thrown away, the last first. Left out while there is nothing in it. */ basket?: Thrown<I>[]; /** words laid on things (`note.ts`), in the order they were written. Left out while there are none. */ notes?: Note[]; /** prints made in this notebook, beside those of the library. Any garment may name one. */ prints?: OwnPrint[]; /** who changed what of the things in it (`hands.ts`). Left out while nobody has. */ hands?: Hand[] }
+export interface Book<I> { sheets: Sheet<I>[]; garments: Garment<I>[]; outfits: Outfit[]; /** what was thrown away, the last first. Left out while there is nothing in it. */ basket?: Thrown<I>[]; /** words laid on things (`note.ts`), in the order they were written. Left out while there are none. */ notes?: Note[]; /** prints made in this notebook, beside those of the library. Any garment may name one. */ prints?: OwnPrint[]; /** who changed what of the things in it (`hands.ts`). Left out while nobody has. */ hands?: Hand[]; /** the printed figures of a paper notebook that were stood once, so that they are known again (`known.ts`), the one told last at the end */ figures?: Known<I>[] }
 /** A print made in this notebook. */
 export interface OwnPrint extends Print, Signed {}
 
@@ -50,7 +51,7 @@ export interface SavedEdge { right: Half; left: Half | null; back: Edge['back'];
 export interface SavedCut extends Signed { kind: Kind; edge: SavedEdge; from: string; /** the try has not changed since */ fresh: boolean; sleeves?: boolean; sleeve?: string; /** since version 20 */ makings?: Record<string, string>; seams?: Seam[]; edging?: Edging & Signed; moves?: (Move & Signed)[]; /** since version 25 */ measures?: Measured }
 export interface SavedGarment extends Omit<Garment<string>, 'tries' | 'cut' | 'was'> { /** `paint` holds ids, as `ink` does */ tries: (Omit<Try<string>, 'edge'> & { edge: SavedEdge })[]; cut?: SavedCut; was?: SavedCut }
 type SavedTry = Omit<Try<string>, 'edge'> & { edge: SavedEdge }
-export interface SavedBook { version: typeof VERSION; sheets: Sheet<string>[]; garments: SavedGarment[]; outfits: Outfit[]; basket?: Thrown<string, SavedGarment, SavedTry>[]; notes?: Note[]; prints?: OwnPrint[]; /** since version 23 */ hands?: Hand[] }
+export interface SavedBook { version: typeof VERSION; sheets: Sheet<string>[]; garments: SavedGarment[]; outfits: Outfit[]; basket?: Thrown<string, SavedGarment, SavedTry>[]; notes?: Note[]; prints?: OwnPrint[]; /** since version 23 */ hands?: Hand[]; /** since version 26 */ figures?: Known<string>[] }
 /** what a notebook before version 9 kept: an outfit was the name of a sketch, and a garment said whether it was worn */
 type Before = { sheets: (Sheet<string> & { name?: string })[]; garments: (SavedGarment & { worn?: boolean; layer?: number })[] }
 
@@ -73,6 +74,7 @@ export async function saved<I>(b: Book<I>, inkId: (ink: I) => Promise<string>): 
     ...(notes.length && { notes }),
     ...(b.prints?.length && { prints: b.prints }),
     ...(hands.length && { hands }),
+    ...(b.figures?.length && { figures: await Promise.all(b.figures.map(async (f) => ({ ...f, lines: await inkId(f.lines) }))) }),
   }
 }
 /**
@@ -98,7 +100,8 @@ export async function opened<I>(json: unknown, ink: (id: string) => Promise<I>):
     const paint = g.paint && typeof g.paint === 'object' ? Object.fromEntries(await Promise.all(Object.entries(g.paint).filter(([, i]) => typeof i === 'string').map(async ([k, i]) => [k, await ink(i)] as const))) : undefined
     return { ...g, ...(paint && Object.keys(paint).length ? { paint } : { paint: undefined }), ...placedOf(g.placed, printed), made: known(g.made) as Made, ...(g.pieces && { pieces: Object.fromEntries(Object.entries(g.pieces).map(([k, m]) => [k, known(m)])) }), tries, cut: same(cut(g.cut)), was: same(cut(g.was)) }
   }
-  const hands = readHands(j.hands)
+  const hands = readHands(j.hands), spot = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
+  const figures = await Promise.all((Array.isArray(j.figures) ? j.figures : []).filter((f) => f && typeof f.id === 'string' && typeof f.lines === 'string' && f.joints && JOINTS.every((k) => spot(f.joints[k]))).map(async (f) => ({ id: f.id, lines: await ink(f.lines), ...(f.pose && Object.values(f.pose).every(Number.isFinite) && { pose: f.pose }), joints: f.joints })))
   const garments = await Promise.all((j.garments as Before['garments']).filter(good).map(garment))
   // the basket: only what can be read is kept
   const basket = (await Promise.all((Array.isArray(j.basket) ? j.basket : []).filter((t) => t && typeof t.id === 'string' && typeof t.name === 'string' && typeof t.at === 'number').map(async (t): Promise<Thrown<I> | undefined> =>
@@ -109,13 +112,13 @@ export async function opened<I>(json: unknown, ink: (id: string) => Promise<I>):
     ? (Array.isArray(j.outfits) ? j.outfits : []).filter((o) => o && Array.isArray(o.sheets) && Array.isArray(o.wears)).map((o) => ({ id: String(o.id), name: String(o.name), sheets: o.sheets.filter((s) => sheets.some((x) => x.id === s)), wears: o.wears.filter(has), ...signature(o) }))
     : old.sheets.map((s, i) => ({ id: newId(), name: s.name ?? `Outfit ${i + 1}`, sheets: [s.id], wears: old.garments.filter((g) => g.sheet === s.id && g.worn && g.cut && has(g.id)).sort((a, c) => (a.layer ?? 0) - (c.layer ?? 0)).map((g) => g.id) }))
   const loose = sheets.filter((s) => !away.has(s.id) && !listed.some((o) => o.sheets.includes(s.id))) // no sketch is left without an outfit, but for those in the basket
-  const b: Book<I> = { sheets, garments, outfits: [...listed, ...loose.map((s, i) => ({ id: newId(), name: `Outfit ${listed.length + i + 1}`, sheets: [s.id], wears: [] }))], ...(basket.length && { basket }), ...(prints.length && { prints }), ...(hands.length && { hands }) }, notes = kept({ ...b, notes: readNotes(j.notes) })
+  const b: Book<I> = { sheets, garments, outfits: [...listed, ...loose.map((s, i) => ({ id: newId(), name: `Outfit ${listed.length + i + 1}`, sheets: [s.id], wears: [] }))], ...(basket.length && { basket }), ...(prints.length && { prints }), ...(hands.length && { hands }), ...(figures.length && { figures }) }, notes = kept({ ...b, notes: readNotes(j.notes) })
   return notes.length ? { ...b, notes } : b
 }
 /** Every id of pixels a written book needs, so the rest can be thrown away. */
 /** every drawing of an open notebook, in the basket too */
-export const inksOf = <I>(b: Book<I>): I[] => { const of = (t: Try<I>) => [t.ink.front, t.ink.back], g = (x: Garment<I>) => [...x.tries.flatMap(of), ...Object.values(x.paint ?? {})]; return [...b.sheets.flatMap((s) => [s.ink, s.lines]), ...b.garments.flatMap(g), ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? g(t.garment) : t.what === 'try' ? of(t.try) : []))] }
-export const inkIds = (b: SavedBook) => new Set([...b.sheets.flatMap((s) => [s.ink, s.lines]), ...[...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))].flatMap((g) => g.tries).concat((b.basket ?? []).flatMap((t) => (t.what === 'try' ? [t.try] : []))).flatMap((t) => [t.ink.front, t.ink.back]), ...[...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))].flatMap((g) => Object.values(g.paint ?? {}))])
+export const inksOf = <I>(b: Book<I>): I[] => { const of = (t: Try<I>) => [t.ink.front, t.ink.back], g = (x: Garment<I>) => [...x.tries.flatMap(of), ...Object.values(x.paint ?? {})]; return [...b.sheets.flatMap((s) => [s.ink, s.lines]), ...(b.figures ?? []).map((f) => f.lines), ...b.garments.flatMap(g), ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? g(t.garment) : t.what === 'try' ? of(t.try) : []))] }
+export const inkIds = (b: SavedBook) => new Set([...b.sheets.flatMap((s) => [s.ink, s.lines]), ...(b.figures ?? []).map((f) => f.lines), ...[...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))].flatMap((g) => g.tries).concat((b.basket ?? []).flatMap((t) => (t.what === 'try' ? [t.try] : []))).flatMap((t) => [t.ink.front, t.ink.back]), ...[...b.garments, ...(b.basket ?? []).flatMap((t) => (t.what === 'garment' ? [t.garment] : []))].flatMap((g) => Object.values(g.paint ?? {}))])
 
 /** Sign what is new in a book since the one before it: the sheets, tries, garments, outfits, patterns, cut hems, notes and prints an assistant made. What only came back out of the basket, or was swapped with the pattern before, is not new. */
 export function signed<I>(now: Book<I>, was: Book<I>): Book<I> {
@@ -158,6 +161,8 @@ export function wear<I>(b: Book<I>, outfit: string, garment: string, on: boolean
 }
 /** Stand the figure of a sheet another way. For a sheet nothing is drawn on yet: a drawing belongs to the pose it was drawn in. */
 export const poseSheet = <I>(b: Book<I>, id: string, pose?: Pose): Book<I> => ({ ...b, sheets: b.sheets.map((s) => (s.id === id ? { ...s, pose } : s)) })
+/** Remember how a printed figure stands. One that was known already is told anew. The one told longest ago is forgotten when there are more than any notebook prints. */
+export const knowFigure = <I>(b: Book<I>, f: Omit<Known<I>, 'id'>, was?: string): Book<I> => ({ ...b, figures: [...(b.figures ?? []).filter((x) => x.id !== was), { ...f, id: was ?? newId() }].slice(-MOST) })
 export const inkSheet = <I>(b: Book<I>, id: string, ink: I, lines?: I): Book<I> => ({ ...b, sheets: b.sheets.map((s) => (s.id === id ? { ...s, ink, lines: lines ?? s.lines } : s)) })
 export const edit = <I>(b: Book<I>, id: string, more: Partial<Garment<I>>): Book<I> => ({ ...b, garments: b.garments.map((g) => (g.id === id ? { ...g, ...more } : g)) })
 /** Give a piece something of its own, or with nothing given make it as its garment again. A part of a piece has something also from what was given to the whole, so that goes too. */
@@ -199,8 +204,8 @@ export function takeBack<I>(cur: Book<I>, was: Book<I>, now: Book<I>): Book<I> {
     if (w === n) return [...c]; const W = new Map(w.map((x) => [x.id, x])), N = new Map(n.map((x) => [x.id, x]))
     return [...c.flatMap((x) => { const a = W.get(x.id), b = N.get(x.id); return b && !a ? [] : !a || !b || a === b ? [x] : [part(x, a, b)] }), ...w.filter((x) => !N.has(x.id) && !c.some((y) => y.id === x.id))] // what the change added goes, what it took away comes back
   }
-  const basket = list(cur.basket ?? [], was.basket ?? [], now.basket ?? []), notes = list(cur.notes ?? [], was.notes ?? [], now.notes ?? []).sort((x, y) => x.when - y.when), prints = list(cur.prints ?? [], was.prints ?? [], now.prints ?? []), hands = untold(cur.hands, was.hands, now.hands)
-  return { sheets: list(cur.sheets, was.sheets, now.sheets), garments: list(cur.garments, was.garments, now.garments), outfits: list(cur.outfits, was.outfits, now.outfits), ...(basket.length && { basket }), ...(notes.length && { notes }), ...(prints.length && { prints }), ...(hands.length && { hands }) }
+  const basket = list(cur.basket ?? [], was.basket ?? [], now.basket ?? []), notes = list(cur.notes ?? [], was.notes ?? [], now.notes ?? []).sort((x, y) => x.when - y.when), prints = list(cur.prints ?? [], was.prints ?? [], now.prints ?? []), hands = untold(cur.hands, was.hands, now.hands), figures = list(cur.figures ?? [], was.figures ?? [], now.figures ?? [])
+  return { sheets: list(cur.sheets, was.sheets, now.sheets), garments: list(cur.garments, was.garments, now.garments), outfits: list(cur.outfits, was.outfits, now.outfits), ...(basket.length && { basket }), ...(notes.length && { notes }), ...(prints.length && { prints }), ...(hands.length && { hands }), ...(figures.length && { figures }) }
 }
 /** What goes over what: one garment of what is worn moves, counted from the outermost. Only this outfit changes. */
 export function relayer<I>(b: Book<I>, outfit: string, from: number, to: number): Book<I> {

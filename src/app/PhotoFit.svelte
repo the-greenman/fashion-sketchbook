@@ -22,7 +22,8 @@
   const unfold = (on: boolean) => { if (on || f.found.length) f.byHand(on) }
   const show = $derived(f.whole ? !!f.one?.take : f.tool === 'choose' && f.chosen.length > 0), joints = $derived(f.whole ? f.one?.joints : f.joints)
   /** what the page asks for now: the one next thing */
-  const hint = $derived(f.whole ? (f.found.length > 1 ? `${many(f.found.length)} found. How does ${f.now ? 'this one' : 'the first'} stand?` : 'How does the figure stand?') : f.tool === 'cut' ? 'Draw a line where they should part, then tap the garment' : f.tool === 'trace' ? (f.regions.length ? 'Draw round the garment' : 'No drawing was found. Draw round yours') : show ? 'Drag the dots until the figure stands under your drawing' : 'Tap the garment you want')
+  const met = $derived(!!f.one?.known && !f.one.said)
+  const hint = $derived(f.whole ? (met ? 'It stands as this figure did last time' : f.found.length > 1 ? `${many(f.found.length)} found. How does ${f.now || f.found.some((x) => x.known) ? 'this one' : 'the first'} stand?` : 'How does the figure stand?') : f.tool === 'cut' ? 'Draw a line where they should part, then tap the garment' : f.tool === 'trace' ? (f.regions.length ? 'Draw round the garment' : 'No drawing was found. Draw round yours') : show ? 'Drag the dots until the figure stands under your drawing' : 'Tap the garment you want')
   const d = (p: Pt[], close = true) => p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('') + (close ? 'Z' : '')
   $effect(() => { holder.prepend(f.flat) })
 
@@ -64,7 +65,7 @@
     {#if f.whole && f.one}{const s = $derived(f.standing)}
       <Shelf label="Poses" across={4}>{#each poses as p (p.id)}<Tile tall name={p.name} image={p.image} on={f.one.take && s.id === p.id} onclick={() => f.standAs(p.id)} />{/each}</Shelf>
       <div class="row">{#if s.turns}<Button onclick={() => f.turn()}>The other way round</Button>{/if}{#if f.found.length > 1}<Button pressed={!f.one.take} onclick={() => f.leave()}>Leave this one out</Button>{/if}</div>
-      <p>The nearest one will do. The dots move an arm or a leg, and the two big ones the whole figure.</p>
+      <p>{met ? 'Another pose, if that is not how it stands.' : 'The nearest one will do, and it is remembered for the next photo.'} The dots move an arm or a leg, and the two big ones the whole figure.</p>
     {/if}
     <Fold name="Only one garment" holds="By hand" bind:open={() => !f.whole, unfold}><Segments flat label="With the pen or a finger" options={TOOLS} value={f.tool} onpick={(t) => (f.tool = t)} /><p>{HELP[f.tool]}</p></Fold>
   </div>

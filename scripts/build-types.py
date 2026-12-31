@@ -1,8 +1,9 @@
 """Write the SRS types of a notebook: python3 scripts/build-types.py <the srs command>
+Use the build of srs that `fetch-srs.mjs` names (its release has one for each system): a newer one may write a data model the sketchbook's engine cannot read.
 Every type and field of src/adapters/srs/notebook.srspkg.json is said here, with a sentence on each. An id follows from a name, so building again gives the same package.
 To change something: only add, raise VERSION, and keep what was published as it is, or notebooks already kept cannot take the new package."""
 import json,subprocess,uuid,sys,os,tempfile
-C=sys.argv[1]; VERSION='1.11.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
+C=sys.argv[1]; VERSION='1.12.0'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../src/adapters/srs/notebook.srspkg.json')
 W=tempfile.mkdtemp(prefix='sketchbook-types-'); R=os.path.join(W,'repo'); os.mkdir(R)
 bad=0
 def srs(*a,i=None):
@@ -125,6 +126,11 @@ field('measurement',en('bust','waist','hip','arm','floor'),'What is measured. bu
 typ('body-measurement','One measurement of the body a pattern is cut for.','measurement metres')
 field('measured_for',ref('pattern'),'The pattern whose pieces are cut for these measurements.'); field('measured',many('body-measurement'),'Those that were changed. The others are those of the figure in the sketchbook, a fashion drawing with a bust of 0.735, a waist of 0.533, hips of 0.78, an arm of 0.56 and 1.37 from waist to floor.')
 typ('pattern-measures','The measurements the pieces of one pattern are cut for, where they are not the figure’s. The outline and the pins of the pattern stay as they were drawn on the figure; its finished pieces (cut-piece) are for these measurements. A pattern without this record is cut for the figure.','name key measured_for measured')
+T='2026-12-31T18:00:00Z' # since 1.12.0
+field('joint',en('neck','shoulder_l','shoulder_r','elbow_l','elbow_r','wrist_l','wrist_r','hip_l','hip_r','knee_l','knee_r','ankle_l','ankle_r'),'Which joint of the body. l and r are the figure’s own left and right.'); field('dots_right',N,'Dots of the picture from its left edge.'); field('dots_down',N,'Dots of the picture from its top edge.')
+typ('joint-place','Where a joint of a printed figure is in the picture of its lines.','joint dots_right dots_down')
+field('figure_lines',S,'The document id of the attached picture: PNG, 104 by 280 dots, as high as the page. Black where a printed line shows, grey where a drawing or the edge hid it, see-through where there is none.'); field('joint_places',many('joint-place'),'Where its joints are.')
+typ('paper-figure','A figure that is printed in a paper notebook, as a photo of a page showed it, and how somebody said it stands. A notebook repeats its figures: with this one kept, the next photo that shows it needs nobody to say so again. pose is left out for a figure that stands straight.','name key place figure_lines pose? joint_places')
 v=srs('repo','validate'); print(json.dumps(v['payload']['summary']),'failures',bad)
 if bad or v['payload']['summary']['errors']: sys.exit('Nothing was written.')
 srs('package','export','--published-at',T,'--output',OUT); print('written' if not bad else 'NOT written',os.path.normpath(OUT))

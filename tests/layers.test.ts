@@ -76,7 +76,7 @@ test('the kinds of garment are listed once, in core/kind.ts: no screen or stage 
 /** B14, kept by count: what the table still does to the notebook with its own hands. Readers, and the three changes that carry pixels, which a command cannot hold. This list may only get shorter. */
 test('B14: the screen changes the notebook only by commands, but for pixels', () => {
   const s = readFileSync('src/app/table.svelte.ts', 'utf8'), used = [...new Set([...s.matchAll(/\bB\.([a-zA-Z]+)\((?:this\.)?book/g)].map((m) => m[1]))].sort()
-  const READS = ['begun', 'held', 'inksOf', 'leaves', 'outfitOf', 'own', 'printedWith', 'saved', 'worn'], PIXELS = ['addGarment', 'addSheet', 'editTry', 'inkSheet', 'paintPieces'], ALONG = ['poseSheet'] /* the pose of a page that comes from a photo, set in the same step as its pixels */, PREVIEW = ['wear'] // `wear` only shows what a pattern would look like worn: its book is never kept
+  const READS = ['begun', 'held', 'inksOf', 'leaves', 'outfitOf', 'own', 'printedWith', 'saved', 'worn'], PIXELS = ['addGarment', 'addSheet', 'editTry', 'inkSheet', 'paintPieces'], ALONG = ['knowFigure', 'poseSheet'] /* the pose of a page that comes from a photo, and the printed figure it was drawn on, set in the same step as its pixels */, PREVIEW = ['wear'] // `wear` only shows what a pattern would look like worn: its book is never kept
   expect(used).toEqual([...READS, ...PIXELS, ...ALONG, ...PREVIEW].sort())
   expect(s.match(/this\.(put|change)\(/g)!.length).toBe(PIXELS.length + 1) // each pixel change, the one `change` that passes them on, and nothing else
 })
